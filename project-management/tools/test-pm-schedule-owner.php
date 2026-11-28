@@ -259,9 +259,10 @@ ok(strpos($noParam, 'if (!$dry && $filled === 0) {') !== false && strpos($noPara
 ok(strpos($noParam, '$this->schedules($dry)') < strpos($noParam, 'PortalNightly::due('), 'the schedules first');
 ok(strpos($batch, 'return $this->fill($target, $limit, $dry);') !== false, '--param1=all or a project id: the fill as before');
 $readme = file_get_contents(__DIR__ . '/../README.md');
-$unreleased = substr($readme, strpos($readme, '**Unreleased / 未リリース**'), 6000);
+// released in 1.9.0: the note sits under that version's heading
+$unreleased = substr($readme, strpos($readme, '**Changed in 1.9.0 / 1.9.0 で変わったこと**'), 6000);
 ok(strpos($unreleased, '`--param1=all`') !== false && strpos($unreleased, 'without parameters for the AI fill') !== false && strpos($unreleased, 'パラメーターなしで AI のうめ合わせ') !== false
-    && strpos($readme, '**Unreleased / 未リリース**') < strpos($readme, '**Changed in 1.7.26'), 'the release note, ja and en, under Unreleased');
+    && strpos($readme, '**Changed in 1.9.0 / 1.9.0 で変わったこと**') < strpos($readme, '**Changed in 1.7.26'), 'the release note, ja and en, under 1.9.0');
 ok(strpos($unreleased, 'set your own `options.batch_cron`') !== false && strpos($unreleased, '`options.batch_cron` を自分で入れていた') !== false, 'the release note: an own batch_cron is replaced at the next upload (ja and en)');
 $schemaSrc = file_get_contents(__DIR__ . '/../ExmentPM/PortalSchema.php');
 ok(strpos($schemaSrc, 'Either survives a re-upload') === false && strpos($schemaSrc, 'sets options.batch_cron') === false, 'the old advice to set batch_cron for the back-fill is gone');
