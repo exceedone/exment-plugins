@@ -16,7 +16,7 @@ return [
         'placeholder_not_set' => '',
         'clear' => 'Remove the value',
     ],
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => 'Calendar',
         'not_ready' => 'The calendar is not ready. Install the plugin again.',
@@ -157,7 +157,7 @@ return [
     'feature_call_help' => 'Call from a chat room, up to 4 people, with voice, camera and a shared screen (browser to browser, not recorded).',
     'feature_calendar_links' => 'Calendar links (ICS)',
     'feature_calendar_links_help' => 'Show your calendar to other calendars by an ICS address, and read other calendars (an ICS address, Google Calendar, Microsoft 365) into yours (Exment Plugin Groupware).',
-    // the calendar's outside calendars and its ICS export (ISS02947 part 5)
+    // the calendar's outside calendars and its ICS export
     'cal_links' => [
         'open' => 'Links',
         'title' => 'Calendar links',

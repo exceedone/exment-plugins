@@ -6,7 +6,7 @@ return [
     'feature_office' => 'Office (ibisOffice)',
     'feature_calendar' => '캘린더',
     'feature_calendar_help' => '공유 캘린더: 내 일정과 다른 사람·조직의 일정을 일·주·월·목록으로 보기, 반복, 참석자와 응답, 공개 범위(Exment Plugin Groupware).',
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => '캘린더',
         'not_ready' => '캘린더가 준비되지 않았습니다. 플러그인을 다시 설치하세요.',

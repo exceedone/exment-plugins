@@ -66,7 +66,7 @@ class PluginSetting
         $form->switchbool('calendar_allow_private', '社内のネットワークのカレンダー（ICS の URL）を許可する')
             ->default(0)
             ->help('オンにすると、ほかのカレンダーの ICS の URL に、プライベート IP（10.x・172.16〜31.x・192.168.x・100.64.x・fc00::）のサーバーも使えます。ポートはいつも 80・443・8080・8443 だけで、localhost・リンクローカル（169.254.x）は使えません。社内にカレンダーのサーバーがあるオンプレミスの Exment のときだけオンにしてください（Exment SaaS ではオフのまま）。メールの「社内のネットワークのメールサーバーを許可する」とは別の設定です。');
-        // Google and Microsoft calendars, read only (ISS02947 part 6): the site's own app, its secret
+        // Google and Microsoft calendars, read only: the site's own app, its secret
         // kept encrypted and never shown again, as the web mail's (SecretField, SecretOption)
         $calRedirect = $this->plugin->getFullUrl('cal', 'oauth', 'callback');
         $form->exmheader('カレンダー：Google カレンダーの読みこみ')->hr();

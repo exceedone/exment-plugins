@@ -6,7 +6,7 @@ return [
     'feature_office' => 'Office (ibisOffice)',
     'feature_calendar' => 'Lịch',
     'feature_calendar_help' => 'Lịch dùng chung: xem sự kiện của bạn, của người khác và của tổ chức theo ngày, tuần, tháng và danh sách, có lặp lại, người tham dự và phản hồi, cùng phạm vi ai có thể xem (Exment Plugin Groupware).',
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => 'Lịch',
         'not_ready' => 'Lịch chưa sẵn sàng. Hãy cài đặt lại plugin.',

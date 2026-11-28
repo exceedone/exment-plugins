@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The calendar (ISS02947): the events, an occurrence changed or cancelled one by one, and the
+ * The calendar: the events, an occurrence changed or cancelled one by one, and the
  * attendees with their replies. Times are UTC; an all-day event keeps its days (00:00 UTC to the
  * day after its last); a repeat is an RRULE of RFC 5545 read in the event's time zone.
  */

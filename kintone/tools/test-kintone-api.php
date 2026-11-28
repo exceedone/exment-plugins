@@ -1,5 +1,5 @@
 <?php
-// The kintone REST API as the data sync reads it (ISS00113, ExmentKintone\KintoneApi), with a
+// The kintone REST API as the data sync reads it (ExmentKintone\KintoneApi), with a
 // fake kintone: no kintone tenant here, so the calls are checked against the API as documented.
 //
 //   php kintone/tools/test-kintone-api.php

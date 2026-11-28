@@ -6,7 +6,7 @@ return [
     'feature_office' => 'Office (ibisOffice)',
     'feature_calendar' => 'Calendario',
     'feature_calendar_help' => 'Un calendario compartido: sus eventos, los de otras personas y los de su organización por día, semana, mes y lista, con repeticiones, asistentes y respuestas, y quién puede ver cada uno (Exment Plugin Groupware).',
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => 'Calendario',
         'not_ready' => 'El calendario no está listo. Vuelva a instalar el plugin.',

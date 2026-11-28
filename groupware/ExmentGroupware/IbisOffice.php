@@ -79,7 +79,7 @@ class IbisOffice
     }
 
     /**
-     * The version this site serves (ISS02827): the one this plugin asks for, or, until it is
+     * The version this site serves: the one this plugin asks for, or, until it is
      * installed, the newest one already installed (a new version of the plugin asks for a newer
      * ibisOffice: Office keeps working with the old one until a system administrator updates).
      */

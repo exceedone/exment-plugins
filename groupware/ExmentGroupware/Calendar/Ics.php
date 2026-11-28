@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Calendar;
 
 /**
- * iCalendar (RFC 5545) for the calendar (ISS02947, part 5), without the database and without a
+ * iCalendar (RFC 5545) for the calendar, without the database and without a
  * library: the text of the ICS export, and the events of an outside calendar's ICS.
  *
  * Writing: the occurrences as the viewer sees them (Events::window), one VEVENT each, times in

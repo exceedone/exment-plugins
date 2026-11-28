@@ -1,5 +1,5 @@
 <?php
-// ExmentGroupware: the calendar (ISS02947) - the occurrences of an event (repeats, time zones,
+// ExmentGroupware: the calendar - the occurrences of an event (repeats, time zones,
 // all day, dates taken out and added, one occurrence changed or cancelled) and what a person sees
 // of it - without Exment.
 //

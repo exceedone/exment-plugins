@@ -65,7 +65,7 @@ class OfficeOpener
         }
         $office = new IbisOffice($plugin);
         if (!$office->isAvailable()) {
-            // ISS02827: a system administrator learns, on the file itself, that it could be
+            // a system administrator learns, on the file itself, that it could be
             // seen and edited here; the others see the page as before
             $user = \Exment::user();
             if ($office->customUrl() !== null || !isset($user) || !$user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)) {
