@@ -12,8 +12,8 @@
                 '<i class="fa fa-angle-left"></i> <span class="tx">' + esc(L.back_projects) + '</span></a>' : '') +
             '<div class="bl-projicon"><i class="fa fa-folder-open"></i></div>' +
             // One line: name, then dates / manager / note beside it. The note
-            // is cut to what fits and opens in place on a click (snoro 2026-11-18:
-            // the header took a third of the screen).
+            // is cut to what fits and opens in place on a click
+            // (the header took a third of the screen).
             // M3: the name opens the list of projects (the top bar's), to
             // go to another one on the same tab.
             '<div class="bl-projinfo"><span class="bl-projttl"><button type="button" class="bl-projname pp-pjswitch" title="' + esc(L.pj_switch) + '" aria-haspopup="true">' +

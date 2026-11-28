@@ -52,7 +52,7 @@ Groupware's `ChatCall` in its own copy).
 - **The call.** The guest page and the agent's window (from the ticket) connect with WebRTC,
   voice and a shared screen, signals through `/support/call/api/*` (token) and the desk's own
   API (login). The 「通話のサーバー（STUN / TURN）」 setting is the help desk's own, empty
-  until snoro decides (as the Groupware's).
+  until it is decided (as the Groupware's).
 - **Afterwards.** The call's length goes to the ticket as a system line and into
   `time_spent`; the agent's notes (a box in the call window) as a note.
 - **From the portal.** On `/support/t/<token>` and 「自分の依頼」, a customer may ask for a call

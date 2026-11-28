@@ -1218,7 +1218,7 @@ window.PmPortalBoot = function () {
                 k[1] + '<span class="n">' + us.length + '</span></span>';
         }).join('');
         return '<span class="pp-rxbar" data-target-type="' + esc(targetType) + '" data-target-id="' + esc(targetId) + '">' + chips +
-            // A word beside the face: the bare "☺+" was missed (snoro 2026-11-19).
+            // A word beside the face: the bare "☺+" was missed.
             '<span class="pp-rxadd" title="' + esc(L.rx_add) + '"><i class="fa fa-smile-o"></i> ' + esc(L.rx_add) + '</span>' +
             '<span class="pp-rxpick" hidden>' + RX.map(function (k) {
                 return '<span class="pp-rxopt" data-rx="' + k[0] + '" title="' + esc(L['rx_' + k[0]]) + '">' + k[1] + '</span>';
@@ -1245,8 +1245,8 @@ window.PmPortalBoot = function () {
             toast(xhrErr(xhr, L.rx_fail), true);
         });
     }
-    // ★ on the issue detail: a labelled button beside ウォッチ (Fable's review,
-    // snoro 2026-11-19). ★ is 注目度 - how many people care - counted, not
+    // ★ on the issue detail: a labelled button beside ウォッチ.
+    // ★ is 注目度 - how many people care - counted, not
     // named; the reactions are where people are named.
     function starDetailBtn(issueId, count, on) {
         return '<a class="bl-btn-sub pp-star pp-star-d' + (on ? ' on' : '') + '" title="' + esc(on ? L.star_off_tip : L.star_on_tip) + '"' +
@@ -1302,8 +1302,8 @@ window.PmPortalBoot = function () {
                 '<i class="fa fa-angle-left"></i> <span class="tx">' + esc(L.back_projects) + '</span></a>' : '') +
             '<div class="bl-projicon"><i class="fa fa-folder-open"></i></div>' +
             // One line: name, then dates / manager / note beside it. The note
-            // is cut to what fits and opens in place on a click (snoro 2026-11-18:
-            // the header took a third of the screen).
+            // is cut to what fits and opens in place on a click
+            // (the header took a third of the screen).
             // M3: the name opens the list of projects (the top bar's), to
             // go to another one on the same tab.
             '<div class="bl-projinfo"><span class="bl-projttl"><button type="button" class="bl-projname pp-pjswitch" title="' + esc(L.pj_switch) + '" aria-haspopup="true">' +
@@ -1674,7 +1674,7 @@ window.PmPortalBoot = function () {
     var TREE_ON = false;
     var TREE_FOLD = {};
     // the tree switch also follows the person to the next project unless this
-    // project has its own setting (snoro 2026-11-18)
+    // project has its own setting
     var TREE_LAST_KEY = 'pmportal.trlast.u' + String(D.me || 0);
     try {
         var treeOwn = localStorage.getItem(TREE_KEY);
@@ -1830,7 +1830,7 @@ window.PmPortalBoot = function () {
         rememberLastFilter();
     }
     // The last filter and sort used anywhere, per person, across projects
-    // (snoro 2026-11-18: moving to another project reset the filters). A
+    // (moving to another project reset the filters). A
     // project with its own saved default ("次回もこの条件で開く") keeps that.
     var FILTER_LAST_KEY = 'pmportal.flast.u' + String(D.me || 0);
     function rememberLastFilter() {
@@ -2495,9 +2495,9 @@ window.PmPortalBoot = function () {
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
         // tree mode: the ▼/▶ toggles get a column of their own at the left
-        // (snoro 2026-11-18: inside the subject they were hard to read)
+        // (inside the subject they were hard to read)
         // tree mode only: a narrow column left of 件名 holds the indent and
-        // the ▼/▶ or └ (snoro 2026-11-18), so the subject cell stays clean
+        // the ▼/▶ or └, so the subject cell stays clean
         var tHead = document.getElementById('pp-tcol-head');
         if (tHead) { tHead.hidden = !TREE_ON; tHead.textContent = L.col_tree; }
 
@@ -2523,7 +2523,7 @@ window.PmPortalBoot = function () {
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
                         (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
                     : '';
-                // one slot at the indent (snoro 2026-11-18): a parent shows its
+                // one slot at the indent: a parent shows its
                 // ▼/▶ (with the child count) there, a leaf child shows "└"
                 ind = '<span class="pp-tind" style="padding-left:' + (Math.min(item.depth, 10) * 16) + 'px;" data-depth="' + item.depth + '">' +
                     (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '')) + '</span>';
@@ -14498,7 +14498,7 @@ window.PmPortalBoot = function () {
         var again = focusId && document.querySelector('#pp-issue-rows .pp-tgl[data-tgl="' + String(focusId).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
         if (again) { again.focus(); }
     }
-    // ---- inline cell edit, like Exment's Excel-style grid (snoro 2026-11-18) ----
+    // ---- inline cell edit, like Exment's Excel-style grid ----
     // Double-click a status / type / priority / milestone / category / start
     // / due cell: it turns into a picker (dates use the portal's calendar).
     // Saved through the bulk-edit endpoint for this one issue, so the same
@@ -14609,7 +14609,7 @@ window.PmPortalBoot = function () {
         edCell(td);
     });
 
-    // Double-click a ▼/▶: everything opens or closes (snoro 2026-11-18). The
+    // Double-click a ▼/▶: everything opens or closes. The
     // two clicks before it have put this parent back as it was, so an open
     // one closes all and a closed one opens all.
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {

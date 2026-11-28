@@ -415,7 +415,7 @@ return [
     'office_close' => '关闭',
     'office_newtab' => '在新标签页中打开',
     'office_unsaved' => '有未保存的更改。仍要关闭吗？',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => '移动',
     'move_title' => '移动到其他项目',
     'move_pick' => '请选择目标项目',
@@ -465,7 +465,7 @@ return [
     'watch' => '关注',
     'unwatch' => '关注中',
     'star' => '星标',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => '标为亮点',
     'star_on' => '已标为亮点',
     'star_on_tip' => '将此任务标为亮点（计入亮点得分；不显示是谁添加的）',

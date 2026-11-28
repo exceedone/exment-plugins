@@ -415,7 +415,7 @@ return [
     'office_close' => '閉じる',
     'office_newtab' => '別のタブで開く',
     'office_unsaved' => '保存していない変更があります。閉じますか？',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => '移動',
     'move_title' => '別のプロジェクトへ移動',
     'move_pick' => '移動先のプロジェクトを選んでください',
@@ -465,7 +465,7 @@ return [
     'watch' => 'ウォッチ',
     'unwatch' => 'ウォッチ中',
     'star' => 'スター',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => '注目',
     'star_on' => '注目中',
     'star_on_tip' => 'この課題に注目する（注目度として数えます。誰が付けたかは表示されません）',

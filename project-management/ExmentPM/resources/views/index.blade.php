@@ -116,8 +116,8 @@
 <div class="pmportal" id="pmportal">
 
     {{-- The project's name and note are already in the portal's own header
-         card below, so Exment's page header would show them twice (snoro
-         2026-11-18). Only on this page; the browser tab title is unchanged. --}}
+         card below, so Exment's page header would show them twice.
+         Only on this page; the browser tab title is unchanged. --}}
     <style>#app > .content-header{display:none;}</style>
     {{-- The custom attributes: the widgets of the issue form look
          like its other inputs, and the filter row wraps like the one above. --}}
@@ -138,7 +138,7 @@
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_datepicker'))
 
     {{-- The portal menu (ダッシュボード / プロジェクト / 最近見た課題) stays at
-         the very top, the project's name right under it (snoro 2026-11-18). --}}
+         the very top, the project's name right under it. --}}
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_topbar'))
 
     {{-- project header + tabs + screens; the header is filled by the script --}}
@@ -223,7 +223,7 @@
         <section class="bl-screen" id="pp-issues">
             <div class="bl-toolbar">
                 {{-- Status tabs and the quick chips flow as one wrapping
-                     row (compact layout, snoro 2026-11-18). --}}
+                     row (compact layout). --}}
                 <div class="bl-pillrow">
                     <div class="bl-sttabs" id="pp-sttabs"></div>
                     {{-- The dashboard's own cuts, on the project's list. --}}

@@ -274,7 +274,7 @@
 /* tree view: make children obvious - branch mark, tinted row; parents bold.
    The tint is grey, not the accent, and there is no edge at the left: that edge and a blue tint
    are the unread mark, and with a blue theme a child read long ago looked unread. */
-/* └ branch mark: dark accent, bold and a bit larger so it reads at a glance (snoro 2026-11-18) */
+/* └ branch mark: dark accent, bold and a bit larger so it reads at a glance */
 .pmportal .bl-list .pp-tbr{color:var(--bl-accent-d);margin-right:4px;font-weight:800;font-size:15px;line-height:1;}
 /* ROW-1: a child row is white like its parent; the thin guide, └ and the indent say it is a child */
 .pmportal .bl-list tr.pp-tkid .pp-tind{background:linear-gradient(var(--bl-line),var(--bl-line)) no-repeat calc(100% - 22px) 0 / 1px 100%;}
@@ -582,7 +582,7 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
 .pmportal .bl-qe-in::placeholder{color:var(--bl-faint);opacity:.8;}
 .pmportal .bl-qe-chips{display:flex;flex-wrap:wrap;gap:5px;}
 .pmportal .bl-qe-num{text-align:right;}
-/* ---- dock fields: each as wide as what it holds (snoro 2026-11-19) ----
+/* ---- dock fields: each as wide as what it holds ----
    The fields used to be label | value rows, every value stretched across the
    card: a ten-character date in a thousand-pixel box, and a card that had to
    be scrolled. Now each is a label over its widget at a width of its own and
@@ -1442,7 +1442,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-list tbody tr:has(.bl-due.over) > td:first-child{box-shadow:inset 3px 0 0 var(--bl-red);}
 
 /* ---- issue detail: back button, summary strip under the subject ---- */
-/* 課題一覧へ: filled accent button so it stands out (snoro 2026-11-18) */
+/* 課題一覧へ: filled accent button so it stands out */
 /* S14: a way back is a quiet grey button; the accent colour is kept for the
    one action that matters on a screen (次の状態にする, 送信, 保存, 課題を追加). */
 .pmportal .bl-dback{display:inline-flex;align-items:center;gap:6px;background:var(--bl-box);border:1px solid var(--bl-line);
@@ -1565,7 +1565,7 @@ body.pp-ib-open{overflow:hidden;}
    a light tint, a bar on the row's left edge and the subject in bold, like an
    unread mail. The bar is drawn inside the first cell, so the subjects of read
    and unread rows start at the same place (a dot before the subject pushed it
-   right - snoro 2026-11-19). */
+   right). */
 /* ROW-1: unread is a blue ●, a bold subject and the blue left edge - no tint, so it never looks like
    the pointer (a neutral grey) or a ticked row (the accent); readable without colour by ● and bold */
 .pmportal .bl-list tbody tr.pp-unread td.sub{font-weight:700;}
@@ -1640,7 +1640,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-mailbox-foot{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:12px;}
 .pmportal .pp-mailbox-err{margin-right:auto;color:var(--bl-red);font-size:12px;}
 
-/* ==== compact layout (snoro 2026-11-18) ===============================
+/* ==== compact layout ===============================
    The header, the tabs and the filter block took a third of the screen
    before the first issue. Everything here is an override of the rules
    above, kept in one place so it can be read (or dropped) as a unit. */
@@ -2119,7 +2119,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-backrow{display:flex;align-items:center;gap:10px;min-width:0;}
 .pmportal .pp-backrow .pp-crumbs{min-width:0;}
 .pmportal .pp-back{flex:none;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;font-size:12px;white-space:nowrap;}
-/* BACK-2: filled with the site's accent so it is seen at once (snoro 2026-11-28); the same class on the
+/* BACK-2: filled with the site's accent so it is seen at once; the same class on the
    issue, in the bar that stays on scroll and on a wiki page (.bl-btn-sub.pp-back) */
 .pmportal .pp-back,.pmportal .bl-btn-sub.pp-back{background:var(--bl-accent-fill,var(--bl-accent));border:1px solid var(--bl-accent-fill,var(--bl-accent));color:var(--bl-on-accent);
   font-weight:700;min-height:30px;padding:4px 12px;border-radius:var(--bl-radius-s,4px);text-decoration:none;}

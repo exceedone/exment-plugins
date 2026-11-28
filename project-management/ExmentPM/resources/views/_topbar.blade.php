@@ -98,8 +98,8 @@
 /* project menu - the dashboard's project panel, in a dropdown ---------- */
 /* The header, the filter box and プロジェクトの追加 stay put; only the
    list moves, so the box you are typing in never scrolls away. */
-/* Wide enough for a long name and key on one line (snoro 2026-11-21:
-   names were cut off at 720px). */
+/* Wide enough for a long name and key on one line
+   (names were cut off at 720px). */
 .pp-top .pp-top-pjmenu{width:980px;min-width:0;max-width:calc(100vw - 32px);
     max-height:none;overflow:hidden;}
 /* As tall as the window allows: the script sets the exact height when the
@@ -123,7 +123,7 @@
     padding:0 3px;font-size:13px;line-height:1;}
 .pp-top .pp-pjm-sbox .cl:hover{color:var(--bl-ink,#33434f);}
 .pp-top .pp-pjm-list [hidden]{display:none;}
-/* One project per line (snoro 2026-11-18): name, key and state on the left,
+/* One project per line: name, key and state on the left,
    progress and counts on the right. The launch links that used to replace
    the numbers on hover are gone - the row itself opens the project. */
 .pp-top .pp-pjm-row{display:flex;gap:7px;align-items:center;padding:4px 12px 4px 14px;min-height:30px;
@@ -373,7 +373,7 @@
         <div class="pp-top-menu pp-top-pjmenu" data-projects hidden>
             <div class="pp-pjm-head">
                 <span class="ti">{{ $tt('projects') }}</span>
-                {{-- fold the project tree like the issue tree (snoro 2026-11-18) --}}
+                {{-- fold the project tree like the issue tree --}}
                 <span class="pp-pjm-fold" id="pp-pjm-fold" hidden>
                     <a href="javascript:void(0);" id="pp-pjm-open">{{ PortalDefinition::trans('pj_open_all') }}</a> /
                     <a href="javascript:void(0);" id="pp-pjm-close">{{ PortalDefinition::trans('pj_close_all') }}</a>
@@ -1442,8 +1442,8 @@
         }
         main.appendChild(l1);
         // Key and status sit in fixed columns right of the name, so they line
-        // up from row to row whatever the name's length or indent
-        // (snoro 2026-11-19). An empty slot keeps the column when one is missing.
+        // up from row to row whatever the name's length or indent.
+        // An empty slot keeps the column when one is missing.
         var key = el('span', 'cd' + (p.key ? '' : ' none'), p.key || '');
         if (p.key) { key.title = String(p.key); }
         main.appendChild(key);
@@ -1469,7 +1469,7 @@
         meta.appendChild(el('span', 'mi', p.mine > 0 ? count(LANG.pj_mine, p.mine) : ''));
         main.appendChild(meta);
 
-        // No launch line any more (snoro 2026-11-18): one project per line,
+        // No launch line any more: one project per line,
         // and the whole line opens it - see the click handler on pjList.
         row.appendChild(main);
 

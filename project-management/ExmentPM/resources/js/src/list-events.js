@@ -287,7 +287,7 @@
         var again = focusId && document.querySelector('#pp-issue-rows .pp-tgl[data-tgl="' + String(focusId).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
         if (again) { again.focus(); }
     }
-    // ---- inline cell edit, like Exment's Excel-style grid (snoro 2026-11-18) ----
+    // ---- inline cell edit, like Exment's Excel-style grid ----
     // Double-click a status / type / priority / milestone / category / start
     // / due cell: it turns into a picker (dates use the portal's calendar).
     // Saved through the bulk-edit endpoint for this one issue, so the same
@@ -398,7 +398,7 @@
         edCell(td);
     });
 
-    // Double-click a ▼/▶: everything opens or closes (snoro 2026-11-18). The
+    // Double-click a ▼/▶: everything opens or closes. The
     // two clicks before it have put this parent back as it was, so an open
     // one closes all and a closed one opens all.
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {

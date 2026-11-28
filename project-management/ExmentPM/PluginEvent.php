@@ -78,7 +78,7 @@ class PluginEvent extends PluginEventBase
     }
 
     /**
-     * A due time of 00:00 is stored as no time (snoro 2026-11-19).
+     * A due time of 00:00 is stored as no time.
      *
      * The time picker starts its spinner at 00:00:00, so a click that only
      * meant to open it writes midnight - and midnight would make the issue

@@ -415,7 +415,7 @@ return [
     'office_close' => 'Cerrar',
     'office_newtab' => 'Abrir en una pestaña nueva',
     'office_unsaved' => 'Hay cambios sin guardar. ¿Desea cerrar de todos modos?',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => 'Mover',
     'move_title' => 'Mover a otro proyecto',
     'move_pick' => 'Elija el proyecto de destino',
@@ -465,7 +465,7 @@ return [
     'watch' => 'Seguir',
     'unwatch' => 'Siguiendo',
     'star' => 'Estrella',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => 'Destacar',
     'star_on' => 'Destacada',
     'star_on_tip' => 'Destacar esta incidencia (cuenta para su puntuación de destacados; no se muestra quién la destacó)',
