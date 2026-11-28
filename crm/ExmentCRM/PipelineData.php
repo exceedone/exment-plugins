@@ -132,7 +132,7 @@ class PipelineData
         $values = $result['values'];
         // a column the site does not have (a pack of 7.3.0 before the setup) is not written
         foreach (array_keys($values) as $column) {
-            if (!isset($table) || CustomColumn::getEloquent($column, $table) === null) {
+            if (CustomColumn::getEloquent($column, $table) === null) {
                 unset($values[$column]);
             }
         }
