@@ -58,6 +58,8 @@ class PluginPage extends PluginPageBase
         PortalReminder::registerFeature();
         // the morning digest of each person: a feature of Feature management, off at first (ISS02939)
         PortalDigest::registerFeature();
+        // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first (ISS02971)
+        PortalQuickAdd::registerFeature($plugin);
         // Exment's "?" of the header opens the manual of the plugin (ISS02882)
         ManualLink::register($plugin);
         // before 初期セットアップ: the entry in the left menu that leads to it (7.2.1)
@@ -665,6 +667,32 @@ class PluginPage extends PluginPageBase
     public function ranking()
     {
         return $this->respond($this->portal()->ranking(request(), new Content()));
+    }
+
+    // ISS02971: 今日 / 近日 / 受信箱 of the user, and the quick add (PortalQuickAdd, off at first)
+    public function todayView()
+    {
+        return $this->respond($this->portal()->myTasks(request(), new Content(), 'today'));
+    }
+
+    public function upcomingView()
+    {
+        return $this->respond($this->portal()->myTasks(request(), new Content(), 'upcoming'));
+    }
+
+    public function inboxView()
+    {
+        return $this->respond($this->portal()->myTasks(request(), new Content(), 'inbox'));
+    }
+
+    public function quickParse()
+    {
+        return $this->portal()->quickParse(request());
+    }
+
+    public function quickAdd()
+    {
+        return $this->portal()->quickAdd(request());
     }
 
     // ISS02939 item 5: the repositories of a project connected by webhook

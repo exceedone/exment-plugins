@@ -51,6 +51,7 @@ class PmPortalController extends AdminControllerBase
     use PortalSchedulePageTrait;
     use PortalCalendarPageTrait;
     use PortalReminderPageTrait;
+    use PortalTodayTrait;
 
     /**
      * How many issues one bulk edit may touch.
@@ -200,7 +201,8 @@ class PmPortalController extends AdminControllerBase
         // Asked once, like the table half of enableAccess above.
         $issue_create = isset($this->issue_table) && $this->issue_table->enableCreate(true) === true;
         foreach ($table_access ? $rows : [] as $value) {
-            if (!$this->project_table->hasPermissionData($value)) {
+            // the inboxes of the quick add are nobody's project to list (ISS02971)
+            if (!$this->project_table->hasPermissionData($value) || PortalInbox::isInbox($value->id)) {
                 continue;
             }
 
@@ -1514,7 +1516,7 @@ class PmPortalController extends AdminControllerBase
         $targets = [];
         foreach ($this->project_table->getValueModel()->get() as $row) {
             if (intval($row->id) === intval($project->id) || $this->projectIsArchived($row)
-                || PortalDefinition::enableEdit($row, true) !== true) {
+                || PortalInbox::isInbox($row->id) || PortalDefinition::enableEdit($row, true) !== true) {
                 continue;
             }
             $targets[] = [

@@ -197,6 +197,11 @@ jobs:
       - name: Morning digest (ExmentPM)
         run: php project-management/tools/test-pm-digest.php
 
+      # Quick add in plain words: dates and times, #project, @person, !priority, names asked
+      # rather than guessed, the user's time zone; the feature and the routes (ExmentPM, plain PHP)
+      - name: Quick add (ExmentPM)
+        run: php project-management/tools/test-pm-quick-add.php
+
       # Groupware's calendar (ISS02947): the occurrences and who sees what (plain PHP),
       # and the page's helpers - the days of a view, overlaps, repeats, UTC, busy items (JS).
       - name: Calendar check (Groupware)

@@ -197,6 +197,45 @@
     .pp-top .pp-top-res{left:auto;width:480px;}
 }
 
+/* ISS02971: quick add ------------------------------------------------------ */
+.pp-top .pp-top-quick{display:flex;align-items:center;gap:6px;margin:6px 0 6px 6px;padding:0 11px;height:32px;border-radius:6px;
+    border:1px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));background:var(--bl-box,#fff);color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));
+    font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
+.pp-top .pp-top-quick:hover{background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
+.pp-top .pp-top-quick .kbd{border:1px solid var(--bl-line,#dfe5ea);border-radius:3px;padding:0 5px;font-size:10.5px;color:var(--bl-sub,#8a97a3);font-weight:400;}
+@media (max-width:767px){.pp-top .pp-top-quick span{display:none;}.pp-top .pp-top-quick{min-width:44px;min-height:40px;justify-content:center;}}
+.pp-qa{position:fixed;inset:0;z-index:1060;background:rgba(23,31,37,.35);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;}
+.pp-qa[hidden]{display:none;}
+.pp-qa .pp-qa-box{width:100%;max-width:640px;background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);border-radius:10px;
+    box-shadow:0 18px 48px rgba(23,31,37,.3);padding:14px 16px 12px;font-size:13px;}
+.pp-qa .pp-qa-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:8px;}
+.pp-qa .pp-qa-head .x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;color:var(--bl-sub,#8a97a3);cursor:pointer;padding:2px 6px;}
+.pp-qa input.pp-qa-in{width:100%;box-sizing:border-box;border:1px solid var(--bl-line,#dfe5ea);border-radius:6px;padding:9px 11px;font:inherit;font-size:15px;outline:none;
+    background:var(--bl-bg,#fff);color:inherit;}
+.pp-qa input.pp-qa-in:focus{border-color:var(--bl-accent,var(--exm-ui-accent,#4caf93));box-shadow:0 0 0 3px rgba(76,174,147,.18);}
+.pp-qa .pp-qa-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 0;min-height:4px;}
+.pp-qa .pp-qa-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bl-line,#dfe5ea);border-radius:14px;padding:2px 10px;
+    background:var(--bl-chip,#eef3f6);font:inherit;font-size:12.5px;color:inherit;cursor:pointer;max-width:100%;}
+.pp-qa .pp-qa-chip:hover{text-decoration:line-through;}
+.pp-qa .pp-qa-chip .dot{width:9px;height:9px;border-radius:50%;flex:none;}
+.pp-qa .pp-qa-chip.s-ask{border-color:var(--bl-amber,#eda62a);background:#fff7e6;}
+.pp-qa .pp-qa-chip.s-none{border-color:#d9534f;background:#fdecea;color:#a94442;}
+.pp-qa .pp-qa-chip.s-wait{opacity:.7;}
+.pp-qa .pp-qa-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border-radius:6px;background:#fff7e6;}
+.pp-qa .pp-qa-ask button{border:1px solid var(--bl-line,#dfe5ea);background:var(--bl-box,#fff);border-radius:4px;padding:2px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit;}
+.pp-qa .pp-qa-ask button small{color:var(--bl-sub,#8a97a3);margin-left:4px;}
+.pp-qa .pp-qa-sum{margin-top:9px;color:var(--bl-sub,#5f6f7c);overflow-wrap:anywhere;}
+.pp-qa .pp-qa-sum b{color:var(--bl-ink,#33434f);}
+.pp-qa .pp-qa-msg{margin-top:6px;color:#a94442;}
+.pp-qa .pp-qa-msg.ok{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+.pp-qa .pp-qa-msg a{text-decoration:underline;margin-left:6px;}
+.pp-qa .pp-qa-help{margin-top:8px;color:var(--bl-sub,#8a97a3);font-size:11.5px;line-height:1.6;}
+.pp-qa .pp-qa-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
+.pp-qa .pp-qa-foot button{border-radius:6px;padding:6px 16px;font:inherit;cursor:pointer;border:1px solid var(--bl-line,#dfe5ea);background:var(--bl-box,#fff);color:inherit;}
+.pp-qa .pp-qa-foot .pp-qa-save{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));border-color:transparent;color:#fff;font-weight:700;}
+.pp-qa .pp-qa-foot .pp-qa-save[disabled]{opacity:.5;cursor:default;}
+@media (max-width:640px){.pp-qa{padding-top:8px;}.pp-qa input.pp-qa-in{font-size:16px;}}
+
 /* add issue ------------------------------------------------------------ */
 .pp-top .pp-top-addwrap>button{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));color:#fff;border-radius:6px;height:32px;
     margin:6px 0 6px 6px;padding:0 13px;}
@@ -321,7 +360,7 @@
     <button type="button" class="pp-top-burger" aria-expanded="false" title="{{ PortalDefinition::trans('top_menu') }}" aria-label="{{ PortalDefinition::trans('top_menu') }}">
         <i class="fa fa-bars"></i>
     </button>
-    <a class="pp-top-home {{ $topbar['current'] === null && ($topbar['page'] ?? '') !== 'ranking' ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
+    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
         <i class="fa fa-home"></i><span>{{ $tt('dashboard') }}</span>
     </a>
 
@@ -385,6 +424,13 @@
         <i class="fa fa-trophy"></i><span>{{ $tt('ranking') }}</span>
     </a>
 
+    @if(!empty($topbar['quick']))
+    {{-- ISS02971: the user's 今日 / 近日 / 受信箱 (Feature management, off at first) --}}
+    <a class="pp-top-home {{ in_array(($topbar['page'] ?? ''), ['today', 'upcoming', 'inbox'], true) ? 'on' : '' }}" href="{{ $topbar['quick']['today'] }}">
+        <i class="fa fa-calendar-check-o"></i><span>{{ PortalDefinition::trans('quick.view_today') }}</span>
+    </a>
+    @endif
+
     <div class="pp-top-dd">
         <button type="button" aria-haspopup="true" aria-expanded="false">
             <i class="fa fa-history"></i><span>{{ $tt('recent') }}</span><i class="fa fa-caret-down"></i>
@@ -422,6 +468,13 @@
         <span class="kbd">/</span>
         <div class="pp-top-menu pp-top-res" hidden></div>
     </div>
+
+    @if(!empty($topbar['quick']))
+    {{-- ISS02971: quick add in plain words, also with the key q --}}
+    <button type="button" class="pp-top-quick" title="{{ PortalDefinition::trans('quick.button_tip') }}" aria-haspopup="dialog">
+        <i class="fa fa-bolt"></i><span>{{ PortalDefinition::trans('quick.button') }}</span><span class="kbd">q</span>
+    </button>
+    @endif
 
     @php
         $open = array_filter($topbar['projects'], function ($p) { return !$p['archived']; });
@@ -510,6 +563,37 @@
     </a>
     @endif
 </nav>
+
+@if(!empty($topbar['quick']))
+@php
+    $quickLang = [];
+    foreach (['title', 'add', 'adding', 'title_label', 'to', 'today', 'tomorrow', 'chip_drop', 'choose', 'repeat_later', 'save_failed', 'open', 'cannot_save'] as $quickKey) {
+        $quickLang[$quickKey] = strval(PortalDefinition::trans('quick.' . $quickKey));
+    }
+    $quickLang['locale'] = str_replace('_', '-', app()->getLocale());
+    $quickLang['today_date'] = \App\Plugins\ExmentPM\PortalTime::today();
+@endphp
+{{-- ISS02971: the quick add (the button of the bar, or q). The preview under the line is what
+     the server read; a part pressed goes back to the title. --}}
+<div class="pp-qa" id="pp-qa" hidden role="dialog" aria-modal="true" aria-labelledby="pp-qa-title"
+     data-urls="{{ json_encode($topbar['quick']) }}" data-lang="{{ json_encode($quickLang) }}" data-current="{{ $topbar['current'] }}">
+    <div class="pp-qa-box">
+        <div class="pp-qa-head"><i class="fa fa-bolt"></i><span id="pp-qa-title">{{ PortalDefinition::trans('quick.title') }}</span>
+            <button type="button" class="x" aria-label="{{ PortalDefinition::trans('quick.close') }}">&times;</button></div>
+        <input class="pp-qa-in" id="pp-qa-in" type="text" autocomplete="off" spellcheck="false" maxlength="500"
+               placeholder="{{ PortalDefinition::trans('quick.placeholder') }}" aria-label="{{ PortalDefinition::trans('quick.title') }}">
+        <div class="pp-qa-chips" aria-live="polite"></div>
+        <div class="pp-qa-asks"></div>
+        <div class="pp-qa-sum" hidden></div>
+        <div class="pp-qa-msg" role="status"></div>
+        <div class="pp-qa-help">{{ PortalDefinition::trans('quick.help') }}</div>
+        <div class="pp-qa-foot">
+            <button type="button" class="pp-qa-cancel">{{ PortalDefinition::trans('quick.close') }}</button>
+            <button type="button" class="pp-qa-save" disabled>{{ PortalDefinition::trans('quick.add') }}</button>
+        </div>
+    </div>
+</div>
+@endif
 
 {{-- Exment's messages for this page (an expired form, a save) and the bar for a request refused as expired (419) --}}
 @include(PortalDefinition::view('_flash'))
@@ -1594,5 +1678,199 @@
             q.select();
         });
     }
+
+    // ---- ISS02971: quick add in plain words (the bar's button, or q) ----
+    // What the server read is shown under the line as chips; pressing one takes it off (its
+    // words go back to the title). Two names that fit as well are asked, never guessed.
+    (function () {
+        var qa = document.getElementById('pp-qa');
+        var qbtn = bar.querySelector('.pp-top-quick');
+        if (!qa) { return; }
+        var URLS = {}, QL = {};
+        try { URLS = JSON.parse(qa.getAttribute('data-urls') || '{}'); QL = JSON.parse(qa.getAttribute('data-lang') || '{}'); } catch (e) { return; }
+        var current = qa.getAttribute('data-current') || '';
+        var input = qa.querySelector('.pp-qa-in');
+        var chipsEl = qa.querySelector('.pp-qa-chips');
+        var asksEl = qa.querySelector('.pp-qa-asks');
+        var sumEl = qa.querySelector('.pp-qa-sum');
+        var msgEl = qa.querySelector('.pp-qa-msg');
+        var saveBtn = qa.querySelector('.pp-qa-save');
+        var drop = [], picks = {}, pickProject = '', last = null, timer = null, seq = 0, busy = false, added = false, back = null;
+        var ICON = { due: 'fa-calendar', time: 'fa-clock-o', project: 'fa-folder-o', assignee: 'fa-user', priority: 'fa-flag' };
+
+        function h(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        function dayLabel(ymd) {
+            var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            if (!m) { return String(ymd || ''); }
+            var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            var t = QL.today_date ? QL.today_date.split('-') : null;
+            var shown = '';
+            try { shown = d.toLocaleDateString(QL.locale || undefined, { month: 'numeric', day: 'numeric', weekday: 'short' }); } catch (e) { shown = m[2] + '/' + m[3]; }
+            if (t) {
+                var today = new Date(Number(t[0]), Number(t[1]) - 1, Number(t[2]));
+                var diff = Math.round((d - today) / 86400000);
+                if (diff === 0) { return QL.today + ' ' + shown; }
+                if (diff === 1) { return QL.tomorrow + ' ' + shown; }
+            }
+            return shown;
+        }
+        function chipText(c) {
+            if (c.state === 'none' || c.state === 'wait') { return c.label || c.text; }
+            if (c.kind === 'due') { return dayLabel(c.value); }
+            if (c.kind === 'time') { return String(c.value); }
+            if (c.kind === 'project') { return c.state === 'ok' ? c.label : c.text; }
+            if (c.kind === 'assignee') { return c.state === 'ok' ? c.label : c.text; }
+            if (c.kind === 'priority') { return c.label || c.text; }
+            return c.text;
+        }
+        function render(j) {
+            chipsEl.innerHTML = '';
+            asksEl.innerHTML = '';
+            sumEl.hidden = true;
+            if (!j) { saveBtn.disabled = true; return; }
+            (j.chips || []).forEach(function (c) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'pp-qa-chip k-' + c.kind + ' s-' + c.state;
+                b.title = QL.chip_drop + ' (' + c.text + ')';
+                b.innerHTML = (c.kind === 'priority' && c.color ? '<span class="dot" style="background:' + h(c.color) + '"></span>' : '<i class="fa ' + (ICON[c.kind] || 'fa-tag') + '"></i>') +
+                    '<span>' + h(chipText(c)) + '</span>';
+                b.addEventListener('click', function () {
+                    drop.push(c.id);
+                    run(true);
+                    input.focus();
+                });
+                chipsEl.appendChild(b);
+                if (c.state === 'ask' && c.choices && c.choices.length) {
+                    var box = document.createElement('div');
+                    box.className = 'pp-qa-ask';
+                    box.innerHTML = '<span>' + h(c.text) + ' — ' + h(QL.choose) + '</span>';
+                    c.choices.forEach(function (o) {
+                        var ob = document.createElement('button');
+                        ob.type = 'button';
+                        ob.innerHTML = h(o.label) + (o.sub ? '<small>' + h(o.sub) + '</small>' : '');
+                        ob.addEventListener('click', function () {
+                            if (c.kind === 'project') { pickProject = String(o.id); } else { picks[c.text] = String(o.id); }
+                            run(true);
+                            input.focus();
+                        });
+                        box.appendChild(ob);
+                    });
+                    asksEl.appendChild(box);
+                }
+            });
+            var parts = [];
+            if (j.title) { parts.push(h(QL.title_label) + ': <b>' + h(j.title) + '</b>'); }
+            if (j.project) { parts.push(h(QL.to) + ': <b>' + h(j.project.name) + '</b>'); }
+            if (parts.length) { sumEl.innerHTML = parts.join('　'); sumEl.hidden = false; }
+            msgEl.className = 'pp-qa-msg';
+            msgEl.textContent = j.message ? j.message : (j.repeat ? QL.repeat_later : '');
+            saveBtn.disabled = !j.can_save;
+        }
+        function params() {
+            return 'text=' + encodeURIComponent(input.value) + '&drop=' + encodeURIComponent(JSON.stringify(drop)) +
+                '&pick_users=' + encodeURIComponent(JSON.stringify(picks)) + '&pick_project=' + encodeURIComponent(pickProject) +
+                '&current=' + encodeURIComponent(current);
+        }
+        function run(now) {
+            clearTimeout(timer);
+            if (!now) { timer = setTimeout(function () { run(true); }, 180); return null; }
+            var my = ++seq;
+            if (!input.value.trim()) { last = null; render(null); msgEl.textContent = ''; return null; }
+            return fetch(URLS.parse + '?' + params(), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.json(); }).then(function (j) {
+                if (my !== seq) { return; }
+                last = j;
+                render(j);
+            }).catch(function () { /* the next key tries again */ });
+        }
+        function save() {
+            if (busy) { return; }
+            if (timer) {
+                // the line changed since the last preview: read it first
+                var p = run(true);
+                if (p) { p.then(function () { if (last && last.can_save) { save(); } }); }
+                timer = null;
+                return;
+            }
+            if (!last || !last.can_save) { return; }
+            busy = true;
+            saveBtn.disabled = true;
+            saveBtn.textContent = QL.adding;
+            var token = document.querySelector('meta[name="csrf-token"]');
+            fetch(URLS.add, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ? token.getAttribute('content') : '' },
+                body: JSON.stringify({ text: input.value, drop: JSON.stringify(drop), pick_users: JSON.stringify(picks), pick_project: pickProject, current: current })
+            }).then(function (r) {
+                return r.json().then(function (j) { return j; }, function () { return { ok: false }; });
+            }, function () { return { ok: false }; }).then(function (j) {
+                busy = false;
+                saveBtn.textContent = QL.add;
+                if (j && j.ok) {
+                    added = true;
+                    input.value = '';
+                    drop = []; picks = {}; pickProject = ''; last = null;
+                    render(null);
+                    msgEl.className = 'pp-qa-msg ok';
+                    msgEl.innerHTML = h(j.message) + (j.key ? ' ' + h(j.key) : '') + (j.url ? '<a href="' + h(j.url) + '">' + h(QL.open) + '</a>' : '');
+                    input.focus();
+                    return;
+                }
+                saveBtn.disabled = !(last && last.can_save);
+                msgEl.className = 'pp-qa-msg';
+                msgEl.textContent = (j && j.message) || QL.save_failed;
+            });
+        }
+        function openQa() {
+            back = document.activeElement;
+            qa.hidden = false;
+            msgEl.textContent = '';
+            input.focus();
+            if (input.value.trim()) { run(true); }
+        }
+        function closeQa() {
+            qa.hidden = true;
+            if (added) {
+                added = false;
+                // the views of 今日 / 近日 / 受信箱 read their list again
+                try { document.dispatchEvent(new CustomEvent('pp-quick-added')); } catch (e) { /* old browser */ }
+            }
+            if (back && back.focus) { try { back.focus(); } catch (e) { /* gone */ } }
+        }
+        window.ppQuickAdd = openQa;
+        if (qbtn) { qbtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeAll(); openQa(); }); }
+        input.addEventListener('input', function () { run(false); });
+        input.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); save(); }
+        });
+        saveBtn.addEventListener('click', save);
+        qa.querySelector('.pp-qa-cancel').addEventListener('click', closeQa);
+        qa.querySelector('.pp-qa-head .x').addEventListener('click', closeQa);
+        qa.addEventListener('click', function (ev) { if (ev.target === qa) { closeQa(); } });
+        qa.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeQa(); }
+        });
+        // q anywhere, unless something with its own keyboard is focused or another dialog is open
+        document.addEventListener('keydown', function onQuickKey(ev) {
+            if (!alive()) { document.removeEventListener('keydown', onQuickKey); return; }
+            if (ev.key !== 'q' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented || !qa.hidden) { return; }
+            var t = ev.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
+            var other = Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"], .modal.in, .modal.show'), function (el) {
+                return el !== qa && !el.hidden && el.offsetParent !== null;
+            });
+            if (other) { return; }
+            ev.preventDefault();
+            openQa();
+        });
+    })();
 })();
 </script>
