@@ -1,0 +1,17 @@
+{
+    "plugin_name": "ExmentCRM",
+    "uuid": "2f9812f6-73e8-4f7b-be1a-edb976dd7702",
+    "plugin_view_name": "Exment Plugin CRM（営業）",
+    "description": "営業のアプリ。Exment の営業パック（顧客・案件・見積・契約・活動）の上で、ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実を使えるようにします。データは Exment の標準のテーブルのままです。",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page,batch",
+    "uri": "exment_crm",
+    "batch_cron": "17 * * * *",
+    "templates": false,
+    "route": [
+        { "method": "get", "uri": "", "function": "index" },
+        { "method": "get", "uri": "setup", "function": "setup" },
+        { "method": "post", "uri": "setup", "function": "postSetup" }
+    ]
+}
