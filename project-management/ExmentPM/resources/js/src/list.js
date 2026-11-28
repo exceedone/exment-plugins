@@ -60,7 +60,7 @@
     var TREE_ON = false;
     var TREE_FOLD = {};
     // the tree switch also follows the person to the next project unless this
-    // project has its own setting (snoro 2026-11-18)
+    // project has its own setting
     var TREE_LAST_KEY = 'pmportal.trlast.u' + String(D.me || 0);
     try {
         var treeOwn = localStorage.getItem(TREE_KEY);
@@ -216,7 +216,7 @@
         rememberLastFilter();
     }
     // The last filter and sort used anywhere, per person, across projects
-    // (snoro 2026-11-18: moving to another project reset the filters). A
+    // (moving to another project reset the filters). A
     // project with its own saved default ("次回もこの条件で開く") keeps that.
     var FILTER_LAST_KEY = 'pmportal.flast.u' + String(D.me || 0);
     function rememberLastFilter() {
@@ -881,9 +881,9 @@
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
         // tree mode: the ▼/▶ toggles get a column of their own at the left
-        // (snoro 2026-11-18: inside the subject they were hard to read)
+        // (inside the subject they were hard to read)
         // tree mode only: a narrow column left of 件名 holds the indent and
-        // the ▼/▶ or └ (snoro 2026-11-18), so the subject cell stays clean
+        // the ▼/▶ or └, so the subject cell stays clean
         var tHead = document.getElementById('pp-tcol-head');
         if (tHead) { tHead.hidden = !TREE_ON; tHead.textContent = L.col_tree; }
 
@@ -909,7 +909,7 @@
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
                         (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
                     : '';
-                // one slot at the indent (snoro 2026-11-18): a parent shows its
+                // one slot at the indent: a parent shows its
                 // ▼/▶ (with the child count) there, a leaf child shows "└"
                 ind = '<span class="pp-tind" style="padding-left:' + (Math.min(item.depth, 10) * 16) + 'px;" data-depth="' + item.depth + '">' +
                     (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '')) + '</span>';

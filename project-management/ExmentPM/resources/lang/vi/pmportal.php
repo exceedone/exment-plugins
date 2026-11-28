@@ -415,7 +415,7 @@ return [
     'office_close' => 'Đóng',
     'office_newtab' => 'Mở trong tab mới',
     'office_unsaved' => 'Có thay đổi chưa lưu. Vẫn đóng?',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => 'Di chuyển',
     'move_title' => 'Di chuyển sang dự án khác',
     'move_pick' => 'Chọn dự án đích',
@@ -465,7 +465,7 @@ return [
     'watch' => 'Theo dõi',
     'unwatch' => 'Đang theo dõi',
     'star' => 'Gắn sao',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => 'Đánh dấu nổi bật',
     'star_on' => 'Đã đánh dấu nổi bật',
     'star_on_tip' => 'Đánh dấu nổi bật vấn đề này (được tính vào điểm nổi bật của vấn đề; không hiển thị ai đã thêm)',

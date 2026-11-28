@@ -415,7 +415,7 @@ return [
     'office_close' => 'Close',
     'office_newtab' => 'Open in a new tab',
     'office_unsaved' => 'You have unsaved changes. Close anyway?',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => 'Move',
     'move_title' => 'Move to another project',
     'move_pick' => 'Choose the destination project',
@@ -465,7 +465,7 @@ return [
     'watch' => 'Watch',
     'unwatch' => 'Watching',
     'star' => 'Star',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => 'Highlight',
     'star_on' => 'Highlighted',
     'star_on_tip' => 'Highlight this issue (counted toward its highlight score; who added it is not shown)',

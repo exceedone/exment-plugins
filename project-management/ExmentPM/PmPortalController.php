@@ -3065,7 +3065,7 @@ class PmPortalController extends AdminControllerBase
             $out[$column] = $value === '' ? null : $value;
         }
 
-        // start / due date (inline cell edit, snoro 2026-11-18): YYYY-MM-DD or
+        // start / due date (inline cell edit): YYYY-MM-DD or
         // empty to clear
         foreach (['sd' => 'start', 'dd' => 'due'] as $key => $role) {
             if (!array_key_exists($key, $set)) {

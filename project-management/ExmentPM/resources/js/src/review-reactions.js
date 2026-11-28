@@ -95,7 +95,7 @@
                 k[1] + '<span class="n">' + us.length + '</span></span>';
         }).join('');
         return '<span class="pp-rxbar" data-target-type="' + esc(targetType) + '" data-target-id="' + esc(targetId) + '">' + chips +
-            // A word beside the face: the bare "☺+" was missed (snoro 2026-11-19).
+            // A word beside the face: the bare "☺+" was missed.
             '<span class="pp-rxadd" title="' + esc(L.rx_add) + '"><i class="fa fa-smile-o"></i> ' + esc(L.rx_add) + '</span>' +
             '<span class="pp-rxpick" hidden>' + RX.map(function (k) {
                 return '<span class="pp-rxopt" data-rx="' + k[0] + '" title="' + esc(L['rx_' + k[0]]) + '">' + k[1] + '</span>';
@@ -122,8 +122,8 @@
             toast(xhrErr(xhr, L.rx_fail), true);
         });
     }
-    // ★ on the issue detail: a labelled button beside ウォッチ (Fable's review,
-    // snoro 2026-11-19). ★ is 注目度 - how many people care - counted, not
+    // ★ on the issue detail: a labelled button beside ウォッチ.
+    // ★ is 注目度 - how many people care - counted, not
     // named; the reactions are where people are named.
     function starDetailBtn(issueId, count, on) {
         return '<a class="bl-btn-sub pp-star pp-star-d' + (on ? ' on' : '') + '" title="' + esc(on ? L.star_off_tip : L.star_on_tip) + '"' +

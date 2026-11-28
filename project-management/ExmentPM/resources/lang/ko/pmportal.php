@@ -415,7 +415,7 @@ return [
     'office_close' => '닫기',
     'office_newtab' => '새 탭에서 열기',
     'office_unsaved' => '저장하지 않은 변경 사항이 있습니다. 그래도 닫으시겠습니까?',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => '이동',
     'move_title' => '다른 프로젝트로 이동',
     'move_pick' => '이동할 프로젝트를 선택하십시오',
@@ -465,7 +465,7 @@ return [
     'watch' => '지켜보기',
     'unwatch' => '지켜보는 중',
     'star' => '별표',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => '주목',
     'star_on' => '주목함',
     'star_on_tip' => '이 이슈에 주목합니다 (주목도에 집계되며, 누가 추가했는지는 표시되지 않습니다)',

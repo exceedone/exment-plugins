@@ -415,7 +415,7 @@ return [
     'office_close' => 'Schließen',
     'office_newtab' => 'In neuem Tab öffnen',
     'office_unsaved' => 'Sie haben ungespeicherte Änderungen. Trotzdem schließen?',
-    // Moving an issue to another project, and deleting one (snoro 2026-11-19)
+    // Moving an issue to another project, and deleting one
     'issue_move' => 'Verschieben',
     'move_title' => 'In ein anderes Projekt verschieben',
     'move_pick' => 'Wählen Sie das Zielprojekt',
@@ -465,7 +465,7 @@ return [
     'watch' => 'Beobachten',
     'unwatch' => 'Wird beobachtet',
     'star' => 'Stern',
-    // ★ is 注目度 (snoro 2026-11-19): the detail button and every ★'s tooltip
+    // ★ is 注目度: the detail button and every ★'s tooltip
     'star_label' => 'Highlight',
     'star_on' => 'Hervorgehoben',
     'star_on_tip' => 'Dieses Ticket hervorheben (zählt zur Highlight-Punktzahl; wer es hinzugefügt hat, wird nicht angezeigt)',

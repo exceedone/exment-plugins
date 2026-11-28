@@ -42,7 +42,7 @@ class PortalRules
      */
     const MAX_DEPTH = 64;
 
-    /** How many levels of issues nest by default: an issue, its child, ... five in all (snoro 2026-11-25). */
+    /** How many levels of issues nest by default: an issue, its child, ... five in all. */
     const ISSUE_LEVELS_DEFAULT = 5;
 
     /** The levels the setting may ask for: 2 is Backlog's one level of sub-tasks. */

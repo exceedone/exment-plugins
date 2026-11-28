@@ -33,7 +33,7 @@
         ['files', PortalDefinition::trans('tab_files'), 'fa-folder-o'],
     ];
 
-    // Column captions of the project list (snoro 2026-11-19). The numbers sit
+    // Column captions of the project list. The numbers sit
     // in fixed columns under one caption instead of repeating the word in
     // every row; the captions are the existing "未完了 :count" strings with
     // the count left out, so no new language key is needed.
@@ -62,7 +62,7 @@
    guide to the room a row really has. */
 .pp-dash .pp-left{container-type:inline-size;container-name:ppl;}
 
-/* project list (snoro 2026-11-19) ---------------------------------------
+/* project list ---------------------------------------
    One project per line, like the project menu of the top bar: the name
    takes what is left, everything after it is a fixed-width column packed
    to the right. A child row is indented by its padding only, so the
@@ -347,7 +347,7 @@
                     @if(count($projects) > 0)
                     <span class="pp-ph-n">{{ count($projects) }}</span>
                     @endif
-                    {{-- fold the project tree (snoro 2026-11-18) --}}
+                    {{-- fold the project tree --}}
                     <span class="pp-dfold" id="pp-dfold" hidden>
                         <a href="javascript:void(0);" id="pp-dfold-open">{{ PortalDefinition::trans('pj_open_all') }}</a> /
                         <a href="javascript:void(0);" id="pp-dfold-close">{{ PortalDefinition::trans('pj_close_all') }}</a>
@@ -622,7 +622,7 @@
     if (!root) { return; }
 
     // ---- project tree: fold (▼/▶, すべて開く・閉じる, double-click) and
-    //      drag & drop order for administrators (snoro 2026-11-18) ----------
+    //      drag & drop order for administrators ----------
     (function () {
         var rows = function () { return root.querySelectorAll('.pp-pj[data-id]'); };
         var KEY = 'pmportal.dpjfold';
@@ -695,7 +695,7 @@
             ev.stopPropagation();
             all(!fold[b.getAttribute('data-tgl')]);
         });
-        // ---- one line per project (snoro 2026-11-19): the whole line opens
+        // ---- one line per project: the whole line opens
         //      the project, and the launch links live in a menu behind the
         //      row's "…" button instead of replacing the numbers on hover.
         function closeLaunch(focusBack) {
