@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentGroupware\Mail;
 use Illuminate\Http\Request;
 
 /**
- * The Web mail screens and their JSON API (ISS00233 P2).
+ * The Web mail screens and their JSON API.
  *
  * Every call works on an account of the signed-in user only. Errors the
  * user can act on (a wrong password, a folder moved away) come back as

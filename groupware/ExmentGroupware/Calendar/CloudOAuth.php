@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Sign-in with Google and Microsoft for the calendar (ISS02947, part 6): OAuth 2.0, the
+ * Sign-in with Google and Microsoft for the calendar: OAuth 2.0, the
  * authorization code with PKCE (S256), the way the web mail signs in (Mail\OAuth), with scopes
  * to read the calendar only:
  *

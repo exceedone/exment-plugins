@@ -1,6 +1,6 @@
 <?php
 // Exment Plugin Groupware: who the chat tells, and how; how long a room keeps its messages
-// (ChatNotify, ChatRetention, ISS02945 step 3). Plain PHP: php groupware/tools/test-chat-notify.php
+// (ChatNotify, ChatRetention). Plain PHP: php groupware/tools/test-chat-notify.php
 require __DIR__ . '/../ExmentGroupware/Chat/ChatNotify.php';
 require __DIR__ . '/../ExmentGroupware/Chat/ChatRetention.php';
 

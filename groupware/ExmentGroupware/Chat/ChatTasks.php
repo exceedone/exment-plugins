@@ -10,8 +10,8 @@ use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * 「タスクにする」 and 「課題にする」 from a chat message, and the search of the chat (ISS02945
- * step 2). A task is the chat's own (assignee, due, done). An issue is made in ExmentPM when it
+ * 「タスクにする」 and 「課題にする」 from a chat message, and the search of the chat. A task is the chat's own (assignee, due, done). An issue is made in
+ * ExmentPM when it
  * is there, read as Exment tables (project, pm_issue): no code of ExmentPM is used, the way the
  * help desk does it.
  */

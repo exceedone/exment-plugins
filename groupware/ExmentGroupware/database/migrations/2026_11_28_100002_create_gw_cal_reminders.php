@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The reminders of the calendar's events (ISS02947, part 2): when before an occurrence its owner
+ * The reminders of the calendar's events: when before an occurrence its owner
  * and attendees are told, and what was told (once an occurrence, a person, a reminder).
  */
 return new class extends Migration

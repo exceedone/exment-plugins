@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The events of the calendar (ISS02947): read in a window of time for some people, made, changed
+ * The events of the calendar: read in a window of time for some people, made, changed
  * (all of a repeat, or one occurrence), cancelled, and answered by the attendees. What a person
  * sees of each is Visibility's, here and nowhere else.
  */
@@ -285,7 +285,7 @@ class Events
     }
 
     /**
-     * What a call of an event needs (the chat's call, ISS02946): its title, its people (the owner
+     * What a call of an event needs (the chat's call): its title, its people (the owner
      * and the attendees, Exment user ids) and its times (UTC), or null when the person may not see
      * it in full (not there, deleted, or only 「予定あり」 for them).
      *

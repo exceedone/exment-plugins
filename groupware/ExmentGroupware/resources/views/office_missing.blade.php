@@ -1,4 +1,4 @@
-{{-- Exment Plugin Groupware: in the preview of an Office file while ibisOffice is not installed (system administrators only, ISS02827). --}}
+{{-- Exment Plugin Groupware: in the preview of an Office file while ibisOffice is not installed (system administrators only). --}}
 <!doctype html>
 <html lang="ja">
 <head>

@@ -6,7 +6,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The chat's rooms and messages (ISS02945). Every read and write checks that the person is a
+ * The chat's rooms and messages. Every read and write checks that the person is a
  * member of the room: a room or a file of someone else's is "not found".
  */
 class ChatService

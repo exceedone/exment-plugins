@@ -6,7 +6,7 @@ return [
     'feature_office' => 'Office (ibisOffice)',
     'feature_calendar' => 'Kalender',
     'feature_calendar_help' => 'Ein gemeinsamer Kalender: Ihre Termine, die anderer Personen und Ihrer Organisation nach Tag, Woche, Monat und als Liste, mit Wiederholungen, Teilnehmern und Antworten und mit der Festlegung, wer welchen Termin sehen kann (Exment Plugin Groupware).',
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => 'Kalender',
         'not_ready' => 'Der Kalender ist nicht bereit. Installieren Sie das Plugin erneut.',

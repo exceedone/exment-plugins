@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The menu 「チャット」 (ISS02945): a custom menu to the chat's page, like the mail's. The
+ * The menu 「チャット」: a custom menu to the chat's page, like the mail's. The
  * page itself answers as Feature management says (off at first).
  */
 return new class extends Migration

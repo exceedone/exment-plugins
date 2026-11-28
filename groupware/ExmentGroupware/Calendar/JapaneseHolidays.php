@@ -2,10 +2,10 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
-// A copy of ExmentPM's JapaneseHolidays (the plugins share no code): the calendar's holidays (ISS02947).
+// A copy of ExmentPM's JapaneseHolidays (the plugins share no code): the calendar's holidays.
 /**
  * The national holidays of Japan (国民の祝日), worked out from the law, so
- * nothing has to be fetched or updated each year (ISS00432).
+ * nothing has to be fetched or updated each year.
  *
  * From 2020 on (the law as it stands, with the moves of the Tokyo Olympics in
  * 2020 and 2021) up to 2099, the last year the formulas of the equinoxes hold

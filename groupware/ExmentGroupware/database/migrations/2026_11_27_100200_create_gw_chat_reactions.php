@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** The reactions of the chat's messages (ISS02945 step 2): one of a fixed list per person and message. */
+/** The reactions of the chat's messages: one of a fixed list per person and message. */
 return new class extends Migration
 {
     public function up(): void
