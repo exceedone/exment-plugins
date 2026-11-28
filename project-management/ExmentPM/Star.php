@@ -21,7 +21,7 @@ class Star extends ModelBase
     public const TYPE_STAR = 'star';
     public const TYPE_WATCH = 'watch';
     /**
-     * A favorite issue (ISS00272): the user's own bookmark. Never counted nor shown to anybody
+     * A favorite issue: the user's own bookmark. Never counted nor shown to anybody
      * else, unlike TYPE_STAR (注目), which is a count everybody sees.
      */
     public const TYPE_FAV = 'fav';
@@ -34,7 +34,7 @@ class Star extends ModelBase
     protected $table = 'exment_stars';
 
     /**
-     * Reactions (ISS00259): one row per user, kind and target, stored as
+     * Reactions: one row per user, kind and target, stored as
      * star_type "r:<kind>" (the column holds 10 characters). Several kinds
      * per user, the way Slack and Teams do it: 👀 when you start reading,
      * ✅ when it is done.
@@ -45,7 +45,7 @@ class Star extends ModelBase
     public const REACTIONS = ['like', 'heart', 'haha', 'wow', 'sad', 'angry', 'thanks', 'clap', 'party', 'eyes', 'ok'];
 
     /**
-     * Review requests (ISS00341): "please confirm this comment", one row per
+     * Review requests: "please confirm this comment", one row per
      * asked person and comment. The row is TYPE_REVIEW while the person has
      * not confirmed and TYPE_REVIEW_OK once they have - the same row, its
      * star_type flipped, so updated_at is when they confirmed and the two
@@ -56,7 +56,7 @@ class Star extends ModelBase
     public const TYPE_REVIEW_OK = 'rv:ok';
 
     /**
-     * ISS02931: who a comment was also sent to by mail / by Teams, one row a person, shown under
+     * who a comment was also sent to by mail / by Teams, one row a person, shown under
      * the comment (「メールで知らせた: 山田」). Written when the comment is posted; no notice of
      * its own.
      */
@@ -120,7 +120,7 @@ class Star extends ModelBase
     }
 
     /**
-     * Keep who a target was also sent to by mail / by Teams (ISS02931).
+     * Keep who a target was also sent to by mail / by Teams.
      *
      * @param mixed $target_id
      * @param array<int, mixed> $mail_ids

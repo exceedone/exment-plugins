@@ -1,4 +1,4 @@
-{{-- The issues of every project in one gantt, a project per group (ISS00244): PortalAllIssuesTrait@allGantt --}}
+{{-- The issues of every project in one gantt, a project per group: PortalAllIssuesTrait@allGantt --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 @endphp

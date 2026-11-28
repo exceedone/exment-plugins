@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Exceedone\Exment\Enums\SystemTableName;
 
 /**
- * Where each person gets a notice of the portal: the bell, the mail, Teams (ISS02863, ISS02931).
+ * Where each person gets a notice of the portal: the bell, the mail, Teams.
  * The receiver decides; the screens that pick people (the notify chips) and the senders
  * (PortalTeams, the reminders) read it here and nowhere else.
  *

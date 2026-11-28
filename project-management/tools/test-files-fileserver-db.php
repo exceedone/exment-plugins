@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: the Files tab with Exment's file server (ISS02825).
+// ExmentPM: the Files tab with Exment's file server.
 //
 // Run inside a test Exment 7.2.x that has the file server and ExmentPM set up (docker-exment):
 //   cd /path/to/exment && php /path/to/project-management/tools/test-files-fileserver-db.php

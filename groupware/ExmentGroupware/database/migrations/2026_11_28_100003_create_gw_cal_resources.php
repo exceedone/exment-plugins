@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The calendar's rooms and equipment (ISS02947, part 3): what can be booked with an event (a
+ * The calendar's rooms and equipment: what can be booked with an event (a
  * meeting room, the company car, a projector...), and which events book what.
  */
 return new class extends Migration

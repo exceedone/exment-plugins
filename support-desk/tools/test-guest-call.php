@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: calls with a customer by a link (GuestCall, ISS02941), the parts with no database.
+// ExmentSupportDesk: calls with a customer by a link (GuestCall), the parts with no database.
 //   php support-desk/tools/test-guest-call.php
 require __DIR__ . '/../ExmentSupportDesk/GuestCall.php';
 

@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Exceedone\Exment\Model\NotifyNavbar;
 
 /**
- * The notices of the bell inside the portal (ISS02939 item 6): a dropdown on a wide screen, a
+ * The notices of the bell inside the portal: a dropdown on a wide screen, a
  * sheet on a phone, where Exment's own list (/notify_navbar) is a desktop table. Only the
  * person's own rows, the newest 30, unread first. A notice opens through Exment's
  * notify_navbar/rowdetail/{id}, which marks it read and opens the record (the portal's screen

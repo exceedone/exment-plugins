@@ -227,7 +227,7 @@ test('a mark that failed is sent again at the next opening', () => {
     assert.strictEqual(env.timers.length, 1);
 });
 
-// ISS02931: the other people of an issue on the list, and set from the issue.
+// the other people of an issue on the list, and set from the issue.
 test('the role filter matches the person in that role only', () => {
     const rlMatch = new Function(functionSource(list, 'rlMatch') + '; return rlMatch;')();
     const i = { sa: [3], mg: [5], rv: [] };

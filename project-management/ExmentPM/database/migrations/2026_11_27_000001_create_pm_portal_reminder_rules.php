@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The reminders of each project (ISS00432, stage 1b): on or off, the site's rule or its own,
+     * The reminders of each project: on or off, the site's rule or its own,
      * and the channels (the webhook URLs encrypted).
      */
     public function up(): void

@@ -8,7 +8,7 @@ use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
 /**
- * The ranking (ISS00337, snoro 2026-11-19): who finished, filed, commented
+ * The ranking (snoro 2026-11-19): who finished, filed, commented
  * and was thanked the most today, this week or this month, shown as an
  * Olympic podium for the top three and a list below.
  *

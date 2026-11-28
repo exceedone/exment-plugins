@@ -1,11 +1,11 @@
-# Groupware chat: design (ISS02945)
+# Groupware chat: design
 
 The chat of Exment Plugin Groupware, like Chatwork in what it does (not in how it looks):
 rooms for a group or two people, messages with mentions and replies, who has read them, files,
 reactions, "make it a task" / "make it an issue", search, unread counts and notices. Off at
 first (Feature management, `exment_groupware.chat`).
 
-The video calls (ISS02946) come after it and use its rooms and its delivery for their signals.
+The video calls come after it and use its rooms and its delivery for their signals.
 
 ## Tables
 

@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * Quick add in plain words (ISS02971 item 1): one line such as
+ * Quick add in plain words: one line such as
  *
  *   明日 15時 見積を送る #営業案件 @山田 !1
  *   send the quote tomorrow 3pm #sales @yamada p1

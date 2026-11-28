@@ -100,7 +100,7 @@ Exment の **管理者設定 → 機能の管理** に、サポートデスク�
 
 ### 監視の道具とつなぐ（監視・エラーログから起票する）
 
-**1.1.0 から / Since 1.1.0**（ISS02928）: Zabbix・Mackerel・Prometheus Alertmanager・Azure Monitor の知らせを、そのまま受けられるようにしました。送り元ごとのキー、復旧の知らせで閉じる、IT 資産につなぐ、ばたつきをまとめる、も足しました。
+**1.1.0 から / Since 1.1.0**: Zabbix・Mackerel・Prometheus Alertmanager・Azure Monitor の知らせを、そのまま受けられるようにしました。送り元ごとのキー、復旧の知らせで閉じる、IT 資産につなぐ、ばたつきをまとめる、も足しました。
 
 送り先の URL は 1 つです：`https://あなたの Exment/support/intake/alert`。受付箱と「お客様の窓口」の機能がオンのときだけ動きます。
 
@@ -190,7 +190,7 @@ Postfix のパイプなど、元のメールをそのまま送れる仕組みか
 
 ### 監視の道具から IT 資産を取り込む（Exment 7.3 のデータ同期）
 
-**1.1.0 から / Since 1.1.0**（ISS02928）: Exment 7.3 の「データ同期」があれば、**Mackerel** と **Zabbix** のホストを IT 資産に取り込めます（7.2 では出てきません）。データ同期の画面で、接続（Mackerel は API キー、Zabbix は URL と API トークン。どちらも読むだけの権限で足ります）と、同期の設定（IT 資産のテーブルへ）を作ります。
+**1.1.0 から / Since 1.1.0**: Exment 7.3 の「データ同期」があれば、**Mackerel** と **Zabbix** のホストを IT 資産に取り込めます（7.2 では出てきません）。データ同期の画面で、接続（Mackerel は API キー、Zabbix は URL と API トークン。どちらも読むだけの権限で足ります）と、同期の設定（IT 資産のテーブルへ）を作ります。
 
 - ホストは、すでにある IT 資産に **つなぐだけ** が初めの設定です。探す順は、前につないだ資産 → シリアル番号 → 管理番号 → 名前（FQDN か、その最初の部分）→ IP アドレス。2 つ以上あてはまるときは、つながずに同期の結果に書きます（人が直します）。
 - 「新しい IT 資産を作る」にすると、あてはまる資産がないホストの資産を作ります。お客様は「グループ=お客様コード」の表で決められます（Zabbix はホストグループ、Mackerel はサービス）。
@@ -214,7 +214,7 @@ Exment は、プラグインの `config.json` からはログインなしのペ�
 
 ## AI について（有料・別の仕組み）
 
-分類・返信の下書き・過去の事例の検索・電話の AI 応対は、計画（ex1task ISS00213・ISS00235）どおり**有料の別の仕組み**にします。このプラグインは **AI がなくてもすべての機能が動きます**。
+分類・返信の下書き・過去の事例の検索・電話の AI 応対は、このプラグインには入れず、**有料の別の仕組み**にする予定です。このプラグインは **AI がなくてもすべての機能が動きます**。
 
 ## 今後
 
@@ -240,7 +240,7 @@ Exment Support Desk: one Exment plugin for IT support and the inquiry desk. Rena
 
 **Feature management** (Exment versions that have it): Support Desk adds two features, *desk* and *customer portal* (the portal needs the desk). Every feature starts off. Turning the desk off stops the desk, the portal and the batch, and its menu entry, but the tables (tickets and so on) stay as data and can still be opened as ordinary Exment tables (by URL such as `/admin/data/sd_ticket`, from the custom table list, or from a menu an administrator adds); to hide them, remove the table permissions in the role groups.
 
-**Monitoring tools** (since 1.1.0, ISS02928): `/support/intake/alert` reads what Zabbix (the media type in `support-desk/tools/zabbix/`), Mackerel, Prometheus Alertmanager and Azure Monitor (common alert schema) send, as well as the generic JSON. Each sender has its own key (shown once, kept as a hash, turned off or deleted alone), sent as `X-SD-Key`, a bearer token, the password of basic auth or `?key=`, and may be limited to its addresses and, for the generic JSON and Zabbix, an HMAC-SHA256 signature (`X-SD-Timestamp`, `X-SD-Signature: sha256=hex(hmac(secret, timestamp + "." + body))`). A new sender is off until an administrator turns it on. A recovery writes "recovered" on the ticket of the same problem and, if the sender is set so, resolves or closes it; a problem back within the sender's minutes after its ticket ended opens the same ticket again (flapping); the IT asset is found by host name or IP address. The old shared key keeps working for `/support/intake/mail` and, on sites that had it, for alerts as before. `php support-desk/tools/test-alert-intake.php` checks the tools' sample bodies.
+**Monitoring tools** (since 1.1.0): `/support/intake/alert` reads what Zabbix (the media type in `support-desk/tools/zabbix/`), Mackerel, Prometheus Alertmanager and Azure Monitor (common alert schema) send, as well as the generic JSON. Each sender has its own key (shown once, kept as a hash, turned off or deleted alone), sent as `X-SD-Key`, a bearer token, the password of basic auth or `?key=`, and may be limited to its addresses and, for the generic JSON and Zabbix, an HMAC-SHA256 signature (`X-SD-Timestamp`, `X-SD-Signature: sha256=hex(hmac(secret, timestamp + "." + body))`). A new sender is off until an administrator turns it on. A recovery writes "recovered" on the ticket of the same problem and, if the sender is set so, resolves or closes it; a problem back within the sender's minutes after its ticket ended opens the same ticket again (flapping); the IT asset is found by host name or IP address. The old shared key keeps working for `/support/intake/mail` and, on sites that had it, for alerts as before. `php support-desk/tools/test-alert-intake.php` checks the tools' sample bodies.
 
 **No-login pages**: Exment does not let a plugin's `config.json` open a route without login, on purpose. A help desk needs a door for people without an account, so this plugin registers `/support/...` itself while Exment boots (`PublicRoutes.php`), the same idea as Exment's public form: the secret in the URL opens one thing and nothing else.
 

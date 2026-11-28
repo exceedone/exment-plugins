@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /**
- * The ICS export address of a person's calendar (ISS02947, part 5): /gw-calendar/ics/{token}.ics
+ * The ICS export address of a person's calendar: /gw-calendar/ics/{token}.ics
  *
  * A calendar program (Google Calendar, Outlook, the iPhone's) reads it without logging in, so it
  * cannot be a route of config.json (Exment gives those the admin login on purpose). It is added

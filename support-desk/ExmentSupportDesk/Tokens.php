@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\RateLimiter;
 /**
  * Secret links for people who do not log in.
  *
- * The rules from ISS00210: no password is ever mailed; a link opens one
+ * The rules: no password is ever mailed; a link opens one
  * ticket (or one address's list) and nothing else; only a hash is stored;
  * links expire, can be revoked, and every use is logged; an important ticket
  * can ask for a one-time code sent to the registered address, so a forwarded

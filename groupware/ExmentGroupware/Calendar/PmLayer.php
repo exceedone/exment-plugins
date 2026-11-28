@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ExmentPM on the calendar (ISS02947, part 4), read only. The issues with a start or a due date
+ * ExmentPM on the calendar, read only. The issues with a start or a due date
  * (a bar from the start to the due date, or a mark on the due date), the milestones, and the
  * dates of the recurring schedules that have no issue yet (「予定（まだ課題になっていない）」).
  *

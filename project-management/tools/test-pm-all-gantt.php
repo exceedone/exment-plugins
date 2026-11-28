@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: every project in one gantt (ISS00244). Only where the core's gantt groups by the parent
+// ExmentPM: every project in one gantt. Only where the core's gantt groups by the parent
 // record (exment#2298, Exment 7.3); elsewhere the page and its link are not there. Plain PHP.
 //
 //   php project-management/tools/test-pm-all-gantt.php

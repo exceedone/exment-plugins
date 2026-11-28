@@ -912,7 +912,7 @@ class LightApiController
         // "Also by e-mail" on a new issue: the bells the save rings are the
         // rows past this mark, and their people get the mail.
         $mail = $this->wantsIssueMail($request, $table);
-        // The mail and Teams of a new issue (ISS02863): the people of the bells, as each chose
+        // The mail and Teams of a new issue: the people of the bells, as each chose
         $notices = $table->table_name === strval(array_get(PortalDefinition::config(), 'issue_table'));
         $bellMark = $notices ? intval(NotifyNavbar::withoutGlobalScopes()->max('id')) : 0;
         try {
@@ -982,7 +982,7 @@ class LightApiController
             $description = trim(html_entity_decode(strip_tags(preg_replace('/<br\s*\/?>|<\/p>/i', "\n", $description) ?? ''), ENT_QUOTES, 'UTF-8'));
             $body = strval(PortalDefinition::trans('mail_new_issue')) . ($description !== '' ? "\n\n" . $description : '');
             // The project by its code and the issue by its key, like the
-            // other mails (PmPortalController::issueUrl(), ISS00440).
+            // other mails (PmPortalController::issueUrl()).
             $url = PortalDefinition::projectUrlById($row->parent_id) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row));
             PortalTeams::afterResponse($table->table_name, $row, $bellMark, \Exment::getUserId(), 'new', $key, $subject, $description !== '' ? [mb_substr($description, 0, 500)] : [], $url, $mail);
         } catch (\Throwable $e) {
@@ -1330,7 +1330,7 @@ class LightApiController
         if ($access !== true) { return $this->err(403, 'forbidden', $access); }
 
         // Everyone the project names and everyone its organizations bring,
-        // each with the strongest role they reach it by (ISS00333).
+        // each with the strongest role they reach it by.
         $roleOf = PortalMembership::roles((array) $row->value);
 
         $users = [];
@@ -1526,7 +1526,7 @@ class LightApiController
      */
     protected function projectRoleOf($project, int $userId): ?string
     {
-        // Organizations included (ISS00333). Without organization columns
+        // Organizations included. Without organization columns
         // filled in this reads the row alone, with no query.
         return PortalMembership::roles((array) $project->value)[$userId] ?? null;
     }
@@ -1656,7 +1656,7 @@ class LightApiController
                 'n' => $name,
                 'i' => PortalMembership::initials($name),
                 'c' => PortalMembership::avatarColor($name),
-                // The avatar the user registered in Exment, if any (ISS00254).
+                // The avatar the user registered in Exment, if any.
                 'a' => array_get($avatars, strval($user->id), ''),
             ];
         }
@@ -2202,7 +2202,7 @@ class LightApiController
      */
     protected function failed(string $key, \Throwable $e): JsonResponse
     {
-        // ISS00261: Exment's editor column reads every markdown image
+        // Exment's editor column reads every markdown image
         // "![..](src)" and asks the storage whether src exists; a src such as
         // "..." becomes the filename ".." and Flysystem throws. Until Exment
         // itself is fixed, say what to change instead of a bare 500.

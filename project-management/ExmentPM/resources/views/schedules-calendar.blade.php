@@ -1,4 +1,4 @@
-{{-- The dates of a project's schedules, a month or a year (ISS00432, stage 2b): PortalCalendarPageTrait@schedulesCalendar --}}
+{{-- The dates of a project's schedules, a month or a year: PortalCalendarPageTrait@schedulesCalendar --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 

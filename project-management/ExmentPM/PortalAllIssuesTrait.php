@@ -10,7 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Http\Request;
 
 /**
- * The issue list across every project the user can read (ISS00264).
+ * The issue list across every project the user can read.
  *
  *   GET issues        the page
  *   GET issues/data   one page of rows, filtered and sorted on the server
@@ -54,7 +54,7 @@ trait PortalAllIssuesTrait
     }
 
     /**
-     * GET issues/gantt (ISS00244): the issues of every project the user may read in one gantt,
+     * GET issues/gantt: the issues of every project the user may read in one gantt,
      * a project per group. The projects' own gantt view, grouped by the parent record for this
      * page only (not saved); Exment's permissions decide which issues come.
      */
@@ -110,7 +110,7 @@ trait PortalAllIssuesTrait
     }
 
     /**
-     * The same filters and order, as a CSV or Excel file (ISS00264 with ISS00275):
+     * The same filters and order, as a CSV or Excel file:
      * GET issues/export?…&fmt=csv|xlsx&cols=all|screen. At most PortalExportTrait's maximum.
      */
     public function allIssuesExport(Request $request)
@@ -266,7 +266,7 @@ trait PortalAllIssuesTrait
             });
         }
 
-        // the user's favorites only (ISS00272)
+        // the user's favorites only
         if ($request->query('fav') === '1') {
             $favs = Star::where('star_type', Star::TYPE_FAV)->where('target_type', $this->issue_table->table_name)
                 ->where('user_id', $me)->pluck('target_id')->map(function ($v) {

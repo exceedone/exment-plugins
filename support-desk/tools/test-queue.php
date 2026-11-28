@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: the 受付箱 of the help desk, their flows and progress (Queue, ISS02941). Plain PHP:
+// ExmentSupportDesk: the 受付箱 of the help desk, their flows and progress (Queue). Plain PHP:
 //   php support-desk/tools/test-queue.php
 require __DIR__ . '/../ExmentSupportDesk/Queue.php';
 

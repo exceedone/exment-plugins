@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The chat channels of a project, a pane of its settings (ISS02939):
+ * The chat channels of a project, a pane of its settings:
  *
  *   GET  {id}/channels   the channels (no secret: masked)
  *   POST {id}/channels   action=save | remove | test

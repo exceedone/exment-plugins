@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The attachments of an issue edited where they are, with their versions (ISS02938):
+ * The attachments of an issue edited where they are, with their versions:
  *
  *   GET  {id}/issue/{issue_id}/file/{doc}/versions           the versions, newest first
  *   POST {id}/issue/{issue_id}/file/{doc}/restore/{version}  this version becomes the newest

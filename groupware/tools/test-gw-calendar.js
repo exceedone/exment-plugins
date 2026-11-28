@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ExmentGroupware: the calendar's page (ISS02947).
+// ExmentGroupware: the calendar's page.
 //
 //   node groupware/tools/test-gw-calendar.js
 //

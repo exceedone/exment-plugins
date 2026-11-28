@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Issues linked to records of Exment (ISS02939): a customer, a contract, an asset, an inquiry...
+ * Issues linked to records of Exment: a customer, a contract, an asset, an inquiry...
  *
  * A project chooses the tables its issues may link to (pm_portal_link_tables; none at first, so
  * nothing shows). An issue's links are rows of pm_portal_record_links. Exment's own permissions

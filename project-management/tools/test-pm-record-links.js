@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ExmentPM: the records of other tables an issue links to, on the screen (ISS02939).
+// ExmentPM: the records of other tables an issue links to, on the screen.
 //
 //   node project-management/tools/test-pm-record-links.js
 //

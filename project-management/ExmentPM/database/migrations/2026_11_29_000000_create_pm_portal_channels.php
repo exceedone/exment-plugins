@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The chat channels of each project (ISS02939): Slack, Teams, LINE WORKS, Chatwork or a
+     * The chat channels of each project: Slack, Teams, LINE WORKS, Chatwork or a
      * webhook, and the events each one takes. The URLs and tokens are kept encrypted.
      */
     public function up(): void

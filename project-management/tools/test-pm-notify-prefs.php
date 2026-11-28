@@ -1,5 +1,5 @@
 <?php
-// ExmentPM の通知の受け取り方（ISS02863・ISS02931）の決め方を、Exment なしで試す: php project-management/tools/test-pm-notify-prefs.php
+// ExmentPM の通知の受け取り方の決め方を、Exment なしで試す: php project-management/tools/test-pm-notify-prefs.php
 if (!function_exists('array_get')) {
     function array_get($array, $key, $default = null)
     {
@@ -64,7 +64,7 @@ $check('only muted projects', $c['projects'] === ['7' => 'mute']);
 $check('quiet hours padded', $c['quiet'] === ['from' => '22:00', 'to' => '07:00']);
 $check('quiet hours off', P::clean(['quiet' => ['from' => '22:00', 'to' => '07:00']])['quiet'] === null);
 
-// the morning digest (ISS02939): at the time the person chose, whatever the quiet hours; off unless asked
+// the morning digest: at the time the person chose, whatever the quiet hours; off unless asked
 $quiet = ['quiet' => ['from' => '22:00', 'to' => '09:00']];
 $check('a notice in quiet hours: no mail', $d('mail', $quiet, 'comment', 1, '08:00') === ['bell' => true, 'mail' => false, 'teams' => false]);
 $check('the digest in quiet hours: still by mail', $d('mail', $quiet, 'digest', 0, '08:00') === ['bell' => true, 'mail' => true, 'teams' => false]);

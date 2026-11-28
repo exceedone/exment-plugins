@@ -1,5 +1,5 @@
     /* ------------------------------------------------ record links ------ */
-    // The records of other Exment tables an issue is linked to (ISS02939): a
+    // The records of other Exment tables an issue is linked to: a
     // customer, a contract, an asset... A box beside the related issues, shown
     // while the project links to some table (D.record_links.tables). Not in the
     // payload: read when the detail opens, one issue at a time. Exment's own

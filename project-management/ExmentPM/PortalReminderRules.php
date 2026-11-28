@@ -6,11 +6,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The reminders of one project (ISS00432, stage 1b): whether the project has them, and its own
+ * The reminders of one project: whether the project has them, and its own
  * rule or the site's. One row per project in pm_portal_reminder_rules.
  *
  * The chat channels its reminders go to are the project's channels that take reminders
- * (PortalChannels, 「チャットへのお知らせ」, ISS02939). The list this table had (the column
+ * (PortalChannels, 「チャットへのお知らせ」). The list this table had (the column
  * channels) was moved there by the migration of 2026-11-29 and is no longer read.
  */
 class PortalReminderRules

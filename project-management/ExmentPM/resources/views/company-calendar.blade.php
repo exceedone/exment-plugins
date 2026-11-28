@@ -1,4 +1,4 @@
-{{-- The company's days off and working days (ISS00432, stage 2b): PortalCalendarPageTrait@companyCalendar --}}
+{{-- The company's days off and working days: PortalCalendarPageTrait@companyCalendar --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 

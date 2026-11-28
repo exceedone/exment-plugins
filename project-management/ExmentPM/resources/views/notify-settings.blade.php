@@ -1,4 +1,4 @@
-{{-- How the notices reach this person (ISS02863, ISS02931): PortalNotifySettingsTrait@notifySettings --}}
+{{-- How the notices reach this person: PortalNotifySettingsTrait@notifySettings --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 
@@ -47,7 +47,7 @@
             </div>
 
             @if(!empty($digest))
-            {{-- the morning digest (ISS02939): off unless the person asks for it --}}
+            {{-- the morning digest: off unless the person asks for it --}}
             <div class="box2">
                 <h4>{{ $n('digest') }}</h4>
                 <div class="mute">{{ $n('digest_help') }}</div>

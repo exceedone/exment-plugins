@@ -1,6 +1,6 @@
 <?php
 // ExmentSupportDesk: how the alerts of each monitoring tool are read, and what
-// they do to the tickets (ISS02928). Plain PHP, no Exment needed:
+// they do to the tickets. Plain PHP, no Exment needed:
 //   php support-desk/tools/test-alert-intake.php
 // The bodies in fixtures/alerts/ follow the samples and field lists in each
 // tool's documentation (Zabbix: the media type in tools/zabbix/).

@@ -6,7 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The custom attributes of a project, a pane of its settings (ISS02939):
+ * The custom attributes of a project, a pane of its settings:
  *
  *   GET  {id}/attributes   the definitions (the deleted too)
  *   POST {id}/attributes   action=save | delete | restore | order

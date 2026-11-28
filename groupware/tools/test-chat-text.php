@@ -1,5 +1,5 @@
 <?php
-// Exment Plugin Groupware: the chat's parts with no database (ChatText, ISS02945). Plain PHP:
+// Exment Plugin Groupware: the chat's parts with no database (ChatText). Plain PHP:
 //   php groupware/tools/test-chat-text.php
 require __DIR__ . '/../ExmentGroupware/Chat/ChatText.php';
 

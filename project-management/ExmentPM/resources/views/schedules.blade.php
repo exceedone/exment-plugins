@@ -1,4 +1,4 @@
-{{-- The recurring schedules of a project (ISS00432, stage 2a): PortalSchedulePageTrait@schedulesPage --}}
+{{-- The recurring schedules of a project: PortalSchedulePageTrait@schedulesPage --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 

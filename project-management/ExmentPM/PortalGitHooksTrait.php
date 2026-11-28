@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Illuminate\Http\Request;
 
 /**
- * The project settings' 「Git とつなぐ（Webhook）」 (ISS02939 item 5): the manager of a project
+ * The project settings' 「Git とつなぐ（Webhook）」: the manager of a project
  * connects its repositories. GET {id}/git_hooks, POST {id}/git_hooks (connect),
  * POST {id}/git_hooks/{hook}/secret (a new secret), /update, /delete.
  */

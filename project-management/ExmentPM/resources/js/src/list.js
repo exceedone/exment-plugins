@@ -1,7 +1,7 @@
     /* ------------------------------------------------ issues ------------ */
-    // rl: one of the other people of an issue (ISS02931), as "<role>:<user>"
+    // rl: one of the other people of an issue, as "<role>:<user>"
     // - sa:12 is "12 is a sub-assignee"; df: the difficulty; at: the custom
-    // attributes' filters, as one string (atFilterParse, ISS02939).
+    // attributes' filters, as one string (atFilterParse).
     var FILTER = { st: '', kw: '', as: '', ty: '', pr: '', ms: '', cat: '', rd: '', q: '', rl: '', df: '', at: '' };
     var FILTER_FIELDS = ['st', 'q', 'as', 'ty', 'pr', 'ms', 'cat', 'rd', 'rl', 'df', 'at', 'kw'];
     // These were per browser, so a shared machine handed the next person the
@@ -52,7 +52,7 @@
         return tab && LAST_TABS[tab] ? tab : null;
     }
 
-    // Tree view of the issue list (ISS00253). Off unless the user turns it
+    // Tree view of the issue list. Off unless the user turns it
     // on, so the flat list is what everyone keeps seeing by default. Both the
     // switch and the folded parents are per person and per project.
     var TREE_KEY = userKey('tr');
@@ -174,7 +174,7 @@
         } },
         { k: 'watch', l: 'q_watch', i: 'fa-eye', t: function (i) { return !!i.my_watch; } },
         { k: 'unread', l: 'q_unread', i: 'fa-envelope', t: function (i) { return !!i.unread; } },
-        // ISS00341: issues with a comment somebody asked me to confirm and
+        // issues with a comment somebody asked me to confirm and
         // that I have not confirmed yet.
         { k: 'review', l: 'q_review', i: 'fa-check-square-o', warn: true, t: function (i) { return !!i.my_rv; } }
     ];
@@ -320,7 +320,7 @@
         // The key is <project>-<row id> everywhere in this project, so the id
         // is the same order without the string parsing.
         key: { t: false, v: function (i) { return Number(i.id); } },
-        // ISS00248: by alias, natural order (P1.2 before P1.10); none last
+        // by alias, natural order (P1.2 before P1.10); none last
         al: { t: true, nat: true, v: function (i) { return i.al ? String(i.al) : ''; } },
         subject: { t: true, v: function (i) { return String(i.subject || ''); } },
         as: { t: true, v: function (i) { return (i.as && i.as.length) ? String(user(i.as[0]).n) : ''; } },
@@ -332,15 +332,15 @@
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
-        // The optional columns (ISS02931)
+        // The optional columns
         sa: { t: true, v: function (i) { return (i.sa && i.sa.length) ? String(user(i.sa[0]).n) : ''; } },
         mg: { t: true, v: function (i) { return (i.mg && i.mg.length) ? String(user(i.mg[0]).n) : ''; } },
         rv: { t: true, v: function (i) { return (i.rv && i.rv.length) ? String(user(i.rv[0]).n) : ''; } },
         df: { t: false, v: function (i) { var r = difficulties().indexOf(String(i.df || '')); return r < 0 ? null : r; } }
     };
-    // and one for each custom attribute of the project (at<id>, ISS02939)
+    // and one for each custom attribute of the project (at<id>)
     atSortRegister();
-    /* ---- optional columns (ISS02931) ---- */
+    /* ---- optional columns ---- */
     // The other people of an issue and its difficulty, as columns of the list
     // the reader turns on (off at first: the list is wide already), kept per
     // browser. Offered only where the issue table has the column.
@@ -358,7 +358,7 @@
         });
     } catch (e) { /* ignore */ }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
-    // the custom attributes' columns after them (ISS02939)
+    // the custom attributes' columns after them
     function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
@@ -437,7 +437,7 @@
             if (ex !== ey) { return ex ? 1 : -1; }
             if (!ex) {
                 if (col.nat) {
-                    // natural: P1.2 before P1.10 (ISS00248)
+                    // natural: P1.2 before P1.10
                     var cn = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
                     if (cn !== 0) { return cn * sign; }
                 } else if (col.t) {
@@ -561,10 +561,10 @@
     // A project with no key of its own makes issueKey() fall back to '#-<id>',
     // and a '#' inside a fragment truncates the URL - stay numeric there.
     //
-    // ISS00440: the address uses the issue key (#issue-ISS00239), which does
+    // the address uses the issue key (#issue-<issue key>), which does
     // not change when the project is renamed. PROJECTKEY-id and the bare id
     // still resolve (resolveIssueRef), and route() rewrites them to this.
-    // ISS00248: the list shows the number of the key ("156" of "EXMENT_AI-156")
+    // the list shows the number of the key ("156" of "EXMENT_AI-156")
     function keyNum(i) {
         var m = String((i && i.key) || '').match(/-(\d+)$/);
         return m ? m[1] : String((i && i.key) || '');
@@ -599,7 +599,7 @@
         return found ? String(found.id) : null;
     }
 
-    // The issue with this issue key (ISS00239), either case, or null.
+    // The issue with this issue key, either case, or null.
     var IK_MAP = null, IK_LEN = -1;
     function issueByIk(word) {
         var list = D.issues || [];
@@ -622,7 +622,7 @@
         return found;
     }
 
-    // ISS00255: "完了以外" - every issue except those in the project's final
+    // "完了以外" - every issue except those in the project's final
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
@@ -744,7 +744,7 @@
             Object.keys(D.categories || {}).sort(function (a, b) {
                 return cmpText(String(D.categories[a]), String(D.categories[b]));
             }).forEach(function (c) { document.getElementById('pp-f-cat').add(new Option(D.categories[c], c)); });
-            // the last option of each opens the picker of several (ISS00255)
+            // the last option of each opens the picker of several
             MULTI_SELECTS.forEach(function (id) { document.getElementById(id).add(new Option(L.f_multi, '__multi')); });
         }
         syncFilterControls();
@@ -814,7 +814,7 @@
     // The list exactly as the grid shows it - same sort, same filters. The
     // detail screen walks this, so "the next issue" means the next row the
     // user can see, not the next id in the table.
-    // A filter holds one value or several joined by commas (ISS00255): does a row's value, or
+    // A filter holds one value or several joined by commas: does a row's value, or
     // one of its values, match one of them?
     function fHas(filter, values) {
         var want = String(filter).split(',');
@@ -1062,7 +1062,7 @@
         Object.keys(D.milestones || {}).sort(function (a, b) {
             return cmpText(msSortKey(a), msSortKey(b));
         }).forEach(function (k) { ms.add(new Option(D.milestones[k].l, k)); });
-        // one custom attribute and its value (ISS02939)
+        // one custom attribute and its value
         atBulkFill();
     }
 
@@ -1346,7 +1346,7 @@
 
         return !(box && box.value.trim() !== '');
     }
-    // ISS00257: after a save, fetch the project's data and draw the screens
+    // after a save, fetch the project's data and draw the screens
     // again in place, instead of reloading the whole page (its HTML, the
     // portal's script and every widget). hash: the screen to go to once the
     // data is in, e.g. the issue just created. flash: said when it is done.

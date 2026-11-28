@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The connections of this plugin and the data sync of Exment 7.3 (ISS00113). Loaded only when
+ * The connections of this plugin and the data sync of Exment 7.3. Loaded only when
  * Exment has the data sync (PluginPage::hasSync()).
  *
  * - move(): each connection of this plugin becomes a connection and a mapping of the data sync

@@ -337,7 +337,7 @@
             if (alive() && fresh) { NED.portalStale = false; }
         });
     }
-    // A file that is not a picture, pasted or dropped on the body (ISS00245): it
+    // A file that is not a picture, pasted or dropped on the body: it
     // goes onto the issue as an attachment at once - the endpoint the comment
     // box uses - and a link to it is put at the caret. Only an issue that is
     // saved has a place for it; a new issue or a wiki page says how instead.
@@ -393,7 +393,7 @@
     }
     function nedImagePaste(ev) {
         var input = ev.target;
-        // ISS00245: the issue description and the wiki page body (2026-11-18)
+        // the issue description and the wiki page body (2026-11-18)
         if (!input || input.tagName !== 'TEXTAREA' || !input.classList.contains('pp-ne-in')
             || (NED.table !== D.issue_table && NED.table !== D.wiki_table) || !NED.canEdit || input.readOnly) { return; }
         var field = input.closest('[data-fname]');
@@ -407,7 +407,7 @@
         });
         if (!all.length) { all = Array.prototype.slice.call(ev.clipboardData.files || []); }
         var files = all.filter(function (file) { return /^image\//i.test(file.type); });
-        // ISS00245: a file that is not a picture is attached to the issue and
+        // a file that is not a picture is attached to the issue and
         // linked at the caret, as a comment does with it
         var others = all.filter(function (file) { return !/^image\//i.test(file.type); });
         if (others.length) {
@@ -768,7 +768,7 @@
         var form = NED.el.querySelector('.pp-ne-form');
         if (form) {
             form.addEventListener('paste', nedImagePaste);
-            // ISS00245: an image dropped on the body goes the same way as one
+            // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
             form.addEventListener('dragover', function (ev) {
                 var t = ev.target;

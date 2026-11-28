@@ -26,15 +26,15 @@ class Feature
 {
     const DESK = 'exment_support_desk.desk';
     const PORTAL = 'exment_support_desk.portal';
-    /** 「ExmentPM の課題にする」 (ISS02941): new, off at first. */
+    /** 「ExmentPM の課題にする」: new, off at first. */
     const PM_LINK = 'exment_support_desk.pm_link';
-    /** The website forms of the 受付箱 (ISS02941): new, off at first. */
+    /** The website forms of the 受付箱: new, off at first. */
     const WEB_FORM = 'exment_support_desk.web_form';
-    /** The chat window of a box on a website (ISS02941): new, off at first. */
+    /** The chat window of a box on a website: new, off at first. */
     const WEB_CHAT = 'exment_support_desk.web_chat';
-    /** Calls with a customer by a link from a ticket (ISS02941): new, off at first. */
+    /** Calls with a customer by a link from a ticket: new, off at first. */
     const GUEST_CALL = 'exment_support_desk.guest_call';
-    /** The quote of the sales pack and the trial key of a ticket (ISS02941): new, off at first. */
+    /** The quote of the sales pack and the trial key of a ticket: new, off at first. */
     const SALES_LINK = 'exment_support_desk.sales_link';
 
     const CORE = '\\Exceedone\\Exment\\Services\\Features';

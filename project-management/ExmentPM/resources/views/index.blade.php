@@ -95,10 +95,10 @@
     })->toArray();
     // The issue form's AI button reads its strings as one block (L.ai.*).
     $lang['ai'] = \App\Plugins\ExmentPM\PortalDefinition::trans('ai');
-    // The custom attributes of the project's issues (ISS02939): the form, the detail, the list
+    // The custom attributes of the project's issues: the form, the detail, the list
     // and its filters read their strings as one block (L.attributes.*).
     $lang['attributes'] = \App\Plugins\ExmentPM\PortalDefinition::trans('attributes');
-    // The records of other tables the issues link to (ISS02939): the detail's box (L.links.*).
+    // The records of other tables the issues link to: the detail's box (L.links.*).
     $lang['links'] = \App\Plugins\ExmentPM\PortalDefinition::trans('links');
     // Wording for a failure the portal did not word itself - an expired
     // session, a proxy's error page, a dropped line - picked in the client
@@ -119,7 +119,7 @@
          card below, so Exment's page header would show them twice (snoro
          2026-11-18). Only on this page; the browser tab title is unchanged. --}}
     <style>#app > .content-header{display:none;}</style>
-    {{-- The custom attributes (ISS02939): the widgets of the issue form look
+    {{-- The custom attributes: the widgets of the issue form look
          like its other inputs, and the filter row wraps like the one above. --}}
     <style>
     .pp-nedit .pp-ne-at input.pp-ne-atin,.pp-nedit .pp-ne-at textarea.pp-ne-atin,.pp-nedit .pp-ne-at select.pp-ne-atin{
@@ -237,12 +237,12 @@
                     <select id="pp-f-ms"><option value="">{{ $lang['f_ms'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-cat"><option value="">{{ $lang['f_cat'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-rd"><option value="">{{ $lang['f_rd'] }}: {{ $lang['f_all'] }}</option><option value="unread">{{ $lang['f_rd'] }}: {{ $lang['f_rd_unread'] }}</option><option value="read">{{ $lang['f_rd'] }}: {{ $lang['f_rd_read'] }}</option></select>
-                    {{-- ISS02931: the other people of an issue and its difficulty;
+                    {{-- the other people of an issue and its difficulty;
                          shown by the script where the issue table has them. --}}
                     <select id="pp-f-rl" hidden><option value="">{{ $lang['f_rl'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-df" hidden><option value="">{{ $lang['lbl_difficulty'] }}: {{ $lang['f_all'] }}</option></select>
                     <span class="bl-fright">
-                        {{-- Tree view (ISS00253): off by default; the two
+                        {{-- Tree view: off by default; the two
                              fold links only show while it is on. --}}
                         <span class="pp-oc-wrap" id="pp-oc-wrap" hidden>
                             <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false">
@@ -278,7 +278,7 @@
                         <a class="sv pp-l-more" href="javascript:void(0);" id="pp-l-more" role="button" aria-haspopup="true" title="{{ $lang['l_more_tip'] }}"><i class="fa fa-ellipsis-h"></i> {{ $lang['l_more'] }}</a>
                     </span>
                 </div>
-                {{-- ISS02939: a filter for each custom attribute of the project;
+                {{-- a filter for each custom attribute of the project;
                      drawn by the script, only while there are some. --}}
                 <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
             </div>
@@ -294,7 +294,7 @@
                 <select id="pp-bk-ty"></select>
                 <select id="pp-bk-pr"></select>
                 <select id="pp-bk-ms"></select>
-                {{-- ISS02939: one custom attribute and its value --}}
+                {{-- one custom attribute and its value --}}
                 <select id="pp-bk-at" hidden></select>
                 <span id="pp-bk-atv" hidden></span>
                 <button type="button" class="bl-btn-main" id="pp-bk-apply">{{ $lang['bk_apply'] }}</button>
@@ -388,7 +388,7 @@
 
         {{-- ============ issue detail ============ --}}
         <section class="bl-screen" id="pp-issue">
-            {{-- ISS00336: one line that stays at the top once the title has
+            {{-- one line that stays at the top once the title has
                  scrolled away - which issue this is, and the way back. --}}
             <div class="pp-dbar" id="pp-dbar" hidden></div>
             <div class="bl-detail">
@@ -413,7 +413,7 @@
                         <div class="bl-boxhead" data-collapse="1"><i class="fa fa-link"></i>{{ $lang['box_related'] }}<span class="bl-childsum" id="pp-d-relsum"></span><i class="fa fa-chevron-down bl-caret"></i></div>
                         <div class="bl-boxbody bl-rows bl-related" id="pp-d-related"></div>
                     </div>
-                    {{-- ISS02939: the records of other tables the issue links to (issue-record-links.js) --}}
+                    {{-- the records of other tables the issue links to (issue-record-links.js) --}}
                     <div class="bl-card-box" id="pp-d-reclinkbox" style="display:none;">
                         <div class="bl-boxhead" data-collapse="1"><i class="fa fa-database"></i>{{ $lang['links']['section'] ?? '' }}<span class="bl-childsum" id="pp-d-reclinksum"></span><i class="fa fa-chevron-down bl-caret"></i></div>
                         <div class="bl-boxbody bl-rows bl-related" id="pp-d-reclinks"></div>
@@ -489,13 +489,13 @@
                              label column: the card head already names it. --}}
                         <div class="bl-card-box">
                             <div class="bl-boxhead"><i class="fa fa-bell-o"></i>{{ $lang['notify_to'] }}<span class="bl-qe-n" id="pp-notify-n" hidden></span>
-                                {{-- ISS00341: the people picked below are also asked to
+                                {{-- the people picked below are also asked to
                                      confirm the comment. A tick on the card that already
                                      picks them, rather than a second list of the same people:
                                      the dock must not grow taller. --}}
                                 <label class="pp-notify-mail pp-notify-rv" title="{{ $lang['rv_ask_hint'] }}"><input type="checkbox" id="pp-notify-rv"> <i class="fa fa-check-square-o"></i> {{ $lang['rv_ask'] }}</label>
                                 <label class="pp-notify-mail" title="{{ $lang['notify_mail_hint'] }}"><input type="checkbox" id="pp-notify-mail"> <i class="fa fa-envelope-o"></i> {{ $lang['notify_mail'] }}</label>
-                                {{-- ISS02931: Teams for everyone of this one notice, where Exment can send it --}}
+                                {{-- Teams for everyone of this one notice, where Exment can send it --}}
                                 @if (!empty($payload['notify_teams']))
                                 <label class="pp-notify-mail pp-notify-teams" title="{{ $lang['nt_teams_hint'] }}"><input type="checkbox" id="pp-notify-teams"> <i class="fa fa-commenting-o"></i> {{ $lang['nt_teams'] }}</label>
                                 @endif
@@ -545,7 +545,7 @@
         {{-- ============ files ============ --}}
         <section class="bl-screen" id="pp-files">
             {{-- The workspace of the file server, when the project has one and the feature is
-                 on (ISS02825): its own pages, framed, the admin chrome hidden. Filled by the script. --}}
+                 on: its own pages, framed, the admin chrome hidden. Filled by the script. --}}
             <div class="bl-card-box pp-fs" id="pp-fs" hidden>
                 <div class="bl-boxhead" style="display:flex;align-items:center;gap:8px;">
                     <i class="fa fa-folder-open"></i><span id="pp-fs-name"></span>

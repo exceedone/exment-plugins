@@ -284,7 +284,7 @@
             show('home');
             return;
         }
-        // ISS02931: an address that names only a comment (#comment-12). Its
+        // an address that names only a comment (#comment-12). Its
         // issue is looked up - in the details already here, else on the
         // server - and the address becomes the issue's with ?c=12, which
         // scrolls to the comment and marks it.
@@ -302,7 +302,7 @@
                 if (km && km[1] === String(D.project.key || '#').toUpperCase()) {
                     id = km[2];
                 } else {
-                    // An issue key (ISS00239) or an old project key names
+                    // An issue key or an old project key names
                     // nothing until the archived rows are here: fetch them,
                     // then ask again. AR.loaded keeps this to one round.
                     loadArchived().then(function () { if (alive()) { route(); } },
@@ -310,7 +310,7 @@
                     return;
                 }
             }
-            // ISS00440: an older address (#issue-PROJECTKEY-id, an old project
+            // an older address (#issue-PROJECTKEY-id, an old project
             // key, the bare id) is rewritten to the issue key in place.
             var canon = issueById(id);
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {

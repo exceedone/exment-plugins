@@ -1,4 +1,4 @@
-// ExmentPM: the service worker of the installable web app (resources/pwa/sw.js, ISS02939 item 6),
+// ExmentPM: the service worker of the installable web app (resources/pwa/sw.js),
 // with a fake fetch and caches, for both the /admin prefix and an empty one. Also the Web Push
 // notice (step 2): what it shows, and where a tap goes (inside the portal only).
 //   node project-management/tools/test-pm-pwa.js

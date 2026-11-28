@@ -781,7 +781,7 @@ class PortalRules
     }
 
     /**
-     * The custom attributes of the project (ISS02939): each value as its definition says, the
+     * The custom attributes of the project: each value as its definition says, the
      * required ones filled, a person one of the project's. A new issue is checked even when the
      * write has no attributes at all (a required one is then missing).
      *

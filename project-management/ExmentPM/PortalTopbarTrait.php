@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
 trait PortalTopbarTrait
 {
     /**
-     * ISS00263: projects in tree order - each parent followed by its children
+     * projects in tree order - each parent followed by its children
      * (any depth), siblings by name, archived after the active ones at each
      * level - with a 'depth' for indenting. A project whose parent is not in
      * the list (not readable, deleted) or that sits in a loop is treated as
@@ -99,7 +99,7 @@ trait PortalTopbarTrait
     }
 
     /**
-     * Whether the signed-in user is a system administrator (ISS00256: only
+     * Whether the signed-in user is a system administrator (only
      * they get the top bar's settings link).
      */
     protected static function topbarIsAdmin(): bool
@@ -145,7 +145,7 @@ trait PortalTopbarTrait
             ];
         }
 
-        // ISS00263: each parent followed by its children, by name; archived last.
+        // each parent followed by its children, by name; archived last.
         $projects = static::projectTreeOrder($projects);
 
         return [
@@ -154,24 +154,24 @@ trait PortalTopbarTrait
             'dashboard_url' => PortalDefinition::url(),
             'search_url' => PortalDefinition::url('search'),
             'projects_url' => PortalDefinition::url('projects'),
-            // ISS00337: the ranking, beside the dashboard and the projects.
+            // the ranking, beside the dashboard and the projects.
             'ranking_url' => PortalDefinition::url('ranking'),
             'project_table' => isset($this->project_table) ? $this->project_table->table_name : '',
             // Backlog offers プロジェクトの追加 only to who may actually add;
             // the entry links to the dashboard, whose modal does the work.
             'can_create' => isset($this->project_table) && $this->project_table->enableCreate(true) === true,
-            // ISS00256: the portal settings open from the top bar, for
+            // the portal settings open from the top bar, for
             // administrators only (the sidebar keeps a single entry).
             'settings_url' => static::topbarIsAdmin() ? PortalDefinition::url('settings') : '',
             // A new version waits for its データ構造の更新: said on every page
             // to whoever can press it, so it is not left undone.
             'upgrade_needed' => static::topbarIsAdmin() && PortalUpgrade::needed(),
-            // ISS02863: how the user gets the notices of the issues (mail, Teams)
+            // how the user gets the notices of the issues (mail, Teams)
             'notify_by' => PortalTeams::choiceOf(\Exment::user()),
             'notify_by_url' => PortalDefinition::url('notify-by'),
-            // ISS02939 item 6: the installable web app; its scope also when off, to take an old worker off
+            // the installable web app; its scope also when off, to take an old worker off
             'pwa' => PortalPwa::enabled() ? PortalPwa::urls() : ['off' => true, 'scope' => PortalPwa::scope()],
-            // the bell's own list (ISS02939 item 6)
+            // the bell's own list
             'notices_url' => PortalDefinition::url('notices'),
             'notices_all_url' => admin_url('notify_navbar'),
             // Web Push (off at first): the site's public key for 「この端末に通知する」
@@ -179,7 +179,7 @@ trait PortalTopbarTrait
             'push' => PortalPush::ready() ? ['key' => PortalPush::publicKey(), 'url' => PortalDefinition::url('push')] : null,
             // the page of the details: per event, projects muted, quiet hours
             'notify_settings_url' => PortalDefinition::url('notify-settings'),
-            // ISS02971: quick add (q), 今日 / 近日 and the inbox, for whoever may use them (off at first)
+            // quick add (q), 今日 / 近日 and the inbox, for whoever may use them (off at first)
             'quick' => PortalQuickAdd::urls(),
             'notify_choices' => array_values(array_filter(PortalTeams::CHOICES, function ($choice) {
                 return PortalTeams::teamsAvailable() || !in_array($choice, ['teams', 'both'], true);
@@ -208,12 +208,12 @@ trait PortalTopbarTrait
         $cards = [];
         $parentColumn = CustomColumn::getEloquent('parent_project', $this->project_table) !== null ? 'parent_project' : null;
         $projectRows = $this->project_table->getValueModel()->get();
-        // ISS00257: read the shares of every project once, instead of one or
+        // read the shares of every project once, instead of one or
         // two queries per project in each permission check below. Always the
         // whole readable set: Exment keeps the first preload for the request.
         $this->project_table->setGridAuthoritable($projectRows);
         foreach ($projectRows as $value) {
-            // the inboxes of the quick add are not listed (ISS02971, PortalInbox)
+            // the inboxes of the quick add are not listed (PortalInbox)
             if (!$this->project_table->hasPermissionData($value) || PortalInbox::isInbox($value->id)) {
                 continue;
             }
@@ -265,7 +265,7 @@ trait PortalTopbarTrait
         // One read, used twice - the same shape the dashboard builds its
         // cards from, so both screens name a parent project the same way.
         $rows = $this->project_table->getValueModel()->get();
-        // ISS00257: one query for every project's shares (see topbarCards).
+        // one query for every project's shares (see topbarCards).
         $this->project_table->setGridAuthoritable($rows);
         $names = [];
         if ($parent_column) {
@@ -307,7 +307,7 @@ trait PortalTopbarTrait
         // itself the moment the answer lands.
         $items = static::projectTreeOrder(array_values($cards));
 
-        // ISS00263: administrators may drag projects into order; only when the
+        // administrators may drag projects into order; only when the
         // project table has display_order (schema 18).
         $can_reorder = static::topbarIsAdmin() && CustomColumn::getEloquent('display_order', $this->project_table) !== null;
 
@@ -384,7 +384,7 @@ trait PortalTopbarTrait
                 if ($id_hit !== null) {
                     $query->orWhere('id', $id_hit);
                 }
-                // ISS00248: the aliases
+                // the aliases
                 $aliased = PortalIssueAliases::search($q);
                 if (!empty($aliased)) {
                     $query->orWhereIn('id', $aliased);

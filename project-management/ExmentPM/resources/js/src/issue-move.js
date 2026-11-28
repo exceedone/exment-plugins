@@ -105,7 +105,7 @@
 
     // Delete asks by arming itself rather than by opening a dialog: the
     // second click within a few seconds is the confirmation.
-    // ISS00248: set or take off the alias of an issue
+    // set or take off the alias of an issue
     function aliasSet(link) {
         var now = link.getAttribute('data-al') || '';
         var typed = window.prompt(L.alias_ask, now);
@@ -126,7 +126,7 @@
         }).fail(function (xhr) { toast(xhrErr(xhr, L.alias_fail), true); });
     }
 
-    // Hide a change of the history (ISS02924): asked twice, as a delete is.
+    // Hide a change of the history: asked twice, as a delete is.
     function chgHideRun(link) {
         if (link.dataset.busy === '1') { return; }
         if (link.dataset.armed !== '1') {
@@ -203,7 +203,7 @@
         var base = location.pathname.replace(/\/\d+\/?$/, '');
         return location.origin + base + '/view/' + encodeURIComponent(key);
     }
-    // ISS00440: what is copied is the page's own address by the project's
+    // what is copied is the page's own address by the project's
     // code, with the issue key after the # - the form every link now has.
     function pageUrl() {
         return (D.urls && D.urls.page) ? String(D.urls.page) : location.origin + location.pathname;
@@ -217,7 +217,7 @@
     function issueCopyLink() {
         copyText(issuePageUrl(currentIssue), L.link_copied);
     }
-    // A branch name for the issue (ISS02939 item 5): the key, then the subject's ASCII words in
+    // A branch name for the issue: the key, then the subject's ASCII words in
     // lower case joined by "-", at most 60 (PortalGitParse::branchName does the same).
     function branchNameOf(key, subject) {
         var words = String(subject || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w !== ''; });
@@ -230,8 +230,8 @@
         if (!key) { return; }
         copyText(branchNameOf(key, i.subject), L.branch_copied);
     }
-    // The copy button by the issue key (ISS00440, like Backlog's): a click
-    // copies "ISS00239 subject", Shift+click the key alone. As text and as
+    // The copy button by the issue key (like Backlog's): a click
+    // copies "<issue key> <subject>", Shift+click the key alone. As text and as
     // a link, so a paste into Teams, OneNote, Outlook or Word is a link to
     // the issue; plain text where the browser has no ClipboardItem.
     function ikText(i) {

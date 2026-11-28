@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The morning digests sent (ISS02939): one row a person a day, so a digest goes once a day.
+     * The morning digests sent: one row a person a day, so a digest goes once a day.
      */
     public function up(): void
     {

@@ -28,17 +28,17 @@ const { execFileSync } = require('child_process');
 const FILES = [
     'core.js',             // request queue, page title, form styles, small helpers
     'errors.js',           // error wording
-    'attributes.js',       // the custom attributes of the issues (ISS02939): form, detail, list, filters, bulk
+    'attributes.js',       // the custom attributes of the issues: form, detail, list, filters, bulk
     'review-reactions.js', // review request, reactions
     'home.js',             // project head, home, archive
     'list.js',             // issue list, bulk edit, CSV, saved conditions, staying current
     'burndown.js',
     'issue-detail.js',     // issue detail, quick edit, related issues
-    'issue-record-links.js', // the records of other tables an issue links to (ISS02939)
+    'issue-record-links.js', // the records of other tables an issue links to
     'wiki.js',
     'files.js',            // files, Office view
-    'attach-edit.js',      // attachments edited in place, their versions (ISS02938)
-    'attach-preview.js',   // attachments seen in place: download / open online, Excel, Word, PDF (ISS02938)
+    'attach-edit.js',      // attachments edited in place, their versions
+    'attach-preview.js',   // attachments seen in place: download / open online, Excel, Word, PDF
     'read-receipts.js',
     'writes.js',
     'typeahead.js',

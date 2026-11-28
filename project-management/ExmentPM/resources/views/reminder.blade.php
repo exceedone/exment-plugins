@@ -1,4 +1,4 @@
-{{-- The reminders of a project (ISS00432, stage 1b): PortalReminderPageTrait@reminderPage --}}
+{{-- The reminders of a project: PortalReminderPageTrait@reminderPage --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 
@@ -58,7 +58,7 @@
 
             <div class="box2">
                 <h4>{{ $r('channels') }}</h4>
-                {{-- the channels are on the project's settings, with the other chat notifications (ISS02939) --}}
+                {{-- the channels are on the project's settings, with the other chat notifications --}}
                 <p class="site">{{ $r('channels_moved', ['n' => $channel_count]) }}</p>
                 <a href="{{ $channels_url }}">{{ PortalDefinition::trans('set.tab_channels') }} <i class="fa fa-angle-right"></i></a>
             </div>

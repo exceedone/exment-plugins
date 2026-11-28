@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Calendar;
 
 /**
- * The dates of a repeating event of the calendar (ISS02947): a part of iCalendar's RRULE (RFC 5545)
+ * The dates of a repeating event of the calendar: a part of iCalendar's RRULE (RFC 5545)
  * and RDATE, read by this class alone - no library. A copy of ExmentPM's PortalRrule (the plugins
  * share no code); the time of an occurrence is the event's own (Occurrences).
  *

@@ -8,7 +8,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 
 /**
- * The card of ExmentPM on "My insights" of Exment (ISS02964): the issues assigned to the user who
+ * The card of ExmentPM on "My insights" of Exment: the issues assigned to the user who
  * looks. Exment calls PluginPage::myInsightsCard() with that user and the period; nothing here
  * reads another user's issues. Exment versions without the page never call it.
  */

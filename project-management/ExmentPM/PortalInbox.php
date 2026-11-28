@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The inbox of each person (ISS02971 item 3): where the quick add puts an issue when no project
+ * The inbox of each person: where the quick add puts an issue when no project
  * is named, to be moved to a real project later.
  *
  * It is a project of the person's own, made the first time it is needed (as the person, through

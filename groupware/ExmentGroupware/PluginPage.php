@@ -8,14 +8,14 @@ use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Services\Plugin\PluginPageBase;
 
 /**
- * Exment Plugin Groupware (ISS00233).
+ * Exment Plugin Groupware.
  *
- * Web mail (P2): a mail program in the browser, like Outlook or Gmail, that
+ * Web mail: a mail program in the browser, like Outlook or Gmail, that
  * connects to the mail server the company already uses (Xserver, KAGOYA,
  * Microsoft 365, Gmail, any IMAP / SMTP server). See Mail\WebMail.
  *
  * Office (P3): the Word, Excel and PowerPoint files of the file
- * server of Exment (ISS00293) open in a browser Office (ibisOffice): the file page
+ * server of Exment open in a browser Office (ibisOffice): the file page
  * gets an "Office で開く" button, the file opens in the editor, and a save
  * becomes a new version of the file. While it is open for editing, the file
  * is checked out, so nobody else changes it at the same time (ibisOffice
@@ -35,14 +35,14 @@ class PluginPage extends PluginPageBase
         parent::__construct($plugin);
         OfficeOpener::register($plugin);
         FeatureGate::registerMail($plugin);
-        // Exment's "?" of the header opens the manual of the plugin (ISS02882)
+        // Exment's "?" of the header opens the manual of the plugin
         ManualLink::register($plugin);
         FeatureGate::registerOffice($plugin);
-        // the calendar (ISS02947): a feature of Feature management, off at first
+        // the calendar: a feature of Feature management, off at first
         FeatureGate::registerCalendar($plugin);
         FeatureGate::registerChat($plugin);
         FeatureGate::registerCall($plugin);
-        // the calendar's outside calendars and its ICS export address (ISS02947 part 5): the address is
+        // the calendar's outside calendars and its ICS export address: the address is
         // read without login, so its route is added here (CalendarFeed)
         FeatureGate::registerCalendarLinks($plugin);
         try {
@@ -75,7 +75,7 @@ class PluginPage extends PluginPageBase
             'mail_accounts' => Accounts::ready() && Accounts::currentUserId() !== null ? count(Accounts::forUser(intval(Accounts::currentUserId()))) : 0,
             'version' => IbisOffice::VERSION,
             'installed' => $office->isInstalled(),
-            // an older version installed: Office opens with it until it is updated (ISS02827)
+            // an older version installed: Office opens with it until it is updated
             'active_version' => $office->activeVersion(),
             'update_available' => $office->updateAvailable(),
             'custom_url' => $office->customUrl(),
@@ -144,7 +144,7 @@ class PluginPage extends PluginPageBase
 
     /**
      * Shown in the preview of an Office file of the file server while ibisOffice is
-     * not installed, to system administrators only (ISS02827): what it would give,
+     * not installed, to system administrators only: what it would give,
      * what it needs, what stops it here, and the way to the install.
      *
      * @return \Symfony\Component\HttpFoundation\Response
@@ -587,7 +587,7 @@ class PluginPage extends PluginPageBase
         return $this->mailDenied() ?? $this->webMail()->apiDraft(request(), $account);
     }
 
-    // ---- the calendar (ISS02947) -----------------------------------------------
+    // ---- the calendar -----------------------------------------------
 
     protected function calendar(): Calendar\CalendarPage
     {
@@ -735,7 +735,7 @@ class PluginPage extends PluginPageBase
         return $this->calDenied() ?? $this->calendar()->pm(request());
     }
 
-    // ---- the chat (ISS02945) ------------------------------------------------
+    // ---- the chat ------------------------------------------------
 
     protected function chat(): \App\Plugins\ExmentGroupware\Chat\ChatPage
     {
@@ -861,7 +861,7 @@ class PluginPage extends PluginPageBase
         return $this->chatDenied() ?? $this->chat()->file($uuid);
     }
 
-    // ---- calls from the chat (ISS02946) ---------------------------------------
+    // ---- calls from the chat ---------------------------------------
 
     protected function callDenied()
     {

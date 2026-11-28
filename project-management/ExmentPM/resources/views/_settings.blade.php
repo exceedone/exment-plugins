@@ -16,9 +16,9 @@
         'fs' => PortalDefinition::trans('fileserver'),
         'ch' => PortalDefinition::trans('channels'),
         'ai' => PortalDefinition::trans('ai'),
-        // the custom attributes of the project's issues (ISS02939)
+        // the custom attributes of the project's issues
         'at' => PortalDefinition::trans('attributes'),
-        // the tables of Exment the issues link to (ISS02939)
+        // the tables of Exment the issues link to
         'ln' => PortalDefinition::trans('links'),
         'feat_site_on' => PortalDefinition::trans('feat_site_on'),
         'feat_site_off' => PortalDefinition::trans('feat_site_off'),
@@ -104,10 +104,10 @@
         'fileserver' => $payload['fileserver'] ?? ['on' => false],
         'channels_url' => $payload['urls']['channels'] ?? null,
         'channels' => $payload['channels'] ?? ['on' => false],
-        // the definitions of the custom attributes (ISS02939): {on:false} unless the manager's
+        // the definitions of the custom attributes: {on:false} unless the manager's
         'attributes_url' => $payload['urls']['attributes'] ?? null,
         'attributes' => $payload['attributes'] ?? ['on' => false],
-        // the tables the issues link to (ISS02939): {on:false} unless the manager's
+        // the tables the issues link to: {on:false} unless the manager's
         'link_tables_url' => $payload['urls']['link_tables'] ?? null,
         'record_links' => $payload['record_links']['settings'] ?? ['on' => false],
         'delete_url' => $payload['urls']['delete_project'],
@@ -125,7 +125,7 @@
         'lightapi' => $payload['urls']['lightapi_base'],
         'members_url' => $payload['urls']['lightapi_base'] . '/project/' . $pjId . '/members',
         'lists' => $setLists,
-        // the features of the site in the features pane, read only (ISS00432): on or off by
+        // the features of the site in the features pane, read only: on or off by
         // Feature management, and their page for the manager
         'site_features' => [
             ['label' => PortalDefinition::trans('remind.page_title'), 'on' => \App\Plugins\ExmentPM\PortalReminder::enabled(), 'url' => $reminder_url ?? null],
@@ -179,19 +179,19 @@
     if (in_array('use_git', (array) array_get($setData, 'map.features', []), true)) {
         $setSections[] = ['git', $st('tab_git'), 'fa-code-fork'];
     }
-    // The workspace of the Files tab, while the feature is on (ISS02825).
+    // The workspace of the Files tab, while the feature is on.
     if (boolval(array_get($setData, 'fileserver.on'))) {
         $setSections[] = ['fileserver', $st('tab_fileserver'), 'fa-folder-open'];
     }
-    // The chat channels, while the feature is on (ISS02939).
+    // The chat channels, while the feature is on.
     if (boolval(array_get($setData, 'channels.on'))) {
         $setSections[] = ['channels', $st('tab_channels'), 'fa-comments-o'];
     }
-    // The custom attributes, while the project uses them and its manager looks (ISS02939).
+    // The custom attributes, while the project uses them and its manager looks.
     if (boolval(array_get($setData, 'attributes.on'))) {
         $setSections[] = ['attributes', $st('tab_attributes'), 'fa-tags'];
     }
-    // The tables of Exment the issues link to, for the manager (ISS02939).
+    // The tables of Exment the issues link to, for the manager.
     if (boolval(array_get($setData, 'record_links.on')) && !empty($setData['link_tables_url'])) {
         $setSections[] = ['links', $st('tab_links'), 'fa-link'];
     }
@@ -373,7 +373,7 @@
                 <i class="fa {{ $section[2] }}"></i>{{ $section[1] }}
             </a>
             @endforeach
-            {{-- ISS00432: a page of its own --}}
+            {{-- a page of its own --}}
             @if(!empty($schedule_url))
             <a href="{{ $schedule_url }}"><i class="fa fa-repeat"></i>{{ PortalDefinition::trans('sched.page_title') }}</a>
             @endif
@@ -1015,7 +1015,7 @@
         // the portal does not have. The list still shows a public key if one
         // is registered on the Git server - from before this route was
         // dropped, or put there by hand - so it can be revoked from here.
-        // ISS02939 item 5: the repositories connected by webhook, under the repository part
+        // the repositories connected by webhook, under the repository part
         function paneGitAll() {
             var frag = paneGit();
             if (S.git_hooks_url) { frag.appendChild(gitHooksBox()); }
@@ -1556,7 +1556,7 @@
             sorted.forEach(function (row) { listBox.appendChild(listRow(spec, row, listBox, host, secKey)); });
             host.appendChild(listBox);
             if (secKey === 'statuses' && spec.done) {
-                // ISS00255: 完了以外 hides only the last status, in this
+                // 完了以外 hides only the last status, in this
                 // order, that counts as done. Name it, so a done status added
                 // after 完了 (as an import once did) shows up here at once
                 // rather than as a 完了以外 that hides nothing.
@@ -1904,7 +1904,7 @@
                 .catch(function () { say(L.list_order_fail, 'err'); });
         }
 
-        // ---- the workspace of the Files tab (ISS02825) ------------------
+        // ---- the workspace of the Files tab ------------------
         // One workspace of Exment's file server per project. Made here (when
         // the site lets this user make workspaces) or picked among the ones
         // they manage. Its top permissions follow the project's people.
@@ -2001,7 +2001,7 @@
             return frag;
         }
 
-        // ---- the chat channels (ISS02939) ----------------------------------
+        // ---- the chat channels ----------------------------------
         var CH = S.channels || {};
         function paneChannels() {
             var frag = document.createDocumentFragment();
@@ -2145,7 +2145,7 @@
             return frag;
         }
 
-        // ---- custom attributes (ISS02939) ------------------------------
+        // ---- custom attributes ------------------------------
         // The items a project adds to its issues. Each change is posted on
         // its own and the answer is the whole list again, so the pane is
         // simply drawn anew from it.
@@ -2355,7 +2355,7 @@
             return frag;
         }
 
-        // ---- the tables the issues link to (ISS02939) ----------------------
+        // ---- the tables the issues link to ----------------------
         // Read when the pane opens: the choices are every data table of the
         // site, which the page does not carry. The order of the kept tables
         // stays; a newly ticked one goes at the end.

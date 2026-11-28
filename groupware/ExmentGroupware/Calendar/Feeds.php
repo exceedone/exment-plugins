@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The ICS export address of a person's calendar (ISS02947, part 5): a random token in the
+ * The ICS export address of a person's calendar: a random token in the
  * address, shown once when it is made; only its hash (sha256) is kept. Made again, the old
  * address stops; stopped, it answers 404 as an unknown one does.
  *

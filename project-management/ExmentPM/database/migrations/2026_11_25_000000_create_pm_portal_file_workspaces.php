@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The workspace of the file server a project's Files tab shows (ISS02825): one row per
+     * The workspace of the file server a project's Files tab shows: one row per
      * project, one project per workspace. The plugin's own table, not a column of the project:
      * the link is made from the project settings by its manager, and the permissions of the
      * workspace follow from it.

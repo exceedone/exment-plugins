@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: the quote and the trial key of a ticket (SalesLink, ISS02941), the parts
+// ExmentSupportDesk: the quote and the trial key of a ticket (SalesLink), the parts
 // with no database. Plain PHP: php support-desk/tools/test-sales-link.php
 require __DIR__ . '/../ExmentSupportDesk/SalesLink.php';
 

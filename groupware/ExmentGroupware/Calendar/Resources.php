@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The calendar's rooms and equipment (ISS02947, part 3). The system administrators keep the list;
+ * The calendar's rooms and equipment. The system administrators keep the list;
  * anyone who makes an event may book what is on it. Two events that book one room at overlapping
  * times clash: the calendar warns (the maker confirms), or refuses when the site says so (the
  * plugin's setting 「会議室・備品が重なったとき」).

@@ -7,7 +7,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Where each person's notice arrives besides the bell (ISS02931), for the writer to see before
+ * Where each person's notice arrives besides the bell, for the writer to see before
  * sending and to be told after: each person's own channels, plus what the writer ticked for this
  * one notice ("also by e-mail", "also by Teams").
  *

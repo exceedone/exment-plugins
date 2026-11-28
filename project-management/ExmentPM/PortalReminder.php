@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Reminders before the due date of an issue (ISS00432, stage 1a).
+ * Reminders before the due date of an issue.
  *
  * One rule for the site, in the plugin settings: how many days before the due date (several,
  * "3,1"), counted in business days or not; on the morning of the due date; every business day
@@ -292,7 +292,7 @@ class PortalReminder
                 continue;
             }
             $people = PortalMembership::filterReaders($issue, static::targets($issue, $s['to'], $def, $issueTable));
-            // the project's chat channels that take reminders (PortalChannels, ISS02939)
+            // the project's chat channels that take reminders (PortalChannels)
             $channels = [];
             foreach (PortalChannels::forEvent($pid, 'reminder') as $c) {
                 $channels[$c['id']] = $c;

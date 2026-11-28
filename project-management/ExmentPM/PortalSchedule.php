@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Recurring schedules (ISS00432, stage 2a): a rule (PortalRrule) and a template issue of the
+ * Recurring schedules: a rule (PortalRrule) and a template issue of the
  * project; so many days before each date, the template is copied into a new issue due on it
  * (the way the simple recurrence of schema 20 copies one: PortalRecurrence::copyValues).
  *

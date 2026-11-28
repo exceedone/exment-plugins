@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The calendar's page and its API (ISS02947), under plugins/<uri>/cal:
+ * The calendar's page and its API, under plugins/<uri>/cal:
  *
  *   GET  cal                          the page
  *   GET  cal/api/events               from, to (UTC), people (user ids): the occurrences, as the viewer may see them
@@ -104,7 +104,7 @@ class CalendarPage
                     'resources' => $this->url('api', 'resources'),
                     'resource' => $this->url('api', 'resource'),
                     'resource_events' => $this->url('api', 'resources', 'events'),
-                    // the video call of an event (ISS02946), while that feature is on
+                    // the video call of an event, while that feature is on
                     'call' => FeatureGate::allowed('exment_groupware.call') ? $this->plugin->getFullUrl('chat', 'call', 'new') : null,
                     'pm' => $pm ? $this->url('api', 'pm') : null,
                 ],

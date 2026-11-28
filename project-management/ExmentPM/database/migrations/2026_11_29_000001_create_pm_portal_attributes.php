@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The custom attributes of each project's issues (ISS02939): the definitions. The values are on
+     * The custom attributes of each project's issues: the definitions. The values are on
      * the issues, in the issue table's column pm_attributes (PortalAttributes).
      */
     public function up(): void

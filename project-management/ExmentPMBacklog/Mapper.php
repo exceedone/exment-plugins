@@ -231,7 +231,7 @@ class Mapper
     /**
      * Put Exment's statuses in Backlog's order. A status only Exment has goes
      * right after the one before it now. ExmentPM's 完了以外 hides only the
-     * last done status in this order, so 完了 has to stay last (ISS00255).
+     * last done status in this order, so 完了 has to stay last.
      *
      * @param array<int, string> $blNames
      */

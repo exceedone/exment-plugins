@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Other names of an issue (ISS00248): its alias ("EXMENT_AI_P1.1"), which the list shows beside
+ * Other names of an issue: its alias ("EXMENT_AI_P1.1"), which the list shows beside
  * the key and sorts by, and the keys it had before it was moved to another project. The key of an
  * issue never changes; an alias is one more name that finds it - in an address
  * (#issue-<alias>, /view/<alias>) and in the search.

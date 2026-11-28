@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Git linked to the issues (ISS02939 item 5): the repositories a project connected by webhook,
+ * Git linked to the issues: the repositories a project connected by webhook,
  * and the commits and pull / merge requests that named an issue. See docs/git-link-design.md.
  */
 return new class extends Migration

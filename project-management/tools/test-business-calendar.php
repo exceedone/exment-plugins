@@ -1,5 +1,5 @@
 <?php
-// ExmentPM の祝日と営業日（ISS00432）を、Exment なしで試す: php project-management/tools/test-business-calendar.php
+// ExmentPM の祝日と営業日を、Exment なしで試す: php project-management/tools/test-business-calendar.php
 require __DIR__ . '/../ExmentPM/JapaneseHolidays.php';
 require __DIR__ . '/../ExmentPM/BusinessCalendar.php';
 use App\Plugins\ExmentPM\JapaneseHolidays as H;

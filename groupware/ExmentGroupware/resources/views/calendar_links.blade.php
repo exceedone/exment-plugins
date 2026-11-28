@@ -1,4 +1,4 @@
-{{-- Exment Plugin Groupware: the calendar's links (ISS02947 part 5). The button 「連携」 in the calendar's toolbar and its dialog: the person's ICS export address, and the outside calendars (ICS addresses) read into their calendar. Read from cal/api/links; every text is put in as text (textContent), never as markup. --}}
+{{-- Exment Plugin Groupware: the calendar's links. The button 「連携」 in the calendar's toolbar and its dialog: the person's ICS export address, and the outside calendars (ICS addresses) read into their calendar. Read from cal/api/links; every text is put in as text (textContent), never as markup. --}}
 <script>
 var GWCAL_LINKS = @json($links);
 </script>

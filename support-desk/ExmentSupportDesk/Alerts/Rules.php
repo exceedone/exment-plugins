@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk\Alerts;
 
 /**
- * The decisions of the alert intake, without the database (ISS02928), so the
+ * The decisions of the alert intake, without the database, so the
  * CI can check them: what an alert does to the tickets, the signature, and
  * which IT asset an alert is about.
  */

@@ -1,4 +1,4 @@
-{{-- The 受付箱 and their website forms (ISS02941): Desk@boxes --}}
+{{-- The 受付箱 and their website forms: Desk@boxes --}}
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 <div class="sd sd-page">
 @include($Its::view('_nav'), ['tab' => 'boxes'])

@@ -1,6 +1,6 @@
 <?php
-// ExmentSupportDesk: the hosts of monitoring tools read into IT assets, and which asset a host is
-// (ISS02928, phase 3). Plain PHP:
+// ExmentSupportDesk: the hosts of monitoring tools read into IT assets, and which asset a host is.
+// Plain PHP:
 //   php support-desk/tools/test-asset-sync.php
 // The answers in fixtures/hosts/ follow the documented answers of Mackerel's GET /api/v0/hosts
 // and Zabbix's host.get (addresses of example.invalid and the documentation ranges).

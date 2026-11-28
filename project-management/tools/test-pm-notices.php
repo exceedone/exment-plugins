@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: the bell's list in the portal (PortalNotices::item, ISS02939 item 6): what a notice
+// ExmentPM: the bell's list in the portal (PortalNotices::item): what a notice
 // looks like to the screen and where a tap goes, for /admin and an empty admin prefix.
 //   php project-management/tools/test-pm-notices.php
 require __DIR__ . '/../ExmentPM/PortalNotices.php';

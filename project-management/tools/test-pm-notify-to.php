@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: where each person's notice arrives besides the bell (ISS02931): their own channels,
+// ExmentPM: where each person's notice arrives besides the bell: their own channels,
 // plus the writer's "also by e-mail" / "also by Teams" for one notice. Plain PHP, no database.
 //
 //   php project-management/tools/test-pm-notify-to.php

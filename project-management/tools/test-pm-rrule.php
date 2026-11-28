@@ -1,5 +1,5 @@
 <?php
-// ExmentPM の繰り返しの予定の日付（ISS00432 段 2）を、Exment なしで試す: php project-management/tools/test-pm-rrule.php
+// ExmentPM の繰り返しの予定の日付（段 2）を、Exment なしで試す: php project-management/tools/test-pm-rrule.php
 require __DIR__ . '/../ExmentPM/JapaneseHolidays.php';
 require __DIR__ . '/../ExmentPM/BusinessCalendar.php';
 require __DIR__ . '/../ExmentPM/PortalRrule.php';

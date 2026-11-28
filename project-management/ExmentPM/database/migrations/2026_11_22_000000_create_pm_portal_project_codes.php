@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The codes a project answered to before it was renamed (ISS00440), so
+     * The codes a project answered to before it was renamed, so
      * an address or a mail link with the old code still opens the project.
      */
     public function up(): void

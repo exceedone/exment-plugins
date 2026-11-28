@@ -17,7 +17,7 @@ use Exceedone\Exment\Services\Sync\SyncWriter;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * The Backlog connector of the data sync of Exment 7.3 (ISS00113): the issues of a Backlog
+ * The Backlog connector of the data sync of Exment 7.3: the issues of a Backlog
  * project into the project of ExmentPM, written by this plugin's Syncer as before (the issue,
  * its comments and attachments, the parent, the times and the people of Backlog, the images),
  * run by the data sync (the schedule, the lock, the runs, the dry run, the bell).

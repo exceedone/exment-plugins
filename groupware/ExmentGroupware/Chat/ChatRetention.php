@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * How long a room keeps its messages (ISS02945 step 3): a room's retention_days, set by its
+ * How long a room keeps its messages: a room's retention_days, set by its
  * owner. Older messages, their history, reactions, tasks and files are removed at most once a
  * day, when someone opens the chat; each removal is written to Exment's operation log.
  */

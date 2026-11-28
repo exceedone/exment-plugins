@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * The manual of this plugin on exment.net (ISS02882), in the language of the user: ja and vi
+ * The manual of this plugin on exment.net, in the language of the user: ja and vi
  * have their own pages, every other language the English one.
  *
  * - the link 「？ マニュアル」 of the plugin's own screens (ManualLink::url()),

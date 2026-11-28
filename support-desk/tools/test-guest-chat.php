@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: the chat window on a website (GuestChat, ISS02941), the parts with no database.
+// ExmentSupportDesk: the chat window on a website (GuestChat), the parts with no database.
 //   php support-desk/tools/test-guest-chat.php
 require __DIR__ . '/../ExmentSupportDesk/GuestChat.php';
 

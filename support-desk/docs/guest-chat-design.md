@@ -1,4 +1,4 @@
-# Support Desk: chat and calls with customers (ISS02941)
+# Support Desk: chat and calls with customers
 
 Customers without an Exment login talk to the help desk in two ways:
 

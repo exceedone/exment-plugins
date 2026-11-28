@@ -7,8 +7,8 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The channels of a project's reminders (pm_portal_reminder_rules.channels, ISS00432) go to the
-     * project's chat channels (pm_portal_channels, ISS02939), as channels that take reminders:
+     * The channels of a project's reminders (pm_portal_reminder_rules.channels) go to the
+     * project's chat channels (pm_portal_channels), as channels that take reminders:
      * one place for the channels of a project. The URLs stay encrypted as they are. Each keeps
      * its index there (legacy_index), so a reminder it was sent before is not sent again.
      */

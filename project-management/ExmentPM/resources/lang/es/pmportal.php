@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => 'Clasificación',
         'period_day' => 'Hoy',
@@ -405,11 +405,11 @@ return [
     'git_merged' => 'fusionada',
     'git_closed' => 'cerrada',
     'git_done' => 'marcada como resuelta por la fusión',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => 'Se copiaron la clave y el asunto de la incidencia',
     'ik_key_copied' => 'Se copió la clave de la incidencia',
     'ik_copy_tip' => 'Copiar la clave y el asunto de la incidencia (Mayús+clic solo para la clave)',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => 'Ver',
     'office_view_tip' => 'Se abre en esta pantalla sin descargarlo. Quienes pueden editar también pueden editarlo y guardarlo aquí (ibisOffice)',
     'office_close' => 'Cerrar',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => 'Incidencia agregada.',
     'lbl_eh' => 'Horas estimadas / horas reales',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => 'Servidor de archivos',
     'fs_open' => 'Abrir en el servidor de archivos',
     'fs_attachments' => 'Adjuntos de incidencias, wiki y proyecto',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => 'Incidencia principal',
     'lbl_watch' => 'Seguir',
     'lbl_source' => 'Migrado desde',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => 'Responsables secundarios',
     'lbl_managers' => 'Gestores',
     'lbl_reviewers' => 'Revisores',
@@ -475,7 +475,7 @@ return [
     'notify_to' => 'Personas a notificar',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => 'Notificar también por correo electrónico',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => 'Solicitar revisión',
     'rv_ask_hint' => 'Solicita a las personas seleccionadas que revisen este comentario. Debajo del comentario se muestra "Pendiente de revisión / Revisado", y pueden responder con el botón "Revisado"',
     'rv_need_people' => 'Seleccione las personas que lo revisarán.',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => 'Subiendo…',
     'cmt_up_ok' => 'Se adjuntaron %s archivos',
     'cmt_up_fail' => 'No se pudo subir el archivo',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => 'Un archivo que no es una imagen se puede poner en la descripción de una incidencia guardada (se adjunta a esa incidencia y se inserta un enlace). Por ahora, adjúntelo desde «Archivos».',
     'cmt_menu' => 'Más',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => 'Reacción',
     'rx_fail' => 'No se pudo agregar la reacción.',
     'rx_like' => 'Me gusta',
@@ -1587,7 +1587,7 @@ return [
         'remote_unknown' => 'No se pudo crear el repositorio. Póngase en contacto con su administrador.',
         'push_archived' => 'En los proyectos archivados no se pueden emitir credenciales que permitan push.',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => 'Se añadió una incidencia (:key)',
         'title_updated' => 'Se actualizó una incidencia (:key)',
@@ -1662,7 +1662,6 @@ return [
         'summary' => 'La AI evaluó :scored incidencias y completó :written. Errores: :errors, omitidas por no haber cambiado desde la última vez: :unchanged, filas de registro limpiadas: :swept.',
         'summary_dry' => 'Simulación: se preguntaría a la AI sobre :scored incidencias y se completarían :written. Errores: :errors, omitidas por no haber cambiado desde la última vez: :unchanged.',
     ],
-    // ISS02931
     'cmt_link' => 'Enlace',
     'cmt_link_tip' => 'Copiar la URL de este comentario',
     'cmt_not_found' => 'No se encontró el comentario. Se eliminó o no tiene permiso para verlo.',
@@ -1674,7 +1673,7 @@ return [
     'lbl_notified' => 'Avisados',
     'f_rl' => 'Rol',
     'oc_menu' => 'Columnas que se muestran',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => 'Clave de la incidencia',
@@ -1704,7 +1703,7 @@ return [
             'related' => 'Incidencias relacionadas',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => 'Incidencias de todos los proyectos',
         'link' => 'Incidencias de todos los proyectos',
@@ -1756,7 +1755,7 @@ return [
         'dl_csv_all' => 'CSV (todos los campos)',
         'dl_csv_screen' => 'CSV (los campos de la lista)',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => 'No se puede abrir este proyecto',
         'body' => 'No participa en este proyecto o el proyecto no existe. Para participar, pida a un responsable del proyecto que le añada como miembro.',
@@ -1782,7 +1781,7 @@ return [
     'pj_close_all' => 'Cerrar todo',
     'pj_switch' => 'Cambiar de proyecto',
     'proj_info' => 'Información del proyecto',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => 'Atributos personalizados',
         'note' => 'Añade campos a las incidencias de este proyecto (sistema operativo, nombre del cliente, versión...). Aparecen en el formulario, los detalles, la lista, los filtros y Excel. Los valores de un campo eliminado se quedan en las incidencias y vuelven al restaurarlo.',
@@ -1826,8 +1825,8 @@ return [
         'err_too_many' => 'Hasta :max campos.',
         'err_type' => 'No se puede usar este tipo.',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => 'App para el móvil (PWA)',
         'feature_help' => 'Permite añadir la gestión de proyectos a la pantalla de inicio del móvil o del ordenador y usarla como una app. Sin conexión muestra una página sin conexión. No se guardan datos de las incidencias en el dispositivo.',
@@ -1838,7 +1837,7 @@ return [
         'offline_retry' => 'Reintentar',
         'ios_help' => 'En Safari, toque el botón Compartir (un cuadrado con una flecha) y elija «Añadir a pantalla de inicio».',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => 'Avisos',
         'read_all' => 'Marcar todo como leído',
@@ -1848,7 +1847,7 @@ return [
         'none' => 'No hay avisos.',
         'fail' => 'No se pudieron cargar los avisos.',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Conexión con Git (webhook)',
         'feature_help' => 'Muestra en la incidencia los commits y pull requests que nombran su clave, mediante los webhooks de GitHub, GitLab y Gitea. Conecte los repositorios en la configuración del proyecto, «Git».',
@@ -1975,7 +1974,7 @@ return [
     'fs_manual' => 'Manual',
     'empty_projects' => 'Aún no hay proyectos.',
     'f_clear_all' => 'Borrar los filtros',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => 'Gestión de proyectos: programaciones periódicas',
         'feature_help' => 'Crea incidencias a partir de programaciones anuales, mensuales, semanales, diarias o de fechas fijas copiando una incidencia plantilla, unos días antes de la fecha límite. El responsable del proyecto las define en la configuración del proyecto, en «Programaciones periódicas». Ejecute php artisan exment:batch --name=ExmentPM --param1=schedule con cron al menos una vez al día.',
@@ -2050,7 +2049,7 @@ return [
         'split_help' => 'Esta programación termina el día antes de :date, y desde :date se usa la nueva programación definida aquí. Las incidencias creadas desde :date pertenecen a la nueva programación.',
         'err_split' => 'No se puede cambiar desde este día (elija un día posterior a la fecha de inicio).',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => 'Días libres de la empresa y días festivos laborables',
         'page_help' => 'Los días libres de la empresa de todo el sitio (vacaciones de verano, Año Nuevo, el día de la fundación, etc.) y los días festivos en que se trabaja. Las programaciones periódicas y los recordatorios cuentan los días laborables con los fines de semana, los festivos de Japón y los días definidos aquí.',
@@ -2068,7 +2067,7 @@ return [
         'none' => 'Aún no hay ninguno.',
         'remove' => 'Eliminar',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => 'Gestión de proyectos: recordatorios de vencimiento',
         'feature_help' => 'Avisa a los responsables y otros por campana, correo o Teams antes, el día y después de la fecha límite de una incidencia. Las reglas se definen en la configuración del plugin «ExmentPM». Ejecute php artisan exment:batch --name=ExmentPM --param1=remind con cron cada 15 minutos.',
@@ -2153,7 +2152,7 @@ return [
     'act_edit_tip' => 'Cambiar el título, la descripción y todos los campos (tecla e)',
     'act_more_tip' => 'Añadir una incidencia hija, destacar, favorita, seguir, copiar, mover, eliminar y más',
     'act_watch_tip' => 'Al seguirla, se le avisa cuando cambia esta incidencia',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => 'Datos relacionados',
         'note' => 'Vincula las incidencias de este proyecto con datos de otras tablas de Exment (clientes, contratos, activos, consultas...). Elija las tablas; si no elige ninguna, no aparece nada. Las páginas de datos también muestran sus incidencias vinculadas.',
@@ -2176,7 +2175,7 @@ return [
         'err_table' => 'No se puede vincular con esta tabla.',
         'err_record' => 'No se encontró este registro o no tiene permiso para leerlo.',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => 'Gestión de proyectos: resumen de la mañana',
         'feature_help' => 'Cada mañana, cada persona recibe un mensaje por correo o Teams: sus incidencias que vencen hoy o vencidas, las recién asignadas, las menciones y los cambios de estado de las incidencias que sigue. Cada persona decide en su configuración de avisos si lo recibe y a qué hora. Ejecute php artisan exment:batch --name=ExmentPM --param1=digest cada 15 minutos con cron (también se envía al abrir el portal).',
@@ -2221,7 +2220,7 @@ return [
     'mdx_task' => 'Casilla de verificación',
     'mdx_img' => 'Pegar una imagen',
     'mdx_img_how' => 'Copie una imagen y péguela en este cuadro (Ctrl+V), o suéltela aquí',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => 'Ajustes detallados…',
         'title' => 'Cómo recibir los avisos',
@@ -2258,7 +2257,7 @@ return [
     // TOP-1
     'top_gear' => 'Configuración general',
     'top_gear_tip' => 'Configuración general: cómo recibir los avisos, configuración del portal (administradores), manual. La configuración de un proyecto se abre desde el ⚙ junto al nombre del proyecto o desde «Configuración del proyecto» a la derecha de las pestañas.',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => 'Gestión de proyectos: edición de adjuntos y versiones',
         'feature_help' => 'Edita en el sitio los adjuntos de las incidencias y guarda versiones (el texto en pantalla; Excel, Word y PowerPoint con Exment Plugin Groupware 0.4.0 o posterior). Lista de versiones anteriores, descarga, volver a una versión. Las versiones son las de Exment «sustitución de adjuntos y versiones anteriores» (document_versions).',
@@ -2306,7 +2305,7 @@ return [
     'back_tip' => 'Volver a %s',
     // ROW-1
     'row_unread' => 'No leído',
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => 'Mis tareas (ExmentPM)',
         'open' => 'Asignadas a mí (sin terminar)',
@@ -2317,7 +2316,7 @@ return [
         'open_list' => 'Abrir las tareas',
         'help' => 'Las tareas de ExmentPM en las que usted está asignado.',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => 'Gestión de proyectos: añadir rápido, Hoy y Bandeja de entrada',
         'feature_help' => 'Añada una tarea con una línea en palabras normales (por ejemplo: tomorrow 3pm enviar el presupuesto #ventas @yamada p1). Se abre desde cualquier pantalla con «Añadir rápido» en la barra o la tecla q. Cada persona tiene también «Hoy» (vence hoy y vencidas), «Próximos» (los próximos 7 días, día a día; arrastrar cambia la fecha límite) y una «Bandeja de entrada» para tareas aún sin proyecto. La bandeja es un proyecto propio de cada persona, creado la primera vez que se usa (solo para quien puede añadir proyectos), y no aparece en las listas de proyectos.',
