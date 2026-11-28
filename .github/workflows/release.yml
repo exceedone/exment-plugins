@@ -147,4 +147,4 @@ jobs:
           # run again: the branch and the pull request may be there already
           git push -q -f origin "$branch"
           if gh pr view "$branch" --repo exceedone/exment-plugins-release >/dev/null 2>&1; then echo "The pull request is there already (pushed again)"; exit 0; fi
-          gh pr create --repo exceedone/exment-plugins-release --base main --head "$branch"             --title "release: $base"             --body "Built by the release of exment-plugins ($TAG). **Not signed yet**: sign it on the computer with the key (\`php tools/release.php sign releases/$base.json <key-folder>/release-2026-1.key\`), push, then merge."
+          gh pr create --repo exceedone/exment-plugins-release --base main --head "$branch"             --title "release: $base"             --body "Built by the release of exment-plugins ($TAG). **Signed automatically**: the push of this branch starts sign.yml of exceedone/exment-plugins-release, which signs \`releases/$base.json\` with the key of the environment release-signing and pushes a commit \`sign: ...\` to this branch. Merge after that commit is there."
