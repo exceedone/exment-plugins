@@ -1,0 +1,33 @@
+name: No internal references
+
+# Ticket numbers of the internal tracker (ISS0 followed by digits) and a person's
+# login do not belong in this public repository: not in code, comments, docs or tests.
+# The product's own key format in the templates ("ISS${id:5}") has no digits after
+# ISS, so it does not match.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  grep:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: No internal ticket numbers
+        run: |
+          if git grep -nE 'ISS0[0-9]+' -- .; then
+            echo "::error::Internal ticket numbers (ISS0...) found above. Describe the change in words instead."
+            exit 1
+          fi
+
+      - name: No personal login in the files
+        run: |
+          if git grep -nE '\bsnoro\b' -- .; then
+            echo "::error::A personal login was found above. Remove the name (and its date) from the comment or text."
+            exit 1
+          fi
