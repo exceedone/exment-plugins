@@ -1563,7 +1563,9 @@ class PmPortalController extends AdminControllerBase
             return $this->messageError(400, 'move_same');
         }
         $target = $this->project_table->getValueModel()->find(intval($to));
-        if (!isset($target) || $target->enableAccess() !== true) {
+        // nor into somebody's inbox of the quick add, the mover's own included: an issue of a team
+        // is not hidden away in a private project (ISS02971; the list of targets leaves them out too)
+        if (!isset($target) || $target->enableAccess() !== true || PortalInbox::isInbox($target->id)) {
             return $this->messageError(404, 'move_no_target');
         }
         if ($this->projectIsArchived($target)) {

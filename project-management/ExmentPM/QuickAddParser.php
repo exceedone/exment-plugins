@@ -60,7 +60,7 @@ class QuickAddParser
      *        (chipId()): their words stay in the title
      * @return array{title: string, parts: array<int, array<string, mixed>>, repeat: bool}
      *         parts: kind, text (as typed), value (due Y-m-d, time H:i, project / assignee the
-     *         name, priority 1-4), id (chipId)
+     *         name, priority 1-9: the n-th of the list, one past it is an error), id (chipId)
      */
     public static function parse(string $text, \DateTimeImmutable $now, array $drop = []): array
     {
@@ -123,8 +123,8 @@ class QuickAddParser
                 }
             }
 
-            // !1 - !4, p1 - p4
-            if (!$have['priority'] && preg_match('/^(?:!|p)([1-4])$/i', $plain, $m)) {
+            // !1 - !4, p1 - p4 (up to 9: one past the list is told, not left in the title)
+            if (!$have['priority'] && preg_match('/^(?:!|p)([1-9])$/i', $plain, $m)) {
                 if ($take('priority', $w, intval($m[1]))) {
                     $have['priority'] = true;
                     continue;

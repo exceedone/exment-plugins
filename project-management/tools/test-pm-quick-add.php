@@ -139,7 +139,8 @@ ok(part($r, 'time') === '15:00' && $r['title'] === '16時 打合せ', 'a second 
 foreach (['!1' => 1, '!4' => 4, 'p2' => 2, 'P3' => 3, '！２' => 2, 'ｐ４' => 4] as $w => $want) {
     ok(part($p("修正 $w"), 'priority') === $want, "priority: $w => $want");
 }
-foreach (['!5', 'p0', '!!1', 'p12', '!'] as $w) {
+ok(part($p('修正 !9'), 'priority') === 9 && $p('修正 !9')['title'] === '修正', 'priority: !9 is read (the server says there is no 9th)');
+foreach (['p0', '!!1', 'p12', '!', '!0'] as $w) {
     $r = $p("修正 $w");
     ok(part($r, 'priority') === null && $r['title'] === "修正 $w", "not a priority: $w");
 }
@@ -277,7 +278,12 @@ foreach (['myTasks', 'quickParse', 'quickAdd'] as $fn) {
     ok($at !== false && strpos($body, '!PortalQuickAdd::allowed()') !== false, "$fn asks for the feature first");
 }
 ok(substr_count($topbar, 'PortalInbox::isInbox($value->id)') === 2, "the bar's lists leave the inboxes out");
-ok(substr_count($ctrl, 'PortalInbox::isInbox(') === 2, 'the dashboard and the moves leave the inboxes out');
+ok(substr_count($ctrl, 'PortalInbox::isInbox(') === 3, 'the dashboard and the move targets leave the inboxes out, and a move into one is refused');
+ok(preg_match('/\$target->enableAccess\(\) !== true \|\| PortalInbox::isInbox\(\$target->id\)\) \{\s*return \$this->messageError\(404, .move_no_target.\);/', $ctrl) === 1, 'moving an issue into an inbox (even your own): refused');
+ok(strpos($trait, '$user->base_user->getLabel()') !== false && strpos($trait, '$user->getLabel()') === false, 'the inbox name: the user row of the login user (LoginUser has no label)');
+$madeAt = strpos($trait, 'PortalInbox::made(');
+$clearAt = strpos($trait, 'System::clearRequestSession(sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_GRID_AUTHORITABLE, $this->project_table->id))');
+ok($madeAt !== false && $clearAt !== false && $clearAt > $madeAt && $clearAt - $madeAt < 400, 'after the inbox is made: the shares read before are read again');
 ok(strpos($ctrl, 'use PortalTodayTrait;') !== false, 'the controller has the views');
 ok(strpos($trait, '$api->create(Request::create(') !== false, "issues are made through the portal's own create");
 ok(strpos($trait, "!empty(\$card['can_add']) && empty(\$card['archived'])") !== false, 'projects: only where the user may add, not archived');

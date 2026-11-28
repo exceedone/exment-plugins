@@ -459,7 +459,7 @@ trait PortalTodayTrait
             $pj = (array) $this->def['project'];
             $user = \Exment::user();
             $value = $this->projectCreateDefaults();
-            $value[array_get($pj, 'name', 'name')] = strval(PortalDefinition::trans('quick.inbox_name', ['name' => $user ? strval($user->getLabel()) : strval($me)]));
+            $value[array_get($pj, 'name', 'name')] = strval(PortalDefinition::trans('quick.inbox_name', ['name' => $user && $user->base_user ? strval($user->base_user->getLabel()) : strval($me)]));
             // the files, the wiki and the chart are not for an inbox
             foreach (['use_file', 'use_wiki', 'use_gantt'] as $switch) {
                 if (CustomColumn::getEloquent($switch, $this->project_table) !== null) {
@@ -489,6 +489,9 @@ trait PortalTodayTrait
                 return [null, $failed];
             }
             PortalInbox::made($me, intval($body['id']));
+            // the shares of the projects were read for this request before the inbox was there
+            // (topbarCards): read them again, or the first issue of the inbox is refused
+            \Exceedone\Exment\Model\System::clearRequestSession(sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_GRID_AUTHORITABLE, $this->project_table->id));
             $row = $this->project_table->getValueModel()->find(intval($body['id']));
 
             return [$row, $row === null ? $failed : ''];
