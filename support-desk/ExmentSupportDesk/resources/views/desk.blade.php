@@ -564,7 +564,7 @@ function renderTicket(draft) {
         h += '<div class="d-sec"><h4><i class="fa fa-key" aria-hidden="true"></i>試用キー</h4>' +
             '<div class="d-field"><label for="d-p-trial_key">キー</label><input type="text" id="d-p-trial_key" data-p="trial_key" value="' + esc(t.trial_key) + '" autocomplete="off"></div>' +
             '<div class="d-field"><label for="d-p-trial_until">期限</label><input type="date" id="d-p-trial_until" data-p="trial_until" value="' + esc(t.trial_until) + '"></div>' +
-            '<div class="sd-sub">返事の {trial_key}・{trial_until} に入ります。ライセンス（ISS00417）とつながるまでは、ここに入れます。</div></div>';
+            '<div class="sd-sub">返事の {trial_key}・{trial_until} に入ります。ライセンスとつながるまでは、ここに入れます。</div></div>';
     }
     if (t.pm_on) {
         h += '<div class="d-sec"><h4><i class="fa fa-tasks" aria-hidden="true"></i>ExmentPM</h4>' + (t.pm

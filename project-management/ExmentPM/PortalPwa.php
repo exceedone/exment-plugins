@@ -114,7 +114,7 @@ class PortalPwa
             'name' => $name,
         ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-        return "/* ExmentPM service worker (ISS02939). No data is kept: see docs/pwa-design.md. */\n"
+        return "/* ExmentPM service worker. No data is kept: see docs/pwa-design.md. */\n"
             . 'var CFG = ' . $cfg . ";\n"
             . file_get_contents(__DIR__ . '/resources/pwa/sw.js');
     }
