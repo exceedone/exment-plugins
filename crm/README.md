@@ -15,7 +15,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — 内部名 `ExmentCRM`・URL `/admin/plugins/exment_crm` |
 
 - 動く Exment: 7.3.0 以上（PHP 8.2）
-- 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホームです。パイプライン・案件の詳細・今日の訪問とフォロー・予実は、次の版から入ります。
+- 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホームとパイプラインです。案件の詳細・今日の訪問とフォロー・予実は、次の版から入ります。
 
 ## ホーム
 
@@ -27,6 +27,20 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 - **受注（実績）** は、段階が「受注」で、**受注日がその期間に入る** 案件の金額の合計です。受注日の無い案件は数えません。**見込み** は、まだ終わっていない案件のうち、受注予定日がその期間に入るものです。確度の重みは A 80%・B 50%・C 20% です。
 - 目標は、二重に数えないようにします。自分は自分の目標です。チームは組織の目標で、無ければメンバーの目標の合計です。全体は会社の目標（担当者も組織も無いもの）で、無ければ組織の目標の合計、それも無ければ担当者の目標の合計です。
 - Exment のダッシュボードにも、ダッシュボードの「プラグイン」の箱として置けます（自分の今月の数字）。
+
+## パイプライン
+
+- 段階（問い合わせ・提案・見積・受注・失注）ごとの列に、案件のカードを並べます。列ごとに件数と金額の合計を出します。
+- カードには、案件名・顧客・金額・確度・受注予定日（受注は受注日）・次のアクション日（すぎたら赤）・担当者が出ます。
+- まだ終わっていない案件は、全部出します。受注と失注の列は、えらんだ期間のものだけです（受注は受注日、失注は最後に変えた日）。
+- 「自分／チーム／全体」・期間・確度で絞れます。
+- カードを別の列へドラッグすると、段階が変わります。カードの「段階を変える」からも変えられます（スマホ・キーボード）。
+  - 受注にするときは、受注日（初めは今日）と金額を確かめる小さい窓が出ます。
+  - 失注にするときは、失注の理由をえらぶ窓が出ます。
+- 変えられるのは、Exment でその案件を変える権限がある人だけです。ワークフローが止めている案件は動かせません。
+- どの画面で保存しても（Exment の画面・インポート・API も）、次のことをします（event のプラグイン）。
+  - 段階が変わったら、案件に「段階: 提案 → 受注」のコメントを残します。
+  - 受注日の無いまま受注になったら、受注日に今日を入れます。
 
 ## 使いはじめ
 
@@ -59,6 +73,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
+php crm/tools/test-pipeline.php
 ```
 
 ---
@@ -74,7 +89,7 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — internal name `ExmentCRM`, address `/admin/plugins/exment_crm` |
 
 - Exment 7.3.0 or later (PHP 8.2)
-- In development. There are the frame (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack) and the home. The pipeline, the deal details, today's visits and follow-ups, and plan and results come in the next versions.
+- In development. There are the frame (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack), the home and the pipeline. The deal details, today's visits and follow-ups, and plan and results come in the next versions.
 
 ## Home
 
@@ -86,6 +101,20 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 - **Won** is the sum of the amounts of the deals in the stage "won" whose **won date is in the period**. A deal without a won date is not counted. **Forecast** is the open deals whose expected close date is in the period, weighted A 80%, B 50%, C 20%.
 - A target is not counted twice: mine is the person's; team is the organization's (else the sum of the members'); all is the company's (no owner, no organization), else the organizations', else the people's.
 - The tiles can also go on an Exment dashboard as a box of the type "plugin" (my numbers of this month).
+
+## Pipeline
+
+- The deals as cards in a column for each stage (lead, proposal, quote, won, lost), with the count and the total amount of each column.
+- A card shows the deal, the customer, the amount, the probability, the expected close date (won: the won date), the next action date (red when past) and the owner.
+- Every open deal is shown. The won and lost columns show only the period you choose (won by won date, lost by the day it was last changed).
+- Filter by mine, team or all, by the period, and by probability.
+- Drag a card to another column to change the stage. "Move to" on the card does the same without a mouse.
+  - Won asks for the won date (today at first) and the amount.
+  - Lost asks for the lost reason.
+- Only a person who may edit the deal in Exment can move it. A deal a workflow locks cannot be moved.
+- Whatever screen saves a deal (Exment's screen, the import and the API too), the event plugin:
+  - leaves a comment on the deal when its stage changes ("Stage: Proposal → Won")
+  - sets the won date to today when a deal becomes won without one
 
 ## Getting started
 
@@ -109,4 +138,5 @@ Who may use it is decided by the permissions of the sales tables (the role group
 php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
+php crm/tools/test-pipeline.php
 ```

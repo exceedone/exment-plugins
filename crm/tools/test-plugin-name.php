@@ -74,7 +74,7 @@ $check('every ja word is in en', count(array_diff_key($ja, $en)) === 0);
 $check('every en word is in ja', count(array_diff_key($en, $ja)) === 0);
 $check('the words of the feature row', isset($ja['feature.app'], $ja['feature.app_help'], $en['feature.app'], $en['feature.app_help']));
 $used = [];
-foreach (['PluginPage.php', 'PluginDashboard.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {
+foreach (['PluginPage.php', 'PluginDashboard.php', 'PluginEvent.php', 'PipelineData.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {
     preg_match_all("/Crm::trans\\('([a-z_.]+)'\\s*[,)]/", (string) file_get_contents("$dir/$file"), $mm);
     $used = array_merge($used, $mm[1]);
 }
@@ -90,6 +90,17 @@ foreach (\App\Plugins\ExmentCRM\Metrics::SCOPES as $scope) {
 foreach (\App\Plugins\ExmentCRM\Metrics::PERIODS as $period) {
     $used[] = 'home.period_' . $period;
 }
+// and of the pipeline: its periods and the answers of a move
+require_once "$dir/Pipeline.php";
+foreach (\App\Plugins\ExmentCRM\Pipeline::PERIODS as $period) {
+    $used[] = 'pipeline.period_' . $period;
+}
+foreach (\App\Plugins\ExmentCRM\Pipeline::ERRORS as $error) {
+    $used[] = 'pipeline.error_' . $error;
+}
+// the event plugin: the triggers it needs on its row
+$check('config.json: event type with saving and saved', strpos((string) ($config['plugin_type'] ?? ''), 'event') !== false
+    && array_values(array_intersect(['saving', 'saved'], (array) ($config['event_triggers'] ?? []))) === ['saving', 'saved']);
 $unknown = array_values(array_unique(array_filter($used, function ($k) use ($ja) {
     return !isset($ja[$k]);
 })));

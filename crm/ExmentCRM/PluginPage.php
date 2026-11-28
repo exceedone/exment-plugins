@@ -59,6 +59,52 @@ class PluginPage extends PluginPageBase
         ]);
     }
 
+    /** The pipeline: the deals by stage; a card dragged to another stage moves the deal. */
+    public function pipeline()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        Schema::ensureCurrent();
+        if (!Crm::salesPackInstalled()) {
+            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+        }
+        $request = request();
+
+        return view(Crm::view('pipeline'), PipelineData::board(
+            strval($request->get('scope', 'mine')),
+            strval($request->get('period', 'month')),
+            strval($request->get('probability', ''))
+        ));
+    }
+
+    /**
+     * A move of a deal (JSON): id, stage, and won_date / amount (won) or lost_reason (lost).
+     * Exment checks that the person may edit the deal; a workflow that locks it says no.
+     */
+    public function postPipelineMove()
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return response()->json(['ok' => false, 'message' => Crm::trans('denied.off')], 403);
+        }
+        $request = request();
+        $result = PipelineData::move($request->get('id'), strval($request->get('stage', '')), [
+            'won_date' => $request->get('won_date'),
+            'amount' => $request->get('amount'),
+            'lost_reason' => $request->get('lost_reason'),
+        ]);
+        if (!$result['ok']) {
+            $status = in_array($result['error'], ['not_found'], true) ? 404 : (in_array($result['error'], ['permission', 'workflow'], true) ? 403 : 422);
+
+            return response()->json(['ok' => false, 'error' => $result['error'], 'message' => Crm::trans('pipeline.error_' . $result['error'])], $status);
+        }
+
+        return response()->json(['ok' => true, 'deal' => $result['deal']]);
+    }
+
     public function setup()
     {
         if (!Feature::on()) {

@@ -3,9 +3,10 @@
 <div class="box box-default">
     <div class="box-header with-border">
         <h3 class="box-title"><i class="fa fa-handshake-o" aria-hidden="true"></i> {{ $Crm::trans('home.title') }}</h3>
-        @if($isAdmin)
-        <div class="box-tools pull-right"><a class="btn btn-sm btn-default" href="{{ $Crm::url('setup') }}"><i class="fa fa-cog" aria-hidden="true"></i> {{ $Crm::trans('home.setup') }}</a></div>
-        @endif
+        <div class="box-tools pull-right">
+            @if($packInstalled)<a class="btn btn-sm btn-default" href="{{ $Crm::url('pipeline') }}"><i class="fa fa-columns" aria-hidden="true"></i> {{ $Crm::trans('pipeline.title') }}</a>@endif
+            @if($isAdmin)<a class="btn btn-sm btn-default" href="{{ $Crm::url('setup') }}"><i class="fa fa-cog" aria-hidden="true"></i> {{ $Crm::trans('home.setup') }}</a>@endif
+        </div>
     </div>
     <div class="box-body">
         @if(!$packInstalled || !isset($home))
