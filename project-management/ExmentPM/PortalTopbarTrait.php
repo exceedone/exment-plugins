@@ -179,6 +179,8 @@ trait PortalTopbarTrait
             'push' => PortalPush::ready() ? ['key' => PortalPush::publicKey(), 'url' => PortalDefinition::url('push')] : null,
             // the page of the details: per event, projects muted, quiet hours
             'notify_settings_url' => PortalDefinition::url('notify-settings'),
+            // ISS02971: quick add (q), 今日 / 近日 and the inbox, for whoever may use them (off at first)
+            'quick' => PortalQuickAdd::urls(),
             'notify_choices' => array_values(array_filter(PortalTeams::CHOICES, function ($choice) {
                 return PortalTeams::teamsAvailable() || !in_array($choice, ['teams', 'both'], true);
             })),
@@ -211,7 +213,8 @@ trait PortalTopbarTrait
         // whole readable set: Exment keeps the first preload for the request.
         $this->project_table->setGridAuthoritable($projectRows);
         foreach ($projectRows as $value) {
-            if (!$this->project_table->hasPermissionData($value)) {
+            // the inboxes of the quick add are not listed (ISS02971, PortalInbox)
+            if (!$this->project_table->hasPermissionData($value) || PortalInbox::isInbox($value->id)) {
                 continue;
             }
             $cards[strval($value->id)] = [
@@ -273,7 +276,7 @@ trait PortalTopbarTrait
 
         $cards = [];
         foreach ($rows as $value) {
-            if (!$this->project_table->hasPermissionData($value)) {
+            if (!$this->project_table->hasPermissionData($value) || PortalInbox::isInbox($value->id)) {
                 continue;
             }
             $parent_id = $parent_column ? strval(array_get($value->value, $parent_column, '')) : '';
