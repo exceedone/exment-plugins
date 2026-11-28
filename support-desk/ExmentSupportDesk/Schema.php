@@ -35,19 +35,19 @@ class Schema
      * the menu gets the desk itself (受付箱) as its first entry.
      * 3: the menu is one entry, ITサポート, that opens the desk; the tables are
      * reached from the desk (see arrangeMenu()).
-     * 4: the senders of alerts (sd_intake_sources, ISS02928).
+     * 4: the senders of alerts (sd_intake_sources).
      * 5: the step of the SLA escalation told (sla_escalation).
      * 6: problems (sd_problem, the ticket's column problem).
      * 7: the request catalog (sd_catalog; the ticket's catalog, approval_state, approver).
      * 8: the assets synced from monitoring tools (source, external_id, external_url, hostname,
      *    ip_addresses, sync_state).
-     * 9: the 受付箱 of the help desk (ISS02941): sd_category gets kind, flow, fields, sla;
+     * 9: the 受付箱 of the help desk: sd_category gets kind, flow, fields, sla;
      *    the ticket gets stage and progress; the inquiry boxes are added.
      * 10: the names of 9 on a site that had the tables: 「チケットの種類」 → 「受付箱」 (the
      *    table and its first column), and the menu's group 「ITサポート」 → 「サポート窓口」.
      * 11: the ticket's ExmentPM issue (pm_issue, "<project id>:<issue id>").
      * 12: the ticket's quote of the sales pack (sales_quote) and trial key (trial_key, trial_until).
-     * 13: the chat window of a box on a website (ISS02941): its key (chat_key) and the sites that
+     * 13: the chat window of a box on a website: its key (chat_key) and the sites that
      *    may show it (chat_sites); the channel chat of the tickets.
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
@@ -55,7 +55,7 @@ class Schema
     const VERSION = 14;
 
     /**
-     * The menu's name (ISS02941: the IT support became the help desk; then the support desk,
+     * The menu's name (the IT support became the help desk; then the support desk,
      * which takes both IT support and inquiries).
      */
     const MENU_TITLE = 'サポートデスク';
@@ -515,7 +515,7 @@ class Schema
                 $settings['intake_key'] = bin2hex(random_bytes(24));
             }
             if ($fresh) {
-                // A new site takes alerts only with a sender's own key (ISS02928);
+                // A new site takes alerts only with a sender's own key;
                 // the shared key stays for /support/intake/mail.
                 $settings['alert_shared_key'] = '0';
             }
@@ -737,7 +737,7 @@ class Schema
 
     /**
      * The menu is one entry, サポートデスク, that opens the desk (schema 3, the same
-     * as ExmentPM in ISS00256). The tables are reached from the desk.
+     * as ExmentPM). The tables are reached from the desk.
      *
      * Up to 1.0.6 the menu was the folder sd_root with the desk and the
      * tables in it. The entry takes the place of the folder, the rows the
@@ -793,7 +793,7 @@ class Schema
         if (isset($root)) {
             $values += ['parent_id' => $root->parent_id, 'order' => $root->order, 'title' => static::MENU_TITLE, 'icon' => 'fa-life-ring'];
         }
-        // the old name, not one an administrator gave: the new one (ISS02941)
+        // the old name, not one an administrator gave: the new one
         if (isset($desk) && $desk->title === 'ITサポート') {
             $values['title'] = static::MENU_TITLE;
         }

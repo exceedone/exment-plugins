@@ -1,4 +1,4 @@
-{{-- A call with the help desk by a link (ISS02941): GuestCallController@page. Voice and a shared screen, browser to browser. --}}
+{{-- A call with the help desk by a link: GuestCallController@page. Voice and a shared screen, browser to browser. --}}
 <!doctype html>
 <html lang="ja">
 <head>

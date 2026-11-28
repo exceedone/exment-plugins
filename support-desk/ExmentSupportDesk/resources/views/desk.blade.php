@@ -615,7 +615,7 @@ function saveDraft() { try { var b = $('d-body'); if (b && S.ticket) { if (b.val
 function loadDraft(id) { try { return localStorage.getItem(draftKey(id)) || ''; } catch (e) { return ''; } }
 function update(data, msg) { return api(u('update', S.sel), data).then(function (r) { if (r.ok === false) { toast(r.message || '保存できませんでした', true); } else { toast(msg || '保存しました'); } load(true); openTicket(S.sel, true); }); }
 
-// ---- a call with the customer by a link (ISS02941): the agent's side --------------------------
+// ---- a call with the customer by a link: the agent's side --------------------------
 var CALL = null;
 function callSend(type, payload) {
     if (!CALL) { return Promise.resolve(); }

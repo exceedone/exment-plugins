@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: the website form of a 受付箱 (WebForms, ISS02941), and every route with its
+// ExmentSupportDesk: the website form of a 受付箱 (WebForms), and every route with its
 // method. Plain PHP: php support-desk/tools/test-web-forms.php
 require __DIR__ . '/../ExmentSupportDesk/WebForms.php';
 

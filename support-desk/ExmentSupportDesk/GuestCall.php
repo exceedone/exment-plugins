@@ -6,7 +6,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A call with a customer by a link from a ticket (ISS02941): voice and a shared screen, browser
+ * A call with a customer by a link from a ticket: voice and a shared screen, browser
  * to browser (WebRTC). The help desk's own copy of the Groupware's call (the plugins share no
  * code). See docs/guest-chat-design.md.
  *

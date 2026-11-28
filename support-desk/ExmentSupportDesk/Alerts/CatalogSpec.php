@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk\Alerts;
 
 /**
- * The fields of an item of the request catalog (the ManageEngine research of ISS02928, idea 1),
+ * The fields of an item of the request catalog (an idea taken from ManageEngine),
  * without the database, so the CI checks them. An item writes them one a line:
  *
  *   label|type|required|choices

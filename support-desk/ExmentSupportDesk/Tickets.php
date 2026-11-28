@@ -294,7 +294,7 @@ class Tickets
      * The ticket's files. For the customer pages ($customerOnly) only those
      * that came with a message the customer can see - their own or our
      * reply - so a file attached to an internal note, or added on Exment's
-     * data screen, never reaches the customer (ISS00411).
+     * data screen, never reaches the customer.
      *
      * @return array<int, object> document rows: uuid, name, created_at
      */
@@ -417,7 +417,7 @@ class Tickets
     {
         $status = strval(array_get($ticket->value, 'status'));
         // A merged ticket is off every agent queue, so writing into it would
-        // reach nobody: that goes to a new ticket too (ISS00411).
+        // reach nobody: that goes to a new ticket too.
         $merged = !empty(array_get($ticket->value, 'merged_into'));
         if ($status === 'closed' || $merged) {
             $closedAt = array_get($ticket->value, 'closed_at');
@@ -460,7 +460,7 @@ class Tickets
             $values['status'] = 'open';
         }
         $ticket->setValue($values);
-        // one chat notice for the reply, not one more for the stage it moves (ISS02941)
+        // one chat notice for the reply, not one more for the stage it moves
         ChatNotices::customerWriting(true);
         try {
             $ticket->save();
@@ -499,7 +499,7 @@ class Tickets
      * status was reached, the SLA pause. Only sets values; never saves.
      */
     /**
-     * The 受付箱 of a ticket by its category: kind, group, stages, SLA, fields (ISS02941). One
+     * The 受付箱 of a ticket by its category: kind, group, stages, SLA, fields. One
      * read per box and request.
      *
      * @return array{id: ?int, name: string, kind: string, group: string, stages: array, sla: mixed, fields: array}

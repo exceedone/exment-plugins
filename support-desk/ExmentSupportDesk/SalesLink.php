@@ -6,13 +6,13 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 
 /**
- * The quote and the trial key of a ticket (ISS02941 step 4).
+ * The quote and the trial key of a ticket.
  *
  * - 見積: a ticket of a quote box makes a quote (見積) of the sales pack (Exment 7.3's
  *   sales_pack, table sales_quote) in one press: its title from the ticket, its customer
  *   when the sales pack knows the requester's email; then it opens for the amounts. The
  *   ticket keeps the quote's id (sales_quote) and shows its title and total.
- * - 試用キー: until ISS00417's licences come, the key and its end are typed on the ticket
+ * - 試用キー: until the licences are linked, the key and its end are typed on the ticket
  *   (trial_key, trial_until) and go into a reply as {trial_key} and {trial_until}.
  *
  * Both off at first (Feature::SALES_LINK).

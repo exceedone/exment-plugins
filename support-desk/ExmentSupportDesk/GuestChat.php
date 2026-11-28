@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * The chat window of a 受付箱 on a website (ISS02941): a customer without a login talks to the
+ * The chat window of a 受付箱 on a website: a customer without a login talks to the
  * help desk; the talk is a ticket of the box (channel chat). See docs/guest-chat-design.md.
  *
  * - The box key (in the script's address) is not a secret: it only lets a chat start.

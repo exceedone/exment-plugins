@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: 「ExmentPM の課題にする」 (PmLink, ISS02941), the parts with no database, and every
+// ExmentSupportDesk: 「ExmentPM の課題にする」 (PmLink), the parts with no database, and every
 // route of config.json with its method. Plain PHP: php support-desk/tools/test-pm-link.php
 $src = file_get_contents(__DIR__ . '/../ExmentSupportDesk/PmLink.php');
 

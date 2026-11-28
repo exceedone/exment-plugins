@@ -24,7 +24,7 @@ class PluginEvent extends PluginEventBase
     /** @var array<int, string> status before the save, by model object */
     protected static $before = [];
 
-    /** @var array<int, array{new: bool, stage: string}> for the chat notices (ISS02941) */
+    /** @var array<int, array{new: bool, stage: string}> for the chat notices */
     protected static $chat = [];
 
     public function execute()
