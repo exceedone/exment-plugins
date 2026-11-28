@@ -1,5 +1,5 @@
 <?php
-// Exment Plugin Groupware: the chat's tasks and search, the parts with no database (ChatTasks, ISS02945).
+// Exment Plugin Groupware: the chat's tasks and search, the parts with no database (ChatTasks).
 //   php groupware/tools/test-chat-tasks.php
 require __DIR__ . '/../ExmentGroupware/Chat/ChatText.php';
 require __DIR__ . '/../ExmentGroupware/Chat/ChatTasks.php';

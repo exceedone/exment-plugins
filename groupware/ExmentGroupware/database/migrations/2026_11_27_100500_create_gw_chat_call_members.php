@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/** Who is in a call (ISS02946 step 2: up to 4 people, each connected to each other). */
+/** Who is in a call (up to 4 people, each connected to each other). */
 return new class extends Migration
 {
     public function up(): void

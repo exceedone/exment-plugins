@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Calls from a chat room (ISS02946 step 1): the call, and the signals the two browsers send
+ * Calls from a chat room: the call, and the signals the two browsers send
  * each other to connect (WebRTC offer / answer / ICE), read by polling while the call lasts.
  * The voice and the screen go browser to browser; nothing of them is kept here.
  */

@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The tasks made from the chat's messages (ISS02945 step 2): who does it, by when, done or not.
+ * The tasks made from the chat's messages: who does it, by when, done or not.
  * An issue of ExmentPM made from a message is kept here too (pm_issue "<project>:<issue>").
  */
 return new class extends Migration

@@ -16,22 +16,22 @@
 
 - A site whose plugin files were replaced (copied onto the server) without uploading the zip no longer fails on every page. From 0.5.0 the plugin has two types (page, batch), but such a site still has `plugins.plugin_types` = `page` from before; Exment then looked for a class `Plugin`, found an empty one, and every page answered 500, the login included. `Plugin` is now the page itself (the same as `PluginPage`, with the settings form of `PluginSetting`), so the site keeps working. The reminders and the retention of the chat (the batch) still need the row updated: upload `ExmentGroupware-<version>.zip` in **Admin settings → Plugins** rather than replacing the files, or update `plugins.plugin_types` and the options and run the plugin's migrations as the [manual](https://exment.net/docs/plugin_groupware.html) says.
 
-- Calendar: Google Calendar and Microsoft 365 read into a person's calendar, read only (ISS02947, part 6). In the 「連携」 dialog, **Google と連携** / **Microsoft と連携** sign in to the account and read its main calendar every 15 minutes, like an ICS link; the site's app is entered in the plugin's settings by the system administrator. See [Google and Microsoft 365 calendars (read only)](#calendar-google-microsoft).
+- Calendar: Google Calendar and Microsoft 365 read into a person's calendar, read only. In the 「連携」 dialog, **Google と連携** / **Microsoft と連携** sign in to the account and read its main calendar every 15 minutes, like an ICS link; the site's app is entered in the plugin's settings by the system administrator. See [Google and Microsoft 365 calendars (read only)](#calendar-google-microsoft).
 - Calendar on phones: the toolbar buttons, the dialog buttons, the ExmentPM layer select and the form fields are 44px tall (the fields at 16px, so iOS does not zoom in), and the rooms dialog has its own day arrows (前の日 / 次の日) that can be tapped. Wide screens are unchanged.
 - Calendar: the dialogs start below Exment's header, so their top (the close button, the day arrows) is no longer hidden under it.
 
 **Changed in 0.5.0**
 
 - The README says that a picture cannot be pasted into Office (ibisOffice 0.8.9 in the browser takes only text), and what to do instead: [Pasting a picture into Office](#pasting-a-picture-into-office).
-- Calendar: ExmentPM's issues on the calendar (ISS02947, part 4). The new choice in the toolbar (off at first) shows **My issues**, **My projects** or one project: the issues with a start and a due date as a bar, the ones with a due date only as a mark on it, the milestones, and the dates of ExmentPM's recurring schedules that have no issue yet, as 「予定（まだ課題になっていない）」, with their moved and skipped dates. Each project has its own colour. An issue opens in ExmentPM; a date of a schedule gives **この回だけ変える** (ExmentPM's schedule page, for the project's manager). Read only, through Exment's permissions on the project and issue tables: a person sees only what they may read. Shown only when the site has ExmentPM's tables; the schedules only while ExmentPM makes their issues (its Feature management).
+- Calendar: ExmentPM's issues on the calendar. The new choice in the toolbar (off at first) shows **My issues**, **My projects** or one project: the issues with a start and a due date as a bar, the ones with a due date only as a mark on it, the milestones, and the dates of ExmentPM's recurring schedules that have no issue yet, as 「予定（まだ課題になっていない）」, with their moved and skipped dates. Each project has its own colour. An issue opens in ExmentPM; a date of a schedule gives **この回だけ変える** (ExmentPM's schedule page, for the project's manager). Read only, through Exment's permissions on the project and issue tables: a person sees only what they may read. Shown only when the site has ExmentPM's tables; the schedules only while ExmentPM makes their issues (its Feature management).
 - Calendar: the rooms of a day also list a room taken out of use while it still has bookings that day, marked 「使わない」.
 - The manual: a link 「マニュアル」 on the top page and in the side of the mail screen opens the manual of the plugin on exment.net in the language of the user (Japanese, Vietnamese, else English), and Exment's "?" in the header opens it on the plugin's pages (Exment 7.2.4 and later).
-- A new version of this plugin may ask for a newer ibisOffice (ISS02827). Until now the site then said ibisOffice was not installed and Office stopped. Now Office keeps opening with the version already installed, and Feature management and the page of the plugin say a newer version is there, with **ibisOffice を X に更新する**. The update installs it as an install does (checked by its SHA-256) and then deletes the older folders.
+- A new version of this plugin may ask for a newer ibisOffice. Until now the site then said ibisOffice was not installed and Office stopped. Now Office keeps opening with the version already installed, and Feature management and the page of the plugin say a newer version is there, with **ibisOffice を X に更新する**. The update installs it as an install does (checked by its SHA-256) and then deletes the older folders.
 - On an Exment without the menu groups (before 7.2.1), the menu **Mail** is no longer at the end of the left menu under the administrator settings: it goes just above them. Only the menu as the plugin made it moves; one an administrator moved or renamed stays. On Exment 7.2.1 and later it is in the group グループウェア, as before.
 - Web mail: the dates of the mails are shown in the time zone the user chose in Exment (Exment 7.2.4; a user who chose none gets the time zone of the site). On an older Exment they are shown in the time zone of the browser, as before.
 - The names and descriptions in Feature management are also in Vietnamese, Simplified Chinese, Korean, German and Spanish (`resources/lang/vi`, `zh_CN`, `ko`, `de`, `es`), shown in the language of each user (Exment 7.2.5). Another language reads English.
-- Calendar: the ICS export address and outside calendars (ISS02947, part 5; Feature management → **カレンダーの連携（ICS）**, off at first). A person can make an ICS address of their calendar for Google Calendar or Outlook (events open to all with their title, any other as 「予定あり」 only), and read ICS addresses of other calendars into theirs every 15 minutes. See [Calendar: the ICS export and outside calendars](#calendar-links).
-- Calendar: Google Calendar and Microsoft 365 read only (ISS02947, part 6; the same feature and dialog). **Google と連携** / **Microsoft と連携** sign in with OAuth (the site's own app in the plugin's settings) and read that account's main calendar every 15 minutes. See [Google and Microsoft 365 calendars](#calendar-google-microsoft).
+- Calendar: the ICS export address and outside calendars (Feature management → **カレンダーの連携（ICS）**, off at first). A person can make an ICS address of their calendar for Google Calendar or Outlook (events open to all with their title, any other as 「予定あり」 only), and read ICS addresses of other calendars into theirs every 15 minutes. See [Calendar: the ICS export and outside calendars](#calendar-links).
+- Calendar: Google Calendar and Microsoft 365 read only (the same feature and dialog). **Google と連携** / **Microsoft と連携** sign in with OAuth (the site's own app in the plugin's settings) and read that account's main calendar every 15 minutes. See [Google and Microsoft 365 calendars](#calendar-google-microsoft).
 
 **Changed in 0.4.7**
 
@@ -55,9 +55,9 @@
 
 ## What it does
 
-The groupware of Exment (ex1task ISS00233). Two parts so far:
+The groupware of Exment. Two parts so far:
 
-- **Web mail** (0.2.0, P2): a mail program in the browser, like Outlook or Gmail. See [Web mail](#web-mail).
+- **Web mail** (0.2.0): a mail program in the browser, like Outlook or Gmail. See [Web mail](#web-mail).
 - **Office** (0.1.0, P3): opens the Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) files of the **File sharing** of Exment in a browser Office, [ibisOffice](https://github.com/ibisjp/ibis-office) by ibis inc.:
 
 - The page of such a file gets an **Office で開く** (Open in Office) button. It opens the editor in a new tab.
@@ -65,8 +65,8 @@ The groupware of Exment (ex1task ISS00233). Two parts so far:
 - **Save** in the editor adds a new version of the file (the version history of File sharing keeps the older ones).
 - While the file is open for editing it is **checked out**: nobody else can change it (ibisOffice has no editing together yet). It is checked in when the editor is closed. A user who may only view the file, or a file someone else has checked out, opens read-only.
 - A save from an old version (someone saved in between) is refused, so nothing is overwritten.
-- **Attachments of records** (0.3.0, ISS00416): other plugins can show a Word, Excel or PowerPoint file attached to a record read only, at `view/{uuid}` (Exment Plugin PM does, for the files of issues, wiki pages and projects). The file is read from its usual download address, so only those who may download it can see it. This part does not need File sharing.
-- **Editing attachments** (0.4.0, ISS00416): a user who may edit that record gets **編集する** (Edit) on that page (`edit/{uuid}`). **Save** replaces the content of the attachment and keeps its address, so links to it go on working. The content it had is kept as a file of its own on the same record (not listed as an attachment), and a comment on the record says who edited it, with a link to that earlier file. A save from content someone else replaced in between is refused.
+- **Attachments of records** (0.3.0): other plugins can show a Word, Excel or PowerPoint file attached to a record read only, at `view/{uuid}` (Exment Plugin PM does, for the files of issues, wiki pages and projects). The file is read from its usual download address, so only those who may download it can see it. This part does not need File sharing.
+- **Editing attachments** (0.4.0): a user who may edit that record gets **編集する** (Edit) on that page (`edit/{uuid}`). **Save** replaces the content of the attachment and keeps its address, so links to it go on working. The content it had is kept as a file of its own on the same record (not listed as an attachment), and a comment on the record says who edited it, with a link to that earlier file. A save from content someone else replaced in between is refused.
   Only attachments (not the values of file columns) can be edited, by those who may edit the record (and, when `exment.file_delete_useronly` is on, only by the one who uploaded the file). A save takes up to 50 MB (or Exment's upload limit, if smaller).
   Two things to know: **an archived project of Exment Plugin PM does not stop editing** here, and on an Exment without older versions of attachments, **deleting the attachment does not delete the earlier contents** kept by edits: they stay readable from the links in the comments, for those who may read the record. On an Exment that has them (the 「差し替え」 of the attachment list, exceedone/exment PR #1866), each earlier content is also an older version of the attachment (「版 n」, up to `exment.document_version_limit`) and is deleted with it.
 - **The menu "Mail"** (0.4.2): installing the plugin (or updating it to 0.4.2) makes one menu, "Mail", to the web mail (`plugins/exment_groupware/mail`). When the mail is not used (Feature management), the menu is hidden as its pages are. A site that has a menu to the mail already gets no second one, and a menu an administrator removed does not come back.
@@ -127,7 +127,7 @@ ibisOffice is software of ibis inc. under **AGPL-3.0-only** and a commercial lic
 - runs it in **its own iframe**; the page hands it only a few functions (save, open a link), as the embedding guide of ibisOffice describes;
 - shows **"Powered by ibisOffice"** with a link to https://github.com/ibisjp/ibis-office on the editor page and on the plugin page (required by the [trademark rules](https://github.com/ibisjp/ibis-office/blob/main/docs/TRADEMARK.md)).
 
-Before offering it on Exment SaaS, check with ibis inc. whether the AGPL terms are enough for that use (see ISS00233).
+Before offering it to others as a hosted service, check whether the AGPL terms are enough for that use (ibis inc. also offers a commercial licence).
 
 ### Pasting a picture into Office
 
@@ -169,7 +169,7 @@ The table `gw_mail_accounts` is made when the zip is uploaded (`database/migrati
 
 ## Calendar: the ICS export and outside calendars
 
-Part 5 of the calendar (ISS02947). Off at first: Admin setting → Feature management → **カレンダーの連携（ICS）** (`exment_groupware.calendar_links`, needs the calendar). A person allowed it gets **連携** in the calendar's toolbar.
+Part 5 of the calendar. Off at first: Admin setting → Feature management → **カレンダーの連携（ICS）** (`exment_groupware.calendar_links`, needs the calendar). A person allowed it gets **連携** in the calendar's toolbar.
 
 **The ICS export address.** In the 「連携」 dialog of the calendar, **URL を作る** makes an address `https://<site>/gw-calendar/ics/<token>.ics` that a calendar program (Google Calendar "From URL", Outlook, the iPhone) reads without logging in. The token is 64 random hex characters; only its SHA-256 is kept, so the address is shown once, when it is made. Once there is one, **新しい URL を作る** makes a new one and stops the old; **止める** stops it. A stopped or unknown address, a deleted person or a person no longer allowed the feature answers 404. At most 30 reads a minute for one address and 120 from one IP.
 
@@ -199,7 +199,7 @@ The tables `gw_cal_links` and `gw_cal_feeds` are made when the zip is uploaded (
 <a id="calendar-google-microsoft"></a>
 ### Google and Microsoft 365 calendars (read only)
 
-Part 6 of the calendar (ISS02947), in the same 「連携」 dialog and under the same feature (**カレンダーの連携（ICS）**). **Google と連携** / **Microsoft と連携** sign in on Google's or Microsoft's own page and read that account's main calendar into the person's calendar, like an ICS link: events with source=link from 30 days back to 180 days ahead, changed in place, removed when removed there, every 15 minutes by the same batch and page tick, at most 5000 events a calendar and the same share of a window's 20000 occurrences. Read only: nothing is ever written to Google or Microsoft. The link shows the account's email only, and **再接続** when the sign-in has expired or was revoked (`last_error` = `auth`; the events stay until then).
+Part 6 of the calendar, in the same 「連携」 dialog and under the same feature (**カレンダーの連携（ICS）**). **Google と連携** / **Microsoft と連携** sign in on Google's or Microsoft's own page and read that account's main calendar into the person's calendar, like an ICS link: events with source=link from 30 days back to 180 days ahead, changed in place, removed when removed there, every 15 minutes by the same batch and page tick, at most 5000 events a calendar and the same share of a window's 20000 occurrences. Read only: nothing is ever written to Google or Microsoft. The link shows the account's email only, and **再接続** when the sign-in has expired or was revoked (`last_error` = `auth`; the events stay until then).
 
 - **The site's app.** The system administrator registers an app and enters it in the plugin's settings: **カレンダー：Google カレンダーの読みこみ** (`cal_google_client_id`, `cal_google_client_secret`; Google Cloud console, an OAuth client of the Web application type with the Google Calendar API enabled) and **カレンダー：Microsoft 365 の予定表の読みこみ** (`cal_ms_client_id`, `cal_ms_client_secret`, `cal_ms_tenant`, `organizations` when empty; Azure portal, Microsoft Graph's delegated `Calendars.Read` and `offline_access`). The redirect URI of both is `https://<site>/admin/plugins/exment_groupware/cal/oauth/callback` (the settings page shows it). The secrets are kept encrypted and not shown again, as the web mail's (「設定済み」, an empty field keeps them, 「値を消す」 removes them; a secret saved before by Exment's encpassword is still read). These are separate from the web mail's apps; one Google or Azure app can have both redirect URIs. A provider with no app shows no button.
 - **Scopes.** Google `https://www.googleapis.com/auth/calendar.readonly`; Microsoft `https://graph.microsoft.com/Calendars.Read offline_access`. The account's email is read from the calendar itself (Google's `calendars/primary`, Graph's `/me/calendar` owner), so no profile scope is asked.
@@ -227,20 +227,20 @@ Coming: an export of one's own calendar with all its details, with a token of it
 
 - プラグインのファイルを（サーバーにコピーして）入れかえ、zip をアップロードしなかったサイトで、すべての画面がエラーになることがなくなりました。0.5.0 からこのプラグインは 2 つの種類（ページ・バッチ）ですが、そのようなサイトでは `plugins.plugin_types` が前の `page` のままです。Exment は `Plugin` というクラスを探して空のクラスを見つけ、ログインも含めてすべての画面が 500 になっていました。今は `Plugin` がページそのもの（`PluginPage` と同じで、設定の画面は `PluginSetting` のもの）なので、サイトは動きます。カレンダーのリマインダーとチャットの保存期間（バッチ）には、行の更新が要ります。ファイルを入れかえるのではなく、**管理者設定 → プラグイン** で `ExmentGroupware-<version>.zip` をアップロードしてください。または、[マニュアル](https://exment.net/docs/ja/plugin_groupware.html) のとおりに `plugins.plugin_types` とオプションを更新し、プラグインのマイグレーションを動かしてください。
 
-- カレンダー：Google カレンダーと Microsoft 365 の予定表を、自分のカレンダーに読みこめます（読むだけ。ISS02947 の 6）。「連携」の画面の **Google と連携**・**Microsoft と連携** でアカウントにサインインすると、そのメインのカレンダーを ICS と同じように 15 分ごとに読みます。サイトのアプリは、システム管理者がプラグインの設定に入れます。[Google カレンダー・Microsoft 365 の予定表（読むだけ）](#calendar-google-microsoft-ja) を参照。
+- カレンダー：Google カレンダーと Microsoft 365 の予定表を、自分のカレンダーに読みこめます（読むだけ）。「連携」の画面の **Google と連携**・**Microsoft と連携** でアカウントにサインインすると、そのメインのカレンダーを ICS と同じように 15 分ごとに読みます。サイトのアプリは、システム管理者がプラグインの設定に入れます。[Google カレンダー・Microsoft 365 の予定表（読むだけ）](#calendar-google-microsoft-ja) を参照。
 - スマホのカレンダー：ツールバーのボタン・画面のボタン・ExmentPM の選択・入力欄を 44px の高さにしました（入力欄の文字は 16px で、iOS が拡大しません）。会議室・備品の画面には、押せる日の矢印（前の日・次の日）を付けました。広い画面は変わりません。
 - カレンダー：画面（ダイアログ）を Exment の上の見出しの下から出すようにしました。上の部分（閉じるボタン・日の矢印）が見出しにかくれなくなりました。
 
 **0.5.0 で変わったこと**
 
 - Office に画像を貼り付けられないこと（ブラウザー版の ibisOffice 0.8.9 は文字だけを受け取ります）と、その代わりの方法を README に書きました（[Office に画像を貼り付ける](#office-に画像を貼り付ける)）。
-- カレンダー：ExmentPM の課題をカレンダーに出せます（ISS02947 の 4）。ツールバーの新しい選択（初めは「課題を出さない」）で、**自分の課題**・**自分のプロジェクト**・1 つのプロジェクトを選びます。開始日と期限のある課題は帯で、期限だけの課題は期限の日に印で出します。マイルストーンと、ExmentPM の定期の予定のうち、まだ課題になっていない日も「予定（まだ課題になっていない）」として出します（動かした日・とばした日もそのとおり）。プロジェクトごとに色が分かれます。課題を押すと ExmentPM で開きます。定期の予定の日からは **この回だけ変える**（ExmentPM の定期の予定の画面。プロジェクトの管理者）へ進めます。読むだけで、プロジェクトと課題のテーブルの Exment の権限のとおりに、見てよいものだけを出します。ExmentPM のテーブルがあるサイトだけに出ます。定期の予定は、ExmentPM が課題を作る設定（機能の管理）のときだけです。
+- カレンダー：ExmentPM の課題をカレンダーに出せます。ツールバーの新しい選択（初めは「課題を出さない」）で、**自分の課題**・**自分のプロジェクト**・1 つのプロジェクトを選びます。開始日と期限のある課題は帯で、期限だけの課題は期限の日に印で出します。マイルストーンと、ExmentPM の定期の予定のうち、まだ課題になっていない日も「予定（まだ課題になっていない）」として出します（動かした日・とばした日もそのとおり）。プロジェクトごとに色が分かれます。課題を押すと ExmentPM で開きます。定期の予定の日からは **この回だけ変える**（ExmentPM の定期の予定の画面。プロジェクトの管理者）へ進めます。読むだけで、プロジェクトと課題のテーブルの Exment の権限のとおりに、見てよいものだけを出します。ExmentPM のテーブルがあるサイトだけに出ます。定期の予定は、ExmentPM が課題を作る設定（機能の管理）のときだけです。
 - カレンダー：その日の会議室・備品に、「使わない」にした会議室・備品も、その日に予約が残っていれば「使わない」と付けて出します。
 - メニューのグループがない Exment（7.2.1 より前）で、「メール」のメニューが左のメニューの最後（管理者設定の下）に入らないようにしました。管理者設定のすぐ上に動かします。プラグインが作ったままのメニューだけを動かし、管理者が動かしたり名前を変えたりしたものはそのままです。7.2.1 からの Exment では、これまでどおりグループ「グループウェア」の中です。
 - Web メール：メールの日付を、ユーザーが Exment で選んだタイムゾーンで出します（Exment 7.2.4。選んでいないユーザーはサイトのタイムゾーン）。それより前の Exment では、今までどおりブラウザのタイムゾーンで出します。
 - 機能の管理に出る名前と説明に、ベトナム語・中国語（簡体字）・韓国語・ドイツ語・スペイン語を足しました（`resources/lang/vi`・`zh_CN`・`ko`・`de`・`es`）。ユーザーごとの言語で出ます（Exment 7.2.5）。ほかの言語では英語です。
-- カレンダー：ICS の書き出しの URL と、ほかのカレンダーの読みこみ（ISS02947 の 5。機能の管理 → **カレンダーの連携（ICS）**、初めは使わない）。自分のカレンダーの ICS の URL を作って Google カレンダーや Outlook で見られます（「全員」の予定は件名と場所、それ以外は「予定あり」だけ）。ほかのカレンダーの ICS の URL を、15 分ごとに自分のカレンダーに読みこめます。[カレンダー：ICS の書き出しとほかのカレンダー](#calendar-links-ja) を参照。
-- カレンダー：Google カレンダー・Microsoft 365 を読むだけで読みこむ（ISS02947 の 6。同じ機能・同じ画面）。**Google と連携**・**Microsoft と連携** で OAuth でサインインし（サイトのアプリはプラグインの設定に入れます）、そのアカウントのメインのカレンダーを 15 分ごとに読みこみます。[Google カレンダー・Microsoft 365 の予定表](#calendar-google-microsoft-ja) を参照。
+- カレンダー：ICS の書き出しの URL と、ほかのカレンダーの読みこみ（機能の管理 → **カレンダーの連携（ICS）**、初めは使わない）。自分のカレンダーの ICS の URL を作って Google カレンダーや Outlook で見られます（「全員」の予定は件名と場所、それ以外は「予定あり」だけ）。ほかのカレンダーの ICS の URL を、15 分ごとに自分のカレンダーに読みこめます。[カレンダー：ICS の書き出しとほかのカレンダー](#calendar-links-ja) を参照。
+- カレンダー：Google カレンダー・Microsoft 365 を読むだけで読みこむ（同じ機能・同じ画面）。**Google と連携**・**Microsoft と連携** で OAuth でサインインし（サイトのアプリはプラグインの設定に入れます）、そのアカウントのメインのカレンダーを 15 分ごとに読みこみます。[Google カレンダー・Microsoft 365 の予定表](#calendar-google-microsoft-ja) を参照。
 
 **0.4.7 で変わったこと**
 
@@ -264,7 +264,7 @@ Coming: an export of one's own calendar with all its details, with a token of it
 
 ## Chat
 
-Rooms of a group or of two people (ISS02945). Off at first: Admin setting → Feature management → **Chat** (`exment_groupware.chat`). The menu **チャット** opens it (`/admin/plugins/exment_groupware/chat`).
+Rooms of a group or of two people. Off at first: Admin setting → Feature management → **Chat** (`exment_groupware.chat`). The menu **チャット** opens it (`/admin/plugins/exment_groupware/chat`).
 
 - A group room has a name and members chosen by its maker (its owner, who adds and removes members); anyone can leave. Two people have one direct room.
 - Messages: line breaks, `code`, **bold**, links; `@name` of a member is lit for them, `@全員` / `@all` in a group room. Ctrl+Enter sends.
@@ -275,15 +275,15 @@ Rooms of a group or of two people (ISS02945). Off at first: Admin setting → Fe
 - The people who use it need the plugin's permission too: a role group with **Plugin access** to Exment Plugin Groupware (Admin setting → Role groups). Without it Exment answers 403.
 - Notices: a direct message, and a message that names you (or `@全員`), ring the bell; mail or Teams too as you chose for ExmentPM's notices (「通知」 menu of ExmentPM), when ExmentPM is there. 「知らせを止める」 turns a room's notices off for you.
 - A room's owner chooses how long it keeps its messages (30 days to 5 years, or always). Older ones, with their files, are removed by the plugin's batch (`php artisan exment:batch --name=ExmentGroupware --param1=chat`, every 5 minutes with Exment's scheduler) and written to the operation log. On a site without the scheduler, opening the chat does it once a day.
-- **Calls** (ISS02946, Feature management → **通話**, off at first): 「通話」 in a room starts a call of up to 4 people with voice; anyone can turn on a camera or share a screen. The browsers connect to each other (WebRTC, encrypted); nothing is recorded or kept on the server but the signals of the connection. The plugin's setting 「通話のサーバー（STUN / TURN）」 lists the servers that help two PCs find each other: empty, only PCs that reach each other directly (the same LAN or VPN) can talk; a public STUN server makes most networks work (the browser then tells it its IP address); strict company networks need a TURN server of your own.
+- **Calls** (Feature management → **通話**, off at first): 「通話」 in a room starts a call of up to 4 people with voice; anyone can turn on a camera or share a screen. The browsers connect to each other (WebRTC, encrypted); nothing is recorded or kept on the server but the signals of the connection. The plugin's setting 「通話のサーバー（STUN / TURN）」 lists the servers that help two PCs find each other: empty, only PCs that reach each other directly (the same LAN or VPN) can talk; a public STUN server makes most networks work (the browser then tells it its IP address); strict company networks need a TURN server of your own.
 - A call from a calendar event: 「通話」 on an event (the calendar's) opens the event's own chat room, made the first time with its attendees, and joins the call going on there or starts one. Only attendees who may see the event.
 - Coming: a live connection (WebSocket). See [docs/chat-design.md](docs/chat-design.md).
 
 ## できること
 
-Exment のグループウェア（ex1task ISS00233）です。今あるのは次の 2 つです。
+Exment のグループウェアです。今あるのは次の 2 つです。
 
-- **Web メール**（0.2.0、P2）: Outlook・Gmail のような、ブラウザーのメールソフト。[Web メール](#web-mail-ja)を参照。
+- **Web メール**（0.2.0）: Outlook・Gmail のような、ブラウザーのメールソフト。[Web メール](#web-mail-ja)を参照。
 - **Office**（0.1.0、P3）: Exment の**ファイル共有**にある Word（.docx）・Excel（.xlsx）・PowerPoint（.pptx）のファイルを、株式会社アイビスのブラウザーで動く Office、[ibisOffice](https://github.com/ibisjp/ibis-office) で開きます。
 
 - そのファイルの画面に **Office で開く** ボタンが出ます。押すと、新しいタブでエディターが開きます。
@@ -291,8 +291,8 @@ Exment のグループウェア（ex1task ISS00233）です。今あるのは次
 - エディターで**保存**すると、ファイルの新しい版になります（前の版はファイル共有の版の履歴に残ります）。
 - 編集のために開いている間は**チェックアウト**（編集中）になり、ほかの人は変更できません（ibisOffice にはまだ同時編集がないため）。エディターを閉じるとチェックインします。見るだけの権限の人や、ほかの人がチェックアウトしているファイルは、読み取り専用で開きます。
 - 古い版から保存しようとしたとき（間にほかの人が保存したとき）は断るので、上書きで消えることはありません。
-- **データの添付**（0.3.0、ISS00416）: データに添付した Word・Excel・PowerPoint を、ほかのプラグインの画面から読み取り専用で表示できます（`view/{uuid}`。Exment Plugin PM の課題・Wiki・プロジェクトのファイルで使います）。ファイルはいつものダウンロードの URL から読むので、ダウンロードできる人だけが見られます。ここはファイル共有がなくても動きます。
-- **データの添付の編集**（0.4.0、ISS00416）: そのデータを編集できる人には、その画面に **編集する** が出ます（`edit/{uuid}`）。**保存**すると添付の中身が新しくなり、アドレスは変わらないので、そこへのリンクもそのまま使えます。前の中身は同じデータの別のファイルとして残し（添付の一覧には出ません）、データに「誰が編集したか」と前のファイルへのリンクをコメントで残します。開いたあとにほかの人が保存していたときは、保存を断ります。
+- **データの添付**（0.3.0）: データに添付した Word・Excel・PowerPoint を、ほかのプラグインの画面から読み取り専用で表示できます（`view/{uuid}`。Exment Plugin PM の課題・Wiki・プロジェクトのファイルで使います）。ファイルはいつものダウンロードの URL から読むので、ダウンロードできる人だけが見られます。ここはファイル共有がなくても動きます。
+- **データの添付の編集**（0.4.0）: そのデータを編集できる人には、その画面に **編集する** が出ます（`edit/{uuid}`）。**保存**すると添付の中身が新しくなり、アドレスは変わらないので、そこへのリンクもそのまま使えます。前の中身は同じデータの別のファイルとして残し（添付の一覧には出ません）、データに「誰が編集したか」と前のファイルへのリンクをコメントで残します。開いたあとにほかの人が保存していたときは、保存を断ります。
   編集できるのは添付だけです（ファイルの列の値は対象外）。そのデータを編集できる人だけが編集でき、`exment.file_delete_useronly` が on のときは、ファイルを上げた人だけです。保存できる大きさは 50MB まで（Exment のアップロードの上限のほうが小さければ、そちら）です。
   気をつけること: **Exment Plugin PM のアーカイブ中のプロジェクトでも、ここからの編集は止まりません**。また、添付の古い版の仕組みがない Exment では、**添付を消しても、編集で残した前の中身は消えません**。データを見られる人は、コメントのリンクから読めたままです。仕組みがある Exment（添付の一覧の「差し替え」、exceedone/exment PR #1866）では、前の中身は添付の古い版（「版 n」、`exment.document_version_limit` まで）にもなり、添付を消すと一緒に消えます。
 - **メニュー「メール」**（0.4.2）: プラグインを入れたとき（0.4.2 に上げたときも）、Web メール（`plugins/exment_groupware/mail`）へのメニュー「メール」を 1 つ作ります。機能の管理でメールを「使わない」にしたときは、ページと同じくメニューも隠れます。メールへのメニューがもうあるサイトには作らず、管理者が消したメニューは戻りません。
@@ -349,7 +349,7 @@ ibisOffice は株式会社アイビスのソフトウェアで、**AGPL-3.0-only
 - **別の iframe** で動かし、ページからは保存・リンクを開くなどの関数だけを渡します（ibisOffice の組み込みの説明のとおり）。
 - エディターの画面とプラグインの画面に、https://github.com/ibisjp/ibis-office へのリンク付きで **「Powered by ibisOffice」** を表示します（[商標の決まり](https://github.com/ibisjp/ibis-office/blob/main/docs/TRADEMARK.md)で必須）。
 
-Exment SaaS で提供する前に、その使い方が AGPL の条件で足りるかをアイビスに確認してください（ISS00233 を参照）。
+ホスティングのサービスとしてほかの人に提供する前に、その使い方が AGPL の条件で足りるかを確かめてください（アイビスには商用ライセンスもあります）。
 
 ### Office に画像を貼り付ける
 
@@ -389,7 +389,7 @@ Exment はメールサーバーを持ちません。Outlook と同じように�
 
 ## チャット
 
-グループや 2 人のルームで話します（ISS02945）。初めは使いません：管理者設定 → 機能の管理 → **チャット**（`exment_groupware.chat`）。メニューの **チャット** で開きます。
+グループや 2 人のルームで話します。初めは使いません：管理者設定 → 機能の管理 → **チャット**（`exment_groupware.chat`）。メニューの **チャット** で開きます。
 
 - グループのルームは、作った人（持ち主）が名前とメンバーを決めます（足す・外す）。だれでも出られます。2 人の間のルームは 1 つです。
 - メッセージ：改行・`code`・**太字**・リンク。メンバーの `@名前` はその人に目立って見え、グループでは `@全員` も使えます。Ctrl+Enter で送ります。
@@ -400,7 +400,7 @@ Exment はメールサーバーを持ちません。Outlook と同じように�
 - 使う人には、プラグインの権限も要ります：Exment Plugin Groupware の「プラグインへのアクセス」のある役割グループ（管理者設定 → 役割グループ）。ないと Exment が 403 にします。
 - 知らせ：1 対 1 のメッセージと、自分の名前（または `@全員`）のあるメッセージで、ベルが鳴ります。ExmentPM があれば、その「通知」で選んだとおりメールや Teams にも。「知らせを止める」でそのルームの知らせを止められます。
 - ルームの持ち主は、メッセージを残す期間（30 日〜5 年、またはずっと）を決められます。古いものはファイルごと、プラグインのバッチ（`php artisan exment:batch --name=ExmentGroupware --param1=chat`、Exment のスケジューラーで 5 分ごと）が消し、操作ログに残ります。スケジューラーのないサイトでは、チャットを開いたときに 1 日 1 回消します。
-- **通話**（ISS02946、機能の管理 → **通話**、初めは使わない）：ルームの「通話」で 4 人までの声の通話を始めます。だれでもカメラを使ったり、画面を共有したりできます。ブラウザーどうしで直接つなぎ（WebRTC、暗号化）、録音はしません。サーバーに残るのは、つなぐための合図だけです。プラグインの設定「通話のサーバー（STUN / TURN）」：空なら、直接つながる PC どうし（同じ LAN・VPN）だけ話せます。公開の STUN を入れると多くのネットでつながります（ブラウザーはそのサーバーに IP アドレスを知らせます）。きびしい会社のネットには、自社の TURN が要ります。
+- **通話**（機能の管理 → **通話**、初めは使わない）：ルームの「通話」で 4 人までの声の通話を始めます。だれでもカメラを使ったり、画面を共有したりできます。ブラウザーどうしで直接つなぎ（WebRTC、暗号化）、録音はしません。サーバーに残るのは、つなぐための合図だけです。プラグインの設定「通話のサーバー（STUN / TURN）」：空なら、直接つながる PC どうし（同じ LAN・VPN）だけ話せます。公開の STUN を入れると多くのネットでつながります（ブラウザーはそのサーバーに IP アドレスを知らせます）。きびしい会社のネットには、自社の TURN が要ります。
 - カレンダーの予定から通話：予定の「通話」で、その予定のチャットのルーム（はじめてのときに出席者で作る）を開き、そこで続いている通話に入るか、新しく始めます。予定を見られる出席者だけです。
 - これから：すぐ届くつなぎ（WebSocket）。[docs/chat-design.md](docs/chat-design.md)。
 
@@ -408,7 +408,7 @@ Exment はメールサーバーを持ちません。Outlook と同じように�
 
 ## カレンダー：ICS の書き出しとほかのカレンダー
 
-カレンダーの 5 つめ（ISS02947）です。初めは使いません：管理者設定 → 機能の管理 → **カレンダーの連携（ICS）**（`exment_groupware.calendar_links`。カレンダーが要ります）。使える人には、カレンダーのツールバーに **連携** が出ます。
+カレンダーの 5 つめです。初めは使いません：管理者設定 → 機能の管理 → **カレンダーの連携（ICS）**（`exment_groupware.calendar_links`。カレンダーが要ります）。使える人には、カレンダーのツールバーに **連携** が出ます。
 
 **ICS の書き出しの URL**：カレンダーの「連携」の画面の **URL を作る** で `https://<サイト>/gw-calendar/ics/<トークン>.ics` を作ります。カレンダーのソフト（Google カレンダーの「URL で追加」・Outlook・iPhone）が、ログインなしで読みます。トークンはランダムな 16 進 64 文字で、残すのはその SHA-256 だけです。なので URL は、作ったときに 1 度だけ出ます。URL があるときは **新しい URL を作る** で新しい URL になり、前の URL は止まります。**止める** で止まります。止めた URL・ない URL・消されたユーザーや機能を使えなくなった人の URL は 404 です。1 つの URL は 1 分に 30 回、1 つの IP からは 1 分に 120 回まで読めます。
 
@@ -438,7 +438,7 @@ Exment はメールサーバーを持ちません。Outlook と同じように�
 <a id="calendar-google-microsoft-ja"></a>
 ### Google カレンダー・Microsoft 365 の予定表（読むだけ）
 
-カレンダーの 6 つめ（ISS02947）です。同じ「連携」の画面、同じ機能（**カレンダーの連携（ICS）**）です。**Google と連携**・**Microsoft と連携** で Google・Microsoft のページでサインインすると、そのアカウントのメインのカレンダーを、ICS のリンクと同じように自分のカレンダーに読みこみます。予定は source=link で、30 日前から 180 日先まで、変わったものはその場で変わり、そちらで消したものは消えます。15 分ごとに、同じバッチと画面のあとの読みこみで読みます。1 つのカレンダーで 5000 件まで、1 つの期間の 20000 回の分け方も同じです。読むだけで、Google・Microsoft には何も書きません。リンクにはアカウントのメールアドレスだけを出します。サインインが切れたり取り消されたりしたとき（`last_error` が `auth`）は **再接続** が出ます（それまでの予定は残ります）。
+カレンダーの 6 つめです。同じ「連携」の画面、同じ機能（**カレンダーの連携（ICS）**）です。**Google と連携**・**Microsoft と連携** で Google・Microsoft のページでサインインすると、そのアカウントのメインのカレンダーを、ICS のリンクと同じように自分のカレンダーに読みこみます。予定は source=link で、30 日前から 180 日先まで、変わったものはその場で変わり、そちらで消したものは消えます。15 分ごとに、同じバッチと画面のあとの読みこみで読みます。1 つのカレンダーで 5000 件まで、1 つの期間の 20000 回の分け方も同じです。読むだけで、Google・Microsoft には何も書きません。リンクにはアカウントのメールアドレスだけを出します。サインインが切れたり取り消されたりしたとき（`last_error` が `auth`）は **再接続** が出ます（それまでの予定は残ります）。
 
 - **サイトのアプリ**：システム管理者がアプリを登録し、プラグインの設定に入れます。**カレンダー：Google カレンダーの読みこみ**（`cal_google_client_id`・`cal_google_client_secret`。Google Cloud console で Google Calendar API を有効にし、ウェブ アプリケーションの OAuth クライアント）と **カレンダー：Microsoft 365 の予定表の読みこみ**（`cal_ms_client_id`・`cal_ms_client_secret`・`cal_ms_tenant`、空のときは `organizations`。Azure portal で Microsoft Graph の委任の `Calendars.Read` と `offline_access`）。リダイレクト URI はどちらも `https://<サイト>/admin/plugins/exment_groupware/cal/oauth/callback` です（設定の画面に出ます）。シークレットは Web メールのものと同じく、暗号化して保存し、あとで表示しません（「設定済み」と出て、空のまま保存すると今の値のまま、「値を消す」で消せます。前に Exment の encpassword で保存したものも読めます）。Web メールのアプリとは別の設定です。1 つの Google・Azure のアプリに、両方のリダイレクト URI を入れてもかまいません。アプリのないほうのボタンは出ません。
 - **スコープ**：Google は `https://www.googleapis.com/auth/calendar.readonly`、Microsoft は `https://graph.microsoft.com/Calendars.Read offline_access` です。アカウントのメールアドレスはカレンダーから読みます（Google の `calendars/primary`、Graph の `/me/calendar` の owner）。プロフィールのスコープは求めません。

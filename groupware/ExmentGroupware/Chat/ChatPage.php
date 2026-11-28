@@ -6,7 +6,7 @@ use App\Plugins\ExmentGroupware\Mail\Accounts;
 use Illuminate\Http\Request;
 
 /**
- * The chat's page and its API (ISS02945): plugins/exment_groupware/chat and chat/api/*.
+ * The chat's page and its API: plugins/exment_groupware/chat and chat/api/*.
  */
 class ChatPage
 {
@@ -92,7 +92,7 @@ class ChatPage
                 'reactions' => ChatText::REACTIONS,
                 'pm' => ChatTasks::pmAvailable() && ChatTasks::pmCanCreate(),
                 'retention' => ChatRetention::CHOICES,
-                // calls from a 1:1 room (ISS02946): on, and the STUN / TURN servers of the setting
+                // calls from a 1:1 room: on, and the STUN / TURN servers of the setting
                 'call' => \App\Plugins\ExmentGroupware\FeatureGate::allowed(\App\Plugins\ExmentGroupware\FeatureGate::CALL),
                 'ice' => ChatCall::iceServers($this->plugin->getCustomOption('call_ice')),
                 'call_max' => ChatCall::MAX_PEOPLE,
@@ -112,7 +112,7 @@ class ChatPage
         return $view;
     }
 
-    // ---- calls (ISS02946) -------------------------------------------------------
+    // ---- calls -------------------------------------------------------
 
     public function postCallStart($id)
     {

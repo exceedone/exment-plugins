@@ -1,5 +1,5 @@
 <?php
-// ExmentGroupware: Google and Microsoft calendars read into the calendar (ISS02947 part 6), without
+// ExmentGroupware: Google and Microsoft calendars read into the calendar, without
 // Exment: the fixed hosts of the fetch (HostGuard, no redirect, the limits), the sign-in (state,
 // PKCE, a state of another person or used twice refused), the tokens encrypted and renewed, the
 // first read and the changes (Google's syncToken, Microsoft's deltaLink, their pages), 410 Gone,

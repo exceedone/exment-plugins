@@ -1,5 +1,5 @@
 <?php
-// Groupware: an older ibisOffice installed when the plugin asks for a newer one (ISS02827).
+// Groupware: an older ibisOffice installed when the plugin asks for a newer one.
 // Office keeps opening with the old one, and the update is offered.
 //
 // Run inside a test Exment (docker-exment), from the Exment folder:

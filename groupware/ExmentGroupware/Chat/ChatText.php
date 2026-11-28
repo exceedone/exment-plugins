@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Chat;
 
 /**
- * The parts of the chat with no database (ISS02945): tools/test-chat-text.php runs them.
+ * The parts of the chat with no database: tools/test-chat-text.php runs them.
  */
 class ChatText
 {

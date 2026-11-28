@@ -52,7 +52,7 @@ class HostGuard
         }
     }
 
-    // ---- web addresses (the calendar's ICS links, ISS02947 part 5) -------------------------
+    // ---- web addresses (the calendar's ICS links) -------------------------
 
     /** The ports of a web address, unless the internal network is allowed. */
     const WEB_PORTS = [80, 443, 8080, 8443];
