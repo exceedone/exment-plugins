@@ -10,7 +10,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Studio\BlankFormBuilder;
 
 /**
- * An Exment table made from the definition of a kintone app (ISS00113): a column for each field
+ * An Exment table made from the definition of a kintone app: a column for each field
  * a column type fits (the same label, the required ones required, the choices of a select), the
  * default form and view (BlankFormBuilder of the Studio), and a mapping of the data sync with
  * each field mapped (the schedule off, so a dry run comes first).

@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentKintone;
 
 /**
- * The kintone REST API as the data sync of Exment reads it (ISS00113): plain PHP, no Exment and
+ * The kintone REST API as the data sync of Exment reads it: plain PHP, no Exment and
  * no Laravel, so that it is tested on its own (kintone/tools/test-kintone-api.php).
  *
  * The calls go through $send(string $path, array $query): array{0: int, 1: string, 2: string}
