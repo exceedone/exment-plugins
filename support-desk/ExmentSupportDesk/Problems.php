@@ -6,7 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomValue;
 
 /**
- * Problems (the ManageEngine research of ISS02928, idea 3): the tickets of one cause under one
+ * Problems (an idea taken from ManageEngine): the tickets of one cause under one
  * problem, with what caused it, how to work around it and how it was solved; the tickets closed
  * together, and the problem turned into knowledge.
  *

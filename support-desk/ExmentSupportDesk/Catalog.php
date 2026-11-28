@@ -6,7 +6,7 @@ use App\Plugins\ExmentSupportDesk\Alerts\CatalogSpec;
 use Exceedone\Exment\Model\CustomValue;
 
 /**
- * The request catalog (the ManageEngine research of ISS02928, idea 1): ready-made request menus
+ * The request catalog (an idea taken from ManageEngine): ready-made request menus
  * ("an account does not work", "lend me a PC", "install a program", "give me access", "reset a
  * password"...) on the request page of the portal, each with its own fields, and, when the item
  * asks for it, an approval before the work starts.

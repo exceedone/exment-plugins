@@ -1,4 +1,4 @@
-{{-- The chat window of a 受付箱 on a website (ISS02941): GuestChatController@window. Everything a person writes is drawn as text. --}}
+{{-- The chat window of a 受付箱 on a website: GuestChatController@window. Everything a person writes is drawn as text. --}}
 <!doctype html>
 <html lang="ja">
 <head>

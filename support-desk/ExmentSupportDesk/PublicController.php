@@ -397,7 +397,7 @@ class PublicController extends Controller
         // same address. The address on the link was never verified (the public
         // form takes any address), so following a merge always asks for the
         // one-time code sent to it (see otpPassed). Otherwise the link stays on
-        // the merged ticket (ISS00411). A chain A -> B -> C is followed too.
+        // the merged ticket. A chain A -> B -> C is followed too.
         $this->followedMerge = false;
         $email = Its::normalizeEmail(strval($row->email ?: array_get($ticket->value, 'requester_email')));
         for ($hop = 0; $hop < 5; $hop++) {
@@ -472,7 +472,7 @@ class PublicController extends Controller
         ]);
     }
 
-    /** 「通話をお願いする」 (ISS02941): a line to the agents; they send the link from the ticket. */
+    /** 「通話をお願いする」: a line to the agents; they send the link from the ticket. */
     public function postCallRequest(Request $request, $token)
     {
         $this->guard();
@@ -698,7 +698,7 @@ class PublicController extends Controller
     /**
      * POST /support/intake/alert  (JSON)
      *
-     * With a sender's key (ISS02928): the body is read as that sender's tool
+     * With a sender's key: the body is read as that sender's tool
      * sends it (Zabbix, Mackerel, Alertmanager, Azure Monitor or the generic
      * fields), the sender may require a signature and its addresses, and a
      * recovery may resolve the ticket. With the old shared key, as before:

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The senders of alerts (ISS02928): each monitoring tool has its own key,
+ * The senders of alerts: each monitoring tool has its own key,
  * which is shown once and kept only as a hash, can be turned off or deleted
  * alone, and can be bound to the sender's addresses and a signature.
  */

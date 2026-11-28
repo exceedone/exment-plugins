@@ -1,5 +1,5 @@
 <?php
-// ExmentSupportDesk: what is told to a chat, and to which (ChatNotices, ISS02941). Plain PHP:
+// ExmentSupportDesk: what is told to a chat, and to which (ChatNotices). Plain PHP:
 //   php support-desk/tools/test-chat-notices.php
 require __DIR__ . '/../ExmentSupportDesk/ChatNotices.php';
 

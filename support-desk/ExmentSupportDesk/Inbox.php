@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Log;
  * receiveRaw() takes one raw message from elsewhere - a Postfix pipe, an
  * SES or SendGrid inbound hook - for those who prefer push; it is optional,
  * as is anything tied to one cloud (the AWS-free rule of the project).
- * receiveAlert() is the monitor and error-log door (ISS00212).
+ * receiveAlert() is the monitor and error-log door.
  */
 class Inbox
 {

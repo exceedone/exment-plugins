@@ -3,8 +3,8 @@
 namespace App\Plugins\ExmentSupportDesk;
 
 /**
- * The connectors of the data sync (Exment 7.3, ISS00113) that bring the hosts of monitoring
- * tools into the IT assets (ISS02928, phase 3): Mackerel and Zabbix. Registered only when Exment
+ * The connectors of the data sync (Exment 7.3) that bring the hosts of monitoring
+ * tools into the IT assets: Mackerel and Zabbix. Registered only when Exment
  * has the data sync; nothing runs until a system administrator makes a connection and a mapping
  * on Exment's page "データ同期" (a feature that is off at first).
  */

@@ -185,14 +185,14 @@ class Its
         'esc_teams_url' => '',
         'esc_webhook_url' => '',
         'esc_lineworks_channel' => '',
-        // what happens to the tickets, told to a chat (ISS02941): off at first
+        // what happens to the tickets, told to a chat: off at first
         'chat_enabled' => '0',
         'chat_events' => 'new,customer,stage',
         'chat_boxes' => '',
         'chat_teams_url' => '',
         'chat_slack_url' => '',
         'chat_webhook_url' => '',
-        // calls with customers by a link (ISS02941): the STUN / TURN servers, empty until decided
+        // calls with customers by a link: the STUN / TURN servers, empty until decided
         'call_ice' => '',
         // No-login sharing.
         'public_enabled' => '1',
@@ -204,7 +204,7 @@ class Its
         // Error-log intake: the old shared key (also the key of /support/intake/mail).
         'intake_key' => '',
         // Whether the shared key still takes alerts. Sites from before the
-        // senders of ISS02928 keep it; a new setup turns it off (Schema::install).
+        // senders of alerts keep it; a new setup turns it off (Schema::install).
         'alert_shared_key' => '1',
         // Text shown on the public pages.
         'portal_title' => 'サポートデスク',
@@ -418,7 +418,7 @@ class Its
 
     /**
      * Something in the text that looks like a password being handed over.
-     * Passwords do not belong in a ticket (EXMENT_CORE ISS00152): the screen
+     * Passwords do not belong in a ticket: the screen
      * warns, it does not block, because the customer already sent it.
      */
     public static function looksLikePassword(?string $text): bool
