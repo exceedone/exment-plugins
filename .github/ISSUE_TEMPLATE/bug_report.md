@@ -8,7 +8,7 @@ assignees: ''
 ---
 
 ### Plugin and version / プラグインと版
-For example ExmentPM 1.7.30, Exment 7.2.8. / 例：ExmentPM 1.7.30、Exment 7.2.8
+For example ExmentPM 1.9.0, Exment 7.2.8. / 例：ExmentPM 1.9.0、Exment 7.2.8
 
 
 ### Describe the bug / 不具合の説明
