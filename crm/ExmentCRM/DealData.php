@@ -89,6 +89,8 @@ class DealData
             'canAddActivity' => static::canAdd(Crm::T_ACTIVITY),
             'canAddQuote' => static::canAdd(Crm::T_QUOTE),
             'canAddContract' => static::canAdd(Crm::T_CONTRACT),
+            'quoteUrl' => CopiesData::url('quote', $deal->id),
+            'contractUrl' => CopiesData::url('contract', $deal->id),
             'today' => now()->format('Y-m-d'),
             'now' => now()->format('Y-m-d\TH:i'),
         ];
