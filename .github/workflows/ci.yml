@@ -276,6 +276,9 @@ jobs:
         run: php crm/tools/test-plugin-name.php
       - name: Sales pack columns (CRM)
         run: php crm/tools/test-schema.php
+      # the numbers of the home: won by won_date, the forecast, the target counted once (CRM)
+      - name: Home numbers (CRM)
+        run: php crm/tools/test-metrics.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.

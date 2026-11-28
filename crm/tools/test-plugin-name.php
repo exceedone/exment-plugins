@@ -74,7 +74,7 @@ $check('every ja word is in en', count(array_diff_key($ja, $en)) === 0);
 $check('every en word is in ja', count(array_diff_key($en, $ja)) === 0);
 $check('the words of the feature row', isset($ja['feature.app'], $ja['feature.app_help'], $en['feature.app'], $en['feature.app_help']));
 $used = [];
-foreach (['PluginPage.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {
+foreach (['PluginPage.php', 'PluginDashboard.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {
     preg_match_all("/Crm::trans\\('([a-z_.]+)'/", (string) file_get_contents("$dir/$file"), $mm);
     $used = array_merge($used, $mm[1]);
 }

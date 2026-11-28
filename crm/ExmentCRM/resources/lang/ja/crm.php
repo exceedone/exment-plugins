@@ -10,10 +10,44 @@ return [
 
     'home' => [
         'title' => '営業のアプリ',
-        'lead' => 'ホーム・パイプライン・今日の訪問とフォロー・予実の画面は、次の版から入ります。いまは営業の表をここから開けます。',
         'no_pack' => '営業の表がありません。機能の管理で「営業（CRM/SFA）」を「使う」にしてください。',
-        'no_links' => '開ける営業の表がありません。管理者に、役割グループ「営業」に入れてもらってください。',
         'setup' => 'セットアップ',
+        'scope' => 'だれの数字',
+        'scope_mine' => '自分',
+        'scope_team' => 'チーム',
+        'scope_all' => '全体',
+        'period' => '期間',
+        'period_month' => '今月',
+        'period_quarter' => '今四半期',
+        'period_year' => '今年',
+        'chart' => '月ごとの受注と見込み',
+        'chart_won' => '受注',
+        'chart_forecast' => '見込み',
+        'todo' => '今日やること',
+        'todo_none' => '今日の予定と、期限をすぎたフォローはありません。',
+        'tables' => '営業の表',
+    ],
+
+    'tiles' => [
+        'won' => '受注',
+        'count' => ':count 件',
+        'forecast' => '見込み',
+        'weighted' => '確度をかけると :amount',
+        'rate' => '予実',
+        'target' => '目標 :amount',
+        'no_target' => '目標がありません',
+        'open' => '進行中の案件',
+        'activities_today' => '今日の活動',
+        'planned' => 'まだのもの :count 件',
+        'overdue' => '期限をすぎたフォロー',
+        'quotes_ending' => ':days 日以内に有効期限の見積',
+        'contracts_ending' => ':days 日以内に終わる契約',
+    ],
+
+    'dashboard' => [
+        'lead' => '自分の数字（:from – :to）',
+        'open' => '営業のアプリを開く',
+        'failed' => '営業の数字を出せませんでした。',
     ],
 
     'setup' => [

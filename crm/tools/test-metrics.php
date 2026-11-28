@@ -1,0 +1,106 @@
+<?php
+// ExmentCRM: the numbers of the home (Metrics). Plain PHP, no Exment needed (CI):
+//   php crm/tools/test-metrics.php
+// The result is the deals in the stage "won" whose won_date is in the period; the forecast is
+// the open deals by expected_date (weighted by probability); the target is not counted twice;
+// the period, the chart, today's list and the windows of the quotes and the contracts.
+require dirname(__DIR__) . '/ExmentCRM/Metrics.php';
+
+use App\Plugins\ExmentCRM\Metrics;
+
+$bad = 0;
+$check = function (string $name, bool $ok, $extra = null) use (&$bad) {
+    echo ($ok ? 'OK  ' : 'NG  ') . $name . ($ok || $extra === null ? '' : '  ' . json_encode($extra, JSON_UNESCAPED_UNICODE)) . "\n";
+    if (!$ok) {
+        $bad++;
+    }
+};
+
+// periods
+$check('this month', Metrics::period('month', '2026-02-10') === ['kind' => 'month', 'from' => '2026-02-01', 'to' => '2026-02-28']);
+$check('this quarter (calendar)', Metrics::period('quarter', '2026-11-29') === ['kind' => 'quarter', 'from' => '2026-10-01', 'to' => '2026-12-31']);
+$check('this year', Metrics::period('year', '2026-11-29') === ['kind' => 'year', 'from' => '2026-01-01', 'to' => '2026-12-31']);
+$check('an unknown period is the month', Metrics::period('week', '2026-11-29')['kind'] === 'month');
+$check('the chart starts 5 months before', Metrics::chartFrom('2026-11-29') === '2026-06-01', Metrics::chartFrom('2026-11-29'));
+
+$today = '2026-11-29';
+$month = Metrics::period('month', $today);
+$deal = function (array $v) {
+    return $v + ['id' => 1, 'name' => 'Example deal', 'stage' => 'lead', 'amount' => '0', 'expected_date' => null, 'won_date' => null, 'probability' => null, 'next_action_date' => null, 'owner' => '1'];
+};
+$deals = [
+    $deal(['id' => 1, 'stage' => 'won', 'amount' => '300000', 'won_date' => '2026-11-05', 'expected_date' => '2026-10-31']),
+    $deal(['id' => 2, 'stage' => 'won', 'amount' => '100000', 'won_date' => '2026-10-20', 'expected_date' => '2026-11-10']), // won last month
+    $deal(['id' => 3, 'stage' => 'won', 'amount' => '50000', 'won_date' => null, 'expected_date' => '2026-11-10']),        // no won_date: not counted
+    $deal(['id' => 4, 'stage' => 'proposal', 'amount' => '200000', 'expected_date' => '2026-11-20', 'probability' => 'a', 'next_action_date' => '2026-11-27']),
+    $deal(['id' => 5, 'stage' => 'quote', 'amount' => '1,000,000', 'expected_date' => '2026-11-30', 'probability' => 'b']),
+    $deal(['id' => 6, 'stage' => 'lead', 'amount' => '400000', 'expected_date' => '2027-01-15', 'probability' => 'c', 'next_action_date' => '2026-11-29']),
+    $deal(['id' => 7, 'stage' => 'lost', 'amount' => '900000', 'expected_date' => '2026-11-15', 'next_action_date' => '2026-11-01']),
+];
+$activities = [
+    ['id' => 1, 'subject' => 'Visit', 'activity_at' => '2026-11-29 15:00:00', 'status' => 'planned', 'owner' => '1'],
+    ['id' => 2, 'subject' => 'Call', 'activity_at' => '2026-11-29 09:30:00', 'status' => 'done', 'owner' => '1'],
+    ['id' => 3, 'subject' => 'Mail', 'activity_at' => '2026-11-29 11:00:00', 'status' => '', 'owner' => '1'],
+    ['id' => 4, 'subject' => 'Yesterday', 'activity_at' => '2026-11-28 11:00:00', 'status' => 'planned', 'owner' => '1'],
+];
+$quotes = [['id' => 1, 'valid_until' => '2026-12-10'], ['id' => 2, 'valid_until' => '2026-12-14'], ['id' => 3, 'valid_until' => '2026-11-28'], ['id' => 4, 'valid_until' => '2027-01-31']];
+$contracts = [['id' => 1, 'end_date' => '2027-01-27'], ['id' => 2, 'end_date' => '2027-01-29'], ['id' => 3, 'end_date' => '2026-11-29']];
+
+$s = Metrics::summarize($deals, $activities, $quotes, $contracts, 600000.0, $month, $today);
+$check('won: the won deals whose won_date is in the month (not the one won last month, not the one without won_date)', $s['won'] === 300000.0 && $s['won_count'] === 1, [$s['won'], $s['won_count']]);
+$check('forecast: the open deals expected in the month (not the lost one)', $s['forecast'] === 1200000.0, $s['forecast']);
+$check('weighted: A 80%, B 50%', $s['weighted'] == 660000, $s['weighted']);
+$check('rate: won / target', $s['rate'] === 50 && $s['target'] === 600000.0, [$s['rate'], $s['target']]);
+$check('open deals: count and amount', $s['open_count'] === 3 && $s['open_amount'] === 1600000.0, [$s['open_count'], $s['open_amount']]);
+$check('follow-ups past their date: open deals only, today is not past', array_column($s['overdue'], 'id') === [4], array_column($s['overdue'], 'id'));
+$check('activities today: 3, in time order; not done: 2', $s['activities_today'] === 3 && array_column($s['planned_today'], 'id') === [3, 1], array_column($s['planned_today'], 'id'));
+$check('quotes within 14 days (today to 12-13)', $s['quotes_ending'] === 1, $s['quotes_ending']);
+$check('contracts within 60 days (today to 01-28)', $s['contracts_ending'] === 2, $s['contracts_ending']);
+$check('no target: no rate', Metrics::summarize($deals, [], [], [], null, $month, $today)['rate'] === null);
+$check('a target of 0: no rate', Metrics::summarize($deals, [], [], [], 0.0, $month, $today)['rate'] === null);
+
+$year = Metrics::summarize($deals, [], [], [], null, Metrics::period('year', $today), $today);
+$check('the year: both won deals with a won_date', $year['won'] === 400000.0 && $year['won_count'] === 2, $year['won']);
+
+// the chart
+$chart = Metrics::chart($deals, $today);
+$months = array_column($chart, 'month');
+$check('the chart: 2026-06 to 2027-02', $months[0] === '2026-06' && end($months) === '2027-02' && count($months) === 9, $months);
+$byMonth = array_column($chart, null, 'month');
+$check('the chart: won by won_date, forecast by expected_date', $byMonth['2026-11']['won'] === 300000.0 && $byMonth['2026-10']['won'] === 100000.0
+    && $byMonth['2026-11']['forecast'] === 1200000.0 && $byMonth['2027-01']['forecast'] === 400000.0, $byMonth);
+
+// owners
+$rows = [['id' => 1, 'owner' => '1'], ['id' => 2, 'owner' => 2], ['id' => 3, 'owner' => null]];
+$check('mine', array_column(Metrics::ofOwners($rows, [1]), 'id') === [1]);
+$check('team', array_column(Metrics::ofOwners($rows, ['1', '2']), 'id') === [1, 2]);
+$check('all', array_column(Metrics::ofOwners($rows, null), 'id') === [1, 2, 3]);
+
+// targets: not counted twice
+$targets = [
+    ['month' => '2026-11-01', 'owner' => '1', 'organization' => null, 'amount' => '100'],
+    ['month' => '2026-11-01', 'owner' => '2', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-11-01', 'owner' => null, 'organization' => '10', 'amount' => '500'],
+    ['month' => '2026-11-01', 'owner' => null, 'organization' => '20', 'amount' => '700'],
+    ['month' => '2026-11-01', 'owner' => null, 'organization' => null, 'amount' => '2000'],
+    ['month' => '2026-10-01', 'owner' => '1', 'organization' => null, 'amount' => '999'],
+];
+$check('target mine: the person\'s (this month only)', Metrics::target($targets, $month, 'mine', 1, ['1', '2'], ['10']) === 100.0);
+$check('target team: the organization\'s', Metrics::target($targets, $month, 'team', 1, ['1', '2'], ['10']) === 500.0);
+$check('target team without an organization target: the people\'s', Metrics::target($targets, $month, 'team', 1, ['1', '2'], ['30']) === 300.0);
+$check('target all: the company\'s', Metrics::target($targets, $month, 'all', 1, [], []) === 2000.0);
+$noCompany = array_values(array_filter($targets, function ($t) {
+    return $t['owner'] !== null || $t['organization'] !== null;
+}));
+$check('target all without a company target: the organizations\'', Metrics::target($noCompany, $month, 'all', 1, [], []) === 1200.0);
+$check('target all with people only', Metrics::target(array_slice($targets, 0, 2), $month, 'all', 1, [], []) === 300.0);
+$check('no target', Metrics::target([], $month, 'mine', 1, [], []) === null);
+$check('the quarter adds up the months', Metrics::target($targets, Metrics::period('quarter', $today), 'mine', 1, [], []) === 1099.0);
+
+// values as they come from Exment
+$check('day of a date and time', Metrics::day('2026-11-29 10:00:00') === '2026-11-29' && Metrics::day('') === null && Metrics::day(null) === null);
+$check('amounts with commas, empty', Metrics::amount('1,234') === 1234.0 && Metrics::amount(null) === 0.0 && Metrics::amount('x') === 0.0);
+$check('weights: upper case, unknown', Metrics::weight('A') === 0.8 && Metrics::weight('z') === 0.0);
+
+echo $bad === 0 ? "all passed\n" : "$bad failed\n";
+exit($bad === 0 ? 0 : 1);
