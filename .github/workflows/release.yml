@@ -26,9 +26,9 @@ permissions:
 
 # The free official plugins (ExmentPM, ExmentSupportDesk, ExmentGroupware) also go,
 # as the same zip and its release record NOT signed, into a pull request to
-# exceedone/exment-plugins-release (Exment bundles them, ISS00419). The key is
-# only on the computer of the person who signs; that pull request is signed there
-# (php tools/release.php sign ...) and merged. Exment uses only signed releases.
+# exceedone/exment-plugins-release (Exment bundles them). That repository signs
+# the record automatically (its sign workflow), and the pull request is checked
+# and merged there. Exment uses only signed releases.
 # A fix for safety: put "security: <one line>" in the message of an annotated tag
 #   git tag -a ExmentSupportDesk-v1.1.0 -m "security: <note>"
 # Needs the secret OFFICIAL_PLUGINS_TOKEN (a fine-grained token: contents and pull
@@ -126,7 +126,7 @@ jobs:
           version="${{ steps.plugin.outputs.version }}"
           base="$name-$version"
           git clone -q "https://x-access-token:${GH_TOKEN}@github.com/exceedone/exment-plugins-release.git" official
-          # the first safe version carries over from the version before (ISS00421 "5")
+          # the first safe version carries over from the version before
           # (the first release of a plugin has none before it)
           prev="$(ls official/releases/$name-*.json 2>/dev/null | head -1)"
           min=""

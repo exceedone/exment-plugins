@@ -142,16 +142,16 @@ jobs:
       - name: Markdown help of the editors (ExmentPM)
         run: node project-management/tools/test-pm-md.js
 
-      # The custom attributes on the screen (ISS02939): the JSON a save sends,
+      # The custom attributes on the screen: the JSON a save sends,
       # how a value reads, the filters, the sort and the bulk edit.
       - name: Custom attributes check (ExmentPM screen)
         run: node project-management/tools/test-pm-attributes.js
-      # The records of other tables an issue links to (ISS02939): the rows, safe links, the search.
+      # The records of other tables an issue links to: the rows, safe links, the search.
       - name: Record links check (ExmentPM screen)
         run: node project-management/tools/test-pm-record-links.js
       - name: Simple or full issue screen (ExmentPM)
         run: node project-management/tools/test-pm-simple.js
-      # Where each person's notice arrives (ISS02931): the chips, and the rule of the server.
+      # Where each person's notice arrives: the chips, and the rule of the server.
       - name: Notice channels (ExmentPM)
         run: |
           node project-management/tools/test-pm-notify-to.js
@@ -202,7 +202,7 @@ jobs:
       - name: Quick add (ExmentPM)
         run: php project-management/tools/test-pm-quick-add.php
 
-      # Groupware's calendar (ISS02947): the occurrences and who sees what (plain PHP),
+      # Groupware's calendar: the occurrences and who sees what (plain PHP),
       # and the page's helpers - the days of a view, overlaps, repeats, UTC, busy items (JS).
       - name: Calendar check (Groupware)
         run: |
@@ -236,7 +236,7 @@ jobs:
           node project-management/tools/test-issue-levels.js
           php project-management/tools/test-issue-levels.php
 
-      # The Markdown of issue bodies, comments and wiki pages (ISS00245): what each rule
+      # The Markdown of issue bodies, comments and wiki pages: what each rule
       # makes, and that nothing typed becomes markup.
       - name: Markdown check (ExmentPM)
         run: node project-management/tools/test-pm-markdown.js
@@ -277,7 +277,7 @@ jobs:
       - name: Routes check (ExmentPM)
         run: php project-management/tools/test-pm-routes.php
 
-      # The dates of the recurring schedules, RRULE and days off (ExmentPM, ISS00432)
+      # The dates of the recurring schedules, RRULE and days off (ExmentPM)
       - name: Recurring schedule dates (ExmentPM)
         run: php project-management/tools/test-pm-rrule.php
 
@@ -289,7 +289,7 @@ jobs:
       - name: Schedule owner and batch (ExmentPM)
         run: php project-management/tools/test-pm-schedule-owner.php
 
-      # The holidays, the business days and the dates of the reminders (ExmentPM, ISS00432)
+      # The holidays, the business days and the dates of the reminders (ExmentPM)
       - name: Business calendar and reminder dates (ExmentPM)
         run: |
           php project-management/tools/test-business-calendar.php
@@ -325,15 +325,15 @@ jobs:
       - name: Asset sync check (ExmentSupportDesk)
         run: php support-desk/tools/test-asset-sync.php
 
-      # the 受付箱 of the support desk: kinds, flows, progress (ISS02941)
+      # the 受付箱 of the support desk: kinds, flows, progress
       - name: Support desk boxes (Support Desk)
         run: php support-desk/tools/test-queue.php
 
-      # what the support desk tells a chat, and Slack's marks kept as text (ISS02941)
+      # what the support desk tells a chat, and Slack's marks kept as text
       - name: Support desk chat notices (Support Desk)
         run: php support-desk/tools/test-chat-notices.php
 
-      # the chat of the groupware: mentions, read counts, direct rooms, the polling (ISS02945)
+      # the chat of the groupware: mentions, read counts, direct rooms, the polling
       - name: Groupware chat (ExmentGroupware)
         run: php groupware/tools/test-chat-text.php
 
@@ -345,7 +345,7 @@ jobs:
       - name: Groupware chat notices (ExmentGroupware)
         run: php groupware/tools/test-chat-notify.php
 
-      # calls from the chat: the servers of the setting, the length of a call (ISS02946)
+      # calls from the chat: the servers of the setting, the length of a call
       - name: Groupware chat calls (ExmentGroupware)
         run: php groupware/tools/test-chat-call.php
 
@@ -355,23 +355,23 @@ jobs:
       - name: Groupware mail client secrets (ExmentGroupware)
         run: php groupware/tools/test-gw-mail-secret.php
 
-      # 「ExmentPM の課題にする」 and every route with its method (ISS02941)
+      # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php
 
-      # the website form of a 受付箱 and the routes of the plugin (ISS02941)
+      # the website form of a 受付箱 and the routes of the plugin
       - name: Support desk website forms (Support Desk)
         run: php support-desk/tools/test-web-forms.php
 
-      # the quote and the trial key of a ticket (ISS02941)
+      # the quote and the trial key of a ticket
       - name: Support desk quotes and trial keys (Support Desk)
         run: php support-desk/tools/test-sales-link.php
 
-      # the chat window of a box on a website: its key, the sites that may show it, the offline rule (ISS02941)
+      # the chat window of a box on a website: its key, the sites that may show it, the offline rule
       - name: Support desk website chat (Support Desk)
         run: php support-desk/tools/test-guest-chat.php
 
-      # calls with a customer by a link from a ticket (ISS02941)
+      # calls with a customer by a link from a ticket
       - name: Support desk calls with customers (Support Desk)
         run: php support-desk/tools/test-guest-call.php
 
