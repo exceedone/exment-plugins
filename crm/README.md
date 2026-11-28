@@ -41,6 +41,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 - どの画面で保存しても（Exment の画面・インポート・API も）、次のことをします（event のプラグイン）。
   - 段階が変わったら、案件に「段階: 提案 → 受注」のコメントを残します。
   - 受注日の無いまま受注になったら、受注日に今日を入れます。
+- 段階の変更のコメントは、初めは知らせを出しません。知らせがほしいときは、管理者が案件の表に知らせ（コメントのとき）を足せます。
 
 ## 使いはじめ
 
@@ -115,6 +116,7 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 - Whatever screen saves a deal (Exment's screen, the import and the API too), the event plugin:
   - leaves a comment on the deal when its stage changes ("Stage: Proposal → Won")
   - sets the won date to today when a deal becomes won without one
+- The comment of a change of stage sends no notice at first. An administrator who wants one can add a notify (on comment) to the deals table.
 
 ## Getting started
 
