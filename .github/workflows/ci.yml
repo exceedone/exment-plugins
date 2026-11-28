@@ -163,6 +163,9 @@ jobs:
       # A request of the portal refused because the page expired (419): the bar with 再読み込み.
       - name: Expired page bar (ExmentPM)
         run: node project-management/tools/test-pm-expired.js
+      # A save refused before Exment (a firewall): said as a block, not as "no permission".
+      - name: Blocked answer check (ExmentPM forms)
+        run: node project-management/tools/test-pm-blocked.js
 
       - name: Recent updates pages (ExmentPM)
         run: php project-management/tools/test-pm-feed.php
