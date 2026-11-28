@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => 'Rangliste',
         'period_day' => 'Heute',
@@ -405,11 +405,11 @@ return [
     'git_merged' => 'gemergt',
     'git_closed' => 'geschlossen',
     'git_done' => 'durch den Merge als erledigt markiert',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => 'Ticketschlüssel und Betreff kopiert',
     'ik_key_copied' => 'Ticketschlüssel kopiert',
     'ik_copy_tip' => 'Ticketschlüssel und Betreff kopieren (Umschalt+Klick nur für den Schlüssel)',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => 'Anzeigen',
     'office_view_tip' => 'Wird ohne Download auf diesem Bildschirm geöffnet. Personen mit Bearbeitungsrecht können die Datei hier auch bearbeiten und speichern (ibisOffice)',
     'office_close' => 'Schließen',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => 'Ticket hinzugefügt.',
     'lbl_eh' => 'Geplante Stunden / tatsächliche Stunden',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => 'Dateiserver',
     'fs_open' => 'Im Dateiserver öffnen',
     'fs_attachments' => 'Anhänge von Vorgängen, Wiki und Projekt',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => 'Übergeordnetes Ticket',
     'lbl_watch' => 'Beobachten',
     'lbl_source' => 'Migriert von',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => 'Mitbearbeiter',
     'lbl_managers' => 'Verantwortliche',
     'lbl_reviewers' => 'Prüfer',
@@ -475,7 +475,7 @@ return [
     'notify_to' => 'Zu benachrichtigende Personen',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => 'Auch per E-Mail benachrichtigen',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => 'Prüfung anfordern',
     'rv_ask_hint' => 'Bittet die ausgewählten Personen, diesen Kommentar zu prüfen. "Wartet auf Prüfung / Geprüft" wird unter dem Kommentar angezeigt, und sie können mit der Schaltfläche "Geprüft" antworten',
     'rv_need_people' => 'Bitte wählen Sie die Personen aus, die prüfen sollen.',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => 'Wird hochgeladen…',
     'cmt_up_ok' => '%s Dateien angehängt',
     'cmt_up_fail' => 'Die Datei konnte nicht hochgeladen werden',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => 'Eine Datei, die kein Bild ist, kann in die Beschreibung eines gespeicherten Vorgangs eingefügt werden (sie wird an den Vorgang angehängt und ein Link eingefügt). Hängen Sie sie vorerst unter „Dateien“ an.',
     'cmt_menu' => 'Mehr',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => 'Reaktion',
     'rx_fail' => 'Die Reaktion konnte nicht hinzugefügt werden.',
     'rx_like' => 'Gefällt mir',
@@ -1587,7 +1587,7 @@ return [
         'remote_unknown' => 'Das Repository konnte nicht erstellt werden. Bitte wenden Sie sich an Ihren Administrator.',
         'push_archived' => 'In archivierten Projekten können keine Zugangsdaten mit Push-Berechtigung ausgestellt werden.',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => 'Ein Vorgang wurde angelegt (:key)',
         'title_updated' => 'Ein Vorgang wurde aktualisiert (:key)',
@@ -1662,7 +1662,6 @@ return [
         'summary' => 'Die KI hat :scored Tickets bewertet und :written ausgefüllt. Fehler: :errors, übersprungen wegen keiner Änderung seit dem letzten Mal: :unchanged, bereinigte Protokollzeilen: :swept.',
         'summary_dry' => 'Probelauf: Die KI würde zu :scored Tickets befragt und :written ausfüllen. Fehler: :errors, übersprungen wegen keiner Änderung seit dem letzten Mal: :unchanged.',
     ],
-    // ISS02931
     'cmt_link' => 'Link',
     'cmt_link_tip' => 'URL dieses Kommentars kopieren',
     'cmt_not_found' => 'Der Kommentar wurde nicht gefunden. Er wurde gelöscht, oder Sie dürfen ihn nicht sehen.',
@@ -1674,7 +1673,7 @@ return [
     'lbl_notified' => 'Benachrichtigt',
     'f_rl' => 'Rolle',
     'oc_menu' => 'Angezeigte Spalten',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => 'Vorgangsschlüssel',
@@ -1704,7 +1703,7 @@ return [
             'related' => 'Verwandte Vorgänge',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => 'Vorgänge aller Projekte',
         'link' => 'Vorgänge aller Projekte',
@@ -1756,7 +1755,7 @@ return [
         'dl_csv_all' => 'CSV (alle Felder)',
         'dl_csv_screen' => 'CSV (Felder der Liste)',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => 'Dieses Projekt kann nicht geöffnet werden',
         'body' => 'Sie sind kein Mitglied dieses Projekts, oder das Projekt existiert nicht. Um beizutreten, bitten Sie einen Leiter des Projekts, Sie als Mitglied hinzuzufügen.',
@@ -1782,7 +1781,7 @@ return [
     'pj_close_all' => 'Alle schließen',
     'pj_switch' => 'Projekt wechseln',
     'proj_info' => 'Projektinformationen',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => 'Benutzerdefinierte Attribute',
         'note' => 'Fügt den Aufgaben dieses Projekts Felder hinzu (Betriebssystem, Kundenname, Version ...). Sie erscheinen im Formular, in den Details, der Liste, den Filtern und in Excel. Die Werte eines gelöschten Felds bleiben an den Aufgaben und kommen beim Wiederherstellen zurück.',
@@ -1826,8 +1825,8 @@ return [
         'err_too_many' => 'Höchstens :max Felder.',
         'err_type' => 'Diese Art kann nicht verwendet werden.',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => 'App für das Smartphone (PWA)',
         'feature_help' => 'Damit lässt sich die Projektverwaltung über „Zum Home-Bildschirm“ auf Smartphone oder Computer wie eine App verwenden. Ohne Verbindung wird eine Offline-Seite angezeigt. Auf dem Gerät werden keine Daten der Vorgänge gespeichert.',
@@ -1838,7 +1837,7 @@ return [
         'offline_retry' => 'Erneut versuchen',
         'ios_help' => 'Tippen Sie in Safari auf die Teilen-Taste (ein Quadrat mit Pfeil) und wählen Sie „Zum Home-Bildschirm“.',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => 'Hinweise',
         'read_all' => 'Alle als gelesen markieren',
@@ -1848,7 +1847,7 @@ return [
         'none' => 'Keine Hinweise.',
         'fail' => 'Die Hinweise konnten nicht geladen werden.',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Git-Anbindung (Webhook)',
         'feature_help' => 'Zeigt Commits und Pull-Requests, die einen Vorgangsschlüssel nennen, am Vorgang an – über die Webhooks von GitHub, GitLab und Gitea. Repositorys verbinden Sie in den Projekteinstellungen unter „Git“.',
@@ -1975,7 +1974,7 @@ return [
     'fs_manual' => 'Handbuch',
     'empty_projects' => 'Noch keine Projekte.',
     'f_clear_all' => 'Filter löschen',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => 'Projektverwaltung: wiederkehrende Termine',
         'feature_help' => 'Erstellt Vorgänge aus jährlichen, monatlichen, wöchentlichen, täglichen Terminen oder festen Daten, indem ein Vorlagevorgang einige Tage vor der Fälligkeit kopiert wird. Der Projektleiter legt sie in den Projekteinstellungen unter „Wiederkehrende Termine“ fest. Führen Sie php artisan exment:batch --name=ExmentPM --param1=schedule mindestens einmal täglich per cron aus.',
@@ -2050,7 +2049,7 @@ return [
         'split_help' => 'Dieser Termin endet am Tag vor :date, und ab :date gilt der hier festgelegte neue Termin. Ab :date erstellte Vorgänge gehören zum neuen Termin.',
         'err_split' => 'Ab diesem Tag kann nicht geändert werden (wählen Sie einen Tag nach dem Startdatum).',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => 'Betriebsferien und Arbeitstage an Feiertagen',
         'page_help' => 'Die freien Tage des Unternehmens für die ganze Site (Sommerferien, Jahreswechsel, Gründungstag usw.) und die Arbeitstage an freien Tagen. Wiederkehrende Termine und Erinnerungen zählen Arbeitstage mit Wochenenden, japanischen Feiertagen und den hier festgelegten Tagen.',
@@ -2068,7 +2067,7 @@ return [
         'none' => 'Noch keine.',
         'remove' => 'Löschen',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => 'Projektverwaltung: Fälligkeitserinnerungen',
         'feature_help' => 'Benachrichtigt die Zuständigen und andere per Glocke, E-Mail oder Teams vor, am und nach dem Fälligkeitsdatum eines Vorgangs. Die Regeln werden in den Einstellungen des Plugins „ExmentPM“ festgelegt. Führen Sie php artisan exment:batch --name=ExmentPM --param1=remind alle 15 Minuten per cron aus.',
@@ -2153,7 +2152,7 @@ return [
     'act_edit_tip' => 'Titel, Beschreibung und alle Felder ändern (Taste e)',
     'act_more_tip' => 'Untergeordneten Vorgang hinzufügen, anheften, Favorit, beobachten, kopieren, verschieben, löschen und mehr',
     'act_watch_tip' => 'Beim Beobachten werden Sie benachrichtigt, wenn sich dieser Vorgang ändert',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => 'Verknüpfte Daten',
         'note' => 'Verknüpft die Aufgaben dieses Projekts mit Daten anderer Exment-Tabellen (Kunden, Verträge, Inventar, Anfragen ...). Wählen Sie die Tabellen; ohne Auswahl erscheint nichts. Die Datenseiten zeigen ebenfalls ihre verknüpften Aufgaben.',
@@ -2176,7 +2175,7 @@ return [
         'err_table' => 'Mit dieser Tabelle kann nicht verknüpft werden.',
         'err_record' => 'Dieser Datensatz wurde nicht gefunden, oder Sie dürfen ihn nicht lesen.',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => 'Projektverwaltung: Morgenübersicht',
         'feature_help' => 'Jeden Morgen erhält jede Person eine Nachricht per E-Mail oder Teams: heute fällige oder überfällige Aufgaben, neu zugewiesene Aufgaben, Erwähnungen und Statusänderungen beobachteter Aufgaben. Ob und wann, legt jede Person in ihren Benachrichtigungseinstellungen fest. Führen Sie php artisan exment:batch --name=ExmentPM --param1=digest alle 15 Minuten per cron aus (sie wird auch beim Öffnen des Portals gesendet).',
@@ -2221,7 +2220,7 @@ return [
     'mdx_task' => 'Kontrollkästchen',
     'mdx_img' => 'Bild einfügen',
     'mdx_img_how' => 'Kopieren Sie ein Bild und fügen Sie es in dieses Feld ein (Strg+V), oder legen Sie es hier ab',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => 'Ausführliche Einstellungen…',
         'title' => 'Empfang der Benachrichtigungen',
@@ -2258,7 +2257,7 @@ return [
     // TOP-1
     'top_gear' => 'Globale Einstellungen',
     'top_gear_tip' => 'Globale Einstellungen: Empfang der Benachrichtigungen, Portaleinstellungen (Administratoren), Handbuch. Die Einstellungen eines Projekts öffnen Sie über das ⚙ neben dem Projektnamen oder über „Projekteinstellungen“ rechts neben den Reitern.',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => 'Projektverwaltung: Anhänge bearbeiten und Versionen',
         'feature_help' => 'Bearbeitet die Anhänge von Vorgängen direkt und behält Versionen (Text auf dem Bildschirm; Excel, Word und PowerPoint mit Exment Plugin Groupware 0.4.0 oder höher). Liste älterer Versionen, Herunterladen, zu einer Version zurück. Die Versionen sind die von Exment „Anhänge ersetzen und ältere Versionen“ (document_versions).',
@@ -2306,7 +2305,7 @@ return [
     'back_tip' => 'Zurück zu %s',
     // ROW-1
     'row_unread' => 'Ungelesen',
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => 'Meine Aufgaben (ExmentPM)',
         'open' => 'Mir zugewiesen (nicht erledigt)',
@@ -2317,7 +2316,7 @@ return [
         'open_list' => 'Aufgaben öffnen',
         'help' => 'Die ExmentPM-Aufgaben, denen Sie zugewiesen sind.',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => 'Projektverwaltung: Schnell hinzufügen, Heute und Eingang',
         'feature_help' => 'Fügen Sie eine Aufgabe mit einer Zeile in normalen Worten hinzu (zum Beispiel: tomorrow 3pm Angebot senden #vertrieb @yamada p1). Sie öffnet sich auf jedem Bildschirm über „Schnell hinzufügen“ in der Leiste oder die Taste q. Jede Person hat außerdem „Heute“ (heute fällig und überfällig), „Demnächst“ (die nächsten 7 Tage nach Tagen; ziehen ändert das Fälligkeitsdatum) und einen „Eingang“ für Aufgaben ohne Projekt. Der Eingang ist ein eigenes Projekt der Person, das bei der ersten Nutzung angelegt wird (nur für Personen, die Projekte anlegen dürfen), und erscheint nicht in den Projektlisten.',

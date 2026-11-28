@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Quick add in plain words, 今日 / 近日 and the inbox (ISS02971, PortalQuickAdd).
+ * Quick add in plain words, 今日 / 近日 and the inbox (PortalQuickAdd).
  *
  *   GET  quick/parse  what a line would make: the parts read, each with what it found
  *                     (one project / person, a question when more fit, nothing), and whether

@@ -73,14 +73,14 @@
             // of the tab: the box holds this issue's, not the last one's.
             document.getElementById('pp-cmt-text').value = dockDraftRead(id);
             cmtPreviewOff();
-            // the linked records are read again for an issue opened afresh (ISS02939)
+            // the linked records are read again for an issue opened afresh
             rlForget(id);
         }
         currentIssue = id;
         markRead(id, true);
         cmtSetBusy(!!cmtPending[id]);
         var issue = issueById(id);
-        // ISS00257: no prewarm of issue.edit_url here - issue edits open in
+        // no prewarm of issue.edit_url here - issue edits open in
         // the native NED form, so that hidden admin-form iframe was never used.
         if (DET[id]) {
             buildDetail(DET[id]);
@@ -170,7 +170,7 @@
         // step a link, with no big button of its own.
         var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
             '<span class="bl-key" style="font-size:14px;">' + esc(i.key) + '</span>' + ikCopyButton(i) +
-            // ISS00248: the alias, and a way to set it
+            // the alias, and a way to set it
             (local.al ? '<span class="pp-al-d" title="' + esc(L.alias) + '">' + esc(local.al) + '</span>' : '') +
             (res.editable && D.can && D.can.alias ? '<a href="javascript:void(0);" class="pp-al-set" data-issue="' + esc(i.id) + '" data-al="' + esc(local.al || '') + '" title="' + esc(L.alias_set) + '"><i class="fa fa-tag"></i></a>' : '') +
             issueNav(i) +
@@ -189,7 +189,7 @@
             (res.editable && CAN_ADD_ISSUE && childRoom(i) && !(D.issues || []).some(function (x) { return String(x.parent) === String(i.id); })
                 ? '<a class="pp-addchild" href="javascript:void(0);"><i class="fa fa-sitemap"></i> ' + esc(L.child_add) + '</a>' : '') +
             starDetailBtn(i.id, local.star, local.my_star).replace('class="bl-btn-sub ', 'class="') +
-            // ISS00272: a favorite, the user's own
+            // a favorite, the user's own
             '<a class="pp-fav' + (local.my_fav ? ' on' : '') + '" role="button" href="javascript:void(0);" data-target-id="' + esc(i.id) + '" aria-pressed="' + (local.my_fav ? 'true' : 'false') +
                 '" title="' + esc(L.fav_tip) + '"><i class="fa ' + (local.my_fav ? 'fa-bookmark' : 'fa-bookmark-o') + '"></i> <span class="lb">' + esc(local.my_fav ? L.fav_on : L.fav) + '</span></a>' +
             '<a class="pp-watch' + (res.watch.on ? ' on' : '') + '" href="javascript:void(0);" data-target-type="' + esc(D.issue_table) + '" data-target-id="' + esc(i.id) + '" title="' + esc(L.act_watch_tip) + '">' +
@@ -250,7 +250,7 @@
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
             ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
-            // ISS02931: the hours and who is told, on the issue's own side and
+            // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
@@ -329,7 +329,7 @@
         }
 
         renderRelated(i, res);
-        rlRender(i, res);   // the linked records of other tables (ISS02939)
+        rlRender(i, res);   // the linked records of other tables
         renderIssueFiles(res);
         renderTimeline(res);
         renderQuickEdit(i, res);
@@ -524,7 +524,7 @@
         ntRoutes();
     }
     /* ------------------------------------------------ where it arrives -- */
-    // ISS02931: where each person's notice arrives besides the bell, which
+    // where each person's notice arrives besides the bell, which
     // always rings: their own channels (D.notify_by: {mail, teams}) plus what
     // the writer ticked for this one notice ("also by mail", "also by
     // Teams"). Small icons on each chip with the words in its title, and one
@@ -601,7 +601,7 @@
         }).always(function () { NT_FRESH.busy = false; });
     }
     // What the server says it sent, for the toast after a post.
-    // ISS02931: under a comment, who it was also sent to by mail / Teams.
+    // under a comment, who it was also sent to by mail / Teams.
     function ntLine(e) {
         var nt = e && e.nt;
         if (!nt) { return ''; }
@@ -1032,7 +1032,7 @@
         document.body.classList.add('pp-dock-on');
     }
     window.ppDockFit = ppDockFit;
-    // ISS00336. How far down the window a pinned line has to start: below
+    // How far down the window a pinned line has to start: below
     // Exment's own header when the theme fixes it to the window, else at the
     // very top. Measured, for the same reason the dock is.
     function ppStickTop() {
@@ -1206,7 +1206,7 @@
         ppWtreeFit(top);
     }
     /* ------------------------------------------------ issue-side edit --- */
-    // ISS02931: the roles, the hours and the people told are seen and set on
+    // the roles, the hours and the people told are seen and set on
     // the issue itself, not only in the comment box. A pencil opens the same
     // widgets the dock uses under the value; 保存 writes them through the row
     // API like the dock does (qeSaveFields), so the server's rules - who may
@@ -1806,7 +1806,7 @@
                 body = '<div class="chg">' + (e.chg || []).map(function (c) {
                     return '<div><b>' + esc(c[0]) + '</b>: ' + esc(c[1]) + '<span class="arr">→</span><b>' + esc(c[2]) + '</b></div>';
                 }).join('') + '</div>' +
-                    // a change put in by mistake can be hidden (ISS02924)
+                    // a change put in by mistake can be hidden
                     // made by the Git webhook: the PR it came from
                     (e.git ? '<div style="color:var(--bl-faint);font-size:12px;">' + (e.git.url ? '<a href="' + esc(linkUrl(e.git.url)) + '" target="_blank" rel="noopener noreferrer" data-nopjax>#' + esc(e.git.ref) + '</a>' : '#' + esc(e.git.ref)) + ' · ' + esc(L.git_done) + '</div>' : '') +
                     (e.hide ? '<div class="act"><a href="javascript:void(0);" class="pp-chghide" data-rid="' + esc(e.rid) + '">' + esc(L.chg_hide) + '</a></div>' : '');
@@ -1817,7 +1817,7 @@
                     (e.url ? '<a href="' + esc(linkUrl(e.url)) + '" target="_blank" rel="noopener noreferrer" data-nopjax>#' + esc(e.ref) + ' ' + esc(e.title) + '</a>' : '#' + esc(e.ref) + ' ' + esc(e.title)) +
                     ' · ' + esc(L.git_done) + '</div>';
             } else if (e.tp === 'git') {
-                // a commit or a pull request that named this issue (ISS02939): all as text
+                // a commit or a pull request that named this issue: all as text
                 var gs = e.state ? ' <span class="pp-gitst" style="display:inline-block;padding:0 6px;margin-left:4px;border-radius:9px;font-size:11px;color:#fff;background:' + ({ merged: '#8250df', closed: '#cf222e' }[e.state] || '#1a7f37') + ';">' + esc(L['git_' + e.state] || e.state) + '</span>' : '';
                 body = '<div class="chg"><i class="fa ' + (e.kind === 'pr' ? 'fa-code-fork' : 'fa-code') + '" style="margin-right:6px;"></i>' +
                     esc(e.kind === 'pr' ? L.git_pr : L.git_commit) + ' ' +
@@ -1833,7 +1833,7 @@
                 body = '<div class="txt bl-md">' + renderCommentText(e.text) + '</div>' + rvBar(e) + ntLine(e) +
                     '<div class="act">' + rxBar('comment', e.cid, e.rx) + starBtn('star', 'comment', e.cid, e.star, e.my_star, 'as-link') +
                     '<a href="javascript:void(0);" class="pp-quote" data-text="' + esc(e.text) + '"><i class="fa fa-quote-right"></i> ' + esc(L.quote) + '</a>' +
-                    // ISS02931: each comment's own address, one click away
+                    // each comment's own address, one click away
                     // (it used to wait in the menu below).
                     '<a href="javascript:void(0);" class="pp-ccopy" data-cid="' + esc(e.cid) + '" title="' + esc(L.cmt_link_tip) + '"><i class="fa fa-link"></i> ' + esc(L.cmt_link) + '</a>' +
                     // The menu holds the author's own actions: nobody else's comment needs it.
@@ -2083,7 +2083,7 @@
                 (hit ? esc(issueHash(hit.id)) : ('issue-' + num)) + '"' +
                 (hit ? ' data-issue="' + esc(hit.id) + '"' : '') + '>' + m + '</a>');
         });
-        // An issue key written out - ISS00239 (ISS00440). Linked only when it
+        // An issue key written out in the text. Linked only when it
         // is one of the issues this page carries, which are the ones the
         // reader may open; any other is left as it was written.
         html = html.replace(/(^|[^\w&;\-])([A-Za-z][A-Za-z0-9_]*\d)(?![\w\-])/g, function (m, lead, word) {
@@ -2639,7 +2639,7 @@
         if (relSum) { relSum.textContent = rows.length ? String(rows.length) : ''; }
         // An issue of another project: the row starts with its number and is
         // filled in with its key, subject and status from the card endpoint
-        // (ISS00258) - the same answer the hover card shows.
+        // - the same answer the hover card shows.
         Array.prototype.forEach.call(box.querySelectorAll('.pp-relfar'), function (a) {
             relFarFill(a);
         });

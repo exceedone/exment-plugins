@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Editing an attachment of an issue where it is, keeping what it was as a version (ISS02938).
+ * Editing an attachment of an issue where it is, keeping what it was as a version.
  *
  * - The versions are Exment's (DocumentVersionService, document_versions, exment #1866): a save
  *   and a "back to this version" replace the attachment's file, and the file it had becomes an

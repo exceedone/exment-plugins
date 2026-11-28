@@ -35,17 +35,17 @@ class PluginPage extends PluginPageBase
         parent::__construct($plugin);
 
         PluginEvent::registerGuards();
-        // the Files tab with the file server: a feature of Feature management (ISS02825)
+        // the Files tab with the file server: a feature of Feature management
         PortalFiles::registerFeature();
-        // what happens to the issues, told to chat channels: a feature, off at first (ISS02939)
+        // what happens to the issues, told to chat channels: a feature, off at first
         PortalChannels::registerFeature();
-        // attachments edited where they are, with versions: a feature of Feature management, off at first (ISS02938)
+        // attachments edited where they are, with versions: a feature of Feature management, off at first
         PortalAttachEdit::registerFeature();
-        // recurring schedules: a feature of Feature management, off at first (ISS00432)
+        // recurring schedules: a feature of Feature management, off at first
         PortalSchedule::registerFeature();
-        // Git linked to the issues by webhook: a feature, off at first, and its own route (ISS02939)
+        // Git linked to the issues by webhook: a feature, off at first, and its own route
         PortalGitHooks::registerFeature();
-        // the portal as an installable web app on phones: a feature, off at first (ISS02939)
+        // the portal as an installable web app on phones: a feature, off at first
         PortalPwa::registerFeature();
         // Web Push for the bells, through the web app's service worker: a feature, off at first
         PortalPush::registerFeature();
@@ -54,13 +54,13 @@ class PluginPage extends PluginPageBase
         } catch (\Throwable $e) {
             \Log::error('ExmentPM could not add the Git webhook route: ' . $e->getMessage());
         }
-        // reminders before the due date: a feature of Feature management, off at first (ISS00432)
+        // reminders before the due date: a feature of Feature management, off at first
         PortalReminder::registerFeature();
-        // the morning digest of each person: a feature of Feature management, off at first (ISS02939)
+        // the morning digest of each person: a feature of Feature management, off at first
         PortalDigest::registerFeature();
-        // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first (ISS02971)
+        // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first
         PortalQuickAdd::registerFeature($plugin);
-        // Exment's "?" of the header opens the manual of the plugin (ISS02882)
+        // Exment's "?" of the header opens the manual of the plugin
         ManualLink::register($plugin);
         // before 初期セットアップ: the entry in the left menu that leads to it (7.2.1)
         try {
@@ -161,7 +161,7 @@ class PluginPage extends PluginPageBase
     // ---- portal screens -------------------------------------------------
 
     /**
-     * The card of "My insights" of Exment (ISS02964): the issues assigned to the user who looks
+     * The card of "My insights" of Exment: the issues assigned to the user who looks
      * (Exment calls it with that user and the period; older Exment versions never do).
      *
      * @param mixed $user the login user
@@ -194,7 +194,7 @@ class PluginPage extends PluginPageBase
 
     // The short links of 1.6.1 (/view/KEY, /projects/KEY) were routed in
     // config.json but had no method here, so they never reached the portal
-    // and the links in earlier mails did not open (found in ISS00440).
+    // and the links in earlier mails did not open.
     public function viewIssue($key)
     {
         return $this->respond($this->portal()->viewIssue(request(), $key));
@@ -225,7 +225,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->postComment(request(), $id, $issue_id);
     }
 
-    // ISS00264: the issue list across the projects
+    // the issue list across the projects
     public function allIssues()
     {
         return $this->respond($this->portal()->allIssues(request(), new Content()));
@@ -276,7 +276,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->allIssuesExport(request());
     }
 
-    // ISS00244: the issues of every project in one gantt, a project per group
+    // the issues of every project in one gantt, a project per group
     public function allGantt()
     {
         return $this->respond($this->portal()->allGantt(request(), new Content()));
@@ -287,7 +287,6 @@ class PluginPage extends PluginPageBase
         return $this->portal()->exportIssues(request(), $id);
     }
 
-    // ISS00248
     public function setIssueAlias($id, $issue_id)
     {
         return $this->portal()->setIssueAlias(request(), $id, $issue_id);
@@ -299,13 +298,13 @@ class PluginPage extends PluginPageBase
         return $this->portal()->postNotifyBy(request());
     }
 
-    // ISS02924: hide a change of the history
+    // hide a change of the history
     public function hideRevision($id, $issue_id, $revision_id)
     {
         return $this->portal()->hideRevision(request(), $id, $issue_id, $revision_id);
     }
 
-    // ISS00432: the recurring schedules of a project
+    // the recurring schedules of a project
     public function schedulesPage($id)
     {
         return $this->respond($this->portal()->schedulesPage(request(), new Content(), $id));
@@ -326,7 +325,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->schedulesException(request(), $id, $sid);
     }
 
-    // ISS00432 2b: the calendars
+    // the calendars
     public function schedulesCalendar($id)
     {
         return $this->respond($this->portal()->schedulesCalendar(request(), new Content(), $id));
@@ -347,7 +346,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->companyCalendarDelete(request());
     }
 
-    // ISS00432: the reminders of a project
+    // the reminders of a project
     public function reminderPage($id)
     {
         return $this->respond($this->portal()->reminderPage(request(), new Content(), $id));
@@ -358,7 +357,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->reminderSave(request(), $id);
     }
 
-    // ISS02863 / ISS02931: how the notices reach this person
+    // how the notices reach this person
     public function notifySettings()
     {
         return $this->respond($this->portal()->notifySettings(request(), new Content()));
@@ -369,7 +368,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->notifySettingsSave(request());
     }
 
-    // ISS02938: the attachments of an issue, edited where they are
+    // the attachments of an issue, edited where they are
     public function attachVersions($id, $issue_id, $doc)
     {
         return $this->portal()->attachVersions(request(), $id, $issue_id, $doc);
@@ -390,7 +389,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->attachTextSave(request(), $id, $issue_id, $doc);
     }
 
-    // ISS02938: the attachments of a wiki page, the same way
+    // the attachments of a wiki page, the same way
     public function wikiAttachVersions($id, $page_id, $doc)
     {
         return $this->portal()->attachVersions(request(), $id, $page_id, $doc, 'wiki');
@@ -426,7 +425,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->mailIssue(request(), $id, $issue_id);
     }
 
-    // the notices of the bell inside the portal (ISS02939 item 6): the person's own only
+    // the notices of the bell inside the portal: the person's own only
     public function notices()
     {
         return response()->json(array_merge(['ok' => true], PortalNotices::list(intval(\Exment::getUserId()))), 200, ['Cache-Control' => 'no-store']);
@@ -500,7 +499,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->asset(request(), $name);
     }
 
-    // ISS02939 item 6: the portal as an installable web app (off at first)
+    // the portal as an installable web app (off at first)
     public function pwaManifest()
     {
         if (!PortalPwa::enabled()) {
@@ -582,7 +581,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->projectFeed(request(), $id);
     }
 
-    // ISS02931: where each person's notice arrives now (quiet hours, mutes), when the dock opens.
+    // where each person's notice arrives now (quiet hours, mutes), when the dock opens.
     public function projectNotifyChannels($id)
     {
         return $this->portal()->projectNotifyChannels(request(), $id);
@@ -669,7 +668,7 @@ class PluginPage extends PluginPageBase
         return $this->respond($this->portal()->ranking(request(), new Content()));
     }
 
-    // ISS02971: 今日 / 近日 / 受信箱 of the user, and the quick add (PortalQuickAdd, off at first)
+    // 今日 / 近日 / 受信箱 of the user, and the quick add (PortalQuickAdd, off at first)
     public function todayView()
     {
         return $this->respond($this->portal()->myTasks(request(), new Content(), 'today'));
@@ -695,7 +694,7 @@ class PluginPage extends PluginPageBase
         return $this->portal()->quickAdd(request());
     }
 
-    // ISS02939 item 5: the repositories of a project connected by webhook
+    // the repositories of a project connected by webhook
     public function gitHooks($id)
     {
         return $this->portal()->gitHooks(request(), $id);

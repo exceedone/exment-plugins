@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: quick add in plain words (ISS02971 item 1). The parser alone: dates and times in
+// ExmentPM: quick add in plain words. The parser alone: dates and times in
 // Japanese and English, #project, @person, !priority, the title, the parts taken off the
 // preview, the user's time zone, and names that fit more than one (asked, never guessed).
 // Plain PHP, no Exment, no database:

@@ -1,8 +1,8 @@
-# ExmentPM: Git linked to the issues (ISS02939 item 5)
+# ExmentPM: Git linked to the issues
 
 A project connects one or more repositories (GitHub, GitLab, Gitea). Their **webhooks** tell
 ExmentPM of commits and pull / merge requests; those that name an issue (its key, like
-`EXMENT_AI-439`, or its alias) show on the issue's timeline. A merged PR that says
+`PROJ-439`, or its alias) show on the issue's timeline. A merged PR that says
 「fixes KEY」 / 「closes KEY」 can move the issue to its project's done status (a project setting,
 off at first). Step 1 calls no Git host: webhooks in only.
 
@@ -56,7 +56,7 @@ Unique (hook_id, kind, ref, issue_id): a delivery sent again, or a PR edited, up
 - Events read: GitHub `push`, `pull_request`; GitLab `Push Hook`, `Merge Request Hook`; Gitea
   `push`, `pull_request`. Others: 200 and ignored (`ping` too).
 - Keys found in a commit message, a PR title / body / branch name: `<PROJECT KEY>-<number>` of
-  this project (case-insensitive, whole words), the issue's own key of the key column (`ISS00001`: what the screen shows and 「ブランチ名をコピー」 copies) and the project's aliases. At most 20 issues per
+  this project (case-insensitive, whole words), the issue's own key of the key column (what the screen shows and 「ブランチ名をコピー」 copies) and the project's aliases. At most 20 issues per
   commit / PR, 200 commits per push. Issues of other projects are never touched.
 - Text is kept as text (escaped where it is shown), links only https to the repository's host.
 - Replays: the delivery's own id (`X-GitHub-Delivery`, `X-Gitea-Delivery`, GitLab's

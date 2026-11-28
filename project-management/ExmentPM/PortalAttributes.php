@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The custom attributes of a project's issues (ISS02939): the items a project adds to its issues
+ * The custom attributes of a project's issues: the items a project adds to its issues
  * (an OS, a customer's name, a version...), as Backlog's 「カスタム属性」.
  *
  * The definitions are rows of pm_portal_attributes, one project each. The values are on the

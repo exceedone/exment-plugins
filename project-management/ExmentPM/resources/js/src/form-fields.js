@@ -1420,7 +1420,7 @@
             // The portal calls an issue PORTAL-13 in the list, the detail
             // head, links and the search box, and this chip copies what it
             // shows - so it must not show the template's auto-number
-            // (ISS00013) instead. An issue this page has not loaded (one
+            // instead. An issue this page has not loaded (one
             // of another project, opened from a link) keeps the old label.
             var knownIssue = NED.table === D.issue_table && payload.row ? issueById(payload.row.id) : null;
             NED.el.querySelector('.pp-ne-key').textContent = (knownIssue && knownIssue.key)
@@ -1520,7 +1520,7 @@
         // Whatever the layout did not name: every column of every other table.
         // These keep the old behaviour and follow in column order.
         metaOrder.forEach(function (name) { slots.grid.appendChild(built[name]); });
-        // The project's custom attributes, after every other field (ISS02939).
+        // The project's custom attributes, after every other field.
         nedAtMount(slots);
 
         // A type may bring a template subject and description (Backlog's

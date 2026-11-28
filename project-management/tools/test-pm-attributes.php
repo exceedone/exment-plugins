@@ -1,7 +1,7 @@
 <?php
 
 /**
- * ExmentPM: the custom attributes of a project's issues (ISS02939) - a definition in one shape,
+ * ExmentPM: the custom attributes of a project's issues - a definition in one shape,
  * a value against its definition, a write checked (required, people of the project), the values
  * read and written, and an issue moved to another project - without a database.
  *

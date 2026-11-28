@@ -1,4 +1,4 @@
-    /* ------------------------------------------------ attachments seen in place (ISS02938) ---- */
+    /* ------------------------------------------------ attachments seen in place ---- */
     // Next to every link to an attachment (the issue's list, a link in a comment, the wiki): small
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:

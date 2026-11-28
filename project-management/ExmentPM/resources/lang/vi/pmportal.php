@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => 'Bảng xếp hạng',
         'period_day' => 'Hôm nay',
@@ -405,11 +405,11 @@ return [
     'git_merged' => 'đã merge',
     'git_closed' => 'đã đóng',
     'git_done' => 'đã đánh dấu đã xử lý khi merge',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => 'Đã sao chép khóa và tiêu đề của vấn đề',
     'ik_key_copied' => 'Đã sao chép khóa vấn đề',
     'ik_copy_tip' => 'Sao chép khóa và tiêu đề của vấn đề (Shift+nhấn để chỉ sao chép khóa)',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => 'Xem',
     'office_view_tip' => 'Mở ngay trên màn hình này mà không cần tải xuống. Người có quyền chỉnh sửa cũng có thể chỉnh sửa và lưu tại đây (ibisOffice)',
     'office_close' => 'Đóng',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => 'Đã thêm vấn đề.',
     'lbl_eh' => 'Thời gian dự kiến / thực tế',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => 'Máy chủ tệp',
     'fs_open' => 'Mở trong máy chủ tệp',
     'fs_attachments' => 'Tệp đính kèm của vấn đề, Wiki và dự án',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => 'Vấn đề cha',
     'lbl_watch' => 'Theo dõi',
     'lbl_source' => 'Di chuyển từ',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => 'Người phụ trách phụ',
     'lbl_managers' => 'Người quản lý',
     'lbl_reviewers' => 'Người xem xét',
@@ -475,7 +475,7 @@ return [
     'notify_to' => 'Người cần thông báo',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => 'Thông báo thêm qua email',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => 'Yêu cầu xem xét',
     'rv_ask_hint' => 'Yêu cầu những người đã chọn xem xét bình luận này. "Chờ xem xét / Đã xem xét" được hiển thị bên dưới bình luận và họ có thể phản hồi bằng nút "Đã xem xét"',
     'rv_need_people' => 'Vui lòng chọn người xem xét.',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => 'Đang tải lên…',
     'cmt_up_ok' => 'Đã đính kèm %s tệp',
     'cmt_up_fail' => 'Không thể tải tệp lên',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => 'Tệp không phải hình ảnh có thể chèn vào nội dung của vấn đề đã lưu (đính kèm vào vấn đề đó và chèn liên kết). Hiện tại hãy đính kèm từ "Tệp".',
     'cmt_menu' => 'Thêm',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => 'Phản ứng',
     'rx_fail' => 'Không thể thêm phản ứng.',
     'rx_like' => 'Thích',
@@ -1587,7 +1587,7 @@ return [
         'remote_unknown' => 'Không thể tạo kho. Vui lòng liên hệ quản trị viên.',
         'push_archived' => 'Không thể cấp thông tin xác thực có quyền push trong dự án đã lưu trữ.',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => 'Đã thêm vấn đề (:key)',
         'title_updated' => 'Đã cập nhật vấn đề (:key)',
@@ -1662,7 +1662,6 @@ return [
         'summary' => 'AI đã đánh giá :scored vấn đề và điền :written. Lỗi: :errors, bỏ qua do không thay đổi so với lần trước: :unchanged, số dòng nhật ký đã dọn: :swept.',
         'summary_dry' => 'Chạy thử: sẽ hỏi AI về :scored vấn đề và điền :written. Lỗi: :errors, bỏ qua do không thay đổi so với lần trước: :unchanged.',
     ],
-    // ISS02931
     'cmt_link' => 'Liên kết',
     'cmt_link_tip' => 'Sao chép URL của bình luận này',
     'cmt_not_found' => 'Không tìm thấy bình luận. Bình luận đã bị xóa hoặc bạn không có quyền xem.',
@@ -1674,7 +1673,7 @@ return [
     'lbl_notified' => 'Người được báo',
     'f_rl' => 'Vai trò',
     'oc_menu' => 'Cột hiển thị',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => 'Mã vấn đề',
@@ -1704,7 +1703,7 @@ return [
             'related' => 'Vấn đề liên quan',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => 'Vấn đề của tất cả dự án',
         'link' => 'Vấn đề của tất cả dự án',
@@ -1756,7 +1755,7 @@ return [
         'dl_csv_all' => 'CSV (tất cả các mục)',
         'dl_csv_screen' => 'CSV (các mục giống danh sách)',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => 'Không mở được dự án này',
         'body' => 'Bạn không tham gia dự án này, hoặc dự án không tồn tại. Để tham gia, hãy nhờ quản lý dự án thêm bạn làm thành viên.',
@@ -1782,7 +1781,7 @@ return [
     'pj_close_all' => 'Đóng tất cả',
     'pj_switch' => 'Chuyển dự án',
     'proj_info' => 'Thông tin dự án',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => 'Thuộc tính tùy chỉnh',
         'note' => 'Thêm mục cho các vấn đề của dự án (hệ điều hành, tên khách hàng, phiên bản...). Chúng hiện trong biểu mẫu, chi tiết, danh sách, bộ lọc và Excel. Giá trị của mục đã xóa vẫn còn trên vấn đề và hiện lại khi khôi phục.',
@@ -1826,8 +1825,8 @@ return [
         'err_too_many' => 'Tối đa :max mục.',
         'err_type' => 'Không dùng được loại này.',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => 'Ứng dụng điện thoại (PWA)',
         'feature_help' => 'Cho phép thêm Quản lý dự án vào màn hình chính của điện thoại hoặc máy tính và dùng như một ứng dụng. Khi không có kết nối sẽ hiện trang ngoại tuyến. Không lưu dữ liệu vấn đề trên thiết bị.',
@@ -1838,7 +1837,7 @@ return [
         'offline_retry' => 'Thử lại',
         'ios_help' => 'Trong Safari, nhấn nút Chia sẻ (hình vuông có mũi tên) rồi chọn "Thêm vào MH chính".',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => 'Thông báo',
         'read_all' => 'Đánh dấu tất cả đã đọc',
@@ -1848,7 +1847,7 @@ return [
         'none' => 'Không có thông báo.',
         'fail' => 'Không tải được thông báo.',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Kết nối Git (webhook)',
         'feature_help' => 'Hiện các commit và pull request có ghi khóa vấn đề vào lịch sử của vấn đề, qua webhook của GitHub, GitLab và Gitea. Kết nối kho mã trong cài đặt dự án, mục "Git".',
@@ -1975,7 +1974,7 @@ return [
     'fs_manual' => 'Hướng dẫn',
     'empty_projects' => 'Chưa có dự án nào.',
     'f_clear_all' => 'Xóa bộ lọc',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => 'Quản lý dự án: lịch lặp lại',
         'feature_help' => 'Tạo vấn đề từ lịch hằng năm, hằng tháng, hằng tuần, hằng ngày hoặc ngày cố định bằng cách sao chép vấn đề mẫu, vài ngày trước hạn. Quản lý dự án đặt trong "Lịch lặp lại" của cài đặt dự án. Hãy chạy php artisan exment:batch --name=ExmentPM --param1=schedule bằng cron ít nhất mỗi ngày một lần.',
@@ -2050,7 +2049,7 @@ return [
         'split_help' => 'Lịch này kết thúc vào ngày trước :date, và từ :date dùng lịch mới đặt ở đây. Các vấn đề tạo từ :date trở đi thuộc lịch mới.',
         'err_split' => 'Không thể thay đổi từ ngày này (hãy chọn ngày sau ngày bắt đầu).',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => 'Ngày nghỉ của công ty và ngày đi làm bù',
         'page_help' => 'Ngày nghỉ của công ty cho toàn trang (nghỉ hè, Tết, ngày thành lập...) và ngày đi làm bù. Lịch lặp lại và nhắc nhở tính ngày làm việc theo cuối tuần, ngày lễ Nhật Bản và các ngày đặt ở đây.',
@@ -2068,7 +2067,7 @@ return [
         'none' => 'Chưa có.',
         'remove' => 'Xóa',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => 'Quản lý dự án: nhắc hạn',
         'feature_help' => 'Báo cho người phụ trách và những người khác bằng chuông, email hoặc Teams trước, vào và sau hạn của vấn đề. Quy tắc đặt trong cài đặt của plugin "ExmentPM". Hãy chạy php artisan exment:batch --name=ExmentPM --param1=remind bằng cron mỗi 15 phút.',
@@ -2153,7 +2152,7 @@ return [
     'act_edit_tip' => 'Thay đổi tiêu đề, mô tả và mọi mục (phím e)',
     'act_more_tip' => 'Thêm vấn đề con, ghim, yêu thích, theo dõi, sao chép, di chuyển, xóa...',
     'act_watch_tip' => 'Khi theo dõi, bạn sẽ được báo khi vấn đề này thay đổi',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => 'Dữ liệu liên quan',
         'note' => 'Liên kết các vấn đề của dự án với dữ liệu của bảng khác trong Exment (khách hàng, hợp đồng, tài sản, yêu cầu...). Hãy chọn bảng; không chọn thì tính năng không hiện. Trang dữ liệu cũng hiện các vấn đề được liên kết.',
@@ -2176,7 +2175,7 @@ return [
         'err_table' => 'Không liên kết được với bảng này.',
         'err_record' => 'Không tìm thấy dữ liệu này hoặc bạn không có quyền xem.',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => 'Quản lý dự án: tóm tắt buổi sáng',
         'feature_help' => 'Mỗi sáng, mỗi người nhận một tin qua email hoặc Teams: vấn đề đến hạn hôm nay hoặc quá hạn, vấn đề mới được giao, các lần được nhắc đến, và thay đổi trạng thái của vấn đề đang theo dõi. Mỗi người tự chọn có nhận không và giờ nhận trong cài đặt thông báo. Hãy chạy php artisan exment:batch --name=ExmentPM --param1=digest mỗi 15 phút bằng cron (cũng gửi khi mở cổng).',
@@ -2221,7 +2220,7 @@ return [
     'mdx_task' => 'Hộp đánh dấu',
     'mdx_img' => 'Dán hình ảnh',
     'mdx_img_how' => 'Sao chép hình ảnh rồi dán vào ô này (Ctrl+V), hoặc thả vào đây',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => 'Cách nhận chi tiết…',
         'title' => 'Cách nhận thông báo',
@@ -2258,7 +2257,7 @@ return [
     // TOP-1
     'top_gear' => 'Cài đặt chung',
     'top_gear_tip' => 'Cài đặt chung: cách nhận thông báo, cài đặt cổng (quản trị viên), hướng dẫn. Cài đặt của dự án mở từ nút ⚙ cạnh tên dự án, hoặc từ "Cài đặt dự án" ở bên phải các tab.',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => 'Quản lý dự án: chỉnh sửa tệp đính kèm và phiên bản',
         'feature_help' => 'Sửa tệp đính kèm của vấn đề tại chỗ và giữ phiên bản (văn bản trên màn hình; Excel, Word, PowerPoint với Exment Plugin Groupware 0.4.0 trở lên). Danh sách phiên bản cũ, tải xuống, trở về phiên bản. Phiên bản là "thay tệp đính kèm và phiên bản trước" của Exment (document_versions).',
@@ -2306,7 +2305,7 @@ return [
     'back_tip' => 'Quay lại %s',
     // ROW-1
     'row_unread' => 'Chưa đọc',
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => 'Công việc của tôi (ExmentPM)',
         'open' => 'Được giao cho tôi (chưa xong)',
@@ -2317,7 +2316,7 @@ return [
         'open_list' => 'Mở danh sách công việc',
         'help' => 'Các công việc ExmentPM có bạn trong người phụ trách.',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => 'Quản lý dự án: thêm nhanh, Hôm nay và Hộp thư đến',
         'feature_help' => 'Thêm công việc bằng một dòng chữ thông thường (ví dụ: tomorrow 3pm gửi báo giá #sales @yamada p1). Mở từ mọi màn hình bằng nút Thêm nhanh trên thanh hoặc phím q. Mỗi người còn có Hôm nay (hạn hôm nay và quá hạn), Sắp tới (7 ngày tới, theo từng ngày; kéo để đổi hạn) và Hộp thư đến cho công việc chưa có dự án. Hộp thư đến là dự án riêng của từng người, được tạo khi dùng lần đầu (chỉ cho người có quyền thêm dự án) và không hiện trong danh sách dự án.',

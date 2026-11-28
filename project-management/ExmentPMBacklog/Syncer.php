@@ -62,7 +62,7 @@ class Syncer
     /** @var \Exceedone\Exment\Model\CustomTable */
     protected $issueTable;
 
-    /** @var array<string, array<string, mixed>> Backlog custom field id => ExmentPM attribute (ISS02939) */
+    /** @var array<string, array<string, mixed>> Backlog custom field id => ExmentPM attribute */
     protected $attrMap = [];
 
     public function __construct(object $conn)
@@ -151,7 +151,7 @@ class Syncer
     }
 
     /**
-     * The Backlog project's custom fields as the Exment project's custom attributes (ISS02939),
+     * The Backlog project's custom fields as the Exment project's custom attributes,
      * and the project's switch 「カスタム属性」 on. Once a run. A failure costs the attributes of
      * this run, never the run: the fields' text (custom_fields) is still written.
      */
@@ -445,7 +445,7 @@ class Syncer
             $value['progress'] = $value['progress'] ?? 0;
             $action = 'add';
         }
-        // the custom fields as the project's custom attributes; the others the issue has stay (ISS02939)
+        // the custom fields as the project's custom attributes; the others the issue has stay
         if (!empty($this->attrMap)) {
             $value[Attributes::COLUMN] = Attributes::values($issue, $this->attrMap, $row->exists ? array_get((array) $row->value, Attributes::COLUMN) : '');
         }
@@ -503,7 +503,7 @@ class Syncer
                     continue;
                 }
                 // ExmentPM refused the custom attributes (a value its rules do not take): the
-                // issue without them, said so (ISS02939)
+                // issue without them, said so
                 if ($try < 3 && array_key_exists(Attributes::COLUMN, $value) && array_key_exists('value.' . Attributes::COLUMN, $errors)) {
                     $this->problem(Lang::t('problem_attr_refused', ['key' => $issue['issueKey'], 'reason' => static::firstError($e)]));
                     unset($value[Attributes::COLUMN]);

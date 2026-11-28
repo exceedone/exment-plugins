@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => 'ランキング',
         'period_day' => '今日',
@@ -405,11 +405,11 @@ return [
     'git_merged' => 'マージ済み',
     'git_closed' => 'クローズ',
     'git_done' => 'マージで処理済みにしました',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => '課題キーと件名をコピーしました',
     'ik_key_copied' => '課題キーをコピーしました',
     'ik_copy_tip' => '課題キーと件名をコピー（Shift+クリックで課題キーだけ）',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => '表示',
     'office_view_tip' => 'ダウンロードせずにこの画面で開きます。編集できる人は、そのまま編集・保存もできます（ibisOffice）',
     'office_close' => '閉じる',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => '課題を追加しました。',
     'lbl_eh' => '予定時間 / 実績時間',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => 'ファイルサーバー',
     'fs_open' => 'ファイルサーバーで開く',
     'fs_attachments' => '課題・Wiki・プロジェクトの添付ファイル',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => '親課題',
     'lbl_watch' => 'ウォッチ',
     'lbl_source' => '移行元',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => '副担当者',
     'lbl_managers' => '管理者',
     'lbl_reviewers' => 'レビュアー',
@@ -475,7 +475,7 @@ return [
     'notify_to' => '知らせる人',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => 'メールでも知らせる',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => '確認を依頼する',
     'rv_ask_hint' => '選んだ人に、このコメントの確認をお願いします。コメントの下に「確認待ち／確認済み」が表示され、相手は「確認しました」ボタンで答えられます',
     'rv_need_people' => '確認をお願いする人を選んでください。',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => 'アップロード中…',
     'cmt_up_ok' => '%s 件を添付しました',
     'cmt_up_fail' => 'ファイルをアップロードできませんでした',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => '画像でないファイルは、保存してある課題の本文に入れられます（その課題に添付して、リンクを入れます）。いまは「ファイル」から添付してください。',
     'cmt_menu' => 'その他',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => 'リアクション',
     'rx_fail' => 'リアクションを付けられませんでした。',
     'rx_like' => 'いいね',
@@ -1595,7 +1595,7 @@ return [
 
     // Labels of the plugin's custom options on Exment's plugin screen -
     // the Git server connection a SaaS operator or self-hosted admin grants.
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => '課題が登録されました（:key）',
         'title_updated' => '課題が更新されました（:key）',
@@ -1671,7 +1671,6 @@ return [
         'summary' => ':scored 件を AI で判定し、:written 件に入力しました。エラー :errors 件、内容が前回と同じため省略 :unchanged 件、整理したログ :swept 行。',
         'summary_dry' => 'ドライラン：:scored 件を AI に問い合わせ、:written 件に入力する予定です。エラー :errors 件、内容が前回と同じため省略 :unchanged 件。',
     ],
-    // ISS02931
     'cmt_link' => 'リンク',
     'cmt_link_tip' => 'このコメントの URL をコピー',
     'cmt_not_found' => 'コメントが見つかりません。削除されたか、見る権限がありません。',
@@ -1683,7 +1682,7 @@ return [
     'lbl_notified' => 'お知らせ先',
     'f_rl' => '役割',
     'oc_menu' => '表示する列',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => '課題キー',
@@ -1713,7 +1712,7 @@ return [
             'related' => '関連課題',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => 'すべてのプロジェクトの課題',
         'link' => 'すべてのプロジェクトの課題',
@@ -1765,7 +1764,7 @@ return [
         'dl_csv_all' => 'CSV（すべての項目）',
         'dl_csv_screen' => 'CSV（一覧と同じ項目）',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => 'このプロジェクトは開けません',
         'body' => 'このプロジェクトに参加していないか、プロジェクトがありません。参加するときは、プロジェクトの管理者にメンバーに入れてもらってください。',
@@ -1838,7 +1837,7 @@ return [
     'fs_manual' => 'マニュアル',
     'empty_projects' => 'まだプロジェクトがありません。',
     'f_clear_all' => '絞り込みを消す',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => 'カスタム属性',
         'note' => 'このプロジェクトの課題に、項目を足します（OS・お客様名・バージョンなど）。課題の入力画面・詳細・一覧・絞り込み・Excel に出ます。消した項目の値は課題に残り、もどすとまた出ます。',
@@ -1882,8 +1881,8 @@ return [
         'err_too_many' => '項目は :max 個までです。',
         'err_type' => 'この種類は使えません。',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => 'スマホのアプリ（PWA）',
         'feature_help' => 'プロジェクト管理を、スマホやパソコンの「ホーム画面に追加」でアプリのように使えるようにします。電波がないときは「オフラインです」の画面を出します。課題のデータは端末に残しません。',
@@ -1912,7 +1911,7 @@ return [
         'renewed' => '鍵を作り直しました。',
         'not_https' => 'サイトのアドレス（APP_URL）が https ではないので、プッシュ通知は送れません。APP_URL を https のアドレスにしてください。',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => 'お知らせ',
         'read_all' => 'すべて既読',
@@ -1922,7 +1921,7 @@ return [
         'none' => 'お知らせはありません。',
         'fail' => 'お知らせを読みこめませんでした。',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Git とつなぐ（Webhook）',
         'feature_help' => 'GitHub・GitLab・Gitea の Webhook で、課題のキーを書いたコミットやプルリクエストを課題の履歴に出します。プロジェクトの設定の「Git」で、リポジトリーをつなぎます。',
@@ -2002,7 +2001,7 @@ return [
         'msg_test_title' => 'ExmentPM のためしのメッセージ（:project）',
         'msg_test' => 'このチャンネルに、プロジェクトのお知らせが届きます。',
     ],
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => 'プロジェクト管理：繰り返しの予定',
         'feature_help' => '毎年・毎月・毎週・毎日・決まった日付の予定から、ひな形の課題を写して、期限の何日か前に課題を作ります。プロジェクトの管理者が、プロジェクトの設定の「繰り返しの予定」で決めます。Exment の schedule:run（Exment に要る毎分の cron）が、このプラグインのバッチを 5 分ごとに動かします。schedule:run を動かしていないときは、cron で php artisan exment:batch --name=ExmentPM --param1=schedule を 5 分ごとに動かしてください（どちらもないときは、ポータルのトップかプロジェクトを開いたときに作ります）。課題は予定を作った人として作ります。',
@@ -2081,7 +2080,7 @@ return [
         'split_help' => 'この予定は :date の前の日で終わりにして、:date からは、ここで決める新しい予定にします。:date からあとに作った課題は、新しい予定のものになります。',
         'err_split' => 'この日からは変えられません（始まりの日より後の日を選んでください）。',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => '会社の休みと休日出勤',
         'page_help' => 'サイト全体の会社の休み（夏休み・年末年始・創立記念日など）と、休日出勤の日です。繰り返しの予定とリマインドは、土日・日本の祝日と、ここで決めた日で営業日を数えます。',
@@ -2099,7 +2098,7 @@ return [
         'none' => 'まだありません。',
         'remove' => '消す',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => 'プロジェクト管理：期限のリマインド',
         'feature_help' => '課題の期限の前・当日・過ぎたあとに、担当者などにベルとメール・Teams で知らせます。決まりはプラグイン「ExmentPM」の設定で決めます。cron で php artisan exment:batch --name=ExmentPM --param1=remind を 15 分ごとに動かしてください。',
@@ -2184,7 +2183,7 @@ return [
     'act_edit_tip' => 'タイトル・説明・すべての項目を変える（キー e）',
     'act_more_tip' => '子課題を追加・注目・お気に入り・ウォッチ・コピー・移動・削除など',
     'act_watch_tip' => 'ウォッチすると、この課題が変わったときに知らせます',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => 'くわしい受け取り方…',
         'title' => '通知の受け取り方',
@@ -2221,7 +2220,7 @@ return [
     // TOP-1
     'top_gear' => '全体の設定',
     'top_gear_tip' => '全体の設定：通知の受け取り方・ポータルの設定（管理者）・マニュアル。プロジェクトの設定は、プロジェクト名の横の ⚙ か、タブの右の「プロジェクトの設定」から開きます。',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => 'プロジェクト管理：添付の編集と版',
         'feature_help' => '課題の添付を、その場で直して版を残します（テキストは画面で、Excel・Word・PowerPoint は Exment Plugin Groupware 0.4.0 以降で）。前の版の一覧・ダウンロード・この版に戻す。版は Exment の「添付ファイルの差し替えと前の版」（document_versions）です。',
@@ -2260,7 +2259,7 @@ return [
     'hint_remind_go' => 'リマインドの設定',
     'hint_saved' => 'よく使う絞り込みは、「保存した条件」に名前を付けて残せます。',
     'hint_saved_go' => '保存した条件を開く',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => '関連するデータ',
         'note' => 'このプロジェクトの課題を、Exment のほかのテーブルのデータ（お客様・契約・資産・問い合わせなど）とつなげます。つなげるテーブルを選んでください。選ばなければ、この機能は出ません。データの画面にも、つながっている課題が出ます。',
@@ -2283,7 +2282,7 @@ return [
         'err_table' => 'このテーブルとはつなげられません。',
         'err_record' => 'このデータは見つからないか、見る権限がありません。',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => 'プロジェクト管理：朝のまとめ',
         'feature_help' => '毎朝、ひとりひとりに、その人の今日の課題（今日が期限・期限切れ）、新しく担当になった課題、自分あてのメンション、ウォッチしている課題の状態の変更を、メールか Teams でまとめて送ります。受け取るかどうかと時刻は、ひとりひとりが「通知の受け取り方」で決めます。cron で php artisan exment:batch --name=ExmentPM --param1=digest を 15 分ごとに動かしてください（ポータルを開いたときにも送ります）。',
@@ -2343,7 +2342,7 @@ return [
         'close' => '閉じる',
         'reload' => '再読み込み',
     ],
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => '自分の課題（ExmentPM）',
         'open' => '担当の課題（終わっていない）',
@@ -2354,7 +2353,7 @@ return [
         'open_list' => '課題の一覧を開く',
         'help' => 'ExmentPM の課題で、担当者にあなたが入っているものです。',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => 'プロジェクト管理：クイック追加・今日・受信箱',
         'feature_help' => 'ふだんの言葉の 1 行（例：明日 15時 見積を送る #営業案件 @山田 !1）で課題を追加します。どの画面からでも、バーの「クイック追加」かキー q で開きます。自分の「今日」（今日が期限・期限切れ）と「近日」（7 日間を日ごとに。ドラッグで期限を変える）、プロジェクトを決めずに入れておく「受信箱」も使えます。受信箱は使う人ごとの自分だけのプロジェクトで、はじめて使うときに作ります（プロジェクトを追加できる人だけ）。プロジェクトの一覧には出ません。',

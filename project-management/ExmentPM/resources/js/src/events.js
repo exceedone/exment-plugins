@@ -329,7 +329,7 @@
     });
     root.addEventListener('click', function (ev) {
         // The copy button by an issue key: copies, and neither opens the row
-        // under it nor follows anything (ISS00440).
+        // under it nor follows anything.
         var ikBtn = ev.target.closest('.pp-ikcopy');
         if (ikBtn) {
             ev.preventDefault();
@@ -533,7 +533,7 @@
         }
         var wtgl = ev.target.closest('.pp-wtgl');
         if (wtgl) {
-            // a fold, not a way into the page (ISS00361)
+            // a fold, not a way into the page
             ev.preventDefault();
             wikiSet([wtgl.getAttribute('data-wtgl')], !wikiFolded(wtgl.getAttribute('data-wtgl')), wtgl.getAttribute('data-wtgl'));
             return;
@@ -664,7 +664,7 @@
      ['pp-f-pr', 'pr', 'change'], ['pp-f-ms', 'ms', 'change'], ['pp-f-cat', 'cat', 'change'], ['pp-f-rd', 'rd', 'change'],
      ['pp-f-rl', 'rl', 'change'], ['pp-f-df', 'df', 'change']].forEach(function (def) {
         document.getElementById(def[0]).addEventListener(def[2], function () {
-            // 「複数選ぶ…」: the picker sets the filter; the select shows what was there (ISS00255)
+            // 「複数選ぶ…」: the picker sets the filter; the select shows what was there
             if (this.value === '__multi') {
                 setFilterVal(def[0], FILTER[def[1]]);
                 multiPick(this, def[1]);

@@ -1,5 +1,5 @@
     /* ------------------------------------------------ custom attributes -- */
-    // The items a project adds to its issues (ISS02939), as Backlog's
+    // The items a project adds to its issues, as Backlog's
     // 「カスタム属性」. The definitions are D.project.attributes, each
     // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
     // mx: max length}; an issue row carries its values in `at`, keyed by the

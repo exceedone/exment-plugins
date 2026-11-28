@@ -1,5 +1,5 @@
 <?php
-// ExmentPMBacklog: Backlog's custom fields as ExmentPM's custom attributes (ISS02939) - the
+// ExmentPMBacklog: Backlog's custom fields as ExmentPM's custom attributes - the
 // attribute for a field, and the values of an issue - without a database.
 //
 //   php project-management/tools/test-pmbl-attributes.php

@@ -1,5 +1,5 @@
     /* ------------------------------------------------ review request ---- */
-    // ISS00341: 「確認をお願いします」 with an answer. Under the comment, on one
+    // 「確認をお願いします」 with an answer. Under the comment, on one
     // line: everybody who was asked, 確認待ち or 確認済み with the time, and -
     // for the asked reader only - the button that answers. The server finds
     // the row by who is asking, so the button carries no user id.
@@ -74,7 +74,7 @@
         if (ev.target && ev.target.id === 'pp-notify-rv') { rvAskSync(); }
     });
     /* ------------------------------------------------ reactions -------- */
-    // ISS00259: Facebook's reactions plus the ones Slack and Teams use at
+    // Facebook's reactions plus the ones Slack and Teams use at
     // work. A person may put several kinds on one thing; each chip turns
     // the reader's own on and off. RXS holds what each bar shows, so a bar
     // can be drawn again after a click without the whole detail.

@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Illuminate\Http\Request;
 
 /**
- * Issues linked to records of Exment (ISS02939):
+ * Issues linked to records of Exment:
  *
  *   GET  {id}/link_tables                    the tables the project links to, and the choices (manager)
  *   POST {id}/link_tables                    tables[]=...                                      (manager)

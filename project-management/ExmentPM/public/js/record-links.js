@@ -1,5 +1,5 @@
 /*
- * ExmentPM: on a record's page of Exment, the issues linked to it (ISS02939).
+ * ExmentPM: on a record's page of Exment, the issues linked to it.
  *
  * Loaded on Exment's pages by the plugin type "script". It does nothing unless the page is a
  * record's page, /<admin>/data/<table>/<id> (the admin prefix as Exment has it, read from the

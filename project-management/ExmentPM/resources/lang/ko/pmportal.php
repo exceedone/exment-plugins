@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => '랭킹',
         'period_day' => '오늘',
@@ -405,11 +405,11 @@ return [
     'git_merged' => '병합됨',
     'git_closed' => '닫힘',
     'git_done' => '병합으로 처리 완료했습니다',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => '이슈 키와 제목을 복사했습니다',
     'ik_key_copied' => '이슈 키를 복사했습니다',
     'ik_copy_tip' => '이슈 키와 제목 복사 (Shift+클릭 시 키만 복사)',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => '보기',
     'office_view_tip' => '다운로드하지 않고 이 화면에서 엽니다. 편집 권한이 있는 사용자는 여기서 편집하고 저장할 수도 있습니다 (ibisOffice)',
     'office_close' => '닫기',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => '이슈를 추가했습니다.',
     'lbl_eh' => '예정 시간 / 실적 시간',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => '파일 서버',
     'fs_open' => '파일 서버에서 열기',
     'fs_attachments' => '과제·Wiki·프로젝트의 첨부 파일',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => '상위 이슈',
     'lbl_watch' => '지켜보기',
     'lbl_source' => '마이그레이션 원본',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => '부담당자',
     'lbl_managers' => '관리자',
     'lbl_reviewers' => '검토자',
@@ -475,7 +475,7 @@ return [
     'notify_to' => '알릴 사람',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => '이메일로도 알림',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => '검토 요청',
     'rv_ask_hint' => '선택한 사람에게 이 댓글의 검토를 요청합니다. 댓글 아래에 "검토 대기 / 검토 완료"가 표시되며, 상대방은 "검토 완료" 버튼으로 응답할 수 있습니다',
     'rv_need_people' => '검토할 사람을 선택하십시오.',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => '업로드 중…',
     'cmt_up_ok' => '파일 %s개를 첨부했습니다',
     'cmt_up_fail' => '파일을 업로드할 수 없습니다',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => '이미지가 아닌 파일은 저장된 과제의 본문에 넣을 수 있습니다(그 과제에 첨부하고 링크를 넣습니다). 지금은 "파일"에서 첨부하십시오.',
     'cmt_menu' => '더 보기',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => '리액션',
     'rx_fail' => '리액션을 추가할 수 없습니다.',
     'rx_like' => '좋아요',
@@ -1587,7 +1587,7 @@ return [
         'remote_unknown' => '저장소를 만들 수 없습니다. 관리자에게 문의하십시오.',
         'push_archived' => '보관된 프로젝트에서는 푸시할 수 있는 인증 정보를 발급할 수 없습니다.',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => '과제가 등록되었습니다(:key)',
         'title_updated' => '과제가 갱신되었습니다(:key)',
@@ -1662,7 +1662,6 @@ return [
         'summary' => 'AI가 이슈 :scored건을 평가하여 :written건에 입력했습니다. 오류: :errors건, 이전과 동일하여 건너뜀: :unchanged건, 정리된 로그 행: :swept.',
         'summary_dry' => '시험 실행: 이슈 :scored건을 AI에 문의하여 :written건에 입력할 예정입니다. 오류: :errors건, 이전과 동일하여 건너뜀: :unchanged건.',
     ],
-    // ISS02931
     'cmt_link' => '링크',
     'cmt_link_tip' => '이 댓글의 URL 복사',
     'cmt_not_found' => '댓글을 찾을 수 없습니다. 삭제되었거나 볼 권한이 없습니다.',
@@ -1674,7 +1673,7 @@ return [
     'lbl_notified' => '알림 대상',
     'f_rl' => '역할',
     'oc_menu' => '표시할 열',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => '과제 키',
@@ -1704,7 +1703,7 @@ return [
             'related' => '관련 과제',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => '모든 프로젝트의 과제',
         'link' => '모든 프로젝트의 과제',
@@ -1756,7 +1755,7 @@ return [
         'dl_csv_all' => 'CSV(모든 항목)',
         'dl_csv_screen' => 'CSV(목록과 같은 항목)',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => '이 프로젝트를 열 수 없습니다',
         'body' => '이 프로젝트에 참가하지 않았거나 프로젝트가 없습니다. 참가하려면 프로젝트 관리자에게 멤버로 추가해 달라고 하십시오.',
@@ -1782,7 +1781,7 @@ return [
     'pj_close_all' => '모두 접기',
     'pj_switch' => '프로젝트 전환',
     'proj_info' => '프로젝트 정보',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => '커스텀 속성',
         'note' => '이 프로젝트의 과제에 항목을 추가합니다(OS·고객명·버전 등). 과제 입력 화면·상세·목록·필터·Excel에 나옵니다. 지운 항목의 값은 과제에 남고, 되돌리면 다시 나옵니다.',
@@ -1826,8 +1825,8 @@ return [
         'err_too_many' => '항목은 :max개까지입니다.',
         'err_type' => '이 종류는 사용할 수 없습니다.',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => '스마트폰 앱(PWA)',
         'feature_help' => '프로젝트 관리를 스마트폰이나 컴퓨터의 "홈 화면에 추가"로 앱처럼 쓸 수 있게 합니다. 연결이 없을 때는 "오프라인입니다" 화면을 표시합니다. 과제 데이터는 기기에 남기지 않습니다.',
@@ -1838,7 +1837,7 @@ return [
         'offline_retry' => '다시 시도',
         'ios_help' => 'Safari의 공유 버튼(□에 ↑)에서 "홈 화면에 추가"를 선택해 주세요.',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => '알림',
         'read_all' => '모두 읽음',
@@ -1848,7 +1847,7 @@ return [
         'none' => '알림이 없습니다.',
         'fail' => '알림을 불러오지 못했습니다.',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Git 연결(Webhook)',
         'feature_help' => 'GitHub·GitLab·Gitea의 Webhook으로, 과제 키를 쓴 커밋과 풀 리퀘스트를 과제 이력에 표시합니다. 프로젝트 설정의 "Git"에서 저장소를 연결합니다.',
@@ -1975,7 +1974,7 @@ return [
     'fs_manual' => '매뉴얼',
     'empty_projects' => '아직 프로젝트가 없습니다.',
     'f_clear_all' => '필터 지우기',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => '프로젝트 관리: 반복 일정',
         'feature_help' => '매년·매월·매주·매일·정해진 날짜의 일정에서 템플릿 과제를 복사하여 기한 며칠 전에 과제를 만듭니다. 프로젝트 관리자가 프로젝트 설정의 "반복 일정"에서 정합니다. cron으로 php artisan exment:batch --name=ExmentPM --param1=schedule 을 하루 1회 이상 실행하십시오.',
@@ -2050,7 +2049,7 @@ return [
         'split_help' => '이 일정은 :date 전날로 끝내고, :date 부터는 여기서 정하는 새 일정으로 합니다. :date 이후에 만든 과제는 새 일정의 것이 됩니다.',
         'err_split' => '이 날부터는 변경할 수 없습니다 (시작일보다 뒤의 날을 선택하십시오).',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => '회사 휴일과 휴일 출근',
         'page_help' => '사이트 전체의 회사 휴일(여름휴가·연말연시·창립기념일 등)과 휴일 출근일입니다. 반복 일정과 리마인드는 토요일·일요일, 일본 공휴일, 여기서 정한 날로 영업일을 셉니다.',
@@ -2068,7 +2067,7 @@ return [
         'none' => '아직 없습니다.',
         'remove' => '삭제',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => '프로젝트 관리: 기한 리마인드',
         'feature_help' => '과제 기한 전·당일·지난 후에 담당자 등에게 벨과 메일·Teams로 알립니다. 규칙은 플러그인 "ExmentPM"의 설정에서 정합니다. cron으로 php artisan exment:batch --name=ExmentPM --param1=remind 를 15분마다 실행하십시오.',
@@ -2153,7 +2152,7 @@ return [
     'act_edit_tip' => '제목·설명·모든 항목 변경 (키 e)',
     'act_more_tip' => '하위 과제 추가·주목·즐겨찾기·워치·복사·이동·삭제 등',
     'act_watch_tip' => '워치하면 이 과제가 바뀔 때 알려 줍니다',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => '관련 데이터',
         'note' => '이 프로젝트의 과제를 Exment의 다른 테이블 데이터(고객·계약·자산·문의 등)와 연결합니다. 연결할 테이블을 골라 주세요. 고르지 않으면 이 기능은 나오지 않습니다. 데이터 화면에도 연결된 과제가 나옵니다.',
@@ -2176,7 +2175,7 @@ return [
         'err_table' => '이 테이블과는 연결할 수 없습니다.',
         'err_record' => '이 데이터를 찾을 수 없거나 볼 권한이 없습니다.',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => '프로젝트 관리: 아침 요약',
         'feature_help' => '매일 아침, 각자에게 메일이나 Teams로 한 통을 보냅니다: 오늘 기한이거나 기한이 지난 과제, 새로 담당이 된 과제, 나를 멘션한 코멘트, 워치 중인 과제의 상태 변경. 받을지와 시각은 각자 알림 설정에서 정합니다. cron으로 php artisan exment:batch --name=ExmentPM --param1=digest 를 15분마다 실행해 주세요(포털을 열 때도 보냅니다).',
@@ -2221,7 +2220,7 @@ return [
     'mdx_task' => '체크박스',
     'mdx_img' => '이미지 붙여넣기',
     'mdx_img_how' => '이미지를 복사해서 이 칸에 붙여넣거나(Ctrl+V) 끌어다 놓습니다',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => '자세한 받는 방법…',
         'title' => '알림 받는 방법',
@@ -2258,7 +2257,7 @@ return [
     // TOP-1
     'top_gear' => '전체 설정',
     'top_gear_tip' => '전체 설정: 알림 받는 방법·포털 설정(관리자)·매뉴얼. 프로젝트 설정은 프로젝트 이름 옆의 ⚙ 또는 탭 오른쪽의 "프로젝트 설정"에서 엽니다.',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => '프로젝트 관리: 첨부 편집과 버전',
         'feature_help' => '과제의 첨부를 그 자리에서 고치고 버전을 남깁니다(텍스트는 화면에서, Excel·Word·PowerPoint는 Exment Plugin Groupware 0.4.0 이상에서). 이전 버전 목록·다운로드·이 버전으로 되돌리기. 버전은 Exment의 "첨부 파일 교체와 이전 버전"(document_versions)입니다.',
@@ -2306,7 +2305,7 @@ return [
     'back_tip' => '%s(으)로 돌아가기',
     // ROW-1
     'row_unread' => '읽지 않음',
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => '나의 과제(ExmentPM)',
         'open' => '담당 과제(미완료)',
@@ -2317,7 +2316,7 @@ return [
         'open_list' => '과제 목록 열기',
         'help' => 'ExmentPM 과제 중 담당자에 내가 포함된 것입니다.',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => '프로젝트 관리: 빠른 추가・오늘・받은함',
         'feature_help' => '평소 말투의 한 줄(예: tomorrow 3pm 견적 보내기 #영업 @yamada p1)로 과제를 추가합니다. 어느 화면에서든 상단 바의 「빠른 추가」나 키 q로 엽니다. 각자의 「오늘」(오늘 기한・기한 초과), 「다가오는 일」(7일간을 날짜별로, 드래그로 기한 변경), 프로젝트를 정하지 않고 넣어 두는 「받은함」도 쓸 수 있습니다. 받은함은 사람마다 자기만의 프로젝트로, 처음 쓸 때 만듭니다(프로젝트를 추가할 수 있는 사람만). 프로젝트 목록에는 나오지 않습니다.',

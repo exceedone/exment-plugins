@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => 'Ranking',
         'period_day' => 'Today',
@@ -405,11 +405,11 @@ return [
     'git_merged' => 'merged',
     'git_closed' => 'closed',
     'git_done' => 'marked done by the merge',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => 'Copied the issue key and subject',
     'ik_key_copied' => 'Copied the issue key',
     'ik_copy_tip' => 'Copy the issue key and subject (Shift+click for the key only)',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => 'View',
     'office_view_tip' => 'Opens on this screen without downloading. People who can edit can also edit and save it here (ibisOffice)',
     'office_close' => 'Close',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => 'Issue added.',
     'lbl_eh' => 'Estimated hours / actual hours',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => 'File server',
     'fs_open' => 'Open in the file server',
     'fs_attachments' => 'Attachments of issues, the wiki and the project',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => 'Parent issue',
     'lbl_watch' => 'Watch',
     'lbl_source' => 'Migrated from',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => 'Sub-assignees',
     'lbl_managers' => 'Managers',
     'lbl_reviewers' => 'Reviewers',
@@ -475,7 +475,7 @@ return [
     'notify_to' => 'People to notify',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => 'Also notify by email',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => 'Request review',
     'rv_ask_hint' => 'Asks the selected people to review this comment. "Awaiting review / Reviewed" is shown below the comment, and they can respond with the "Reviewed" button',
     'rv_need_people' => 'Please select the people to review it.',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => 'Uploading…',
     'cmt_up_ok' => 'Attached %s files',
     'cmt_up_fail' => 'Could not upload the file',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => 'A file that is not an image can be put in the description of a saved issue (it is attached to that issue and a link is put in). For now, attach it from "Files".',
     'cmt_menu' => 'More',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => 'Reaction',
     'rx_fail' => 'Could not add the reaction.',
     'rx_like' => 'Like',
@@ -1590,7 +1590,7 @@ return [
         'remote_unknown' => 'The repository could not be created. Please contact your administrator.',
         'push_archived' => 'Credentials that can push cannot be issued in archived projects.',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => 'An issue was added (:key)',
         'title_updated' => 'An issue was updated (:key)',
@@ -1669,7 +1669,6 @@ return [
         'summary' => 'AI evaluated :scored issues and filled in :written. Errors: :errors, skipped as unchanged since last time: :unchanged, log rows cleaned up: :swept.',
         'summary_dry' => 'Dry run: would ask AI about :scored issues and fill in :written. Errors: :errors, skipped as unchanged since last time: :unchanged.',
     ],
-    // ISS02931
     'cmt_link' => 'Link',
     'cmt_link_tip' => 'Copy the URL of this comment',
     'cmt_not_found' => 'The comment was not found. It was deleted, or you may not see it.',
@@ -1681,7 +1680,7 @@ return [
     'lbl_notified' => 'Notified',
     'f_rl' => 'Role',
     'oc_menu' => 'Columns to show',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => 'Issue key',
@@ -1711,7 +1710,7 @@ return [
             'related' => 'Related issues',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => 'Issues of all projects',
         'link' => 'Issues of all projects',
@@ -1763,7 +1762,7 @@ return [
         'dl_csv_all' => 'CSV (all fields)',
         'dl_csv_screen' => 'CSV (the fields of the list)',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => 'This project cannot be opened',
         'body' => 'You are not a member of this project, or the project does not exist. To join, ask a manager of the project to add you as a member.',
@@ -1789,7 +1788,7 @@ return [
     'pj_close_all' => 'Close all',
     'pj_switch' => 'Switch project',
     'proj_info' => 'Project information',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => 'Custom attributes',
         'note' => 'Adds fields to the issues of this project (OS, customer name, version...). They appear in the issue form, the details, the list, the filters and Excel. A deleted field\'s values stay on the issues and come back when it is restored.',
@@ -1833,8 +1832,8 @@ return [
         'err_too_many' => 'Up to :max fields.',
         'err_type' => 'This kind cannot be used.',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => 'Phone app (PWA)',
         'feature_help' => 'Lets people add Project Management to the home screen of a phone or computer and use it like an app. Without a connection it shows an offline page. No issue data is kept on the device.',
@@ -1863,7 +1862,7 @@ return [
         'renewed' => 'New keys were made.',
         'not_https' => 'Push notifications cannot be sent because the address of the site (APP_URL) is not https. Set APP_URL to an https address.',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => 'Notices',
         'read_all' => 'Mark all read',
@@ -1873,7 +1872,7 @@ return [
         'none' => 'No notices.',
         'fail' => 'The notices could not be loaded.',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => 'Git link (webhook)',
         'feature_help' => 'Shows the commits and pull requests that name an issue key on the issue, by the webhooks of GitHub, GitLab and Gitea. Connect repositories in the project settings, Git.',
@@ -2000,7 +1999,7 @@ return [
     'fs_manual' => 'Manual',
     'empty_projects' => 'No projects yet.',
     'f_clear_all' => 'Clear the filters',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => 'Project management: recurring schedules',
         'feature_help' => 'Makes issues from yearly, monthly, weekly, daily or fixed-date schedules by copying a template issue, some days before the due date. The project manager sets them in the project settings under "Recurring schedules". Exment\'s schedule:run (the cron line every minute that Exment needs) runs this plugin\'s batch every 5 minutes. Where schedule:run does not run, run php artisan exment:batch --name=ExmentPM --param1=schedule with cron every 5 minutes (with neither, they are made when the portal\'s top page or a project is opened). Issues are made as the user who made the schedule.',
@@ -2079,7 +2078,7 @@ return [
         'split_help' => 'This schedule ends the day before :date, and from :date on the new schedule set here is used. Issues made from :date on belong to the new schedule.',
         'err_split' => 'It cannot be changed from this day (choose a day after the start date).',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => 'Company days off and working holidays',
         'page_help' => 'The company days off of the whole site (summer holidays, New Year, the founding day and so on) and the working holidays. Recurring schedules and reminders count business days with weekends, Japanese public holidays and the days set here.',
@@ -2097,7 +2096,7 @@ return [
         'none' => 'None yet.',
         'remove' => 'Delete',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => 'Project management: due date reminders',
         'feature_help' => 'Tells the assignees and others by bell, mail or Teams before, on and after the due date of an issue. The rules are set in the settings of the plugin "ExmentPM". Run php artisan exment:batch --name=ExmentPM --param1=remind with cron every 15 minutes.',
@@ -2182,7 +2181,7 @@ return [
     'act_edit_tip' => 'Change the title, the description and all the fields (key e)',
     'act_more_tip' => 'Add a child issue, pin, favorite, watch, copy, move, delete and more',
     'act_watch_tip' => 'Watching tells you when this issue changes',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => 'Related data',
         'note' => 'Links the issues of this project to data of other Exment tables (customers, contracts, assets, inquiries...). Choose the tables; with none chosen, nothing shows. The data pages show their linked issues too.',
@@ -2205,7 +2204,7 @@ return [
         'err_table' => 'This table cannot be linked.',
         'err_record' => 'This record was not found, or you may not read it.',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => 'Project management: morning digest',
         'feature_help' => 'Every morning, each person gets one message by mail or Teams: their issues due today or overdue, issues newly assigned to them, mentions of them, and status changes of the issues they watch. Each person decides in their notice settings whether to get it, and when. Run php artisan exment:batch --name=ExmentPM --param1=digest every 15 minutes with cron (it also goes out when the portal is opened).',
@@ -2250,7 +2249,7 @@ return [
     'mdx_task' => 'Checkbox',
     'mdx_img' => 'Paste an image',
     'mdx_img_how' => 'Copy an image and paste it into this box (Ctrl+V), or drop it here',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => 'Detailed settings…',
         'title' => 'How to receive notices',
@@ -2287,7 +2286,7 @@ return [
     // TOP-1
     'top_gear' => 'Global settings',
     'top_gear_tip' => 'Global settings: how to receive notices, portal settings (administrators), manual. The settings of a project open from the ⚙ next to the project name, or from "Project settings" at the right of the tabs.',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => 'Project management: editing attachments and versions',
         'feature_help' => 'Edits the attachments of issues in place and keeps versions (text on the screen; Excel, Word and PowerPoint with Exment Plugin Groupware 0.4.0 or later). The list of older versions, download, go back to a version. The versions are Exment\'s "replacing attachments and older versions" (document_versions).',
@@ -2341,7 +2340,7 @@ return [
         'close' => 'Close',
         'reload' => 'Reload',
     ],
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => 'My issues (ExmentPM)',
         'open' => 'Assigned to me (not finished)',
@@ -2352,7 +2351,7 @@ return [
         'open_list' => 'Open the issues',
         'help' => 'The ExmentPM issues whose assignees include you.',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => 'Project management: quick add, Today and Inbox',
         'feature_help' => 'Add an issue with one line in plain words (for example: tomorrow 3pm send the quote #sales @yamada p1). It opens from every screen with Quick add on the bar or the key q. Each person also gets Today (due today and overdue), Upcoming (the next 7 days, day by day; drag to change the due date) and an Inbox for issues with no project yet. The inbox is a project of the person\'s own, made the first time it is used (only for people who may add a project), and is not shown in the lists of projects.',

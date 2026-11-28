@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The Files tab with Exment's file server (ISS02825): one workspace per project.
+ * The Files tab with Exment's file server: one workspace per project.
  *
  * - A feature of Feature management (FEATURE, off until an administrator turns it on), which
  *   needs the file server itself (Exment 7.2.0 and later, the feature "file_server"). Without

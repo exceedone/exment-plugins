@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ExmentPM: the Markdown of the description, the wiki and the comments (ISS00245).
+// ExmentPM: the Markdown of the description, the wiki and the comments.
 //
 //   node project-management/tools/test-pm-markdown.js
 //

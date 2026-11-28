@@ -107,7 +107,7 @@
 
         return MENTIONS;
     }
-    // ISS00254: the avatar the user registered in Exment, laid over the
+    // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
     function avImg(u) {
         return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';

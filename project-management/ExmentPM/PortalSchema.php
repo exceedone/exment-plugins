@@ -62,25 +62,25 @@ class PortalSchema
      * taken off Exment's hourly scheduler (BATCH_HOUR_OFF).
      *
      * 18: projects get display_order, so an administrator can drag them into
-     * order in the project menu (ISS00263). Empty until someone drags; the
+     * order in the project menu. Empty until someone drags; the
      * menu falls back to the name.
      *
-     * 19: issues get subject_sub, a second subject line (ex1task keeps the
-     * Vietnamese subject there), shown under the subject in the list and
+     * 19: issues get subject_sub, a second subject line (for example a
+     * subject in a second language), shown under the subject in the list and
      * the detail. The sidebar menu is a single entry (menus()).
      *
      * 20: issues get recurrence (daily, weekdays, weekly, monthly, yearly).
      * When the next turn comes, PortalRecurrence makes the next issue and
      * moves the setting to it.
      *
-     * 21: not used. It was taken by ISS00333 while it was on its own branch,
+     * 21: not used. It was taken by another change while it was on its own branch,
      * which landed after 22 and so became 23. The number stays used so the
      * history reads in order.
      *
-     * 22: issues get due_time, an optional time on the due date (ISS00299).
+     * 22: issues get due_time, an optional time on the due date.
      * Empty means the whole day, as before.
      *
-     * 23: projects get member_orgs and viewer_orgs (ISS00333), organization
+     * 23: projects get member_orgs and viewer_orgs, organization
      * columns that work like members and viewers: each is a share column, so
      * an organization named in one gets a share on the project and everyone
      * in it can write (or read) the project's issues and wiki. The share
@@ -91,17 +91,16 @@ class PortalSchema
      * 24: the "issue saved" notification (notifies()) is written by
      * PortalUpgrade::createMissingNotifies(). It used to ride in the
      * template, whose importer silently skips notifications, so no install
-     * ever got it and assignees heard nothing when their issue changed
-     * (ISS00343).
+     * ever got it and assignees heard nothing when their issue changed.
      *
-     * 25: the sidebar is tidied to the single "プロジェクト管理" entry
-     * (ISS00256). PortalUpgrade::tidyLegacyMenus() takes away the menus
+     * 25: the sidebar is tidied to the single "プロジェクト管理" entry.
+     * PortalUpgrade::tidyLegacyMenus() takes away the menus
      * older versions created - the portal / settings / master branch and the
      * bundled template's table branch - and lifts the portal entry to the
      * top level. Only the plugin's own entries, found by name; the screens
      * stay, opened from the portal's ⚙ 設定.
      *
-     * 26: what a Backlog import has nowhere else to put (ISS00070, ISS00113).
+     * 26: what a Backlog import has nowhere else to put.
      * Issues get where they came from - the source key and URL, who raised
      * and last changed them there and when - because Exment's own created_at
      * and created_user are the importer's, not the original author's; and
@@ -110,12 +109,12 @@ class PortalSchema
      * archived flag Backlog has, and wiki pages get tags and their source.
      * All empty for anything not imported.
      *
-     * 26 was 25 on its own branch (PR #33), and ex1task ran it as 25
+     * 26 was 25 on its own branch (PR #33), and a site ran it as 25
      * before 1.4.1's menu tidy took that number. Both are safe to run
      * again: the template importer only adds a column a table has not
      * got, and the menu tidy removes entries by name.
      *
-     * 27: who else an issue belongs to (ISS00252). Beside the assignees, the
+     * 27: who else an issue belongs to. Beside the assignees, the
      * sub-assignees who help, the managers who answer for it and the
      * reviewers who check it, and how hard it is. The three people columns
      * join the issue notification's targets the way the notify column did,
@@ -128,8 +127,8 @@ class PortalSchema
      * which PortalMembership keeps in step. Narrowed in place on the way
      * past 28 (retiredGrants()), so members keep editing what they edit.
      *
-     * 29: who an imported issue was assigned to at the source, by name
-     * (ISS00113). An import can only fill the assignees with people who are
+     * 29: who an imported issue was assigned to at the source, by name.
+     * An import can only fill the assignees with people who are
      * users here; the others were left empty and their names lost. The text
      * keeps them, indexed so the API and MCP can find the issues of one
      * name and set the assignee once that person has a user, or is mapped
@@ -141,7 +140,7 @@ class PortalSchema
      * two switches default to off; every project there already is keeps
      * what it has (PortalUpgrade::quietNewProjects()).
      *
-     * 31: the custom attributes of a project's issues (ISS02939): the values on
+     * 31: the custom attributes of a project's issues: the values on
      * the issue (pm_attributes, a JSON object keyed by the id of a row of
      * pm_portal_attributes), and the project's switch use_attributes, off at
      * first.
@@ -199,7 +198,7 @@ class PortalSchema
         'source_updated_at' => 'source_updated_at',
         'custom_fields' => 'custom_fields',
         // Schema 29: the source's assignees by name, for the ones with no
-        // user here (ISS00113).
+        // user here.
         'source_assignees' => 'source_assignees',
         // Schema 27: the other roles on an issue, and its difficulty.
         'sub_assignees' => 'sub_assignees',
@@ -258,10 +257,10 @@ class PortalSchema
         'ai_assign' => 'ai_assign',
         // Schema 18: the order an administrator dragged the projects into.
         'display_order' => 'display_order',
-        // Schema 23: organizations on the project (ISS00333).
+        // Schema 23: organizations on the project.
         'member_orgs' => 'member_orgs',
         'viewer_orgs' => 'viewer_orgs',
-        // Schema 31: the project uses custom attributes (ISS02939).
+        // Schema 31: the project uses custom attributes.
         'use_attributes' => 'use_attributes',
     ];
 
@@ -273,7 +272,7 @@ class PortalSchema
 
     /**
      * Menu node the bundled template created before 1.4.1, with the plugin's
-     * data tables under it. The template no longer ships a menu (ISS00256);
+     * data tables under it. The template no longer ships a menu;
      * the name stays so PortalUpgrade::tidyLegacyMenus() can find the node.
      */
     const MENU_TEMPLATE = 'pm_internal';
@@ -909,7 +908,7 @@ class PortalSchema
             // Schema 14. Off: the issue text goes to a third party's server
             // when it is on, which is a decision for the project.
             [$pc['ai_enabled'], 'project.ai_enabled', '0', 37],
-            // Schema 31. Off: 「最初はシンプル」 (ISS02939).
+            // Schema 31. Off: 「最初はシンプル」.
             [$pc['use_attributes'], 'project.use_attributes', '0', 41],
         ];
 
@@ -931,7 +930,7 @@ class PortalSchema
             'help' => PortalDefinition::trans('schema.help.ai_assign'),
         ], 39);
 
-        // Schema 18: drag order in the project menu (ISS00263). Indexed so the
+        // Schema 18: drag order in the project menu. Indexed so the
         // menu can sort on it without reading the JSON.
         $columns[] = static::column($pc['display_order'], 'project.display_order', 'integer', [
             'index_enabled' => '1',
@@ -1029,7 +1028,7 @@ class PortalSchema
      */
     public static function menus(array $n, string $prefix): array
     {
-        // ISS00256 (snoro 2026-11-18): the sidebar gets a single entry,
+        // the sidebar gets a single entry,
         // "プロジェクト管理", that opens the portal. Settings and the master
         // lists open from the portal's own top bar (⚙ 設定, administrators
         // only). The old root / settings / master branch is no longer created,

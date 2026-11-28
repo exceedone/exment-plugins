@@ -14,7 +14,7 @@
         'overdue' => $t('tab_overdue'),
         'soon' => $t('tab_soon'),
         'created' => $t('tab_created'),
-        // ISS00341: comments somebody asked me to confirm.
+        // comments somebody asked me to confirm.
         'review' => $t('tab_review'),
         'watched' => $t('tab_watched'),
         'closed' => $t('tab_closed'),
@@ -166,7 +166,7 @@
     .pp-dash .pp-pj-name{white-space:normal;overflow-wrap:anywhere;line-height:1.3;padding:4px 0;}
 }
 
-/* ISS02939 item 6, step 1b: a phone. Taps of 44px for the star, the menu, the panel links and
+/* a phone. Taps of 44px for the star, the menu, the panel links and
    the tabs; the column captions wrap instead of being cut (「自分の担当」). */
 @media (max-width:760px){
     .pp-dash .pp-star{min-width:36px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;}
@@ -287,7 +287,7 @@
 .pp-dash .pp-fd:hover{background:var(--d-hover);}
 .pp-dash .pp-fd .av{flex:none;width:26px;height:26px;border-radius:50%;color:#fff;display:flex;align-items:center;
     justify-content:center;font-size:11px;letter-spacing:-.3px;font-weight:700;position:relative;overflow:hidden;margin-top:2px;}
-/* ISS00254: registered avatar laid over the initial */
+/* registered avatar laid over the initial */
 .pp-dash .pp-fd .av .bl-avimg{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#fff;}
 .pp-dash .pp-fd .bd{flex:1 1 auto;min-width:0;}
 /* Each on a line of its own: as inline spans the who/when line and the
@@ -465,10 +465,9 @@
 
             <section class="pp-panel">
                 <div class="pp-ph"><i class="fa fa-user-circle-o"></i> {{ $t('mine') }}
-                    {{-- ISS00264 --}}
                     <span class="pp-ph-right"><a href="{{ PortalDefinition::url('issues') }}"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
                         <a href="{{ PortalDefinition::url('issues') }}?fav=1" style="margin-left:12px;"><i class="fa fa-bookmark"></i> {{ PortalDefinition::trans('all.fav_link') }}</a>
-                        {{-- ISS00244: every project in one gantt (Exment 7.3, exment#2298) --}}
+                        {{-- every project in one gantt (Exment 7.3, exment#2298) --}}
                         @if(\App\Plugins\ExmentPM\PmPortalController::allGanttSupported())
                         <a href="{{ PortalDefinition::url('issues', 'gantt') }}" style="margin-left:12px;"><i class="fa fa-align-left"></i> {{ PortalDefinition::trans('ag_link') }}</a>
                         @endif</span>

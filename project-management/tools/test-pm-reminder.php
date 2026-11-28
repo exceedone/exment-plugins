@@ -1,5 +1,5 @@
 <?php
-// ExmentPM の期限のリマインド（ISS00432）の日付を、Exment なしで試す: php project-management/tools/test-pm-reminder.php
+// ExmentPM の期限のリマインドの日付を、Exment なしで試す: php project-management/tools/test-pm-reminder.php
 require __DIR__ . '/../ExmentPM/JapaneseHolidays.php';
 require __DIR__ . '/../ExmentPM/BusinessCalendar.php';
 require __DIR__ . '/../ExmentPM/PortalReminder.php';

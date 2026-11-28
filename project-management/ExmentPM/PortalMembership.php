@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
  * The manager / members / viewers columns are share columns: saving a project
  * hands everyone they name a custom_value share on the project row, and the
  * project's issues and wiki pages inherit it. The member_orgs / viewer_orgs
- * columns (schema 23, ISS00333) do the same for organizations: one share on
+ * columns (schema 23) do the same for organizations: one share on
  * the project row for the organization, reaching everyone in it. Exment only
  * ever adds, though.
  * Take a name off the project and the share it was given stays behind, along
@@ -89,7 +89,7 @@ class PortalMembership
     /**
      * Who a project names, and in which role: the users its people columns
      * name, and everyone an organization in its organization columns brings
-     * with it (ISS00333). A user who reaches the project two ways keeps the
+     * with it. A user who reaches the project two ways keeps the
      * stronger role - a viewer by name who is also in a member organization
      * can write, because the organization's share lets them.
      *
@@ -336,7 +336,7 @@ class PortalMembership
      * URL Exment itself shows (LoginUser::display_avatar, served through
      * Exment's file route, so a private S3 bucket still works). Users without
      * one are left out and the portal keeps drawing their initial. One query
-     * for the whole set. ISS00254.
+     * for the whole set.
      *
      * @param array<int, mixed> $ids
      * @return array<string, string>
@@ -609,7 +609,7 @@ class PortalMembership
     /**
      * The shares the share settings of the row's table give the people and the organizations its
      * columns name (the manager, the members and the viewers of a project, the assignees of an
-     * issue), also to the ones not in a role group of the table yet (ISS00385).
+     * issue), also to the ones not in a role group of the table yet.
      *
      * Exment gives a share only to a user who may use the table already, so a project made before
      * its people were put in the role groups was never shared with them, and they could not open it

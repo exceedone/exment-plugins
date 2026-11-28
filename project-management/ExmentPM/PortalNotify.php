@@ -70,7 +70,7 @@ class PortalNotify
             return null;
         }
 
-        // ISS00257: Exment writes one bell per recipient, so a save that
+        // Exment writes one bell per recipient, so a save that
         // notifies sixteen people asked for the same row sixteen times.
         $key = $type . ':' . intval($id);
         if (!array_key_exists($key, static::$rowCache)) {

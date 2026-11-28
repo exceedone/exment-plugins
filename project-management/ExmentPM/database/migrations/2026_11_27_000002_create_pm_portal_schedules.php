@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * Recurring schedules (ISS00432, stage 2): the schedules, a date moved or skipped, and the
+     * Recurring schedules: the schedules, a date moved or skipped, and the
      * issue made for each date ((schedule, date) unique: no date makes two).
      */
     public function up(): void

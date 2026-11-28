@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * ExmentPM on phones as an installable web app (ISS02939 item 6, step 1): the manifest, the
+ * ExmentPM on phones as an installable web app: the manifest, the
  * service worker and the offline page. See docs/pwa-design.md.
  *
  * Everything is a route of the plugin, so the service worker's scope is the portal only, built

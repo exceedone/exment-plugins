@@ -197,7 +197,7 @@
     .pp-top .pp-top-res{left:auto;width:480px;}
 }
 
-/* ISS02971: quick add ------------------------------------------------------ */
+/* quick add ------------------------------------------------------ */
 .pp-top .pp-top-quick{display:flex;align-items:center;gap:6px;margin:6px 0 6px 6px;padding:0 11px;height:32px;border-radius:6px;
     border:1px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));background:var(--bl-box,#fff);color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));
     font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
@@ -263,7 +263,7 @@
     .pp-top .pp-top-gear>button>span{display:none;}
     .pp-top .pp-top-gear>button{padding:0 10px;}
 }
-/* ISS02939 item 6, step 1b: on a phone, Exment's line under its title (the page's description)
+/* on a phone, Exment's line under its title (the page's description)
    gives way to the content, and the + of the bar is 44px. */
 @media (max-width:760px){
     .content-header > h1 > small{display:none;}
@@ -274,7 +274,7 @@
 /* the phone-only controls */
 .pp-top .pp-top-burger,.pp-top .pp-top-stgl,.pp-top .pp-top-curpj{display:none;}
 .pp-top .pp-top-bell[hidden]{display:none;}
-/* the bell's list (ISS02939 item 6) */
+/* the bell's list */
 /* one bell per screen: inside the portal its own (the same unread count), Exment's hidden.
    This style is part of the portal's page: Exment's bell comes back on its other pages. */
 .main-header .navbar-notify{display:none !important;}
@@ -425,7 +425,7 @@
     </a>
 
     @if(!empty($topbar['quick']))
-    {{-- ISS02971: the user's 今日 / 近日 / 受信箱 (Feature management, off at first) --}}
+    {{-- the user's 今日 / 近日 / 受信箱 (Feature management, off at first) --}}
     <a class="pp-top-home {{ in_array(($topbar['page'] ?? ''), ['today', 'upcoming', 'inbox'], true) ? 'on' : '' }}" href="{{ $topbar['quick']['today'] }}">
         <i class="fa fa-calendar-check-o"></i><span>{{ PortalDefinition::trans('quick.view_today') }}</span>
     </a>
@@ -443,7 +443,7 @@
     <button type="button" class="pp-top-stgl" aria-expanded="false" title="{{ $tt('search_ph') }}" aria-label="{{ $tt('search_ph') }}">
         <i class="fa fa-search"></i>
     </button>
-    {{-- The bell (ISS02939 item 6): the person's own newest notices, a dropdown on a wide screen
+    {{-- The bell: the person's own newest notices, a dropdown on a wide screen
          and a sheet on a phone, where Exment's list is a desktop table. A notice opens through
          Exment (marked read on the way). --}}
     <div class="pp-top-dd pp-top-belldd">
@@ -470,7 +470,7 @@
     </div>
 
     @if(!empty($topbar['quick']))
-    {{-- ISS02971: quick add in plain words, also with the key q --}}
+    {{-- quick add in plain words, also with the key q --}}
     <button type="button" class="pp-top-quick" title="{{ PortalDefinition::trans('quick.button_tip') }}" aria-haspopup="dialog">
         <i class="fa fa-bolt"></i><span>{{ PortalDefinition::trans('quick.button') }}</span><span class="kbd">q</span>
     </button>
@@ -516,8 +516,8 @@
     </div>
     @endif
     {{-- Button map: settings only under the gear. One menu holds how this user
-         gets the notices (ISS02863), the settings of the whole portal (for
-         administrators, ISS00256) and the manual (ISS02882). A project's own
+         gets the notices, the settings of the whole portal (for
+         administrators) and the manual. A project's own
          settings are under the gear beside its name. --}}
     <div class="pp-top-dd pp-top-gear">
         <button type="button" aria-haspopup="true" aria-expanded="false" title="{{ PortalDefinition::trans('top_gear_tip') }}">
@@ -542,7 +542,7 @@
                 <i class="fa fa-cog"></i><span class="nm">{{ PortalDefinition::trans('global_settings') }}</span>
             </a>
             @endif
-            {{-- ISS02939 item 6: add the portal to the home screen (shown when the browser can) --}}
+            {{-- add the portal to the home screen (shown when the browser can) --}}
             @if(empty($topbar['pwa']['off']))
             <a class="pp-top-mi pp-pwa-install" href="javascript:void(0);" hidden><i class="fa fa-mobile"></i><span class="nm">{{ PortalDefinition::trans('pwa.install') }}</span></a>
             @endif
@@ -551,7 +551,7 @@
             <a class="pp-top-mi pp-push-toggle" href="javascript:void(0);" role="menuitemcheckbox" aria-checked="false" hidden
                data-key="{{ $topbar['push']['key'] }}" data-url="{{ $topbar['push']['url'] }}"><i class="fa fa-fw"></i><span class="nm">{{ PortalDefinition::trans('push.this_device') }}</span></a>
             @endif
-            {{-- the manual of the plugin, in the language of the user (ISS02882) --}}
+            {{-- the manual of the plugin, in the language of the user --}}
             <a class="pp-top-mi pp-top-manual" href="{{ \App\Plugins\ExmentPM\ManualLink::url() }}" target="_blank" rel="noopener" title="{{ \App\Plugins\ExmentPM\ManualLink::label() }}">
                 <i class="fa fa-question-circle"></i><span class="nm">{{ \App\Plugins\ExmentPM\ManualLink::label() }}</span>
             </a>
@@ -573,7 +573,7 @@
     $quickLang['locale'] = str_replace('_', '-', app()->getLocale());
     $quickLang['today_date'] = \App\Plugins\ExmentPM\PortalTime::today();
 @endphp
-{{-- ISS02971: the quick add (the button of the bar, or q). The preview under the line is what
+{{-- the quick add (the button of the bar, or q). The preview under the line is what
      the server read; a part pressed goes back to the title. --}}
 <div class="pp-qa" id="pp-qa" hidden role="dialog" aria-modal="true" aria-labelledby="pp-qa-title"
      data-urls="{{ json_encode($topbar['quick']) }}" data-lang="{{ json_encode($quickLang) }}" data-current="{{ $topbar['current'] }}">
@@ -681,7 +681,7 @@
         }
     } catch (e) { /* the accent as it is */ }
 
-    // ISS02939 item 6: the portal as an installable web app. The manifest and the worker are
+    // the portal as an installable web app. The manifest and the worker are
     // routes of the plugin, so their scope is the portal only; taken off again when it is off.
     (function (P) {
         if (!P || !('serviceWorker' in navigator)) { return; }
@@ -839,7 +839,7 @@
         return s;
     }
 
-    // ---- the notices: mail / Teams (ISS02863) ---------------------------
+    // ---- the notices: mail / Teams ---------------------------
     bar.querySelectorAll('.pp-notify-by').forEach(function (item) {
         item.addEventListener('click', function (ev) {
             ev.preventDefault();
@@ -969,7 +969,7 @@
         if (bar.getBoundingClientRect().top < 0 && bar.scrollIntoView) { bar.scrollIntoView({ block: 'start' }); }
         if (pjMenu.hidden) { btn.click(); }
     };
-    // The bell (ISS02939 item 6): the person's own newest notices, in a menu (a sheet on a
+    // The bell: the person's own newest notices, in a menu (a sheet on a
     // phone). Its count follows Exment's bell while that one is on the page, and the list's
     // own count once the list was opened.
     var pmBell = bar.querySelector('.pp-top-bell');
@@ -1336,7 +1336,7 @@
         });
     });
 
-    // ISS00263: administrators drag a project among its siblings (same parent);
+    // administrators drag a project among its siblings (same parent);
     // its whole subtree moves with it. The new sibling order is saved through
     // lightapi/reorder (display_order 10, 20, 30...). On failure the menu is
     // reloaded so it never shows an order that was not saved.
@@ -1407,7 +1407,7 @@
     function projectRow(p, current) {
         var url = String(p.url || '');
         var row = el('div', 'pp-pjm-row' + (p.archived ? ' arch' : '') + (String(p.id) === current ? ' cur' : '') + (p.depth ? ' kid' : ''));
-        // ISS00263: children sit indented under their parent (server sends tree order + depth)
+        // children sit indented under their parent (server sends tree order + depth)
         if (p.depth) { row.style.paddingLeft = (14 + 22 * Math.min(Number(p.depth) || 0, 4)) + 'px'; }
         row.setAttribute('data-id', String(p.id));
         row.setAttribute('data-parent', String(p.parent_id || ''));
@@ -1679,7 +1679,7 @@
         });
     }
 
-    // ---- ISS02971: quick add in plain words (the bar's button, or q) ----
+    // ---- quick add in plain words (the bar's button, or q) ----
     // What the server read is shown under the line as chips; pressing one takes it off (its
     // words go back to the title). Two names that fit as well are asked, never guessed.
     (function () {

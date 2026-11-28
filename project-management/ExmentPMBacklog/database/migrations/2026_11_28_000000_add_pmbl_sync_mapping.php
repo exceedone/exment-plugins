@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The connection moved to the data sync of Exment 7.3 (SyncBridge, ISS00113): the mapping of the
+ * The connection moved to the data sync of Exment 7.3 (SyncBridge): the mapping of the
  * data sync that runs it now. The batch of the plugin leaves such a connection alone.
  */
 return new class extends Migration

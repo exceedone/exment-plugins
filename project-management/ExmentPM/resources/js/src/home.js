@@ -20,7 +20,7 @@
                 '<span class="nm">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
-            // ISS02931: the project's settings, where they are looked for -
+            // the project's settings, where they are looked for -
             // beside its name, for the people who may change them (the same
             // rule as the 設定 tab).
             (D.can && D.can.manage ? '<a class="bl-projset" href="#settings" title="' + esc(L.proj_settings) + '" aria-label="' + esc(L.proj_settings) + '">' +
@@ -229,7 +229,7 @@
     }());
 
     /* ------------------------------------------------ archive ----------- */
-    // ISS00332: issues finished more than D.archive.days days ago are not in
+    // issues finished more than D.archive.days days ago are not in
     // the page. D.archive counts them (per status, milestone, parent) so the
     // numbers still cover the whole project; the rows come on request.
     var AR = { loaded: false, show: false, busy: null };

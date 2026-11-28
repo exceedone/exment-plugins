@@ -1,4 +1,4 @@
-# ExmentPM on phones: an installable web app, then Web Push (ISS02939 item 6)
+# ExmentPM on phones: an installable web app, then Web Push
 
 Off at first: a site feature `exment_pm.pwa` (Feature management) for step 1, and
 `exment_pm.web_push` for step 2, which needs step 1's service worker.

@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The inbox of each person (ISS02971): the hidden project of their own the quick add puts an
+     * The inbox of each person: the hidden project of their own the quick add puts an
      * issue in when no project is named. One row a person; project_id 0 while it is being made.
      */
     public function up(): void

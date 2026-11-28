@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * Issues linked to records of Exment (ISS02939): the tables a project links to, and the links.
+     * Issues linked to records of Exment: the tables a project links to, and the links.
      */
     public function up(): void
     {

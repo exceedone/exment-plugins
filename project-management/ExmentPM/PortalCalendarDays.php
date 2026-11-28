@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The company's days off and working days (休日出勤) of the site (ISS00432, stage 2b), one list
+ * The company's days off and working days (休日出勤) of the site, one list
  * for every project, kept in pm_portal_calendar_days and read only through calendar(): whatever
  * counts business days (the recurring schedules, the reminders) asks for a BusinessCalendar and
  * never reads the table.

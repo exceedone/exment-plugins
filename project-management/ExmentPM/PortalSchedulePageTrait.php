@@ -6,7 +6,7 @@ use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
 /**
- * The recurring schedules of a project, their own page (ISS00432, stage 2a):
+ * The recurring schedules of a project, their own page:
  *
  *   GET  {id}/schedules                      the list, the form (?edit=<id> or ?new=1)
  *   POST {id}/schedules                      save one (schedule_id empty: a new one)
@@ -73,7 +73,7 @@ trait PortalSchedulePageTrait
         if (!PortalSchedule::saverMayAdd($project, intval(\Exment::getUserId()), $this->issue_table)) {
             $errors = [strval(PortalDefinition::trans('sched.err_no_right'))];
         } elseif ($split !== null && ctype_digit(strval($sid))) {
-            // ISS00432 2b: from this date on
+            // from this date on
             [$saved, $errors] = PortalSchedule::split(intval($project->id), intval($sid), $split, $f, intval(\Exment::getUserId()), $this->issue_table);
         } else {
             [$saved, $errors] = PortalSchedule::save(intval($project->id), ctype_digit(strval($sid)) ? intval($sid) : null, $f, intval(\Exment::getUserId()), $this->issue_table);

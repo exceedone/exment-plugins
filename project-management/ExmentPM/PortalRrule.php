@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * The dates of a recurring schedule (ISS00432, stage 2): a part of iCalendar's RRULE (RFC 5545)
+ * The dates of a recurring schedule: a part of iCalendar's RRULE (RFC 5545)
  * and RDATE, read by this class alone - no library.
  *
  * Read: FREQ (DAILY, WEEKLY, MONTHLY, YEARLY), INTERVAL, BYDAY (MO..SU, with an ordinal in a

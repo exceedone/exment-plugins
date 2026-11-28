@@ -1,6 +1,6 @@
     /* ------------------------------------------------ wiki -------------- */
     var currentWiki = null;
-    // the folded pages of the Wiki tree, per person and project (ISS00361)
+    // the folded pages of the Wiki tree, per person and project
     var WIKI_FOLD_KEY = userKey('wf');
     var WIKI_FOLD = {};
     try {
@@ -146,6 +146,6 @@
         }
         root._ppWikiShown = wnow;
         ppWtreeFit();
-        // ISS00257: wiki edits open in the native NED form; no iframe prewarm.
+        // wiki edits open in the native NED form; no iframe prewarm.
     }
 

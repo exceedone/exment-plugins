@@ -389,7 +389,7 @@ trait PortalProjectTrait
     }
 
     /**
-     * GET {id}/file_workspace - the workspace of the Files tab (ISS02825).
+     * GET {id}/file_workspace - the workspace of the Files tab.
      *
      * @param Request $request
      * @param mixed $id

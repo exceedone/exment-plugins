@@ -226,7 +226,7 @@
     setTimeout(function () {
         if (!warmAllowed()) { return; }
         nedPrewarmCreateForm(D.issue_table);
-        // ISS00257: the wiki create form is warmed on hover instead.
+        // the wiki create form is warmed on hover instead.
     }, 1200);
     // First-click accelerator: warm the edit forms the user is most
     // likely to touch next so the very first 編集 / プロジェクト設定 click
@@ -245,7 +245,7 @@
         if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
         // Nothing speculative for a tab nobody is looking at.
         if (document.hidden) { return; }
-        // ISS00257: 1 (was 3) - each warm-up is a full framework boot on the server.
+        // 1 (was 3) - each warm-up is a full framework boot on the server.
         var MAX = 1;
         var fired = 0;
         function fire(table, id) {
@@ -270,7 +270,7 @@
         // a row nobody has opened. The row named by the address bar still
         // goes first: whoever arrived on a link to it is already looking at
         // it, and the board is not what they asked for.
-        // ISS00257: the board is no longer embedded in advance (the heaviest
+        // the board is no longer embedded in advance (the heaviest
         // server-rendered page); ensureEmbed loads it when its tab is opened.
         if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
         var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
@@ -289,5 +289,5 @@
     // Warm the heavy tabs in the background so the first click on them
     // draws immediately. Kicked off after the detail prefetch and the form
     // warm so it never fights them for the network.
-    // ISS00257: the gantt is no longer embedded in advance either; it loads
+    // the gantt is no longer embedded in advance either; it loads
     // when its tab is opened (ensureEmbed).

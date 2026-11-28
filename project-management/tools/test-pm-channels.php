@@ -1,7 +1,7 @@
 <?php
 
 /**
- * ExmentPM: the messages of the chat channels (ISS02939) - the words, the webhook body and its
+ * ExmentPM: the messages of the chat channels - the words, the webhook body and its
  * signature, Chatwork's text - and a post through a fake HTTP client, without Exment.
  *
  *   php project-management/tools/test-pm-channels.php

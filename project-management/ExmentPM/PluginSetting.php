@@ -90,7 +90,7 @@ class PluginSetting
             return PortalDefinition::trans('ai.opt_' . $key);
         };
 
-        // ---- Teams (ISS02863) ----------------------------------------------
+        // ---- Teams ----------------------------------------------
         // The issue notices in the Teams chat of each person the bells go to. Needs Exment's
         // "Teams notifications" (Feature management) and the address of its Teams workflow.
         $form->exmheader(PortalDefinition::trans('teams.setting_header'))->hr();
@@ -106,12 +106,12 @@ class PluginSetting
             ->help(PortalDefinition::trans(PortalTeams::teamsAvailable() ? 'teams.setting_help' : 'teams.setting_unavailable'))
             ->default('bell');
 
-        // recurring schedules on an Exment without Feature management (ISS00432)
+        // recurring schedules on an Exment without Feature management
         if (!class_exists(PortalSchedule::FEATURES)) {
             $form->switchbool('schedule_on', PortalDefinition::trans('sched.on'))->help(PortalDefinition::trans('sched.on_help'))->default('0');
         }
 
-        // reminders before the due date (ISS00432)
+        // reminders before the due date
         $r = function ($key) {
             return PortalDefinition::trans('remind.' . $key);
         };
@@ -133,7 +133,7 @@ class PluginSetting
             'watchers' => $r('to_watchers'),
         ])->default(['assignees']);
 
-        // attachments edited in place, on an Exment without Feature management (ISS02938)
+        // attachments edited in place, on an Exment without Feature management
         if (!class_exists(PortalAttachEdit::FEATURES)) {
             $form->switchbool('attach_edit_on', PortalDefinition::trans('attach.feature'))->help(PortalDefinition::trans('attach.feature_help'))->default('0');
         }
@@ -200,7 +200,7 @@ class PluginSetting
             ->help($a('nightly_hour_help'))
             ->default('');
 
-        // the AI's line in the morning digest (ISS02939): off at first
+        // the AI's line in the morning digest: off at first
         $form->switchbool('digest_ai', PortalDefinition::trans('digest.ai_option'))
             ->help(PortalDefinition::trans('digest.ai_option_help'))
             ->default("0");

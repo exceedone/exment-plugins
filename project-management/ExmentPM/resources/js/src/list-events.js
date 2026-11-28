@@ -19,7 +19,7 @@
         filterToUrl();
     });
 
-    /* ---- several values in one filter (ISS00255) ---- */
+    /* ---- several values in one filter ---- */
     var MULTI_SELECTS = ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat'];
     // The select shows one value as itself, and several as one option of their own
     // ("担当者: 3 件"), made when needed.
@@ -147,7 +147,7 @@
         if ((D.issues || []).some(function (i) { return !!i.unread; })) {
             items.push({ l: L.ctx_read_all, i: 'fa-check-square-o', f: readAll });
         }
-        // the issue itself (ISS00361): a child, its parent (in the edit form), its link
+        // the issue itself: a child, its parent (in the edit form), its link
         if (ids.length === 1) {
             if (CAN_ADD_ISSUE) {
                 items.push({ l: L.ctx_add_child, i: 'fa-level-down', f: function () { openNcreate(D.issue_table, issuePrefill('child', id), 'child' + id); } });
@@ -161,7 +161,7 @@
                 ? { l: L.fav_off, i: 'fa-bookmark', f: function () { favToggle(id, null); } }
                 : { l: L.fav_add, i: 'fa-bookmark-o', f: function () { favToggle(id, null); } });
         }
-        // the tree (ISS00361): this row, the rows under it, and all of them
+        // the tree: this row, the rows under it, and all of them
         if (TREE_ON && ids.length === 1) {
             var below = treeBelow(id);
             if (below.length) {
@@ -187,8 +187,8 @@
         var id = tgl.getAttribute('data-tgl');
         treeSet([id], !treeFolded(id), id);
     });
-    // ← closes, → opens a parent whose ▼/▶ has the focus; Enter on it toggles, as a click
-    // (ISS00361). Up and down move between the toggles of the list.
+    // ← closes, → opens a parent whose ▼/▶ has the focus; Enter on it toggles, as a click.
+    // Up and down move between the toggles of the list.
     document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {
         var tgl = ev.target.closest('.pp-tgl');
         if (!tgl || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
@@ -203,7 +203,7 @@
             if (next) { ev.preventDefault(); next.focus(); }
         }
     });
-    // A favorite issue (ISS00272): on or off, from the detail's button or the row's menu.
+    // A favorite issue: on or off, from the detail's button or the row's menu.
     function favToggle(issueId, btn) {
         $.ajax({
             url: D.urls.base + '/star', type: 'POST',
@@ -221,7 +221,7 @@
             toast(res.on ? L.fav_added : L.fav_removed);
         }).fail(function (xhr) { toast(xhrErr(xhr, L.fav_fail), true); });
     }
-    // The Wiki tree (ISS00361): the same menu and keys as the issue tree.
+    // The Wiki tree: the same menu and keys as the issue tree.
     (function () {
         var wtree = document.getElementById('pp-wtree');
         if (!wtree) { return; }
@@ -455,7 +455,7 @@
         if (!alive()) { window.removeEventListener('focus', onPpFocus); return; }
         checkStamp(CHECK_GAP_FOCUS);
     });
-    // ISS00275: CSV or Excel, every column or the list's; the server makes the file
+    // CSV or Excel, every column or the list's; the server makes the file
     document.getElementById('pp-f-csv').addEventListener('click', function (ev) {
         var r = this.getBoundingClientRect();
         ev.preventDefault();
