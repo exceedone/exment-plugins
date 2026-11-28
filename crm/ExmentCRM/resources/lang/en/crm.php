@@ -42,6 +42,7 @@ return [
         'overdue' => 'Follow-ups past their date',
         'quotes_ending' => 'Quotes ending within :days days',
         'contracts_ending' => 'Contracts ending within :days days',
+        'linked_note' => 'Quotes and contracts count for the owner of their deal (without a deal, the owner of their customer). Those linked to neither count in "All" only.',
     ],
 
     'dashboard' => [

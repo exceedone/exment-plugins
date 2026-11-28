@@ -33,8 +33,17 @@ class HomeData
 
         $deals = Metrics::ofOwners(static::deals(min($period['from'], Metrics::chartFrom($today))), $owners);
         $activities = Metrics::ofOwners(static::activities($today), $owners);
+        // the quotes and the contracts have no owner: the owner of their deal (else of their
+        // customer). Those linked to neither count in "all" only.
         $quotes = static::quotes($today);
         $contracts = static::contracts($today);
+        if ($owners !== null) {
+            $linked = array_merge($quotes, $contracts);
+            $dealOwners = static::ownersOf(Crm::T_DEAL, array_column($linked, 'deal'));
+            $customerOwners = static::ownersOf(Crm::T_CUSTOMER, array_column($linked, 'customer'));
+            $quotes = Metrics::ofOwners(Metrics::withOwners($quotes, $dealOwners, $customerOwners), $owners);
+            $contracts = Metrics::ofOwners(Metrics::withOwners($contracts, $dealOwners, $customerOwners), $owners);
+        }
         $target = Metrics::target(static::targets($period), $period, $scope, $me, $team, $organizations);
 
         return Metrics::summarize($deals, $activities, $quotes, $contracts, $target, $period, $today) + [
@@ -157,8 +166,40 @@ class HomeData
         $to = (new \DateTimeImmutable($today))->modify("+$days days")->format('Y-m-d');
 
         return array_map(function ($row) use ($column) {
-            return ['id' => $row->id, $column => array_get((array) $row->value, $column)];
+            $v = (array) $row->value;
+
+            return ['id' => $row->id, $column => $v[$column] ?? null, 'deal' => $v['deal'] ?? null, 'customer' => $v['customer'] ?? null];
         }, $table->getValueModel()->query()->where($key, '>=', $today)->where($key, '<=', $to)->limit(static::LIMIT)->get()->all());
+    }
+
+    /**
+     * The owners of rows of a table (deals or customers), by id. Only to know whose a quote or a
+     * contract is: the rows are read without the person's scope of the data, and only their
+     * owner leaves this method.
+     *
+     * @param array<int, mixed> $ids
+     * @return array<string, string> id => owner
+     */
+    public static function ownersOf(string $tableName, array $ids): array
+    {
+        $table = Crm::table($tableName);
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids), 'ctype_digit')));
+        if (!isset($table) || count($ids) === 0) {
+            return [];
+        }
+        $owners = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
+                ->whereIn('id', $chunk)->get(['id', 'value']);
+            foreach ($rows as $row) {
+                $owner = array_get((array) $row->value, 'owner');
+                if (trim(strval($owner ?? '')) !== '') {
+                    $owners[strval($row->id)] = strval($owner);
+                }
+            }
+        }
+
+        return $owners;
     }
 
     /** @return array<int, array<string, mixed>> the targets of the period */

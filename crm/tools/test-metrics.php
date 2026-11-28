@@ -76,6 +76,30 @@ $check('mine', array_column(Metrics::ofOwners($rows, [1]), 'id') === [1]);
 $check('team', array_column(Metrics::ofOwners($rows, ['1', '2']), 'id') === [1, 2]);
 $check('all', array_column(Metrics::ofOwners($rows, null), 'id') === [1, 2, 3]);
 
+// quotes and contracts: the owner of their deal, else of their customer; linked to neither: "all" only
+$dealOwners = ['10' => '1', '11' => '2', '12' => ''];
+$customerOwners = ['20' => '1', '21' => '3'];
+$linked = Metrics::withOwners([
+    ['id' => 1, 'deal' => 10, 'customer' => 21],     // the deal's owner (1), not the customer's (3)
+    ['id' => 2, 'deal' => 11, 'customer' => null],   // 2
+    ['id' => 3, 'deal' => null, 'customer' => 20],   // no deal: the customer's owner (1)
+    ['id' => 4, 'deal' => 99, 'customer' => 21],     // a deal not found: the customer's owner (3)
+    ['id' => 5, 'deal' => null, 'customer' => null], // linked to neither
+    ['id' => 6, 'deal' => 12, 'customer' => 99],     // a deal without owner, a customer not found
+], array_filter($dealOwners), $customerOwners);
+$check('the owner of the deal first', array_column($linked, 'owner', 'id') === [1 => '1', 2 => '2', 3 => '1', 4 => '3', 5 => null, 6 => null], array_column($linked, 'owner', 'id'));
+$check('mine: the quotes of my deals and my customers', array_column(Metrics::ofOwners($linked, ['1']), 'id') === [1, 3]);
+$check('team: the quotes of the team', array_column(Metrics::ofOwners($linked, ['1', '2']), 'id') === [1, 2, 3]);
+$check('linked to neither: in all only', array_column(Metrics::ofOwners($linked, null), 'id') === [1, 2, 3, 4, 5, 6]
+    && !in_array(5, array_column(Metrics::ofOwners($linked, ['1', '2', '3']), 'id'), true));
+$contracts2 = Metrics::withOwners([
+    ['id' => 1, 'end_date' => '2026-12-01', 'deal' => null, 'customer' => 20],
+    ['id' => 2, 'end_date' => '2026-12-01', 'deal' => null, 'customer' => null],
+], $dealOwners, $customerOwners);
+$mine = Metrics::summarize([], [], [], Metrics::ofOwners($contracts2, ['1']), null, $month, $today);
+$all = Metrics::summarize([], [], [], Metrics::ofOwners($contracts2, null), null, $month, $today);
+$check('a contract without a deal: the customer\'s owner; without either: all only', $mine['contracts_ending'] === 1 && $all['contracts_ending'] === 2, [$mine['contracts_ending'], $all['contracts_ending']]);
+
 // targets: not counted twice
 $targets = [
     ['month' => '2026-11-01', 'owner' => '1', 'organization' => null, 'amount' => '100'],

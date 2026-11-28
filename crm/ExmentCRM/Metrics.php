@@ -122,6 +122,28 @@ class Metrics
     }
 
     /**
+     * The owner of a quote or a contract: the owner of its deal; without a deal (or a deal
+     * without an owner), the owner of its customer; else none (such a row counts in "all" only:
+     * ofOwners() of a person or a team leaves it out).
+     *
+     * @param array<int, array<string, mixed>> $rows with 'deal' and 'customer' (ids)
+     * @param array<string, string> $dealOwners deal id => owner
+     * @param array<string, string> $customerOwners customer id => owner
+     * @return array<int, array<string, mixed>>
+     */
+    public static function withOwners(array $rows, array $dealOwners, array $customerOwners): array
+    {
+        return array_map(function ($row) use ($dealOwners, $customerOwners) {
+            $deal = strval($row['deal'] ?? '');
+            $customer = strval($row['customer'] ?? '');
+            $row['owner'] = ($deal !== '' ? ($dealOwners[$deal] ?? null) : null)
+                ?? ($customer !== '' ? ($customerOwners[$customer] ?? null) : null);
+
+            return $row;
+        }, $rows);
+    }
+
+    /**
      * The target of the period for a scope. A target row: ['month', 'owner', 'organization', 'amount'].
      *
      * - mine: the targets of the person
