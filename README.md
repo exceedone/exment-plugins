@@ -95,7 +95,7 @@ Do not use the green **Code → Download ZIP** button: that is the whole reposit
 
 ## Security
 
-Please report security problems privately through [GitHub security advisories](https://github.com/exceedone/exment-plugins/security/advisories/new), not in public issues.
+Please report security problems privately through [GitHub security advisories](https://github.com/exceedone/exment-plugins/security/advisories/new), not in public issues. See [SECURITY.md](SECURITY.md).
 
 ## License
 
@@ -103,7 +103,7 @@ Please report security problems privately through [GitHub security advisories](h
 
 ## For developers
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md) (pull request rules) and [docs/releasing.md](docs/releasing.md) (how a plugin is released). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ### Branches
 
@@ -248,7 +248,7 @@ Exment Plugin Project Management は、1 つの Exment プラグインです。
 
 ## セキュリティの問題
 
-セキュリティの問題は、公開の Issue ではなく [GitHub のセキュリティアドバイザリー](https://github.com/exceedone/exment-plugins/security/advisories/new) から非公開で知らせてください。
+セキュリティの問題は、公開の Issue ではなく [GitHub のセキュリティアドバイザリー](https://github.com/exceedone/exment-plugins/security/advisories/new) から非公開で知らせてください。[SECURITY.md](SECURITY.md) も見てください。
 
 ## ライセンス
 
@@ -256,7 +256,7 @@ Exment と同じ [GPL-3.0](LICENSE) です。
 
 ## 開発する人へ
 
-Issue・プルリクエストを歓迎します。
+Issue・プルリクエストを歓迎します。まず [CONTRIBUTING.ja.md](CONTRIBUTING.ja.md)（プルリクエストの決まり）と [docs/ja/releasing.md](docs/ja/releasing.md)（プラグインの出し方）を見てください。参加する人は、みな [行動規範](CODE_OF_CONDUCT.md) を守ります。
 
 ### ブランチ
 
