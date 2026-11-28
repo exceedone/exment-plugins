@@ -59,6 +59,54 @@ class PluginPage extends PluginPageBase
         ]);
     }
 
+    /** The page of a deal: its summary, its timeline, its quotes and contracts. */
+    public function deal($id)
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        $deal = DealData::find($id);
+        if (!isset($deal)) {
+            return response(view(Crm::view('denied'), ['message' => Crm::trans('deal.not_found')])->render(), 404);
+        }
+
+        return view(Crm::view('deal'), DealData::page($deal) + [
+            'flash' => session()->get('crm_flash'),
+            'flashError' => session()->get('crm_flash_error'),
+        ]);
+    }
+
+    /** An activity added on the page of a deal (a form: back to the page). */
+    public function postDealActivity($id)
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        $deal = DealData::find($id);
+        if (!isset($deal)) {
+            return response(view(Crm::view('denied'), ['message' => Crm::trans('deal.not_found')])->render(), 404);
+        }
+        $request = request();
+        $result = DealData::addActivity($deal, [
+            'type' => $request->get('type'),
+            'subject' => $request->get('subject'),
+            'activity_at' => $request->get('activity_at'),
+            'status' => $request->get('status'),
+            'note' => $request->get('note'),
+        ]);
+        if ($result['ok']) {
+            session()->flash('crm_flash', Crm::trans('deal.activity_added'));
+        } else {
+            session()->flash('crm_flash_error', Crm::trans('deal.error_' . $result['error']));
+            session()->flashInput($request->only(['type', 'subject', 'activity_at', 'status', 'note']));
+        }
+
+        return redirect(Crm::url('deal', strval($deal->id)));
+    }
+
     /** The pipeline: the deals by stage; a card dragged to another stage moves the deal. */
     public function pipeline()
     {

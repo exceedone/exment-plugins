@@ -15,7 +15,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — 内部名 `ExmentCRM`・URL `/admin/plugins/exment_crm` |
 
 - 動く Exment: 7.3.0 以上（PHP 8.2）
-- 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホームとパイプラインです。案件の詳細・今日の訪問とフォロー・予実は、次の版から入ります。
+- 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホーム・パイプライン・案件のページです。今日の訪問とフォロー・予実は、次の版から入ります。
 
 ## ホーム
 
@@ -42,6 +42,15 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
   - 段階が変わったら、案件に「段階: 提案 → 受注」のコメントを残します。
   - 受注日の無いまま受注になったら、受注日に今日を入れます。
 - 段階の変更のコメントは、初めは知らせを出しません。知らせがほしいときは、管理者が案件の表に知らせ（コメントのとき）を足せます。
+
+## 案件のページ
+
+- パイプラインとホームから、案件をクリックすると開きます。
+- 上に案件の要点を出します（段階・金額・確度・受注予定日か受注日・次のアクション日・顧客・担当者）。そこから段階も変えられます（パイプラインと同じ窓）。
+- **タイムライン**: 活動・コメント・段階の変更（event のプラグインが残したコメント）・見積・契約を、新しい順に 1 本にならべます。
+- **活動を足す**: 種類・日時・状態・件名・メモを入れます。状態をえらばないと、日時が先なら「予定」、すぎていれば「済み」になります。顧客と担当者（自分）は自動で入ります。
+- 右に、その案件の見積（有効期限・合計）と契約（期間・自動更新・金額）の一覧を出します。「見積を作る」「契約を作る」は Exment の作る画面を開きます。
+- 出すのは、その人が見られる行だけです。活動を足せるのは、活動の表に書く権限がある人だけです。
 
 ## 使いはじめ
 
@@ -75,6 +84,7 @@ php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
 php crm/tools/test-pipeline.php
+php crm/tools/test-deal.php
 ```
 
 ---
@@ -90,7 +100,7 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — internal name `ExmentCRM`, address `/admin/plugins/exment_crm` |
 
 - Exment 7.3.0 or later (PHP 8.2)
-- In development. There are the frame (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack), the home and the pipeline. The deal details, today's visits and follow-ups, and plan and results come in the next versions.
+- In development. There are the frame (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack), the home, the pipeline and the page of a deal. Today's visits and follow-ups, and plan and results come in the next versions.
 
 ## Home
 
@@ -118,6 +128,15 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
   - sets the won date to today when a deal becomes won without one
 - The comment of a change of stage sends no notice at first. An administrator who wants one can add a notify (on comment) to the deals table.
 
+## The page of a deal
+
+- It opens when you click a deal on the pipeline or the home.
+- At the top: the stage, the amount, the probability, the expected close date (won: the won date), the next action date, the customer and the owner. The stage can be changed there too (the same dialogs as the pipeline).
+- **Timeline**: the activities, the comments, the changes of stage (the comments the event plugin wrote), the quotes and the contracts in one list, newest first.
+- **Add an activity**: type, date and time, status, subject and note. Without a status, a moment to come is planned and a past one is done. The customer and the owner (you) are filled in.
+- On the right: the quotes (valid until, total) and the contracts (term, auto renewal, amount) of the deal. "New quote" and "New contract" open Exment's screens to make one.
+- Only the rows the person may see are shown. Only a person who may write activities can add one.
+
 ## Getting started
 
 1. In **Admin settings → Feature management**, turn on "Sales (CRM / SFA)" (it makes the tables of the sales pack).
@@ -141,4 +160,5 @@ php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
 php crm/tools/test-pipeline.php
+php crm/tools/test-deal.php
 ```

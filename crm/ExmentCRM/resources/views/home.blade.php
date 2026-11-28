@@ -61,7 +61,7 @@
                     @foreach(array_slice($home['overdue'], 0, 20) as $deal)
                     <li style="margin-bottom:4px"><i class="fa fa-exclamation-circle text-danger" aria-hidden="true"></i>
                         <span class="text-muted">{{ $deal['next_action_date'] }}</span>
-                        <a href="{{ admin_url('data/sales_deal/' . $deal['id']) }}">{{ $deal['name'] !== '' ? $deal['name'] : '#' . $deal['id'] }}</a></li>
+                        <a href="{{ $Crm::url('deal', (string) $deal['id']) }}">{{ $deal['name'] !== '' ? $deal['name'] : '#' . $deal['id'] }}</a></li>
                     @endforeach
                 </ul>
             </div>
