@@ -182,7 +182,7 @@ ok(S::leaks([$share(1, U, 5, E, $imported, 5)], [], $roles, $orgRoles, $imported
 // --- the keys of the copies ------------------------------------------------------------------------
 $types = ['issue_key' => 'auto_number', 'subject' => 'text', 'attachments' => 'file', 'source_key' => 'text', 'source_url' => 'url', 'actual_h' => 'decimal'];
 $def = ['issue' => ['subject' => 'subject', 'actual' => 'actual_h'], 'issue_extra' => PortalSchema::ISSUE_COLUMNS];
-$template = ['issue_key' => 'ISS00008', 'subject' => 'Monthly report', 'attachments' => 'f1', 'source_key' => 'BL-12', 'source_url' => 'https://example.invalid/BL-12',
+$template = ['issue_key' => 'PRJ00008', 'subject' => 'Monthly report', 'attachments' => 'f1', 'source_key' => 'BL-12', 'source_url' => 'https://example.invalid/BL-12',
     'source_assignees' => 'someone', 'custom_fields' => 'Area: north', 'actual_h' => 3, 'assignees' => [2]];
 $v = R::withoutOwn($template, $types, $def);
 ok(!array_key_exists('issue_key', $v), 'the key is not copied');
@@ -197,7 +197,7 @@ ok(in_array('source_assignees', R::sourceColumns($def), true) && in_array('sourc
 $next = 8;
 $number = function (array $value) use (&$next) {
     if (!isset($value['issue_key'])) {
-        $value['issue_key'] = sprintf('ISS%05d', ++$next);
+        $value['issue_key'] = sprintf('PRJ%05d', ++$next);
     }
 
     return $value;
@@ -206,17 +206,17 @@ $keys = [$template['issue_key']];
 for ($i = 0; $i < 3; $i++) {
     $keys[] = $number(R::withoutOwn($template, $types, $def))['issue_key'];
 }
-ok(count(array_unique($keys)) === 4 && $keys[1] === 'ISS00009', 'three runs: three new keys, none the template\'s', implode(' ', $keys));
-ok($number($template)['issue_key'] === 'ISS00008', 'a copy that kept the key would have had the template\'s (the bug)');
+ok(count(array_unique($keys)) === 4 && $keys[1] === 'PRJ00009', 'three runs: three new keys, none the template\'s', implode(' ', $keys));
+ok($number($template)['issue_key'] === 'PRJ00008', 'a copy that kept the key would have had the template\'s (the bug)');
 
 // --- the repair of the keys already copied -----------------------------------------------------------
 $rows = [
-    ['id' => 30, 'project' => 1, 'key' => 'ISS00008', 'source' => 'BL-12'],  // a copy of 8 from before
-    ['id' => 8, 'project' => 1, 'key' => 'ISS00008', 'source' => 'BL-12'],   // the template
-    ['id' => 31, 'project' => 1, 'key' => 'ISS00008', 'source' => ''],       // a copy of a template with no source
-    ['id' => 9, 'project' => 1, 'key' => 'ISS00009', 'source' => ''],
-    ['id' => 40, 'project' => 2, 'key' => 'ISS00040', 'source' => 'BL-12'],  // the same source key in another project
-    ['id' => 41, 'project' => 1, 'key' => 'ISS00008', 'source' => 'BL-99'],  // imported with a key already taken
+    ['id' => 30, 'project' => 1, 'key' => 'PRJ00008', 'source' => 'BL-12'],  // a copy of 8 from before
+    ['id' => 8, 'project' => 1, 'key' => 'PRJ00008', 'source' => 'BL-12'],   // the template
+    ['id' => 31, 'project' => 1, 'key' => 'PRJ00008', 'source' => ''],       // a copy of a template with no source
+    ['id' => 9, 'project' => 1, 'key' => 'PRJ00009', 'source' => ''],
+    ['id' => 40, 'project' => 2, 'key' => 'PRJ00040', 'source' => 'BL-12'],  // the same source key in another project
+    ['id' => 41, 'project' => 1, 'key' => 'PRJ00008', 'source' => 'BL-99'],  // imported with a key already taken
     ['id' => 50, 'project' => 1, 'key' => '', 'source' => ''],
     ['id' => 51, 'project' => 1, 'key' => '', 'source' => ''],
 ];
@@ -230,7 +230,7 @@ ok(!isset($d[8]) && !isset($d[9]) && !isset($d[40]) && !isset($d[50]), 'the olde
 $fixed = $rows;
 foreach ($fixed as &$r) {
     if (isset($d[$r['id']])) {
-        $r['key'] = $d[$r['id']]['key'] ? sprintf('ISS%05d', $r['id']) : $r['key'];
+        $r['key'] = $d[$r['id']]['key'] ? sprintf('PRJ%05d', $r['id']) : $r['key'];
         $r['source'] = $d[$r['id']]['source'] ? '' : $r['source'];
     }
 }
