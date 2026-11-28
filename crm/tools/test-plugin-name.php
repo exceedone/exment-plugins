@@ -75,12 +75,20 @@ $check('every en word is in ja', count(array_diff_key($en, $ja)) === 0);
 $check('the words of the feature row', isset($ja['feature.app'], $ja['feature.app_help'], $en['feature.app'], $en['feature.app_help']));
 $used = [];
 foreach (['PluginPage.php', 'PluginDashboard.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {
-    preg_match_all("/Crm::trans\\('([a-z_.]+)'/", (string) file_get_contents("$dir/$file"), $mm);
+    preg_match_all("/Crm::trans\\('([a-z_.]+)'\\s*[,)]/", (string) file_get_contents("$dir/$file"), $mm);
     $used = array_merge($used, $mm[1]);
 }
 foreach (glob("$dir/resources/views/*.blade.php") as $view) {
-    preg_match_all("/\\\$Crm::trans\\('([a-z_.]+)'/", (string) file_get_contents($view), $mm);
+    preg_match_all("/\\\$Crm::trans\\('([a-z_.]+)'\\s*[,)]/", (string) file_get_contents($view), $mm);
     $used = array_merge($used, $mm[1]);
+}
+// the words made of a prefix and a key (the switches of the home)
+require_once "$dir/Metrics.php";
+foreach (\App\Plugins\ExmentCRM\Metrics::SCOPES as $scope) {
+    $used[] = 'home.scope_' . $scope;
+}
+foreach (\App\Plugins\ExmentCRM\Metrics::PERIODS as $period) {
+    $used[] = 'home.period_' . $period;
 }
 $unknown = array_values(array_unique(array_filter($used, function ($k) use ($ja) {
     return !isset($ja[$k]);
