@@ -12,7 +12,7 @@ The attachments of the records of a list, in one zip.
 
 **Unreleased / 未リリース**
 
-- First version (ISS00356): made for the move of a customer to Exment SaaS, where a plugin of a customer's own cannot run on the server; it does what their plugin did, as an official plugin. 最初の版。
+- First version: downloads the attachments and the file and image columns of the records a list shows, in one zip. 最初の版。一覧に表示しているデータの添付ファイルとファイル列・画像列のファイルを、1 つの zip でダウンロードします。
 
 ## What it does / できること
 
@@ -37,4 +37,4 @@ When the zip stops at a limit, filter the list and download in parts. 上限で�
 
 ## Exment SaaS
 
-A server-side (PHP) plugin of a customer does not run on Exment SaaS; this one is official, delivered from the market like the other official plugins. No outside connection, no shell.
+A custom server-side (PHP) plugin does not run on Exment SaaS; this one is official, delivered from the market like the other official plugins. No outside connection, no shell.
