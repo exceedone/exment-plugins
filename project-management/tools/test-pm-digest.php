@@ -1,7 +1,7 @@
 <?php
 
 /**
- * ExmentPM: the morning digest (ISS02939) - a person's own setting, a mention in a comment, and
+ * ExmentPM: the morning digest - a person's own setting, a mention in a comment, and
  * the words of a digest - without Exment.
  *
  *   php project-management/tools/test-pm-digest.php

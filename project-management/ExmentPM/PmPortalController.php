@@ -118,7 +118,7 @@ class PmPortalController extends AdminControllerBase
     protected $label_cache = [];
 
     /**
-     * ISS00257: the feed and the issue screens diff many of the same
+     * the feed and the issue screens diff many of the same
      * revisions; each is decoded and compared once per request.
      *
      * @var array<string, array<int, array<int, string>>>
@@ -145,11 +145,11 @@ class PmPortalController extends AdminControllerBase
         }
         // Recurring issues whose turn has come (at most every few minutes).
         PortalRecurrence::tick();
-        // the issues of the recurring schedules (ISS00432)
+        // the issues of the recurring schedules
         PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run (ISS00432)
+        // reminders whose time has come, when the batch is not run
         PortalReminder::tick();
-        // the morning digests whose time has come (ISS02939)
+        // the morning digests whose time has come
         PortalDigest::tick();
 
         if (!isset($this->project_table) || !isset($this->issue_table)) {
@@ -177,7 +177,7 @@ class PmPortalController extends AdminControllerBase
         // One read, used twice: once to resolve a parent id into a name and
         // once to build the cards.
         $rows = $this->project_table->getValueModel()->get();
-        // ISS00257: one query for every project's shares instead of one or
+        // one query for every project's shares instead of one or
         // two per project in the permission checks below.
         $this->project_table->setGridAuthoritable($rows);
         $names = [];
@@ -201,7 +201,7 @@ class PmPortalController extends AdminControllerBase
         // Asked once, like the table half of enableAccess above.
         $issue_create = isset($this->issue_table) && $this->issue_table->enableCreate(true) === true;
         foreach ($table_access ? $rows : [] as $value) {
-            // the inboxes of the quick add are nobody's project to list (ISS02971)
+            // the inboxes of the quick add are nobody's project to list
             if (!$this->project_table->hasPermissionData($value) || PortalInbox::isInbox($value->id)) {
                 continue;
             }
@@ -242,7 +242,7 @@ class PmPortalController extends AdminControllerBase
         // Starred projects first, because that is the whole point of starring
         // one. Everything else keeps the order the table gave it, so a child
         // project still follows its parent.
-        // ISS00263 (snoro 2026-11-18): the same tree as the project menu -
+        // the same tree as the project menu -
         // each parent followed by its indented children, in the dragged order
         // then by name - instead of starred first.
         $projects = static::projectTreeOrder(array_values(array_filter($cards, function ($card) use ($showArchived) {
@@ -403,7 +403,7 @@ class PmPortalController extends AdminControllerBase
     /**
      * A short link to one issue, the way Backlog writes them: /view/KEY.
      *
-     * KEY is the portal's PROJECTKEY-id, the issue_key (ISS00123), or for an
+     * KEY is the portal's PROJECTKEY-id, the issue_key, or for an
      * imported issue its key at the source (MIGRE_TEST_2026-2). It answers
      * with a redirect to the project's page, which opens the issue from the
      * part after the #. A ?c=<comment id> is carried along, so a link to a
@@ -481,7 +481,7 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // ISS00248: an alias, or a key the issue had before it was moved
+        // an alias, or a key the issue had before it was moved
         $aliasOf = PortalIssueAliases::issueOf($key);
         if ($aliasOf !== null) {
             $found = $mine($model->find($aliasOf));
@@ -518,7 +518,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * The project an address names by code (ISS00440): the one whose code it
+     * The project an address names by code: the one whose code it
      * is now, or else the one that had it before a rename (ProjectCodes).
      * Only a project this user may open, so an address does not tell
      * whether a project the user cannot see has, or had, that code.
@@ -550,8 +550,7 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * A short link to a project: /projects/PROJECTKEY, like Backlog's.
-     * Redirects to the project's page, which is addressed by the code too
-     * since ISS00440.
+     * Redirects to the project's page, which is addressed by the code too.
      */
     public function viewProject(Request $request, $code)
     {
@@ -582,14 +581,14 @@ class PmPortalController extends AdminControllerBase
         try {
             $project = $this->findProject($id);
         } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-            // not there, or not one of the caller's (ISS00395): said so, with the way back,
+            // not there, or not one of the caller's: said so, with the way back,
             // instead of Exment's page of an error. Both answer alike.
             if (!in_array($e->getStatusCode(), [403, 404], true)) {
                 throw $e;
             }
             return $this->notMemberPage($content);
         }
-        // ISS00440: the page's address is the project's code. An id, a code in
+        // the page's address is the project's code. An id, a code in
         // another case or an old code is sent on to it; the browser keeps the
         // part after the #, and the script rewrites an old #issue- there.
         $segment = PortalDefinition::projectSegment($project);
@@ -599,11 +598,11 @@ class PmPortalController extends AdminControllerBase
             return redirect(PortalDefinition::projectUrl($project) . ($query !== '' ? '?' . $query : ''));
         }
         PortalRecurrence::tick();
-        // the issues of the recurring schedules (ISS00432)
+        // the issues of the recurring schedules
         PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run (ISS00432)
+        // reminders whose time has come, when the batch is not run
         PortalReminder::tick();
-        // the morning digests whose time has come (ISS02939)
+        // the morning digests whose time has come
         PortalDigest::tick();
 
         $this->setPageInfo(
@@ -621,10 +620,10 @@ class PmPortalController extends AdminControllerBase
 
         return $this->AdminContent($content)->body(view(PortalDefinition::view('index'), [
             'payload' => $payload,
-            // the link to the recurring schedules of the project, for its manager (ISS00432)
+            // the link to the recurring schedules of the project, for its manager
             'schedule_url' => (PortalSchedule::enabled() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'schedules') : null,
-            // the link to the reminders of the project, for its manager (ISS00432)
+            // the link to the reminders of the project, for its manager
             'reminder_url' => (PortalReminder::enabled() && PortalReminderRules::exists() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'reminder') : null,
             'topbar' => $this->topbarData(strval($project->id)),
@@ -751,7 +750,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * How the user gets the notices of the issues (ISS02863): bell only, by mail too, by Teams
+     * How the user gets the notices of the issues: bell only, by mail too, by Teams
      * too, or both. Saved in the user's own settings.
      */
     public function postNotifyBy(Request $request)
@@ -986,12 +985,12 @@ class PmPortalController extends AdminControllerBase
         $comment_ids = $comment_rows->pluck('id')->toArray();
         $comment_stars = Star::counts(Star::TYPE_STAR, 'comment', $comment_ids);
         $my_comment_stars = Star::mine(Star::TYPE_STAR, 'comment', $comment_ids, $me);
-        // Reactions (ISS00259), one query for the comments and one for the issues.
+        // Reactions, one query for the comments and one for the issues.
         $comment_reactions = Star::reactions('comment', $comment_ids);
         $issue_reactions = Star::reactions($issue_name, $ids);
-        // Review requests (ISS00341): who was asked to confirm each comment.
+        // Review requests: who was asked to confirm each comment.
         $comment_reviews = Star::reviews('comment', $comment_ids);
-        // ISS02931: who each comment was also sent to by mail / Teams
+        // who each comment was also sent to by mail / Teams
         $comment_notices = Star::notices('comment', $comment_ids);
         $comments = [];
         foreach ($comment_rows as $comment) {
@@ -1024,7 +1023,7 @@ class PmPortalController extends AdminControllerBase
         // postComment), so the screen is not offered controls that can only
         // be refused.
         $archived = $this->projectIsArchived($project);
-        // the manager may hide any change of the history (ISS02924)
+        // the manager may hide any change of the history
         $canManage = PortalMembership::canManage($project);
 
         $out = [];
@@ -1053,7 +1052,7 @@ class PmPortalController extends AdminControllerBase
                 if (empty($changes)) {
                     continue;
                 }
-                // ISS02939 item 5: a change of no user made by the Git webhook (a merged PR) shows
+                // a change of no user made by the Git webhook (a merged PR) shows
                 // as 「Git（owner/repo）」 with the PR's link
                 $gitBy = null;
                 if (intval($rev->create_user_id) === 0) {
@@ -1076,7 +1075,7 @@ class PmPortalController extends AdminControllerBase
                     'at' => $this->fmtAt($rev->created_at),
                     'ts' => strval($rev->created_at),
                     'chg' => $changes,
-                    // who made the change, or the manager, may hide it (a value put in by mistake; ISS02924)
+                    // who made the change, or the manager, may hide it (a value put in by mistake)
                     'hide' => !$archived && (intval($rev->create_user_id) === intval($me) || $canManage),
                 ];
             }
@@ -1120,7 +1119,7 @@ class PmPortalController extends AdminControllerBase
             // screenshot pasted into a comment has to be findable without
             // scrolling back through the whole conversation.
             $files = [];
-            // ISS02938: the number of each attachment's newest version, when attachments are edited here
+            // the number of each attachment's newest version, when attachments are edited here
             $attachOn = $attachOn ?? PortalAttachEdit::enabled();
             $versionNos = $attachOn ? PortalAttachEdit::numbers(array_map(function ($d) {
                 return intval($d->id);
@@ -1142,14 +1141,14 @@ class PmPortalController extends AdminControllerBase
                     'by' => intval($doc->created_user_id),
                     'at' => $this->fmtAt($doc->created_at),
                     'img' => static::isImageName($name),
-                    // ISS02938: which attachment, its version, and how it is edited here
+                    // which attachment, its version, and how it is edited here
                     'doc' => $attachOn ? intval($doc->id) : null,
                     'ver' => $attachOn ? intval($versionNos[intval($doc->id)] ?? 1) : null,
                     'ek' => $attachOn ? PortalAttachEdit::kindOf($name) : null,
                 ];
             }
 
-            // ISS02939 item 5: the commits and pull requests that named the issue
+            // the commits and pull requests that named the issue
             $gitOn = $gitOn ?? (PortalGitHooks::enabled() && $this->projectFlag($project, 'use_git', false));
             if ($gitOn) {
                 $timeline = array_merge($timeline, PortalGitHooks::timeline(intval($issue->id)));
@@ -1298,7 +1297,7 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // Review request (ISS00341): with "review" ticked, the people picked to
+        // Review request: with "review" ticked, the people picked to
         // be told are also asked to confirm the comment. It hangs off the
         // comment, so a status change alone asks nobody; and only people who
         // can read the issue can be asked - anybody else could never open it
@@ -1357,7 +1356,7 @@ class PmPortalController extends AdminControllerBase
             $comment_id = $model->id;
             $notice_url = static::commentUrl($notice_url, $model->id);
 
-            // Review request (ISS00341): the picked people are asked to
+            // Review request: the picked people are asked to
             // confirm this comment. After the purge above, which would take
             // these rows with it. A failure here costs the request, never the
             // comment: it is saved, and an error answer would get it posted
@@ -1375,7 +1374,7 @@ class PmPortalController extends AdminControllerBase
             // the issue table's notifications for a comment - its assignees,
             // notified users and creator - which a portal comment never rang.
             $this->runTableNotifies($issue, NotifySavedType::COMMENT, ['comment' => $comment]);
-            // the project's chat channels that take comments (ISS02939), after the answer
+            // the project's chat channels that take comments, after the answer
             PortalChannels::commented($issue, $comment);
         }
 
@@ -1421,7 +1420,7 @@ class PmPortalController extends AdminControllerBase
         // The writer has seen what they wrote: their read receipt moves on.
         Star::markRead($issue_name, $issue->id, \Exment::getUserId());
 
-        // The mail and Teams (ISS02863): everyone who got a bell for this write, as each of them
+        // The mail and Teams: everyone who got a bell for this write, as each of them
         // chose (or the default of the site); "also by e-mail" mails all of them. After the
         // answer has gone out.
         PortalTeams::afterResponse(
@@ -1436,7 +1435,7 @@ class PmPortalController extends AdminControllerBase
             $notice_url,
             $this->wantsMail($request)
         );
-        // ISS02931: "also by Teams" - to the people of these bells who would not get it anyway.
+        // "also by Teams" - to the people of these bells who would not get it anyway.
         if ($this->wantsTeams($request)) {
             PortalNotifyTo::teamsAfterResponse(
                 $issue_name,
@@ -1454,7 +1453,7 @@ class PmPortalController extends AdminControllerBase
 
         // Answer with the refreshed detail so the screen patches itself -
         // a reload would cost another framework boot for data we already have.
-        // ISS02931: with who got a mail and who a Teams message, which the
+        // with who got a mail and who a Teams message, which the
         // writer is told (「メールで知らせた: 山田」).
         return response()->json(array_merge(
             ['ok' => true, 'notice_to' => $this->noticeTo($issue_name, $issue, $bell_mark, $request, intval($project->id), $comment_id)],
@@ -1475,7 +1474,7 @@ class PmPortalController extends AdminControllerBase
         try {
             $targets = PortalMail::bellTargets($issue_name, intval($issue->id), $bell_mark, \Exment::getUserId());
             $plan = PortalNotifyTo::plan($targets, $this->wantsMail($request), $this->wantsTeams($request), $project_id);
-            // ISS02931: kept under the comment (「メールで知らせた: 山田」), read back with the
+            // kept under the comment (「メールで知らせた: 山田」), read back with the
             // detail drawn after this. A post with no comment has no line to keep it on.
             if (!is_null($comment_id) && (!empty($plan['mail']) || !empty($plan['teams']))) {
                 Star::noticeLog('comment', $comment_id, $plan['mail'], $plan['teams']);
@@ -1564,7 +1563,7 @@ class PmPortalController extends AdminControllerBase
         }
         $target = $this->project_table->getValueModel()->find(intval($to));
         // nor into somebody's inbox of the quick add, the mover's own included: an issue of a team
-        // is not hidden away in a private project (ISS02971; the list of targets leaves them out too)
+        // is not hidden away in a private project (the list of targets leaves them out too)
         if (!isset($target) || $target->enableAccess() !== true || PortalInbox::isInbox($target->id)) {
             return $this->messageError(404, 'move_no_target');
         }
@@ -1636,7 +1635,7 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // The custom attributes (ISS02939): those the new project has too (the same name and kind).
+        // The custom attributes: those the new project has too (the same name and kind).
         $attrColumn = PortalAttributes::column();
         if (PortalAttributes::exists() && !is_nullorempty(array_get($issue->value, $attrColumn))) {
             $members = array_map('intval', array_keys(PortalMembership::roles((array) $target->value)));
@@ -1657,7 +1656,7 @@ class PmPortalController extends AdminControllerBase
                 $issue->parent_type = $this->project_table->table_name;
                 $issue->save();
             });
-            // ISS00248: the key it had still finds it
+            // the key it had still finds it
             PortalIssueAliases::addOld(intval($issue->id), $oldKey);
         } catch (ValidationException $e) {
             return $this->validationError($e);
@@ -1738,7 +1737,7 @@ class PmPortalController extends AdminControllerBase
                     }
                 }
                 Star::purge($this->issue_table->table_name, $issue->id);
-                // its links to the records of Exment (ISS02939)
+                // its links to the records of Exment
                 PortalRecordLinks::forgetIssue(intval($issue->id));
                 $issue->delete();
             });
@@ -2036,7 +2035,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Whether the writer ticked "also send by Teams" (ISS02931).
+     * Whether the writer ticked "also send by Teams".
      */
     public function wantsTeams(Request $request): bool
     {
@@ -2046,7 +2045,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Whether the writer ticked "ask them to confirm" (ISS00341).
+     * Whether the writer ticked "ask them to confirm".
      */
     public function wantsReview(Request $request): bool
     {
@@ -2081,7 +2080,7 @@ class PmPortalController extends AdminControllerBase
     /**
      * Where one issue opens in the portal, as a full URL for a mail or a
      * redirect: the project's page by its code, with the issue key after the
-     * # (/plugins/exment_pm/EXMENT_CUSTOMER#issue-ISS00239, ISS00440).
+     * # (/plugins/exment_pm/PROJ#issue-<issue key>).
      *
      * The short /view/KEY links of earlier mails still open (viewIssue()).
      *
@@ -2111,7 +2110,7 @@ class PmPortalController extends AdminControllerBase
         $reviewers = collect(array_get($detail, 'timeline', []))->flatMap(function ($row) {
             return array_column((array) array_get($row, 'rv', []), 'by');
         });
-        // ...and the people a comment was also sent to by mail or Teams (ISS02931)
+        // ...and the people a comment was also sent to by mail or Teams
         $reviewers = $reviewers->merge(collect(array_get($detail, 'timeline', []))->flatMap(function ($row) {
             return array_merge((array) array_get($row, 'nt.mail', []), (array) array_get($row, 'nt.teams', []));
         }));
@@ -2252,9 +2251,8 @@ class PmPortalController extends AdminControllerBase
         $my_stars = Star::mine(Star::TYPE_STAR, $issue_name, [$issue->id], $me);
         $detail['issue']['star'] = intval(array_get($star_counts, strval($issue->id), 0));
         $detail['issue']['my_star'] = in_array(strval($issue->id), $my_stars);
-        // ISS00272: the user's own favorite
+        // the user's own favorite
         $detail['issue']['my_fav'] = !empty(Star::mine(Star::TYPE_FAV, $issue_name, [$issue->id], $me));
-        // ISS00248
         $detail['issue']['al'] = PortalIssueAliases::names([$issue->id])[intval($issue->id)] ?? '';
 
         return array_merge($detail, [
@@ -2319,7 +2317,7 @@ class PmPortalController extends AdminControllerBase
             // the bell Exment's detail screen rings for a dropped file has to be
             // rung here, file by file, the way that screen does it.
             $this->runTableNotifies($issue, NotifySavedType::ATTACHMENT, ['attachment' => $filename]);
-            // ISS02938: a file dropped or pasted (the comment dock too) can be edited at once
+            // a file dropped or pasted (the comment dock too) can be edited at once
             $attachOn = $attachOn ?? PortalAttachEdit::enabled();
             $out[] = [
                 'name' => $filename,
@@ -2436,7 +2434,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Set the alias of an issue, or take it off (ISS00248): POST {id}/issue/{issue_id}/alias
+     * Set the alias of an issue, or take it off: POST {id}/issue/{issue_id}/alias
      * alias=... Whoever may edit the issue. Not one that names another issue already, nor one
      * shaped like a key (ends in -<number>) or that is an issue key of the table.
      */
@@ -2479,7 +2477,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Hide a change from the history of an issue (ISS02924): a value put in by mistake. POST
+     * Hide a change from the history of an issue: a value put in by mistake. POST
      * {id}/issue/{issue_id}/history/{revision_id}/hide. The one who made the change may, and the
      * manager of the project. The revision is kept, marked deleted (who and when), so Exment's own
      * screen of the revisions still has it; the portal no longer shows it.
@@ -2511,8 +2509,8 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Confirm a review request on a comment, or take the confirmation back
-     * (ISS00341). POST {id}/comment/{comment_id}/review with ok=1 or ok=0.
+     * Confirm a review request on a comment, or take the confirmation back.
+     * POST {id}/comment/{comment_id}/review with ok=1 or ok=0.
      *
      * Only somebody the comment's writer asked can answer, and only for
      * themselves: the row is found by the caller's own user id, so there is
@@ -2595,7 +2593,7 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * The issues, out of the given ones, that carry a comment this user has
-     * been asked to confirm and has not yet (ISS00341) - the list's 確認待ち.
+     * been asked to confirm and has not yet - the list's 確認待ち.
      *
      * Two indexed reads: the user's pending requests (few - they go away as
      * they are answered), then the comments those sit on. Going through the
@@ -2796,7 +2794,7 @@ class PmPortalController extends AdminControllerBase
             $this->def['wiki_table'],
             'comment',
         ]);
-        // Reactions (ISS00259) go on an issue or a comment only.
+        // Reactions go on an issue or a comment only.
         $reaction = Star::isReaction($star_type);
         if ($reaction && !in_array($target_type, [$this->issue_table->table_name, 'comment'], true)) {
             return $this->messageError(400, 'invalid_params');
@@ -2804,7 +2802,7 @@ class PmPortalController extends AdminControllerBase
         if ((!$reaction && !in_array($star_type, $allowed_types)) || !in_array($target_type, $allowed_targets)) {
             return $this->messageError(400, 'invalid_params');
         }
-        // a favorite is of an issue, and nobody learns how many people have one (ISS00272)
+        // a favorite is of an issue, and nobody learns how many people have one
         if ($star_type === Star::TYPE_FAV && $target_type !== $this->issue_table->table_name) {
             return $this->messageError(400, 'invalid_params');
         }
@@ -2875,7 +2873,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * ISS00416: where Exment Plugin Groupware shows an attachment read only
+     * where Exment Plugin Groupware shows an attachment read only
      * in ibisOffice (its view/{uuid}), or null when it is not installed, is
      * off, or is older than the version that has the page. The file is read
      * from its usual download address there, so who may see it does not change.
@@ -2972,7 +2970,7 @@ class PmPortalController extends AdminControllerBase
             }
             try {
                 $row = $set;
-                // the custom attributes: merged into what this issue has (ISS02939)
+                // the custom attributes: merged into what this issue has
                 if (isset($row['__attributes'])) {
                     $values = PortalAttributes::decode(array_get($issue->value, PortalAttributes::column()));
                     foreach ($row['__attributes'] as $attrId => $value) {
@@ -3109,7 +3107,7 @@ class PmPortalController extends AdminControllerBase
             $out[$column] = $values->all();
         }
 
-        // the custom attributes (ISS02939): {"12": value or "__none__"}, merged into each row
+        // the custom attributes: {"12": value or "__none__"}, merged into each row
         if (array_key_exists('at', $set)) {
             $defs = [];
             foreach (PortalAttributes::forProject(intval($project->id)) as $d) {
@@ -3252,7 +3250,7 @@ class PmPortalController extends AdminControllerBase
         // Without the bodies: the list never shows them, and on a big project
         // they are most of what the table holds. The few issues whose detail
         // screens come with the page are read again in full below.
-        // ISS00332: issues finished long ago are left out (see archiveScope)
+        // issues finished long ago are left out (see archiveScope)
         // and come only when the list asks for them.
         $archive = $this->archiveScope($project);
         $query = $this->dashboardLean($this->projectIssueQuery($project));
@@ -3261,7 +3259,7 @@ class PmPortalController extends AdminControllerBase
         }
         $issues = $query->get();
         $issue_ids = $issues->pluck('id')->toArray();
-        // ISS00257: read shares once - all of this project's issues, and every
+        // read shares once - all of this project's issues, and every
         // readable project (each issue's edit check also checks its project) -
         // instead of one or two queries per row. Whole sets only: Exment keeps
         // the first preload of a table for the rest of the request.
@@ -3335,7 +3333,7 @@ class PmPortalController extends AdminControllerBase
 
         // Members and viewers as the screen uses them - to offer assignees
         // and to name people: those the columns name first, in their order,
-        // then whoever the organization columns bring (ISS00333).
+        // then whoever the organization columns bring.
         $named = function ($key) use ($project, $pj) {
             return collect((array) array_get($project->value, array_get($pj, $key), []))->map(function ($v) { return intval($v); });
         };
@@ -3357,7 +3355,7 @@ class PmPortalController extends AdminControllerBase
             ->merge(collect($wiki['pages'])->pluck('upby'))
             ->merge(collect($details)->pluck('timeline')->flatten(1)->pluck('by'))
             ->merge(collect($details)->pluck('reads')->flatten(1)->pluck('by'))
-            // the people asked to confirm a comment (ISS00341), named under it
+            // the people asked to confirm a comment, named under it
             ->merge(collect($details)->pluck('timeline')->flatten(1)->pluck('rv')->filter()->flatten(1)->pluck('by'))
             ->filter()->unique()->values()->toArray();
 
@@ -3381,21 +3379,21 @@ class PmPortalController extends AdminControllerBase
                 'viewers' => $viewer_ids,
                 'edit_url' => admin_url('data', [$this->project_table->table_name, $project->id, 'edit']),
                 'features' => $features,
-                // the custom attributes of the project's issues (ISS02939), while it uses them
+                // the custom attributes of the project's issues, while it uses them
                 'attributes' => !empty($features['attributes']) ? PortalAttributes::payload(intval($project->id)) : [],
                 // Read-only while archived: the comment, attachment and bulk
                 // routes refuse, so the screen can say so before anyone types.
                 'archived' => $archived,
             ],
             'can' => array_merge((array) $can, ['alias' => PortalIssueAliases::exists(), 'attach_edit' => PortalAttachEdit::enabled(),
-                // ISS02939 item 5: Git linked by webhook (the branch name button)
+                // Git linked by webhook (the branch name button)
                 'git_link' => PortalGitHooks::enabled() && $this->projectFlag($project, 'use_git', false)]),
             // The settings tab's server-known bits; withheld from people the
             // tab is hidden from anyway.
             'git' => $can['manage'] ? $this->gitState($project) : null,
-            // the Files tab with the file server (ISS02825): off unless the feature is on
+            // the Files tab with the file server: off unless the feature is on
             'fileserver' => $features['file'] ? PortalFiles::state($project, $can['manage']) : ['on' => false],
-            // the tables of Exment the issues link to (ISS02939): none, nothing shows
+            // the tables of Exment the issues link to: none, nothing shows
             'record_links' => PortalRecordLinks::exists() ? [
                 'tables' => array_values(array_filter(array_map(function ($name) {
                     $t = \Exceedone\Exment\Model\CustomTable::getEloquent($name);
@@ -3403,9 +3401,9 @@ class PmPortalController extends AdminControllerBase
                 }, PortalRecordLinks::tablesOf(intval($project->id))))),
                 'settings' => $can['manage'] ? ['on' => true] : ['on' => false],
             ] : ['tables' => [], 'settings' => ['on' => false]],
-            // the definitions of the custom attributes, for the manager (ISS02939)
+            // the definitions of the custom attributes, for the manager
             'attributes' => ($can['manage'] && !empty($features['attributes'])) ? PortalAttributes::state(intval($project->id)) : ['on' => false],
-            // the chat channels, for the manager while the feature is on (ISS02939)
+            // the chat channels, for the manager while the feature is on
             'channels' => ($can['manage'] && PortalChannels::pageOn()) ? PortalChannels::state(intval($project->id)) : ['on' => false],
             // Whether the issue form shows the AI button, and the numbers it
             // labels the answers with. Never the key.
@@ -3430,7 +3428,7 @@ class PmPortalController extends AdminControllerBase
             // anything moved while it was sitting open.
             'stamp' => $this->projectStampValue($project),
             'users' => $this->usersFor($user_ids),
-            // ISS02931: where each person of the project gets a notice besides
+            // where each person of the project gets a notice besides
             // the bell (user id => {mail, teams}), shown on the chips of the
             // comment dock; one query for all of them.
             'notify_by' => (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id)),
@@ -3458,7 +3456,7 @@ class PmPortalController extends AdminControllerBase
             'details' => (object) $details,
             'feed' => $feed,
             // Issues plus their revision history: kept until an issue of the
-            // project changes, or the day does (0.16s on ex1task).
+            // project changes, or the day does (0.16s on a large site).
             'burndown' => $features['gantt'] ? $this->pmCached('burndown', [
                 intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
             ], function () use ($project, $issues, $archive, $milestones) {
@@ -3498,7 +3496,7 @@ class PmPortalController extends AdminControllerBase
                 'base' => PortalDefinition::url($project->id),
                 // The portal's list of projects, for the button on every tab.
                 'projects' => PortalDefinition::url(),
-                // The page's own address, by code (ISS00440): what links and
+                // The page's own address, by code: what links and
                 // "copy URL" are made of. base stays the id for the requests.
                 'page' => PortalDefinition::projectUrl($project),
                 'create_issue' => admin_url('data', [$issue_name, 'create']) . '?select_parent=' . $project->id,
@@ -3516,11 +3514,11 @@ class PmPortalController extends AdminControllerBase
                     && boolval($this->project_table->getOption('attachment_flg') ?? true))
                     ? admin_url('data', [$this->project_table->table_name, $project->id, 'fileupload'])
                     : null,
-                // ISS00416: Word, Excel and PowerPoint attachments shown in place
+                // Word, Excel and PowerPoint attachments shown in place
                 'office_view' => $this->officeViewBase(),
-                // ISS02938: Groupware's page that edits an Office attachment (0.4.0 or later)
+                // Groupware's page that edits an Office attachment (0.4.0 or later)
                 'office_edit' => PortalAttachEdit::enabled() ? PortalAttachEdit::officeEditBase() : null,
-                // ISS02938: the attachments seen in place, and 「オンラインで編集」 by Groupware with or
+                // the attachments seen in place, and 「オンラインで編集」 by Groupware with or
                 // without the versions
                 'pv_office' => PortalAttachEdit::officeEditBase(),
                 'pv_xlsx' => PortalDefinition::assetUrl('xlsx'),
@@ -3681,7 +3679,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Days after which a finished issue is archived (ISS00332): left out of
+     * Days after which a finished issue is archived: left out of
      * the list the page loads, counted but not sent, fetched on request.
      * Nothing is written - an issue that is reopened or edited is simply
      * back. 0 turns it off.
@@ -3769,7 +3767,7 @@ class PmPortalController extends AdminControllerBase
         $ms = $this->issueColumnSql(array_get($is, 'milestone')) ?? 'NULL';
         $pa = $this->issueColumnSql(array_get($is, 'parent')) ?? 'NULL';
         // Grouping ~2,000 finished issues on columns computed from their JSON
-        // took 0.25s on ex1task; it changes only when an issue does.
+        // took 0.25s on a large site; it changes only when an issue does.
         $groups = $this->pmCached('archive', [
             intval($project->id), $this->issueStamp(intval($project->id)), $archive['archived_sql'], $archive['bindings'], $ms, $pa,
         ], function () use ($project, $archive, $ms, $pa) {
@@ -3835,9 +3833,9 @@ class PmPortalController extends AdminControllerBase
         // Keyed once: in_array over every row was quadratic on a big project.
         $my_stars = array_flip(array_map('strval', (array) $my_stars));
         $my_watches = array_flip(array_map('strval', (array) $my_watches));
-        // ISS00272: the reader's own favorites, one indexed read
+        // the reader's own favorites, one indexed read
         $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $issues->pluck('id')->all(), \Exment::getUserId())));
-        // ISS00248: the alias of each, one read
+        // the alias of each, one read
         $aliases = PortalIssueAliases::names($issues->pluck('id')->all());
         foreach ($issues as $issue) {
             $row = $this->buildIssueRow($project, $issue, $lean);
@@ -3855,7 +3853,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * The archived issues of a project, as list rows (ISS00332).
+     * The archived issues of a project, as list rows.
      */
     public function archivedIssues(Request $request, $id)
     {
@@ -3922,7 +3920,7 @@ class PmPortalController extends AdminControllerBase
         $row = [
             'id' => $issue->id,
             'key' => $lean ? null : $this->issueKey($project, $issue->id),
-            // The issue key (ISS00239) the address uses (ISS00440).
+            // The issue key the address uses.
             'ik' => $this->issueKeyFrom($v),
             'url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id]),
             'edit_url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id, 'edit']),
@@ -3965,7 +3963,7 @@ class PmPortalController extends AdminControllerBase
             // The people told of every change (お知らせ先), shown and set on
             // the issue's own side as well as in the form.
             'nu' => $this->userIds($v, 'notified_users'),
-            // the custom attributes (ISS02939): definition id => value
+            // the custom attributes: definition id => value
             'at' => PortalAttributes::decode(array_get($v, PortalAttributes::column())),
         ];
         if ($lean) {
@@ -3983,7 +3981,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * The issue key (ISS00239) out of an issue's values: the same rule as
+     * The issue key out of an issue's values: the same rule as
      * PortalDefinition::issueKeyOf, off the definition this controller
      * already holds. That one rebuilds the whole config on every call, and
      * a list calls it once per row - on 2,400 rows a good part of the time.
@@ -4270,7 +4268,7 @@ class PmPortalController extends AdminControllerBase
             ->where('parent_type', $this->project_table->table_name)
             ->get();
         $ids = $pages->pluck('id')->toArray();
-        // ISS00257: one query for the shares of all of this project's pages.
+        // one query for the shares of all of this project's pages.
         $wiki_table->setGridAuthoritable($pages);
         $stars = Star::counts(Star::TYPE_STAR, $wiki_table->table_name, $ids);
         $my_stars = Star::mine(Star::TYPE_STAR, $wiki_table->table_name, $ids, $me);
@@ -4298,7 +4296,7 @@ class PmPortalController extends AdminControllerBase
                 // it reading the row again.
                 'hist' => $keeps_history && $wiki_table->hasPermissionEditData($page),
                 'files' => $docs,
-                // ISS02938: the 「編集」 of its attachments
+                // the 「編集」 of its attachments
                 'editable' => PortalDefinition::enableEdit($page, true) === true,
             ];
         }
@@ -4452,7 +4450,7 @@ class PmPortalController extends AdminControllerBase
         $this->ensureMorphMap();
         $ref = trim(strval($id));
         if (!ctype_digit($ref)) {
-            // By code (ISS00440). Not there and not allowed answer alike.
+            // By code. Not there and not allowed answer alike.
             $project = $this->projectByAnyCode($ref);
             if (!isset($project)) {
                 abort(404);
@@ -4478,7 +4476,7 @@ class PmPortalController extends AdminControllerBase
      */
     /**
      * The attachments of a wiki page (the newest 10), with which attachment, its version and how
-     * it is edited when attachments are edited here (ISS02938).
+     * it is edited when attachments are edited here.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -4941,7 +4939,7 @@ class PmPortalController extends AdminControllerBase
             $out[strval($user->id)] = [
                 'n' => $name,
                 'i' => PortalMembership::initials($name),
-                // The avatar the user registered in Exment, if any (ISS00254).
+                // The avatar the user registered in Exment, if any.
                 'a' => array_get($avatars, strval($user->id), ''),
                 'c' => PortalMembership::avatarColor($name),
                 // Who this is, for the card behind an @mention. Sent with the
@@ -5197,7 +5195,7 @@ class PmPortalController extends AdminControllerBase
      * @return array<int, array<int, string>>
      */
     /**
-     * The custom attributes that changed between two values of the column (ISS02939).
+     * The custom attributes that changed between two values of the column.
      *
      * @param mixed $before
      * @param mixed $after
@@ -5253,7 +5251,7 @@ class PmPortalController extends AdminControllerBase
             if (!isset($custom_column)) {
                 continue;
             }
-            // the custom attributes (ISS02939): a row for each one that changed, by its name
+            // the custom attributes: a row for each one that changed, by its name
             if (strval($column_name) === PortalAttributes::column()) {
                 foreach ($this->attributeChanges($before, $after) as $row) {
                     $changes[] = $row;
@@ -5314,7 +5312,7 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * ISS00257: the people, statuses, types... the revisions' changes name,
+     * the people, statuses, types... the revisions' changes name,
      * read one query per table up front instead of one per value in labelOf.
      *
      * @param CustomTable $custom_table

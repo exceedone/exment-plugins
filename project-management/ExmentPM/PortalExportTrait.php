@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The download of the issue list (ISS00275): CSV or Excel (.xlsx), every column of an issue or
+ * The download of the issue list: CSV or Excel (.xlsx), every column of an issue or
  * the columns of the list. The page sends the ids of the issues it lists, in its order (its
  * filters and sort); the server reads them again, with the caller's permissions, and writes the
  * names of the people and the labels of the values, never their ids.
@@ -59,7 +59,7 @@ trait PortalExportTrait
         }
 
         $columns = $this->exportColumns($all);
-        // the project's custom attributes, a column each, after the others (ISS02939)
+        // the project's custom attributes, a column each, after the others
         $attrNames = [];
         if (PortalAttributes::projectOn($project)) {
             $people = [];

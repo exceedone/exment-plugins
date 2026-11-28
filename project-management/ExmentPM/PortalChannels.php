@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The chat channels of a project (ISS02939): what happens to its issues, told to Slack, a Teams
+ * The chat channels of a project: what happens to its issues, told to Slack, a Teams
  * channel, a LINE WORKS channel, Chatwork, or any address as JSON (a webhook).
  *
  * One row per channel in pm_portal_channels, set on the project's settings (its manager), each

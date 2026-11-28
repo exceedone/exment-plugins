@@ -297,9 +297,9 @@ class PortalUpgrade
             // creates what is missing and leaves the rest exactly as it is.
             // Notifications are not part of it: Exment's template importer
             // has no notifies section and drops the key without a word, which
-            // is how ex1task ran for months with no "issue updated" bell at
+            // is how a site ran for months with no "issue updated" bell at
             // all. createMissingNotifies() writes them itself, after the
-            // tables exist (ISS00343).
+            // tables exist.
             $fragment = PortalSchema::template($names, PortalSetup::prefix());
             unset($fragment['notifies']);
 
@@ -380,8 +380,8 @@ class PortalUpgrade
 
             static::repairPluginMenu();
 
-            // Schema 25: one sidebar entry (ISS00256). On the way past 26,
-            // not 25: an install that took 1.5.0 from its branch (ex1task)
+            // Schema 25: one sidebar entry. On the way past 26,
+            // not 25: an install that took 1.5.0 from its branch
             // ran the Backlog columns as 25 and so never met this. It finds
             // the plugin's entries by their internal menu_name
             // (pm_portal_root and the like), which nobody types for a menu
@@ -1282,7 +1282,7 @@ class PortalUpgrade
     }
 
     /**
-     * Take the sidebar down to the single "プロジェクト管理" entry (ISS00256).
+     * Take the sidebar down to the single "プロジェクト管理" entry.
      *
      * Before 1.4.1 an install got two branches: the schema's (a root node
      * with the portal, the settings link and a master node holding the five

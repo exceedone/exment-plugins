@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ExmentPM: the custom attributes of the issues on the screen (ISS02939).
+// ExmentPM: the custom attributes of the issues on the screen.
 //
 //   node project-management/tools/test-pm-attributes.js
 //

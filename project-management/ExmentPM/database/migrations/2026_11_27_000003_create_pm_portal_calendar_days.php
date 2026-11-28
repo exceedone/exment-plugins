@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The company's days off and working days of the site (ISS00432, stage 2b), read through
+     * The company's days off and working days of the site, read through
      * PortalCalendarDays::calendar() only.
      */
     public function up(): void

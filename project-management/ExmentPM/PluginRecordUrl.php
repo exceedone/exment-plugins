@@ -9,7 +9,7 @@ use Exceedone\Exment\Model\CustomValue;
  *
  * Exment asks this when a notification is opened, and for ${value_url} in a
  * mail (Exment 7.2.1 and later, Services\RecordUrl): an issue opens at its
- * project's page with #issue-ISS00239, a wiki page with #wiki-<id>, a project
+ * project's page with #issue-<issue key>, a wiki page with #wiki-<id>, a project
  * at its page. Any other record answers null and opens Exment's data page.
  * Exment before 7.2.1 asks PortalDefinition::portalRecordUrl() itself, from
  * the bell only.

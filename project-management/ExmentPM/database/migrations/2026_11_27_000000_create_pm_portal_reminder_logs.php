@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * The reminders that went out (ISS00432): one row per issue, person and slot
+     * The reminders that went out: one row per issue, person and slot
      * (before:3:2026-11-30, today:2026-11-30, over:2026-12-02), so none goes twice.
      */
     public function up(): void

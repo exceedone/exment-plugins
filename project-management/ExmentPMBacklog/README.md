@@ -1,6 +1,6 @@
 # Exment Plugin PM Backlog 連携（ExmentPMBacklog）
 
-Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Backlog が正で、片方向です（ISS00113）。
+Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Backlog が正で、片方向です。
 
 Takes the issues and comments of a Backlog project into an Exment PM project at a set interval. One way, Backlog is the master.
 
@@ -45,7 +45,7 @@ php artisan exment:batch --name=ExmentPMBacklog --param1=<id> --param2=<件数> 
 - 1 日 1 回、Backlog の全部の課題番号と見比べます。なくなった課題は
   - Backlog で削除されていれば、印を付けて課題にコメントを残します（Exment からは消しません）
   - 別のプロジェクトに移されていて、そのプロジェクトにもつながりがあれば、そのつながりの次の同期で Exment の課題も移ります。つながりがなければ、印とコメントだけです
-- 社内用ツール（backlog_sync）の state.json・mapping.json を設定画面から引き継げます。取り込み済みの課題・コメント・添付は二重に入りません
+- 以前の同期ツール（backlog_sync）の state.json・mapping.json を設定画面から引き継げます。取り込み済みの課題・コメント・添付は二重に入りません
 
 ## 変更 / Changes
 

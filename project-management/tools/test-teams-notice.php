@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: the notices of an issue by mail and Teams (ISS02863). The mail and the Teams card have
+// ExmentPM: the notices of an issue by mail and Teams. The mail and the Teams card have
 // the same layout; a user without a choice gets the default of the site.
 //
 // Run inside a test Exment that has ExmentPM set up (docker-exment):

@@ -6,7 +6,7 @@ use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
 /**
- * The reminders of a project, its own page (ISS00432, stage 1b):
+ * The reminders of a project, its own page:
  *
  *   GET  {id}/reminder   the form
  *   POST {id}/reminder   save it

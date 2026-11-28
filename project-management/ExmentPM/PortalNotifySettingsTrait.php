@@ -6,8 +6,7 @@ use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
 /**
- * The page where each person decides how the notices of the portal reach them (ISS02863,
- * ISS02931): first the one choice of the 「通知」 menu (bell / mail / Teams / both), and folded
+ * The page where each person decides how the notices of the portal reach them: first the one choice of the 「通知」 menu (bell / mail / Teams / both), and folded
  * under it the details - per event, projects muted, quiet hours.
  *
  *   GET  notify-settings   the page
@@ -33,7 +32,7 @@ trait PortalNotifySettingsTrait
             'choices' => PortalTeams::teamsAvailable() ? PortalTeams::CHOICES : ['bell', 'mail'],
             'teams' => PortalTeams::teamsAvailable(),
             'prefs' => is_array($prefs) ? $prefs : [],
-            // the morning digest's row only while the site has it (ISS02939)
+            // the morning digest's row only while the site has it
             'events' => array_values(array_filter(PortalNotifyPrefs::OFFERED, function ($e) {
                 return $e !== 'digest' || PortalDigest::enabled();
             })),

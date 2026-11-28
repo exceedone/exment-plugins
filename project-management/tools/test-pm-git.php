@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: Git linked to the issues (PortalGitParse, ISS02939 item 5), with fake deliveries.
+// ExmentPM: Git linked to the issues (PortalGitParse), with fake deliveries.
 //   php project-management/tools/test-pm-git.php
 if (!function_exists('array_get')) {
     function array_get($array, $key, $default = null)

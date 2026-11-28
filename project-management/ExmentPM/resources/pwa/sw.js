@@ -1,4 +1,4 @@
-// ExmentPM's service worker (ISS02939 item 6). CFG comes first (PortalPwa::worker).
+// ExmentPM's service worker. CFG comes first (PortalPwa::worker).
 // - pages of the portal (navigations in the scope): the network first; the offline page only
 //   when the network fails. Pages are never kept.
 // - the portal's versioned assets (they never change once written): the cache first.

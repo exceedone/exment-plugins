@@ -13,7 +13,7 @@
   --bl-line:var(--exm-ui-line,#dfe5ea);--bl-bg:var(--exm-ui-bg-sub,#f5f7f9);--bl-faint:var(--exm-ui-text-faint,#8b99a5);--bl-box:#ffffff;--bl-box2:#f5f7f9;--bl-chip:#eef3f6;--bl-hover:var(--exm-ui-accent-soft,#f2f8f5);--bl-red:var(--exm-ui-danger,#d9534f);--bl-amber:#eda62a;
   --bl-unread:var(--exm-ui-info,#2f80ed);--bl-on-accent:var(--exm-ui-on-accent,#fff);--bl-row-hover:color-mix(in srgb, var(--bl-ink) 5%, var(--bl-box));
   --bl-row-sel:color-mix(in srgb, var(--bl-accent) 14%, var(--bl-box));
-  /* design tokens (ISS00287): soft separator, muted text, radius, shadow, type scale, spacing, focus ring */
+  /* design tokens: soft separator, muted text, radius, shadow, type scale, spacing, focus ring */
   --bl-line2:var(--exm-ui-line-soft,#e9eef2);--bl-muted:var(--bl-faint);
   --bl-radius:var(--exm-ui-radius-sm,6px);--bl-radius-s:4px;--bl-radius-pill:999px;
   --bl-shadow-s:0 1px 2px rgba(15,42,60,.06);--bl-shadow-m:0 8px 24px rgba(15,42,60,.14);
@@ -90,7 +90,7 @@
 .pmportal .bl-av{display:inline-flex;width:26px;height:26px;border-radius:50%;color:#fff;align-items:center;
   justify-content:center;font-size:12px;font-weight:700;flex:none;}
 .pmportal .bl-av.lg{width:34px;height:34px;font-size:14px;}
-/* ISS00254: registered avatar laid over the initial (shared by .bl-av and the dashboard feed .av) */
+/* registered avatar laid over the initial (shared by .bl-av and the dashboard feed .av) */
 .pmportal .bl-av,.pp-ta .bl-av,.pp-fd .av{position:relative;overflow:hidden;}
 /* two-letter initials ("SN", "野呂") need a little less size to fit the circle */
 .pmportal .bl-av{font-size:11px;letter-spacing:-.3px;}
@@ -195,7 +195,7 @@
   border-radius:var(--bl-radius-s,4px);}
 .pmportal .bl-list .pp-tgl:hover{color:var(--bl-accent-d);background:color-mix(in srgb, var(--bl-accent) 12%, var(--bl-box));}
 .pmportal .bl-list .pp-tgl .n{font-weight:700;}
-/* ISS02938: an attachment edited in place, its versions */
+/* an attachment edited in place, its versions */
 .pmportal .pp-ver{margin-left:6px;padding:0 6px;border-radius:9px;background:var(--bl-chip,#eef1f4);font-size:11px;color:var(--bl-sub);cursor:pointer;border:0;}
 .pmportal .pp-aedit{margin-left:6px;font-size:12px;}
 .pp-aed{position:fixed;inset:0;z-index:1080;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -203,7 +203,7 @@
 .pp-aed .hd{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--bl-line,#dfe5ea);font-weight:700;}
 .pp-aed .hd .sp{flex:1 1 auto;}
 .pp-aed .bd{padding:10px 14px;overflow:auto;flex:1 1 auto;}
-/* attachments seen in place (ISS02938) */
+/* attachments seen in place */
 .pp-pvb{display:inline-flex;gap:6px;margin-left:6px;vertical-align:middle;}
 .pp-pvbtn{font-size:11px;padding:1px 6px;border:1px solid var(--bl-line,#dfe5ea);border-radius:4px;color:var(--bl-text,#33434f);text-decoration:none;white-space:nowrap;background:var(--bl-box,#fff);}
 .pp-pvbtn:hover{border-color:var(--bl-accent,#4cae93);color:var(--bl-accent,#4cae93);text-decoration:none;}
@@ -234,11 +234,11 @@
 .pp-aed table{border-collapse:collapse;font-size:12.5px;}
 .pp-aed td,.pp-aed th{border:1px solid var(--bl-line,#dfe5ea);padding:3px 6px;white-space:pre;}
 .pp-aed .vl td{white-space:nowrap;}
-/* ISS00248: the alias */
+/* the alias */
 .pmportal .bl-list td.pp-al{white-space:nowrap;font-family:Menlo,Consolas,monospace;font-size:12px;}
 .pmportal .pp-al-d{margin-left:8px;padding:1px 7px;border-radius:9px;background:color-mix(in srgb, var(--bl-accent) 12%, var(--bl-box));font-family:Menlo,Consolas,monospace;font-size:12px;}
 .pmportal .pp-al-set{margin-left:6px;color:var(--bl-sub);}
-/* the picker of several values of a filter (ISS00255) */
+/* the picker of several values of a filter */
 .pmportal .pp-fpick{position:fixed;z-index:1060;background:var(--bl-box);border:1px solid var(--bl-line,#dfe5ea);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.14);padding:8px;width:260px;}
 .pmportal .pp-fpick .s{width:100%;margin-bottom:6px;padding:4px 6px;border:1px solid var(--bl-line,#dfe5ea);border-radius:4px;}
 .pmportal .pp-fpick .ls{max-height:300px;overflow:auto;}
@@ -260,11 +260,11 @@
 .pmportal .bl-list td.pp-ed-fail{background:#fde8e6 !important;box-shadow:inset 0 0 0 2px #e74c3c;}
 /* the tree slot at the indent: ▼/▶ + count for a parent, └ for a leaf child */
 .pmportal .bl-list .pp-tind .pp-tgl,.pmportal .bl-list .pp-tind .pp-tbr{display:inline-block;min-width:26px;margin-right:4px;}
-/* ISS00361: the ▼/▶ is a 28px target (36px on a touch screen), so a near miss does not open the issue */
+/* the ▼/▶ is a 28px target (36px on a touch screen), so a near miss does not open the issue */
 .pmportal .bl-list .pp-tind .pp-tgl{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;margin:-6px 4px -6px -4px;padding:0 4px;}
 .pmportal .bl-list .pp-tgl:focus-visible{outline:2px solid var(--bl-accent);outline-offset:1px;}
 @media (pointer: coarse){.pmportal .bl-list .pp-tind .pp-tgl{min-width:36px;min-height:36px;margin:-10px 4px -10px -6px;}}
-/* the Wiki tree: the same ▼/▶ (ISS00361) */
+/* the Wiki tree: the same ▼/▶ */
 .pmportal #pp-wtree .pp-wtgl,.pmportal #pp-wtree .pp-wtgl-sp{display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px;margin:-6px 0 -6px -6px;}
 .pmportal #pp-wtree .pp-wtgl{color:var(--bl-sub);font-size:11px;text-decoration:none;border-radius:var(--bl-radius-s,4px);}
 .pmportal #pp-wtree .pp-wtgl:hover{color:var(--bl-accent-d);background:color-mix(in srgb, var(--bl-accent) 12%, var(--bl-box));}
@@ -273,7 +273,7 @@
 .pmportal .bl-list .pp-tind .pp-tgl .n{font-size:10px;margin-left:2px;}
 /* tree view: make children obvious - branch mark, tinted row; parents bold.
    The tint is grey, not the accent, and there is no edge at the left: that edge and a blue tint
-   are the unread mark, and with a blue theme (ex1task) a child read long ago looked unread. */
+   are the unread mark, and with a blue theme a child read long ago looked unread. */
 /* └ branch mark: dark accent, bold and a bit larger so it reads at a glance (snoro 2026-11-18) */
 .pmportal .bl-list .pp-tbr{color:var(--bl-accent-d);margin-right:4px;font-weight:800;font-size:15px;line-height:1;}
 /* ROW-1: a child row is white like its parent; the thin guide, └ and the indent say it is a child */
@@ -483,7 +483,7 @@
    issue is long, and a composer that has to be scrolled to is a composer that
    is not used. Collapsed it is one row; opened it grows upwards and its own
    body scrolls, so the sheet can never be taller than the screen. */
-/* ISS00336: the issue's own line, pinned while a long issue is read. Only
+/* the issue's own line, pinned while a long issue is read. Only
    shown once the title is out of sight, so it never repeats what is on
    screen. Fixed rather than sticky: it takes no room until it is needed. */
 .pmportal .pp-dbar{position:fixed;top:var(--pp-stick-top,0px);left:var(--pp-dbar-l,0);width:var(--pp-dbar-w,100%);z-index:930;
@@ -619,7 +619,7 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
   border-color:var(--bl-accent);color:var(--bl-accent-d,var(--bl-accent-ink,#2c6e5b));}
 .pmportal .bl-dockbody .bl-chip:focus-visible{outline:2px solid var(--bl-accent);outline-offset:1px;}
 .pmportal #pp-notify-chips{display:flex;flex-wrap:wrap;gap:5px;}
-/* ISS02931: where a person's notice arrives besides the bell (mail, Teams), small after the name */
+/* where a person's notice arrives besides the bell (mail, Teams), small after the name */
 .pmportal #pp-notify-chips .pp-nb{display:inline-flex;gap:3px;margin-left:4px;font-size:11px;opacity:.75;}
 .pmportal #pp-notify-chips .pp-nb .fa{margin:0;}
 .pmportal .pp-notify-route{margin-top:6px;font-size:12px;color:var(--bl-sub);}
@@ -733,7 +733,7 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
   border-radius:var(--bl-radius-s,4px);padding:3px 10px;font-size:12px;margin-top:6px;text-decoration:none;color:var(--bl-ink);}
 .pmportal .pp-officeview{display:inline-flex;align-items:center;gap:4px;margin-left:6px;font-size:12px;color:var(--bl-accent-d);text-decoration:none;white-space:nowrap;}
 .pmportal .pp-officeview:hover{text-decoration:underline;}
-/* ISS00416: the Office view dialog sits on <body>, outside .pmportal */
+/* the Office view dialog sits on <body>, outside .pmportal */
 .pp-officebox{position:fixed;inset:0;z-index:10040;background:rgba(20,28,36,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}
 .pp-officebox-in{display:flex;flex-direction:column;width:min(1280px,100%);height:100%;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.35);}
 .pp-officebox-hd{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #dfe5ea;font-size:13px;color:#24323f;}
@@ -764,7 +764,7 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
 
 /* ---- wiki / files ---- */
 .pmportal .bl-wiki{display:grid;grid-template-columns:260px 1fr;gap:12px;align-items:start;}
-/* ISS00336: the page list stays beside a long article (PC only). Pinned
+/* the page list stays beside a long article (PC only). Pinned
    from script (ppWtreeFit), not with position:sticky - AdminLTE's .wrapper
    has overflow:hidden, and sticky does nothing under such a box. The
    article keeps its column while the list is out of the grid's flow. */
@@ -1419,7 +1419,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-app .btn-primary{background:var(--bl-accent-fill,var(--bl-accent)) !important;border-color:var(--bl-accent-fill-d,var(--bl-accent-d)) !important;}
 .pmportal .bl-app .btn-primary:hover,.pmportal .bl-app .btn-primary:focus{background:var(--bl-accent-fill-d,var(--bl-accent-d)) !important;}
 
-/* ==== ISS00287 polish: list, detail head, hover/focus, phone width ==== */
+/* ==== polish: list, detail head, hover/focus, phone width ==== */
 /* ---- issue list: roomier rows, soft separators, sticky header ---- */
 .pmportal .bl-list td{padding:10px 10px;border-bottom-color:var(--bl-line2);line-height:1.45;}
 .pmportal .bl-list tbody tr:last-child td{border-bottom:0;}
@@ -1458,7 +1458,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-dsum{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;margin-bottom:12px;padding:9px 12px;
   background:var(--bl-box2);border:1px solid var(--bl-line2);border-radius:var(--bl-radius);}
 .pmportal .bl-dsum .it{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;}
-/* Issue detail, kept short (ISS00336): the fields as a grid of as many
+/* Issue detail, kept short: the fields as a grid of as many
    columns as the width takes, rather than one field per line. */
 .pmportal .bl-props{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));column-gap:28px;}
 .pmportal .bl-dsum .pp-tocmt{margin-left:auto;font-weight:700;color:var(--bl-accent-d);white-space:nowrap;cursor:pointer;}
@@ -1578,7 +1578,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-move-in .pp-move-sel{max-width:100%;margin:0 6px;padding:4px 6px;}
 .pmportal .pp-move-note{margin-top:6px;color:var(--bl-sub);font-size:12px;}
 .pmportal .pp-issuedel{color:#c0392b;}
-/* Review request under a comment (ISS00341): one line - who was asked, each
+/* Review request under a comment: one line - who was asked, each
    確認待ち or 確認済み, and the asked reader's own button. */
 .pmportal .pp-rv{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin:6px 0 2px;font-size:12px;}
 .pmportal .pp-rv .lb{color:var(--bl-sub);font-weight:700;white-space:nowrap;}
@@ -1593,7 +1593,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-rvbtn:hover{filter:brightness(.94);}
 .pmportal .pp-rvbtn.undo{border:0;background:none;color:var(--bl-sub);font-weight:400;padding:2px 2px;text-decoration:underline;}
 .pmportal .pp-rvbtn[disabled]{opacity:.6;cursor:default;}
-/* Reactions on an issue and a comment (ISS00259). */
+/* Reactions on an issue and a comment. */
 .pmportal .pp-rxrow{margin:8px 0 4px;}
 .pmportal .pp-rxbar{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;position:relative;margin-right:8px;vertical-align:middle;}
 .pmportal .pp-rx{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border:1px solid var(--bl-line);border-radius:12px;background:var(--bl-box);font-size:13px;line-height:20px;cursor:pointer;user-select:none;}
@@ -1727,11 +1727,11 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal .bl-tablewrap{max-height:calc(100vh - 70px);}
 }
 
-/* ISS02931: the project's settings beside its name */
+/* the project's settings beside its name */
 .pmportal .bl-projset{display:inline-flex;align-items:center;gap:4px;margin-left:8px;padding:1px 8px;border:1px solid var(--bl-line);
   border-radius:var(--bl-radius-pill, 999px);color:var(--bl-faint);font-size:12px;font-weight:400;text-decoration:none;vertical-align:middle;}
 .pmportal .bl-projset:hover,.pmportal .bl-projset:focus{color:var(--bl-accent-d);border-color:var(--bl-accent);}
-/* ISS02931: set the roles, the hours and the people told on the issue itself */
+/* set the roles, the hours and the people told on the issue itself */
 .pmportal .pp-qf-pen{border:0;background:none;padding:0 2px;margin-left:2px;color:var(--bl-faint);cursor:pointer;font-size:12px;line-height:1;}
 .pmportal .pp-qf-pen:hover,.pmportal .pp-qf-pen:focus{color:var(--bl-accent-d);}
 .pmportal .pp-qf{flex-basis:100%;display:block;margin:6px 0 8px;padding:8px 10px;border:1px solid var(--bl-line);border-radius:6px;background:var(--bl-box);}
@@ -1739,7 +1739,7 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-qf-msg{margin-right:auto;font-size:12px;color:#c0392b;}
 .pmportal .pp-qf-sub{color:var(--bl-faint);font-size:11.5px;margin-right:6px;}
 .pmportal .pp-qf-mail{font-size:12px;margin-left:6px;white-space:nowrap;}
-/* ISS02931: the optional columns of the issue list */
+/* the optional columns of the issue list */
 .pmportal .pp-oc-wrap{position:relative;display:inline-block;}
 .pmportal .pp-oc-btn{border:0;background:none;padding:0;cursor:pointer;}
 .pmportal .pp-oc-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:170px;padding:6px 10px;
@@ -2037,7 +2037,7 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal #pp-issue-rows tr .pp-ikcopy{opacity:0;transition:opacity .12s;}
   .pmportal #pp-issue-rows tr:hover .pp-ikcopy,.pmportal #pp-issue-rows tr:focus-within .pp-ikcopy,.pmportal #pp-issue-rows .pp-ikcopy:focus-visible{opacity:1;}
 }
-/* ISS02931: under a comment, who it was also sent to by mail / Teams */
+/* under a comment, who it was also sent to by mail / Teams */
 .pmportal .pp-ntline{margin:4px 0 0;font-size:11.5px;color:var(--bl-faint);}
 .pmportal .pp-ntline .fa{margin-right:3px;}
 /* HELP-1: what this screen's buttons do, above the keys in the ? box */
@@ -2196,7 +2196,7 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal .bl-wiki.pp-wtree-pinned > .bl-card-box:nth-child(2){grid-column:auto;}
   .pmportal .bl-wtree{max-height:40vh;overflow:auto;}
 }
-/* ISS02939 item 6, step 1b: a phone (A15's measures at 390 x 844 and 360 x 800).
+/* a phone (A15's measures at 390 x 844 and 360 x 800).
    Taps of 44px for the small controls of the project bar and the trail; the comment
    sheet above the home bar; a short screen (the keyboard open) gives the sheet the height. */
 @media (max-width:760px){

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Git linked to the issues (ISS02939 item 5): a project's repositories connected by webhook, the
+ * Git linked to the issues: a project's repositories connected by webhook, the
  * deliveries, and what the issues' timelines show. See docs/git-link-design.md.
  *
  * The webhook is POST /pm-git/hook/<hook key>, outside the admin (no session, no CSRF, no

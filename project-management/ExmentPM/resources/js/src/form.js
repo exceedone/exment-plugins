@@ -967,7 +967,7 @@
             [c.category || null, x.versions || null],
             [c.start || null, c.due || null],
             // the time of the due date, under it: folded away it was not found when an
-            // issue was added (ISS02923)
+            // issue was added
             [null, x.due_time || null]
         ].filter(keep);
         // M11: a new issue asks first for what one is filed with - who,
@@ -1030,7 +1030,7 @@
         for (var i = 0; i < cols.length; i++) {
             var c = cols[i];
             if (c.readonly) { continue; }
-            // the custom attributes' JSON is a textarea too, and never the text (ISS02939)
+            // the custom attributes' JSON is a textarea too, and never the text
             if (c.name === nedAtColumnName()) { continue; }
             if (c.type === 'richtext') { return c; }
             if (c.type === 'text' && c.raw_type === 'textarea') { return c; }
@@ -1057,7 +1057,7 @@
         if (col.name === 'suuid' || col.name === 'deleted_at' || col.name === 'deleted_user_id') { return true; }
         if (col.name === 'parent_id' || col.name === 'parent_type') { return true; }
         // The custom attributes: one block of their own, never the raw JSON
-        // (nedAtMount, ISS02939).
+        // (nedAtMount).
         if (NED.table === D.issue_table && col.name === nedAtColumnName()) { return true; }
         return false;
     }

@@ -297,7 +297,7 @@ trait PortalDashboardTrait
             ));
         }
 
-        // Review requests (ISS00341): the issues with a comment somebody asked
+        // Review requests: the issues with a comment somebody asked
         // this user to confirm and that they have not confirmed yet - open or
         // finished, since the question still stands on a closed issue. Read
         // through the comment table, so a request whose comment is gone drops
@@ -625,7 +625,7 @@ trait PortalDashboardTrait
         // Nor the index columns (column_<hash>): generated from value, each
         // up to 768 characters, and never read - the model reads value. A
         // list of 363 issues out of 2,400 took 1.6s with the 20 of them in
-        // the select and 0.11s without (MariaDB, ex1task).
+        // the select and 0.11s without (MariaDB, a large site).
         $columns = array_values(array_filter($this->dash_columns[$table], function ($c) {
             return $c !== 'value' && strpos($c, 'column_') !== 0;
         }));

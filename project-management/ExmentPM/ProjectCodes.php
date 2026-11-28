@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The codes a project answered to before it was renamed (ISS00440).
+ * The codes a project answered to before it was renamed.
  *
  * A project's address is its code (/plugins/exment_pm/EXMENT_CUSTOMER), so a
  * rename would break every bookmark and every link in an old mail. The old

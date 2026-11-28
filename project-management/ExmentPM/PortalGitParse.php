@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * The parts of the Git link with no database (ISS02939 item 5): tools/test-pm-git.php runs them.
+ * The parts of the Git link with no database: tools/test-pm-git.php runs them.
  * Reads a webhook delivery of GitHub, GitLab or Gitea into one shape, checks its signature,
  * finds the issue keys in a text, makes a branch name.
  */
@@ -207,7 +207,7 @@ class PortalGitParse
 
     /**
      * The words of a text that may be an issue's own key (its key column, the key the screen shows
-     * and the branch name button copies, like ISS00001): a letter first, digits last, at most 50.
+     * and the branch name button copies): a letter first, digits last, at most 50.
      * Only checked against the issues of the hook's project.
      *
      * @return array<int, string>
@@ -270,7 +270,7 @@ class PortalGitParse
 
     /**
      * The key-like words a text says it fixes: fix / fixes / fixed / close(s/d) / resolve(s/d),
-     * then a key ("Fixes PROJ-12", "closes: ISS00001"), any case. At most 20.
+     * then a key ("Fixes PROJ-12", "closes: "), any case. At most 20.
      *
      * @return array<int, string>
      */

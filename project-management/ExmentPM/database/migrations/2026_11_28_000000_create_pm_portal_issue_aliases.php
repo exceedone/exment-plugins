@@ -8,7 +8,7 @@ return new class extends Migration
     /**
      * Run the migrations.
      *
-     * Other names of an issue (ISS00248): its alias, and the keys it had before a move. Unique
+     * Other names of an issue: its alias, and the keys it had before a move. Unique
      * across every project, whatever the case.
      */
     public function up(): void

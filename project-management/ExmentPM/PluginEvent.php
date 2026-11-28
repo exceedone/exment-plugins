@@ -65,10 +65,10 @@ class PluginEvent extends PluginEventBase
 
         static::clearMidnightDueTime($model);
         static::check($model);
-        // what the issue was, for its chat channels after the save (ISS02939)
+        // what the issue was, for its chat channels after the save
         if ($model->custom_table->table_name === array_get(PortalDefinition::config(), 'issue_table')) {
             PortalChannels::issueSaving($model);
-            // the custom attributes as kept: rounded, in order (ISS02939)
+            // the custom attributes as kept: rounded, in order
             try {
                 PortalAttributes::normalizeSaving($model);
             } catch (\Throwable $e) {
@@ -78,7 +78,7 @@ class PluginEvent extends PluginEventBase
     }
 
     /**
-     * A due time of 00:00 is stored as no time (ISS00299, snoro 2026-11-19).
+     * A due time of 00:00 is stored as no time (snoro 2026-11-19).
      *
      * The time picker starts its spinner at 00:00:00, so a click that only
      * meant to open it writes midnight - and midnight would make the issue
@@ -157,7 +157,7 @@ class PluginEvent extends PluginEventBase
             }
         });
 
-        // A renamed project keeps answering to its old code (ISS00440).
+        // A renamed project keeps answering to its old code.
         Event::listen('eloquent.saving: *', function ($eventName, array $data) {
             $model = $data[0] ?? null;
             if ($model instanceof CustomValue) {
@@ -248,7 +248,7 @@ class PluginEvent extends PluginEventBase
 
         if ($table_name === array_get($def, 'issue_table')) {
             PortalMembership::watchIssue($model);
-            // a new issue or a new status, told to the project's chat channels (ISS02939)
+            // a new issue or a new status, told to the project's chat channels
             try {
                 PortalChannels::issueSaved($model);
             } catch (\Throwable $e) {
@@ -264,7 +264,7 @@ class PluginEvent extends PluginEventBase
 
         if (!$model->wasRecentlyCreated) {
             PortalMembership::projectSaved($model);
-            // the workspace of the Files tab follows the project's people (ISS02825)
+            // the workspace of the Files tab follows the project's people
             PortalFiles::syncPermissions($model);
 
             return;
@@ -277,8 +277,8 @@ class PluginEvent extends PluginEventBase
                 'exception' => $e,
             ]);
         }
-        // a new project's people get their shares now too, also the ones not in a role group yet
-        // (ISS00385): Exment's share settings left them out
+        // a new project's people get their shares now too, also the ones not in a role group yet:
+        // Exment's share settings left them out
         try {
             PortalMembership::ensureShares($model);
         } catch (\Throwable $e) {

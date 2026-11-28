@@ -10,7 +10,7 @@ use Exceedone\Exment\Notifications\MailSender;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The notices of an issue (a new issue, a change, a comment) by mail and by Teams (ISS02863), to
+ * The notices of an issue (a new issue, a change, a comment) by mail and by Teams, to
  * each person the bells went to.
  *
  * How each person gets them: their own choice (the "Notices" menu of the portal: bell only, by

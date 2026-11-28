@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The morning digest of a person (ISS02939, 「朝のまとめ」): once a day, at the time they chose,
+ * The morning digest of a person (「朝のまとめ」): once a day, at the time they chose,
  * what is theirs to look at -
  *
  *   - their issues due today, and the ones past their due date (open ones)

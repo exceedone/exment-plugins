@@ -119,7 +119,7 @@ class PortalDefinition
     const RESERVED_SEGMENTS = ['setup', 'settings', 'form-style', 'asset', 'lightapi', 'search', 'projects', 'ranking', 'view', 'manifest.webmanifest', 'sw.js', 'offline', 'pwa-icon', 'notices', 'push'];
 
     /**
-     * How a project is written in an address (ISS00440): its code, such as
+     * How a project is written in an address: its code, such as
      * EXMENT_CUSTOMER, upper-cased the way the portal shows it. The id when
      * the project has no code, or one that would not read as a code - an old
      * code written before the format rule, or one that names a route.
@@ -182,8 +182,8 @@ class PortalDefinition
     }
 
     /**
-     * How an issue is written after #issue- (ISS00440): its issue key, such as
-     * ISS00239. The id when the issue has no key that can stand in an address.
+     * How an issue is written after #issue-: its issue key (by default
+     * ISS and the number in five digits). The id when the issue has no key that can stand in an address.
      *
      * @param \Exceedone\Exment\Model\CustomValue $issue
      */
@@ -195,7 +195,7 @@ class PortalDefinition
     }
 
     /**
-     * The issue key (ISS00239), or '' when it has none that can stand in an
+     * The issue key, or '' when it has none that can stand in an
      * address.
      *
      * @param \Exceedone\Exment\Model\CustomValue $issue
@@ -209,7 +209,7 @@ class PortalDefinition
     }
 
     /**
-     * Where one issue opens: its project's page with #issue-ISS00239.
+     * Where one issue opens: its project's page with #issue-<issue key>.
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @param \Exceedone\Exment\Model\CustomValue $issue
@@ -231,7 +231,7 @@ class PortalDefinition
     const ASSETS = [
         'script' => ['file' => 'resources/js/script.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
         'style' => ['file' => 'resources/views/style.blade.php', 'tag' => 'style', 'type' => 'text/css; charset=utf-8'],
-        // the attachments seen in place (ISS02938), loaded only when an Excel or Word file is opened:
+        // the attachments seen in place, loaded only when an Excel or Word file is opened:
         // SheetJS CE 0.20.3 (Apache-2.0, cdn.sheetjs.com) and mammoth 1.8.0 (BSD-2-Clause), as released
         'xlsx' => ['file' => 'resources/js/vendor/xlsx.full.min.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
         'mammoth' => ['file' => 'resources/js/vendor/mammoth.browser.min.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
@@ -282,7 +282,7 @@ class PortalDefinition
      * The asset as a plain file under public/, written once per version, so
      * the web server hands it out without starting PHP: through the route,
      * each one cost a whole Exment boot (~0.25s of CPU), and the first load
-     * after an update asked for both at once (1.7-1.9s on ex1task under
+     * after an update asked for both at once (1.7-1.9s on a large site under
      * load). Null when public/ cannot be written, or this is turned off with
      * exment.pmportal.public_assets = false: the route serves it as before.
      */
@@ -696,7 +696,7 @@ class PortalDefinition
                 'manager' => 'manager',
                 'members' => 'members',
                 'viewers' => 'viewers',
-                // Schema 23 (ISS00333): organizations on the project, as
+                // Schema 23: organizations on the project, as
                 // members (edit) and as viewers (read).
                 'member_orgs' => 'member_orgs',
                 'viewer_orgs' => 'viewer_orgs',

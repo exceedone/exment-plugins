@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentPM;
 
 /**
- * Which days are business days (ISS00432): the reminders and the recurring
+ * Which days are business days: the reminders and the recurring
  * schedules count and move their dates only through this class.
  *
  * A day is a business day unless it is a weekend day, a national holiday or

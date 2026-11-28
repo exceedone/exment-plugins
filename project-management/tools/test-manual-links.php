@@ -1,5 +1,5 @@
 <?php
-// The links to the manuals of the official plugins (ISS02882): the page of the plugin on
+// The links to the manuals of the official plugins: the page of the plugin on
 // exment.net in the language of the user (ja and vi have their own, the others English).
 //
 //   php project-management/tools/test-manual-links.php

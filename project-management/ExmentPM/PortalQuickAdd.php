@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPM;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Quick add, Today / Upcoming and the inbox (ISS02971 items 1 to 3): one feature of Exment's
+ * Quick add, Today / Upcoming and the inbox (items 1 to 3): one feature of Exment's
  * Feature management, off at first (「プロジェクト管理：クイック追加・今日・受信箱」).
  *
  *   - quick add: one line in plain words read into a new issue (QuickAddParser), from the top

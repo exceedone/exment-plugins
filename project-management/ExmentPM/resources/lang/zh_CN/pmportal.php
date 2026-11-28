@@ -64,7 +64,7 @@ return [
     ],
 
     // Global bar shared by every portal page - Backlog's top navigation.
-    // The ranking (ISS00337): today, this week, this month.
+    // The ranking: today, this week, this month.
     'rank' => [
         'title' => '排行榜',
         'period_day' => '今天',
@@ -405,11 +405,11 @@ return [
     'git_merged' => '已合并',
     'git_closed' => '已关闭',
     'git_done' => '已通过合并标记为已处理',
-    // ISS00440: the copy button by the issue key
+    // the copy button by the issue key
     'ik_copied' => '已复制任务键和主题',
     'ik_key_copied' => '已复制任务键',
     'ik_copy_tip' => '复制任务键和主题（Shift+点击仅复制键）',
-    // ISS00416: Office files shown in place (Exment Plugin Groupware / ibisOffice)
+    // Office files shown in place (Exment Plugin Groupware / ibisOffice)
     'office_view' => '查看',
     'office_view_tip' => '无需下载即可在此页面打开。具有编辑权限的用户还可在此编辑并保存（ibisOffice）',
     'office_close' => '关闭',
@@ -434,7 +434,7 @@ return [
     'nav_pos' => '%s / %s',
     'added' => '已添加任务。',
     'lbl_eh' => '预计时间 / 实际时间',
-    // the Files tab with the file server (ISS02825)
+    // the Files tab with the file server
     'fs_title' => '文件服务器',
     'fs_open' => '在文件服务器中打开',
     'fs_attachments' => '问题、Wiki、项目的附件',
@@ -448,7 +448,7 @@ return [
     'lbl_parent' => '父任务',
     'lbl_watch' => '关注',
     'lbl_source' => '迁移来源',
-    // Schema 27 (ISS00252)
+    // Schema 27
     'lbl_sub_assignees' => '副负责人',
     'lbl_managers' => '管理者',
     'lbl_reviewers' => '审核人',
@@ -475,7 +475,7 @@ return [
     'notify_to' => '要通知的人',
     // "Also by e-mail" on a comment and on a new issue (PortalMail)
     'notify_mail' => '同时通过邮件通知',
-    // Review request (ISS00341)
+    // Review request
     'rv_ask' => '请求审核',
     'rv_ask_hint' => '请所选人员审核此评论。评论下方会显示“待审核 / 已审核”，对方可通过“已审核”按钮回复',
     'rv_need_people' => '请选择审核人员。',
@@ -631,10 +631,10 @@ return [
     'cmt_uploading' => '正在上传…',
     'cmt_up_ok' => '已附加 %s 个文件',
     'cmt_up_fail' => '无法上传文件',
-    // ISS00245: a file that is not a picture, on the body of an issue not saved yet, or a wiki page
+    // a file that is not a picture, on the body of an issue not saved yet, or a wiki page
     'ned_file_after_create' => '非图片的文件可以放入已保存问题的正文（附加到该问题并插入链接）。现在请从"文件"附加。',
     'cmt_menu' => '更多',
-    // Reactions on an issue and a comment (ISS00259)
+    // Reactions on an issue and a comment
     'rx_add' => '回应',
     'rx_fail' => '无法添加回应。',
     'rx_like' => '赞',
@@ -1587,7 +1587,7 @@ return [
         'remote_unknown' => '无法创建仓库。请联系管理员。',
         'push_archived' => '已归档的项目无法发放可推送的凭据。',
     ],
-    // Teams (ISS02863)
+    // Teams
     'teams' => [
         'title_new' => '已登记问题（:key）',
         'title_updated' => '已更新问题（:key）',
@@ -1662,7 +1662,6 @@ return [
         'summary' => 'AI 评估了 :scored 个任务，填写了 :written 个。错误：:errors，因自上次以来未更改而跳过：:unchanged，清理的日志行：:swept。',
         'summary_dry' => '试运行：将向 AI 询问 :scored 个任务，并填写 :written 个。错误：:errors，因自上次以来未更改而跳过：:unchanged。',
     ],
-    // ISS02931
     'cmt_link' => '链接',
     'cmt_link_tip' => '复制此评论的 URL',
     'cmt_not_found' => '找不到评论。可能已被删除，或你没有查看权限。',
@@ -1674,7 +1673,7 @@ return [
     'lbl_notified' => '通知对象',
     'f_rl' => '角色',
     'oc_menu' => '显示的列',
-    // the download of the issue list (ISS00275): the heads of the columns
+    // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
             'key' => '问题键',
@@ -1704,7 +1703,7 @@ return [
             'related' => '相关问题',
         ],
     ],
-    // the issue list across the projects (ISS00264)
+    // the issue list across the projects
     'all' => [
         'title' => '所有项目的问题',
         'link' => '所有项目的问题',
@@ -1756,7 +1755,7 @@ return [
         'dl_csv_all' => 'CSV（所有项目）',
         'dl_csv_screen' => 'CSV（与列表相同的项目）',
     ],
-    // the page of a project the user cannot open (ISS00395)
+    // the page of a project the user cannot open
     'not_member' => [
         'title' => '无法打开此项目',
         'body' => '你没有参加此项目，或项目不存在。要参加时，请让项目管理员把你加为成员。',
@@ -1782,7 +1781,7 @@ return [
     'pj_close_all' => '全部收起',
     'pj_switch' => '切换项目',
     'proj_info' => '项目信息',
-    // custom attributes of a project's issues (ISS02939)
+    // custom attributes of a project's issues
     'attributes' => [
         'title' => '自定义属性',
         'note' => '为本项目的问题添加项目（操作系统、客户名称、版本等）。显示在问题表单、详情、列表、筛选和 Excel 中。删除的项目的值仍保留在问题上，恢复后会再次显示。',
@@ -1826,8 +1825,8 @@ return [
         'err_too_many' => '最多 :max 个项目。',
         'err_type' => '无法使用此类型。',
     ],
-    // chat channels of a project (ISS02939)
-    // ISS02939 item 6: the portal as an installable web app
+    // chat channels of a project
+    // the portal as an installable web app
     'pwa' => [
         'feature' => '手机应用（PWA）',
         'feature_help' => '可以通过手机或电脑的"添加到主屏幕"，像应用一样使用项目管理。没有网络时显示"离线"页面。不会在设备上保存问题的数据。',
@@ -1838,7 +1837,7 @@ return [
         'offline_retry' => '重试',
         'ios_help' => '请在 Safari 中点击分享按钮（方框加箭头），然后选择"添加到主屏幕"。',
     ],
-    // ISS02939 item 6: the bell's list in the portal
+    // the bell's list in the portal
     'ntc' => [
         'title' => '通知',
         'read_all' => '全部标为已读',
@@ -1848,7 +1847,7 @@ return [
         'none' => '没有通知。',
         'fail' => '无法加载通知。',
     ],
-    // ISS02939 item 5: Git linked to the issues by webhook
+    // Git linked to the issues by webhook
     'gitlink' => [
         'feature' => '连接 Git（Webhook）',
         'feature_help' => '通过 GitHub、GitLab、Gitea 的 Webhook，在问题的历史中显示写有问题键的提交和拉取请求。在项目设置的"Git"中连接仓库。',
@@ -1975,7 +1974,7 @@ return [
     'fs_manual' => '手册',
     'empty_projects' => '还没有项目。',
     'f_clear_all' => '清除筛选',
-    // recurring schedules (ISS00432, stage 2)
+    // recurring schedules
     'sched' => [
         'feature' => '项目管理：循环计划',
         'feature_help' => '根据每年、每月、每周、每天或固定日期的计划复制模板问题，在截止日期前几天创建问题。由项目管理员在项目设置的"循环计划"中设定。请用 cron 每天至少运行一次 php artisan exment:batch --name=ExmentPM --param1=schedule。',
@@ -2050,7 +2049,7 @@ return [
         'split_help' => '此计划在 :date 的前一天结束，从 :date 起使用这里设置的新计划。:date 之后创建的问题属于新计划。',
         'err_split' => '无法从此日开始更改（请选择开始日期之后的日期）。',
     ],
-    // the company's days off (ISS00432, stage 2b)
+    // the company's days off
     'cal' => [
         'page_title' => '公司休息日和节假日上班',
         'page_help' => '整个站点的公司休息日（暑假、年末年初、创立纪念日等）和节假日上班的日子。循环计划和提醒按周末、日本的节假日和这里设定的日子计算工作日。',
@@ -2068,7 +2067,7 @@ return [
         'none' => '还没有。',
         'remove' => '删除',
     ],
-    // reminders before the due date (ISS00432)
+    // reminders before the due date
     'remind' => [
         'feature' => '项目管理：期限提醒',
         'feature_help' => '在问题期限之前、当天和之后，通过铃铛、邮件或 Teams 通知负责人等。规则在插件"ExmentPM"的设置中决定。请用 cron 每 15 分钟运行 php artisan exment:batch --name=ExmentPM --param1=remind。',
@@ -2153,7 +2152,7 @@ return [
     'act_edit_tip' => '更改标题、说明和所有项目（键 e）',
     'act_more_tip' => '添加子问题、置顶、收藏、关注、复制、移动、删除等',
     'act_watch_tip' => '关注后，此问题变更时会通知你',
-    // issues linked to records of Exment (ISS02939)
+    // issues linked to records of Exment
     'links' => [
         'title' => '相关数据',
         'note' => '把本项目的问题与 Exment 其他表的数据（客户、合同、资产、咨询等）关联起来。请选择要关联的表；不选择则不显示此功能。数据页面也会显示关联的问题。',
@@ -2176,7 +2175,7 @@ return [
         'err_table' => '无法与此表关联。',
         'err_record' => '找不到此数据，或你没有查看权限。',
     ],
-    // the morning digest of each person (ISS02939)
+    // the morning digest of each person
     'digest' => [
         'feature' => '项目管理：早间摘要',
         'feature_help' => '每天早上，以邮件或 Teams 给每个人发送一条消息：今天到期或已逾期的问题、新分配给自己的问题、提到自己的评论、关注的问题的状态变更。是否接收以及时间，由每个人在通知设置中决定。请用 cron 每 15 分钟运行 php artisan exment:batch --name=ExmentPM --param1=digest（打开门户时也会发送）。',
@@ -2221,7 +2220,7 @@ return [
     'mdx_task' => '复选框',
     'mdx_img' => '粘贴图片',
     'mdx_img_how' => '复制图片后粘贴到此栏（Ctrl+V），或拖放到这里',
-    // how the notices reach a person (ISS02863, ISS02931)
+    // how the notices reach a person
     'nset' => [
         'menu' => '详细的接收方式…',
         'title' => '通知的接收方式',
@@ -2258,7 +2257,7 @@ return [
     // TOP-1
     'top_gear' => '全局设置',
     'top_gear_tip' => '全局设置：通知的接收方式、门户设置（管理员）、手册。项目的设置可从项目名旁的 ⚙，或标签右侧的"项目设置"打开。',
-    // attachments edited in place (ISS02938)
+    // attachments edited in place
     'attach' => [
         'feature' => '项目管理：附件的编辑和版本',
         'feature_help' => '就地修改问题的附件并保留版本（文本在画面上，Excel、Word、PowerPoint 需 Exment Plugin Groupware 0.4.0 及以上）。旧版本列表、下载、恢复到此版本。版本为 Exment 的"附件的替换和旧版本"（document_versions）。',
@@ -2306,7 +2305,7 @@ return [
     'back_tip' => '返回%s',
     // ROW-1
     'row_unread' => '未读',
-    // the card of "My insights" of Exment (ISS02964)
+    // the card of "My insights" of Exment
     'my_insights' => [
         'title' => '我的课题（ExmentPM）',
         'open' => '分配给我的（未完成）',
@@ -2317,7 +2316,7 @@ return [
         'open_list' => '打开课题列表',
         'help' => 'ExmentPM 中负责人包含您的课题。',
     ],
-    // quick add in plain words, Today / Upcoming and the inbox (ISS02971)
+    // quick add in plain words, Today / Upcoming and the inbox
     'quick' => [
         'feature' => '项目管理：快速添加、今天和收件箱',
         'feature_help' => '用一行日常语言添加课题（例如：明天 15时 发送报价 #销售 @山田 !1）。在任何画面都可以用顶栏的“快速添加”或按键 q 打开。每个人还可以使用“今天”（今天到期和已逾期）、“近期”（今后 7 天，按天显示；拖动即可更改期限）以及“收件箱”（暂不决定项目的课题）。收件箱是每个人自己的项目，第一次使用时创建（仅限可以添加项目的人），不会显示在项目列表中。',

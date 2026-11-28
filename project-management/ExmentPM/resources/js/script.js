@@ -357,7 +357,7 @@ window.PmPortalBoot = function () {
 
         return MENTIONS;
     }
-    // ISS00254: the avatar the user registered in Exment, laid over the
+    // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
     function avImg(u) {
         return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
@@ -517,7 +517,7 @@ window.PmPortalBoot = function () {
             '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i><span class="ct">' + (count ? ' ' + esc(count) : '') + '</span></span>';
     }
     /* ------------------------------------------------ custom attributes -- */
-    // The items a project adds to its issues (ISS02939), as Backlog's
+    // The items a project adds to its issues, as Backlog's
     // 「カスタム属性」. The definitions are D.project.attributes, each
     // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
     // mx: max length}; an issue row carries its values in `at`, keyed by the
@@ -1122,7 +1122,7 @@ window.PmPortalBoot = function () {
         return out;
     }
     /* ------------------------------------------------ review request ---- */
-    // ISS00341: 「確認をお願いします」 with an answer. Under the comment, on one
+    // 「確認をお願いします」 with an answer. Under the comment, on one
     // line: everybody who was asked, 確認待ち or 確認済み with the time, and -
     // for the asked reader only - the button that answers. The server finds
     // the row by who is asking, so the button carries no user id.
@@ -1197,7 +1197,7 @@ window.PmPortalBoot = function () {
         if (ev.target && ev.target.id === 'pp-notify-rv') { rvAskSync(); }
     });
     /* ------------------------------------------------ reactions -------- */
-    // ISS00259: Facebook's reactions plus the ones Slack and Teams use at
+    // Facebook's reactions plus the ones Slack and Teams use at
     // work. A person may put several kinds on one thing; each chip turns
     // the reader's own on and off. RXS holds what each bar shows, so a bar
     // can be drawn again after a click without the whole detail.
@@ -1310,7 +1310,7 @@ window.PmPortalBoot = function () {
                 '<span class="nm">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
-            // ISS02931: the project's settings, where they are looked for -
+            // the project's settings, where they are looked for -
             // beside its name, for the people who may change them (the same
             // rule as the 設定 tab).
             (D.can && D.can.manage ? '<a class="bl-projset" href="#settings" title="' + esc(L.proj_settings) + '" aria-label="' + esc(L.proj_settings) + '">' +
@@ -1519,7 +1519,7 @@ window.PmPortalBoot = function () {
     }());
 
     /* ------------------------------------------------ archive ----------- */
-    // ISS00332: issues finished more than D.archive.days days ago are not in
+    // issues finished more than D.archive.days days ago are not in
     // the page. D.archive counts them (per status, milestone, parent) so the
     // numbers still cover the whole project; the rows come on request.
     var AR = { loaded: false, show: false, busy: null };
@@ -1613,9 +1613,9 @@ window.PmPortalBoot = function () {
         });
     }
     /* ------------------------------------------------ issues ------------ */
-    // rl: one of the other people of an issue (ISS02931), as "<role>:<user>"
+    // rl: one of the other people of an issue, as "<role>:<user>"
     // - sa:12 is "12 is a sub-assignee"; df: the difficulty; at: the custom
-    // attributes' filters, as one string (atFilterParse, ISS02939).
+    // attributes' filters, as one string (atFilterParse).
     var FILTER = { st: '', kw: '', as: '', ty: '', pr: '', ms: '', cat: '', rd: '', q: '', rl: '', df: '', at: '' };
     var FILTER_FIELDS = ['st', 'q', 'as', 'ty', 'pr', 'ms', 'cat', 'rd', 'rl', 'df', 'at', 'kw'];
     // These were per browser, so a shared machine handed the next person the
@@ -1666,7 +1666,7 @@ window.PmPortalBoot = function () {
         return tab && LAST_TABS[tab] ? tab : null;
     }
 
-    // Tree view of the issue list (ISS00253). Off unless the user turns it
+    // Tree view of the issue list. Off unless the user turns it
     // on, so the flat list is what everyone keeps seeing by default. Both the
     // switch and the folded parents are per person and per project.
     var TREE_KEY = userKey('tr');
@@ -1788,7 +1788,7 @@ window.PmPortalBoot = function () {
         } },
         { k: 'watch', l: 'q_watch', i: 'fa-eye', t: function (i) { return !!i.my_watch; } },
         { k: 'unread', l: 'q_unread', i: 'fa-envelope', t: function (i) { return !!i.unread; } },
-        // ISS00341: issues with a comment somebody asked me to confirm and
+        // issues with a comment somebody asked me to confirm and
         // that I have not confirmed yet.
         { k: 'review', l: 'q_review', i: 'fa-check-square-o', warn: true, t: function (i) { return !!i.my_rv; } }
     ];
@@ -1934,7 +1934,7 @@ window.PmPortalBoot = function () {
         // The key is <project>-<row id> everywhere in this project, so the id
         // is the same order without the string parsing.
         key: { t: false, v: function (i) { return Number(i.id); } },
-        // ISS00248: by alias, natural order (P1.2 before P1.10); none last
+        // by alias, natural order (P1.2 before P1.10); none last
         al: { t: true, nat: true, v: function (i) { return i.al ? String(i.al) : ''; } },
         subject: { t: true, v: function (i) { return String(i.subject || ''); } },
         as: { t: true, v: function (i) { return (i.as && i.as.length) ? String(user(i.as[0]).n) : ''; } },
@@ -1946,15 +1946,15 @@ window.PmPortalBoot = function () {
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
-        // The optional columns (ISS02931)
+        // The optional columns
         sa: { t: true, v: function (i) { return (i.sa && i.sa.length) ? String(user(i.sa[0]).n) : ''; } },
         mg: { t: true, v: function (i) { return (i.mg && i.mg.length) ? String(user(i.mg[0]).n) : ''; } },
         rv: { t: true, v: function (i) { return (i.rv && i.rv.length) ? String(user(i.rv[0]).n) : ''; } },
         df: { t: false, v: function (i) { var r = difficulties().indexOf(String(i.df || '')); return r < 0 ? null : r; } }
     };
-    // and one for each custom attribute of the project (at<id>, ISS02939)
+    // and one for each custom attribute of the project (at<id>)
     atSortRegister();
-    /* ---- optional columns (ISS02931) ---- */
+    /* ---- optional columns ---- */
     // The other people of an issue and its difficulty, as columns of the list
     // the reader turns on (off at first: the list is wide already), kept per
     // browser. Offered only where the issue table has the column.
@@ -1972,7 +1972,7 @@ window.PmPortalBoot = function () {
         });
     } catch (e) { /* ignore */ }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
-    // the custom attributes' columns after them (ISS02939)
+    // the custom attributes' columns after them
     function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
@@ -2051,7 +2051,7 @@ window.PmPortalBoot = function () {
             if (ex !== ey) { return ex ? 1 : -1; }
             if (!ex) {
                 if (col.nat) {
-                    // natural: P1.2 before P1.10 (ISS00248)
+                    // natural: P1.2 before P1.10
                     var cn = String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' });
                     if (cn !== 0) { return cn * sign; }
                 } else if (col.t) {
@@ -2175,10 +2175,10 @@ window.PmPortalBoot = function () {
     // A project with no key of its own makes issueKey() fall back to '#-<id>',
     // and a '#' inside a fragment truncates the URL - stay numeric there.
     //
-    // ISS00440: the address uses the issue key (#issue-ISS00239), which does
+    // the address uses the issue key (#issue-<issue key>), which does
     // not change when the project is renamed. PROJECTKEY-id and the bare id
     // still resolve (resolveIssueRef), and route() rewrites them to this.
-    // ISS00248: the list shows the number of the key ("156" of "EXMENT_AI-156")
+    // the list shows the number of the key ("156" of "EXMENT_AI-156")
     function keyNum(i) {
         var m = String((i && i.key) || '').match(/-(\d+)$/);
         return m ? m[1] : String((i && i.key) || '');
@@ -2213,7 +2213,7 @@ window.PmPortalBoot = function () {
         return found ? String(found.id) : null;
     }
 
-    // The issue with this issue key (ISS00239), either case, or null.
+    // The issue with this issue key, either case, or null.
     var IK_MAP = null, IK_LEN = -1;
     function issueByIk(word) {
         var list = D.issues || [];
@@ -2236,7 +2236,7 @@ window.PmPortalBoot = function () {
         return found;
     }
 
-    // ISS00255: "完了以外" - every issue except those in the project's final
+    // "完了以外" - every issue except those in the project's final
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
@@ -2358,7 +2358,7 @@ window.PmPortalBoot = function () {
             Object.keys(D.categories || {}).sort(function (a, b) {
                 return cmpText(String(D.categories[a]), String(D.categories[b]));
             }).forEach(function (c) { document.getElementById('pp-f-cat').add(new Option(D.categories[c], c)); });
-            // the last option of each opens the picker of several (ISS00255)
+            // the last option of each opens the picker of several
             MULTI_SELECTS.forEach(function (id) { document.getElementById(id).add(new Option(L.f_multi, '__multi')); });
         }
         syncFilterControls();
@@ -2428,7 +2428,7 @@ window.PmPortalBoot = function () {
     // The list exactly as the grid shows it - same sort, same filters. The
     // detail screen walks this, so "the next issue" means the next row the
     // user can see, not the next id in the table.
-    // A filter holds one value or several joined by commas (ISS00255): does a row's value, or
+    // A filter holds one value or several joined by commas: does a row's value, or
     // one of its values, match one of them?
     function fHas(filter, values) {
         var want = String(filter).split(',');
@@ -2676,7 +2676,7 @@ window.PmPortalBoot = function () {
         Object.keys(D.milestones || {}).sort(function (a, b) {
             return cmpText(msSortKey(a), msSortKey(b));
         }).forEach(function (k) { ms.add(new Option(D.milestones[k].l, k)); });
-        // one custom attribute and its value (ISS02939)
+        // one custom attribute and its value
         atBulkFill();
     }
 
@@ -2960,7 +2960,7 @@ window.PmPortalBoot = function () {
 
         return !(box && box.value.trim() !== '');
     }
-    // ISS00257: after a save, fetch the project's data and draw the screens
+    // after a save, fetch the project's data and draw the screens
     // again in place, instead of reloading the whole page (its HTML, the
     // portal's script and every widget). hash: the screen to go to once the
     // data is in, e.g. the issue just created. flash: said when it is done.
@@ -3352,14 +3352,14 @@ window.PmPortalBoot = function () {
             // of the tab: the box holds this issue's, not the last one's.
             document.getElementById('pp-cmt-text').value = dockDraftRead(id);
             cmtPreviewOff();
-            // the linked records are read again for an issue opened afresh (ISS02939)
+            // the linked records are read again for an issue opened afresh
             rlForget(id);
         }
         currentIssue = id;
         markRead(id, true);
         cmtSetBusy(!!cmtPending[id]);
         var issue = issueById(id);
-        // ISS00257: no prewarm of issue.edit_url here - issue edits open in
+        // no prewarm of issue.edit_url here - issue edits open in
         // the native NED form, so that hidden admin-form iframe was never used.
         if (DET[id]) {
             buildDetail(DET[id]);
@@ -3449,7 +3449,7 @@ window.PmPortalBoot = function () {
         // step a link, with no big button of its own.
         var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
             '<span class="bl-key" style="font-size:14px;">' + esc(i.key) + '</span>' + ikCopyButton(i) +
-            // ISS00248: the alias, and a way to set it
+            // the alias, and a way to set it
             (local.al ? '<span class="pp-al-d" title="' + esc(L.alias) + '">' + esc(local.al) + '</span>' : '') +
             (res.editable && D.can && D.can.alias ? '<a href="javascript:void(0);" class="pp-al-set" data-issue="' + esc(i.id) + '" data-al="' + esc(local.al || '') + '" title="' + esc(L.alias_set) + '"><i class="fa fa-tag"></i></a>' : '') +
             issueNav(i) +
@@ -3468,7 +3468,7 @@ window.PmPortalBoot = function () {
             (res.editable && CAN_ADD_ISSUE && childRoom(i) && !(D.issues || []).some(function (x) { return String(x.parent) === String(i.id); })
                 ? '<a class="pp-addchild" href="javascript:void(0);"><i class="fa fa-sitemap"></i> ' + esc(L.child_add) + '</a>' : '') +
             starDetailBtn(i.id, local.star, local.my_star).replace('class="bl-btn-sub ', 'class="') +
-            // ISS00272: a favorite, the user's own
+            // a favorite, the user's own
             '<a class="pp-fav' + (local.my_fav ? ' on' : '') + '" role="button" href="javascript:void(0);" data-target-id="' + esc(i.id) + '" aria-pressed="' + (local.my_fav ? 'true' : 'false') +
                 '" title="' + esc(L.fav_tip) + '"><i class="fa ' + (local.my_fav ? 'fa-bookmark' : 'fa-bookmark-o') + '"></i> <span class="lb">' + esc(local.my_fav ? L.fav_on : L.fav) + '</span></a>' +
             '<a class="pp-watch' + (res.watch.on ? ' on' : '') + '" href="javascript:void(0);" data-target-type="' + esc(D.issue_table) + '" data-target-id="' + esc(i.id) + '" title="' + esc(L.act_watch_tip) + '">' +
@@ -3529,7 +3529,7 @@ window.PmPortalBoot = function () {
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
             ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
-            // ISS02931: the hours and who is told, on the issue's own side and
+            // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
@@ -3608,7 +3608,7 @@ window.PmPortalBoot = function () {
         }
 
         renderRelated(i, res);
-        rlRender(i, res);   // the linked records of other tables (ISS02939)
+        rlRender(i, res);   // the linked records of other tables
         renderIssueFiles(res);
         renderTimeline(res);
         renderQuickEdit(i, res);
@@ -3803,7 +3803,7 @@ window.PmPortalBoot = function () {
         ntRoutes();
     }
     /* ------------------------------------------------ where it arrives -- */
-    // ISS02931: where each person's notice arrives besides the bell, which
+    // where each person's notice arrives besides the bell, which
     // always rings: their own channels (D.notify_by: {mail, teams}) plus what
     // the writer ticked for this one notice ("also by mail", "also by
     // Teams"). Small icons on each chip with the words in its title, and one
@@ -3880,7 +3880,7 @@ window.PmPortalBoot = function () {
         }).always(function () { NT_FRESH.busy = false; });
     }
     // What the server says it sent, for the toast after a post.
-    // ISS02931: under a comment, who it was also sent to by mail / Teams.
+    // under a comment, who it was also sent to by mail / Teams.
     function ntLine(e) {
         var nt = e && e.nt;
         if (!nt) { return ''; }
@@ -4311,7 +4311,7 @@ window.PmPortalBoot = function () {
         document.body.classList.add('pp-dock-on');
     }
     window.ppDockFit = ppDockFit;
-    // ISS00336. How far down the window a pinned line has to start: below
+    // How far down the window a pinned line has to start: below
     // Exment's own header when the theme fixes it to the window, else at the
     // very top. Measured, for the same reason the dock is.
     function ppStickTop() {
@@ -4485,7 +4485,7 @@ window.PmPortalBoot = function () {
         ppWtreeFit(top);
     }
     /* ------------------------------------------------ issue-side edit --- */
-    // ISS02931: the roles, the hours and the people told are seen and set on
+    // the roles, the hours and the people told are seen and set on
     // the issue itself, not only in the comment box. A pencil opens the same
     // widgets the dock uses under the value; 保存 writes them through the row
     // API like the dock does (qeSaveFields), so the server's rules - who may
@@ -5085,7 +5085,7 @@ window.PmPortalBoot = function () {
                 body = '<div class="chg">' + (e.chg || []).map(function (c) {
                     return '<div><b>' + esc(c[0]) + '</b>: ' + esc(c[1]) + '<span class="arr">→</span><b>' + esc(c[2]) + '</b></div>';
                 }).join('') + '</div>' +
-                    // a change put in by mistake can be hidden (ISS02924)
+                    // a change put in by mistake can be hidden
                     // made by the Git webhook: the PR it came from
                     (e.git ? '<div style="color:var(--bl-faint);font-size:12px;">' + (e.git.url ? '<a href="' + esc(linkUrl(e.git.url)) + '" target="_blank" rel="noopener noreferrer" data-nopjax>#' + esc(e.git.ref) + '</a>' : '#' + esc(e.git.ref)) + ' · ' + esc(L.git_done) + '</div>' : '') +
                     (e.hide ? '<div class="act"><a href="javascript:void(0);" class="pp-chghide" data-rid="' + esc(e.rid) + '">' + esc(L.chg_hide) + '</a></div>' : '');
@@ -5096,7 +5096,7 @@ window.PmPortalBoot = function () {
                     (e.url ? '<a href="' + esc(linkUrl(e.url)) + '" target="_blank" rel="noopener noreferrer" data-nopjax>#' + esc(e.ref) + ' ' + esc(e.title) + '</a>' : '#' + esc(e.ref) + ' ' + esc(e.title)) +
                     ' · ' + esc(L.git_done) + '</div>';
             } else if (e.tp === 'git') {
-                // a commit or a pull request that named this issue (ISS02939): all as text
+                // a commit or a pull request that named this issue: all as text
                 var gs = e.state ? ' <span class="pp-gitst" style="display:inline-block;padding:0 6px;margin-left:4px;border-radius:9px;font-size:11px;color:#fff;background:' + ({ merged: '#8250df', closed: '#cf222e' }[e.state] || '#1a7f37') + ';">' + esc(L['git_' + e.state] || e.state) + '</span>' : '';
                 body = '<div class="chg"><i class="fa ' + (e.kind === 'pr' ? 'fa-code-fork' : 'fa-code') + '" style="margin-right:6px;"></i>' +
                     esc(e.kind === 'pr' ? L.git_pr : L.git_commit) + ' ' +
@@ -5112,7 +5112,7 @@ window.PmPortalBoot = function () {
                 body = '<div class="txt bl-md">' + renderCommentText(e.text) + '</div>' + rvBar(e) + ntLine(e) +
                     '<div class="act">' + rxBar('comment', e.cid, e.rx) + starBtn('star', 'comment', e.cid, e.star, e.my_star, 'as-link') +
                     '<a href="javascript:void(0);" class="pp-quote" data-text="' + esc(e.text) + '"><i class="fa fa-quote-right"></i> ' + esc(L.quote) + '</a>' +
-                    // ISS02931: each comment's own address, one click away
+                    // each comment's own address, one click away
                     // (it used to wait in the menu below).
                     '<a href="javascript:void(0);" class="pp-ccopy" data-cid="' + esc(e.cid) + '" title="' + esc(L.cmt_link_tip) + '"><i class="fa fa-link"></i> ' + esc(L.cmt_link) + '</a>' +
                     // The menu holds the author's own actions: nobody else's comment needs it.
@@ -5362,7 +5362,7 @@ window.PmPortalBoot = function () {
                 (hit ? esc(issueHash(hit.id)) : ('issue-' + num)) + '"' +
                 (hit ? ' data-issue="' + esc(hit.id) + '"' : '') + '>' + m + '</a>');
         });
-        // An issue key written out - ISS00239 (ISS00440). Linked only when it
+        // An issue key written out in the text. Linked only when it
         // is one of the issues this page carries, which are the ones the
         // reader may open; any other is left as it was written.
         html = html.replace(/(^|[^\w&;\-])([A-Za-z][A-Za-z0-9_]*\d)(?![\w\-])/g, function (m, lead, word) {
@@ -5918,7 +5918,7 @@ window.PmPortalBoot = function () {
         if (relSum) { relSum.textContent = rows.length ? String(rows.length) : ''; }
         // An issue of another project: the row starts with its number and is
         // filled in with its key, subject and status from the card endpoint
-        // (ISS00258) - the same answer the hover card shows.
+        // - the same answer the hover card shows.
         Array.prototype.forEach.call(box.querySelectorAll('.pp-relfar'), function (a) {
             relFarFill(a);
         });
@@ -6006,7 +6006,7 @@ window.PmPortalBoot = function () {
     }
 
     /* ------------------------------------------------ record links ------ */
-    // The records of other Exment tables an issue is linked to (ISS02939): a
+    // The records of other Exment tables an issue is linked to: a
     // customer, a contract, an asset... A box beside the related issues, shown
     // while the project links to some table (D.record_links.tables). Not in the
     // payload: read when the detail opens, one issue at a time. Exment's own
@@ -6285,7 +6285,7 @@ window.PmPortalBoot = function () {
     }
     /* ------------------------------------------------ wiki -------------- */
     var currentWiki = null;
-    // the folded pages of the Wiki tree, per person and project (ISS00361)
+    // the folded pages of the Wiki tree, per person and project
     var WIKI_FOLD_KEY = userKey('wf');
     var WIKI_FOLD = {};
     try {
@@ -6431,12 +6431,12 @@ window.PmPortalBoot = function () {
         }
         root._ppWikiShown = wnow;
         ppWtreeFit();
-        // ISS00257: wiki edits open in the native NED form; no iframe prewarm.
+        // wiki edits open in the native NED form; no iframe prewarm.
     }
 
     /* ------------------------------------------------ files ------------- */
     /* ------------------------------------------------ office view ------ */
-    // ISS00416: a Word, Excel or PowerPoint attachment opens read only on this
+    // a Word, Excel or PowerPoint attachment opens read only on this
     // screen, in Exment Plugin Groupware's ibisOffice page, when that plugin
     // is installed (D.urls.office_view). The page reads the file from the
     // same download address the link uses, so it shows only what the link
@@ -6491,7 +6491,7 @@ window.PmPortalBoot = function () {
         officeViewOpen(a.getAttribute('href'), a.getAttribute('data-name') || '');
     });
 
-    // ---- the workspace of the file server (ISS02825) ------------------------
+    // ---- the workspace of the file server ------------------------
     // The Files tab shows the project's workspace of Exment's file server, its
     // own pages in a frame with the admin chrome hidden (chromeCss, as the
     // form modal does): folders, upload, share, versions, search, Office. The
@@ -6585,7 +6585,7 @@ window.PmPortalBoot = function () {
         });
     }
 
-    /* ------------------------------------------------ attachments edited in place (ISS02938) - */
+    /* ------------------------------------------------ attachments edited in place - */
     // An attachment of an issue edited where it is, with its versions: the 「版 n」 badge opens the
     // list of versions (download, back to one), 「編集」 opens a text attachment in an editor on
     // this page, or an Office one in Exment Plugin Groupware (D.urls.office_edit). One editor at
@@ -6837,7 +6837,7 @@ window.PmPortalBoot = function () {
     document.addEventListener('keydown', function (ev) {
         if (ev.key === 'Escape' && document.getElementById('pp-aed')) { attachClose(); }
     });
-    /* ------------------------------------------------ attachments seen in place (ISS02938) ---- */
+    /* ------------------------------------------------ attachments seen in place ---- */
     // Next to every link to an attachment (the issue's list, a link in a comment, the wiki): small
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:
@@ -7500,7 +7500,7 @@ window.PmPortalBoot = function () {
             ppDockMsg(L.dock_empty, true);
             return;
         }
-        // ISS00341: a review request asks the picked people about this
+        // a review request asks the picked people about this
         // comment, so it needs both. Said before anything is sent - the
         // server would post the comment and quietly ask nobody. The "next
         // status" button sends no comment and so asks nobody.
@@ -8468,7 +8468,7 @@ window.PmPortalBoot = function () {
 
     // Delete asks by arming itself rather than by opening a dialog: the
     // second click within a few seconds is the confirmation.
-    // ISS00248: set or take off the alias of an issue
+    // set or take off the alias of an issue
     function aliasSet(link) {
         var now = link.getAttribute('data-al') || '';
         var typed = window.prompt(L.alias_ask, now);
@@ -8489,7 +8489,7 @@ window.PmPortalBoot = function () {
         }).fail(function (xhr) { toast(xhrErr(xhr, L.alias_fail), true); });
     }
 
-    // Hide a change of the history (ISS02924): asked twice, as a delete is.
+    // Hide a change of the history: asked twice, as a delete is.
     function chgHideRun(link) {
         if (link.dataset.busy === '1') { return; }
         if (link.dataset.armed !== '1') {
@@ -8566,7 +8566,7 @@ window.PmPortalBoot = function () {
         var base = location.pathname.replace(/\/\d+\/?$/, '');
         return location.origin + base + '/view/' + encodeURIComponent(key);
     }
-    // ISS00440: what is copied is the page's own address by the project's
+    // what is copied is the page's own address by the project's
     // code, with the issue key after the # - the form every link now has.
     function pageUrl() {
         return (D.urls && D.urls.page) ? String(D.urls.page) : location.origin + location.pathname;
@@ -8580,7 +8580,7 @@ window.PmPortalBoot = function () {
     function issueCopyLink() {
         copyText(issuePageUrl(currentIssue), L.link_copied);
     }
-    // A branch name for the issue (ISS02939 item 5): the key, then the subject's ASCII words in
+    // A branch name for the issue: the key, then the subject's ASCII words in
     // lower case joined by "-", at most 60 (PortalGitParse::branchName does the same).
     function branchNameOf(key, subject) {
         var words = String(subject || '').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w !== ''; });
@@ -8593,8 +8593,8 @@ window.PmPortalBoot = function () {
         if (!key) { return; }
         copyText(branchNameOf(key, i.subject), L.branch_copied);
     }
-    // The copy button by the issue key (ISS00440, like Backlog's): a click
-    // copies "ISS00239 subject", Shift+click the key alone. As text and as
+    // The copy button by the issue key (like Backlog's): a click
+    // copies "<issue key> <subject>", Shift+click the key alone. As text and as
     // a link, so a paste into Teams, OneNote, Outlook or Word is a link to
     // the issue; plain text where the browser has no ClipboardItem.
     function ikText(i) {
@@ -9651,7 +9651,7 @@ window.PmPortalBoot = function () {
             [c.category || null, x.versions || null],
             [c.start || null, c.due || null],
             // the time of the due date, under it: folded away it was not found when an
-            // issue was added (ISS02923)
+            // issue was added
             [null, x.due_time || null]
         ].filter(keep);
         // M11: a new issue asks first for what one is filed with - who,
@@ -9714,7 +9714,7 @@ window.PmPortalBoot = function () {
         for (var i = 0; i < cols.length; i++) {
             var c = cols[i];
             if (c.readonly) { continue; }
-            // the custom attributes' JSON is a textarea too, and never the text (ISS02939)
+            // the custom attributes' JSON is a textarea too, and never the text
             if (c.name === nedAtColumnName()) { continue; }
             if (c.type === 'richtext') { return c; }
             if (c.type === 'text' && c.raw_type === 'textarea') { return c; }
@@ -9741,7 +9741,7 @@ window.PmPortalBoot = function () {
         if (col.name === 'suuid' || col.name === 'deleted_at' || col.name === 'deleted_user_id') { return true; }
         if (col.name === 'parent_id' || col.name === 'parent_type') { return true; }
         // The custom attributes: one block of their own, never the raw JSON
-        // (nedAtMount, ISS02939).
+        // (nedAtMount).
         if (NED.table === D.issue_table && col.name === nedAtColumnName()) { return true; }
         return false;
     }
@@ -11424,7 +11424,7 @@ window.PmPortalBoot = function () {
             // The portal calls an issue PORTAL-13 in the list, the detail
             // head, links and the search box, and this chip copies what it
             // shows - so it must not show the template's auto-number
-            // (ISS00013) instead. An issue this page has not loaded (one
+            // instead. An issue this page has not loaded (one
             // of another project, opened from a link) keeps the old label.
             var knownIssue = NED.table === D.issue_table && payload.row ? issueById(payload.row.id) : null;
             NED.el.querySelector('.pp-ne-key').textContent = (knownIssue && knownIssue.key)
@@ -11524,7 +11524,7 @@ window.PmPortalBoot = function () {
         // Whatever the layout did not name: every column of every other table.
         // These keep the old behaviour and follow in column order.
         metaOrder.forEach(function (name) { slots.grid.appendChild(built[name]); });
-        // The project's custom attributes, after every other field (ISS02939).
+        // The project's custom attributes, after every other field.
         nedAtMount(slots);
 
         // A type may bring a template subject and description (Backlog's
@@ -12237,7 +12237,7 @@ window.PmPortalBoot = function () {
             if (alive() && fresh) { NED.portalStale = false; }
         });
     }
-    // A file that is not a picture, pasted or dropped on the body (ISS00245): it
+    // A file that is not a picture, pasted or dropped on the body: it
     // goes onto the issue as an attachment at once - the endpoint the comment
     // box uses - and a link to it is put at the caret. Only an issue that is
     // saved has a place for it; a new issue or a wiki page says how instead.
@@ -12293,7 +12293,7 @@ window.PmPortalBoot = function () {
     }
     function nedImagePaste(ev) {
         var input = ev.target;
-        // ISS00245: the issue description and the wiki page body (2026-11-18)
+        // the issue description and the wiki page body (2026-11-18)
         if (!input || input.tagName !== 'TEXTAREA' || !input.classList.contains('pp-ne-in')
             || (NED.table !== D.issue_table && NED.table !== D.wiki_table) || !NED.canEdit || input.readOnly) { return; }
         var field = input.closest('[data-fname]');
@@ -12307,7 +12307,7 @@ window.PmPortalBoot = function () {
         });
         if (!all.length) { all = Array.prototype.slice.call(ev.clipboardData.files || []); }
         var files = all.filter(function (file) { return /^image\//i.test(file.type); });
-        // ISS00245: a file that is not a picture is attached to the issue and
+        // a file that is not a picture is attached to the issue and
         // linked at the caret, as a comment does with it
         var others = all.filter(function (file) { return !/^image\//i.test(file.type); });
         if (others.length) {
@@ -12668,7 +12668,7 @@ window.PmPortalBoot = function () {
         var form = NED.el.querySelector('.pp-ne-form');
         if (form) {
             form.addEventListener('paste', nedImagePaste);
-            // ISS00245: an image dropped on the body goes the same way as one
+            // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
             form.addEventListener('dragover', function (ev) {
                 var t = ev.target;
@@ -13286,7 +13286,7 @@ window.PmPortalBoot = function () {
             show('home');
             return;
         }
-        // ISS02931: an address that names only a comment (#comment-12). Its
+        // an address that names only a comment (#comment-12). Its
         // issue is looked up - in the details already here, else on the
         // server - and the address becomes the issue's with ?c=12, which
         // scrolls to the comment and marks it.
@@ -13304,7 +13304,7 @@ window.PmPortalBoot = function () {
                 if (km && km[1] === String(D.project.key || '#').toUpperCase()) {
                     id = km[2];
                 } else {
-                    // An issue key (ISS00239) or an old project key names
+                    // An issue key or an old project key names
                     // nothing until the archived rows are here: fetch them,
                     // then ask again. AR.loaded keeps this to one round.
                     loadArchived().then(function () { if (alive()) { route(); } },
@@ -13312,7 +13312,7 @@ window.PmPortalBoot = function () {
                     return;
                 }
             }
-            // ISS00440: an older address (#issue-PROJECTKEY-id, an old project
+            // an older address (#issue-PROJECTKEY-id, an old project
             // key, the bare id) is rewritten to the issue key in place.
             var canon = issueById(id);
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {
@@ -13766,7 +13766,7 @@ window.PmPortalBoot = function () {
     });
     root.addEventListener('click', function (ev) {
         // The copy button by an issue key: copies, and neither opens the row
-        // under it nor follows anything (ISS00440).
+        // under it nor follows anything.
         var ikBtn = ev.target.closest('.pp-ikcopy');
         if (ikBtn) {
             ev.preventDefault();
@@ -13970,7 +13970,7 @@ window.PmPortalBoot = function () {
         }
         var wtgl = ev.target.closest('.pp-wtgl');
         if (wtgl) {
-            // a fold, not a way into the page (ISS00361)
+            // a fold, not a way into the page
             ev.preventDefault();
             wikiSet([wtgl.getAttribute('data-wtgl')], !wikiFolded(wtgl.getAttribute('data-wtgl')), wtgl.getAttribute('data-wtgl'));
             return;
@@ -14101,7 +14101,7 @@ window.PmPortalBoot = function () {
      ['pp-f-pr', 'pr', 'change'], ['pp-f-ms', 'ms', 'change'], ['pp-f-cat', 'cat', 'change'], ['pp-f-rd', 'rd', 'change'],
      ['pp-f-rl', 'rl', 'change'], ['pp-f-df', 'df', 'change']].forEach(function (def) {
         document.getElementById(def[0]).addEventListener(def[2], function () {
-            // 「複数選ぶ…」: the picker sets the filter; the select shows what was there (ISS00255)
+            // 「複数選ぶ…」: the picker sets the filter; the select shows what was there
             if (this.value === '__multi') {
                 setFilterVal(def[0], FILTER[def[1]]);
                 multiPick(this, def[1]);
@@ -14230,7 +14230,7 @@ window.PmPortalBoot = function () {
         filterToUrl();
     });
 
-    /* ---- several values in one filter (ISS00255) ---- */
+    /* ---- several values in one filter ---- */
     var MULTI_SELECTS = ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat'];
     // The select shows one value as itself, and several as one option of their own
     // ("担当者: 3 件"), made when needed.
@@ -14358,7 +14358,7 @@ window.PmPortalBoot = function () {
         if ((D.issues || []).some(function (i) { return !!i.unread; })) {
             items.push({ l: L.ctx_read_all, i: 'fa-check-square-o', f: readAll });
         }
-        // the issue itself (ISS00361): a child, its parent (in the edit form), its link
+        // the issue itself: a child, its parent (in the edit form), its link
         if (ids.length === 1) {
             if (CAN_ADD_ISSUE) {
                 items.push({ l: L.ctx_add_child, i: 'fa-level-down', f: function () { openNcreate(D.issue_table, issuePrefill('child', id), 'child' + id); } });
@@ -14372,7 +14372,7 @@ window.PmPortalBoot = function () {
                 ? { l: L.fav_off, i: 'fa-bookmark', f: function () { favToggle(id, null); } }
                 : { l: L.fav_add, i: 'fa-bookmark-o', f: function () { favToggle(id, null); } });
         }
-        // the tree (ISS00361): this row, the rows under it, and all of them
+        // the tree: this row, the rows under it, and all of them
         if (TREE_ON && ids.length === 1) {
             var below = treeBelow(id);
             if (below.length) {
@@ -14398,8 +14398,8 @@ window.PmPortalBoot = function () {
         var id = tgl.getAttribute('data-tgl');
         treeSet([id], !treeFolded(id), id);
     });
-    // ← closes, → opens a parent whose ▼/▶ has the focus; Enter on it toggles, as a click
-    // (ISS00361). Up and down move between the toggles of the list.
+    // ← closes, → opens a parent whose ▼/▶ has the focus; Enter on it toggles, as a click.
+    // Up and down move between the toggles of the list.
     document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {
         var tgl = ev.target.closest('.pp-tgl');
         if (!tgl || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
@@ -14414,7 +14414,7 @@ window.PmPortalBoot = function () {
             if (next) { ev.preventDefault(); next.focus(); }
         }
     });
-    // A favorite issue (ISS00272): on or off, from the detail's button or the row's menu.
+    // A favorite issue: on or off, from the detail's button or the row's menu.
     function favToggle(issueId, btn) {
         $.ajax({
             url: D.urls.base + '/star', type: 'POST',
@@ -14432,7 +14432,7 @@ window.PmPortalBoot = function () {
             toast(res.on ? L.fav_added : L.fav_removed);
         }).fail(function (xhr) { toast(xhrErr(xhr, L.fav_fail), true); });
     }
-    // The Wiki tree (ISS00361): the same menu and keys as the issue tree.
+    // The Wiki tree: the same menu and keys as the issue tree.
     (function () {
         var wtree = document.getElementById('pp-wtree');
         if (!wtree) { return; }
@@ -14666,7 +14666,7 @@ window.PmPortalBoot = function () {
         if (!alive()) { window.removeEventListener('focus', onPpFocus); return; }
         checkStamp(CHECK_GAP_FOCUS);
     });
-    // ISS00275: CSV or Excel, every column or the list's; the server makes the file
+    // CSV or Excel, every column or the list's; the server makes the file
     document.getElementById('pp-f-csv').addEventListener('click', function (ev) {
         var r = this.getBoundingClientRect();
         ev.preventDefault();
@@ -15387,7 +15387,7 @@ window.PmPortalBoot = function () {
     setTimeout(function () {
         if (!warmAllowed()) { return; }
         nedPrewarmCreateForm(D.issue_table);
-        // ISS00257: the wiki create form is warmed on hover instead.
+        // the wiki create form is warmed on hover instead.
     }, 1200);
     // First-click accelerator: warm the edit forms the user is most
     // likely to touch next so the very first 編集 / プロジェクト設定 click
@@ -15406,7 +15406,7 @@ window.PmPortalBoot = function () {
         if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
         // Nothing speculative for a tab nobody is looking at.
         if (document.hidden) { return; }
-        // ISS00257: 1 (was 3) - each warm-up is a full framework boot on the server.
+        // 1 (was 3) - each warm-up is a full framework boot on the server.
         var MAX = 1;
         var fired = 0;
         function fire(table, id) {
@@ -15431,7 +15431,7 @@ window.PmPortalBoot = function () {
         // a row nobody has opened. The row named by the address bar still
         // goes first: whoever arrived on a link to it is already looking at
         // it, and the board is not what they asked for.
-        // ISS00257: the board is no longer embedded in advance (the heaviest
+        // the board is no longer embedded in advance (the heaviest
         // server-rendered page); ensureEmbed loads it when its tab is opened.
         if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
         var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
@@ -15450,7 +15450,7 @@ window.PmPortalBoot = function () {
     // Warm the heavy tabs in the background so the first click on them
     // draws immediately. Kicked off after the detail prefetch and the form
     // warm so it never fights them for the network.
-    // ISS00257: the gantt is no longer embedded in advance either; it loads
+    // the gantt is no longer embedded in advance either; it loads
     // when its tab is opened (ensureEmbed).
 };
 window.PmPortalBoot();

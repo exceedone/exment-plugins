@@ -139,7 +139,7 @@ class PluginBatch extends PluginBatchBase
         // (PortalRecurrence). Page loads do this too; this is for a server
         // that runs the batch on a schedule.
         // --param1=shares: give the projects and the issues there are the shares of the people
-        // they name, the ones not in a role group yet when they were saved too (ISS00385)
+        // they name, the ones not in a role group yet when they were saved too
         if ($target === 'shares') {
             \Exceedone\Exment\Middleware\Morph::defineMorphMap();
             $def = PortalDefinition::config();
@@ -164,7 +164,7 @@ class PluginBatch extends PluginBatchBase
             return 0;
         }
 
-        // --param1=schedule: the issues of the recurring schedules (ISS00432), from cron every 5 minutes
+        // --param1=schedule: the issues of the recurring schedules, from cron every 5 minutes
         if ($target === 'schedule') {
             return $this->schedules($dry);
         }
@@ -202,7 +202,7 @@ class PluginBatch extends PluginBatchBase
             return empty($r['failed']) ? 0 : 1;
         }
 
-        // --param1=digest: the morning digest of each person (ISS02939), every 15 minutes
+        // --param1=digest: the morning digest of each person, every 15 minutes
         if ($target === 'digest') {
             \Exceedone\Exment\Middleware\Morph::defineMorphMap();
             if (!PortalDigest::enabled()) {
@@ -216,7 +216,7 @@ class PluginBatch extends PluginBatchBase
             return 0;
         }
 
-        // --param1=remind: the reminders before the due date (ISS00432), every 15 minutes
+        // --param1=remind: the reminders before the due date, every 15 minutes
         if ($target === 'remind') {
             \Exceedone\Exment\Middleware\Morph::defineMorphMap();
             if (!PortalReminder::enabled()) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ExmentPM: where each person's notice arrives (ISS02931): the icons on the
+// ExmentPM: where each person's notice arrives: the icons on the
 // chips of the comment dock, the line under them, and the toast after a post.
 //
 //   node project-management/tools/test-pm-notify-to.js

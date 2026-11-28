@@ -36,7 +36,7 @@
             ppDockMsg(L.dock_empty, true);
             return;
         }
-        // ISS00341: a review request asks the picked people about this
+        // a review request asks the picked people about this
         // comment, so it needs both. Said before anything is sent - the
         // server would post the comment and quietly ask nobody. The "next
         // status" button sends no comment and so asks nobody.

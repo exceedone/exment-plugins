@@ -1,4 +1,4 @@
-    /* ------------------------------------------------ attachments edited in place (ISS02938) - */
+    /* ------------------------------------------------ attachments edited in place - */
     // An attachment of an issue edited where it is, with its versions: the 「版 n」 badge opens the
     // list of versions (download, back to one), 「編集」 opens a text attachment in an editor on
     // this page, or an Office one in Exment Plugin Groupware (D.urls.office_edit). One editor at

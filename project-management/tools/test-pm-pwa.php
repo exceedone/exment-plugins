@@ -1,6 +1,6 @@
 <?php
-// ExmentPM: the manifest and the service worker of the installable web app (PortalPwa,
-// ISS02939 item 6), for the /admin prefix and an empty one. Plain PHP:
+// ExmentPM: the manifest and the service worker of the installable web app (PortalPwa),
+// for the /admin prefix and an empty one. Plain PHP:
 //   php project-management/tools/test-pm-pwa.php
 require __DIR__ . '/../ExmentPM/PortalPwa.php';
 use App\Plugins\ExmentPM\PortalPwa as P;

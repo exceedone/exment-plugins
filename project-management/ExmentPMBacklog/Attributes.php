@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentPMBacklog;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Backlog's custom fields into ExmentPM's custom attributes (ISS02939).
+ * Backlog's custom fields into ExmentPM's custom attributes.
  *
  * The fields of the Backlog project (GET projects/:id/customFields) become the attributes of the
  * Exment project - the same name and a kind that fits - and the values of each issue go into the

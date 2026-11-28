@@ -1,4 +1,4 @@
-{{-- The issue list across all projects (ISS00264): PortalAllIssuesTrait@allIssues --}}
+{{-- The issue list across all projects: PortalAllIssuesTrait@allIssues --}}
 @php
     use App\Plugins\ExmentPM\PortalDefinition;
 
@@ -63,7 +63,7 @@
   .pp-all tr{border-bottom:1px solid var(--a-line);padding:6px 0;}
   .pp-all td{border:0;padding:2px 8px;}
   .pp-all td.c-pj,.pp-all td.c-up{font-size:11.5px;color:var(--a-mute);}
-  /* ISS02939 item 6, step 1b: the downloads on a line of their own (they ran off the screen),
+  /* the downloads on a line of their own (they ran off the screen),
      taps of 44px for the filters, the pages and the favourites box */
   .pp-all .pp-a-head{flex-wrap:wrap;row-gap:4px;}
   .pp-all .pp-a-dl{order:3;flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px 14px;}
@@ -83,7 +83,7 @@
         <div class="pp-a-bar" id="pp-a-bar"></div>
         <div class="pp-a-sv" id="pp-a-sv"></div>
         <div class="pp-a-head"><span id="pp-a-count"></span>
-            {{-- the same list as a file (ISS00275) --}}
+            {{-- the same list as a file --}}
             <span class="pp-a-dl" id="pp-a-dl"></span>
             <span class="pg" id="pp-a-pg"></span></div>
         <div id="pp-a-list"></div>

@@ -1,6 +1,6 @@
     /* ------------------------------------------------ files ------------- */
     /* ------------------------------------------------ office view ------ */
-    // ISS00416: a Word, Excel or PowerPoint attachment opens read only on this
+    // a Word, Excel or PowerPoint attachment opens read only on this
     // screen, in Exment Plugin Groupware's ibisOffice page, when that plugin
     // is installed (D.urls.office_view). The page reads the file from the
     // same download address the link uses, so it shows only what the link
@@ -55,7 +55,7 @@
         officeViewOpen(a.getAttribute('href'), a.getAttribute('data-name') || '');
     });
 
-    // ---- the workspace of the file server (ISS02825) ------------------------
+    // ---- the workspace of the file server ------------------------
     // The Files tab shows the project's workspace of Exment's file server, its
     // own pages in a frame with the admin chrome hidden (chromeCss, as the
     // form modal does): folders, upload, share, versions, search, Office. The

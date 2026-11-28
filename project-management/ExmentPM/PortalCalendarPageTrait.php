@@ -6,7 +6,7 @@ use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
 /**
- * ISS00432, stage 2b: the pages of the calendars.
+ * the pages of the calendars.
  *
  *   GET  calendar                          the company's days off and working days (administrators)
  *   POST calendar                          add days (a range)
