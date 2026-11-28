@@ -41,7 +41,7 @@ class CopiesData
                 }
                 $pairs[] = [$type === 'system' ? '1' : '0', $fromId, $toColumn->id];
             }
-            \ExmentDB::transaction(function () use ($kind, $deal, $to, $pairs) {
+            \DB::transaction(function () use ($kind, $deal, $to, $pairs) {
                 $copy = new CustomCopy();
                 $copy->suuid = Copies::suuid($kind);
                 $copy->from_custom_table_id = $deal->id;
