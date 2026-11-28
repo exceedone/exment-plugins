@@ -71,6 +71,7 @@ return [
         'step_no_pack' => 'There are no sales tables yet, so no column was added.',
         'step_forms' => ':count of the added columns are now at the end of their forms.',
         'step_roles' => 'The role group "Sales" may now use the sales app and the table of the targets.',
+        'step_copies' => 'The copy settings to make a quote or a contract from a deal are made (the form to make one opens with the deal, the customer and so on in it).',
     ],
 
     'pipeline' => [
@@ -157,6 +158,11 @@ return [
         'error_activity_at' => 'The date and time are not valid.',
         'error_note' => 'The note is too long.',
         'error_status' => 'The status is not valid.',
+    ],
+
+    'copies' => [
+        'quote' => 'New quote',
+        'contract' => 'New contract',
     ],
 
     'denied' => [

@@ -285,6 +285,9 @@ jobs:
       # the page of a deal: the timeline with the changes of stage, an activity added there (CRM)
       - name: Deal page (CRM)
         run: php crm/tools/test-deal.php
+      # "New quote" and "New contract" of a deal: the copy settings and the address (CRM)
+      - name: Quote and contract from a deal (CRM)
+        run: php crm/tools/test-copies.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.

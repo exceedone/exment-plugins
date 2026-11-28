@@ -49,7 +49,8 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 - 上に案件の要点を出します（段階・金額・確度・受注予定日か受注日・次のアクション日・顧客・担当者）。そこから段階も変えられます（パイプラインと同じ窓）。
 - **タイムライン**: 活動・コメント・段階の変更（event のプラグインが残したコメント）・見積・契約を、新しい順に 1 本にならべます。
 - **活動を足す**: 種類・日時・状態・件名・メモを入れます。状態をえらばないと、日時が先なら「予定」、すぎていれば「済み」になります。顧客と担当者（自分）は自動で入ります。
-- 右に、その案件の見積（有効期限・合計）と契約（期間・自動更新・金額）の一覧を出します。「見積を作る」「契約を作る」は Exment の作る画面を開きます。
+- 右に、その案件の見積（有効期限・合計）と契約（期間・自動更新・金額）の一覧を出します。「見積を作る」「契約を作る」は、案件・顧客・件名（契約は金額も）が入った Exment の作る画面を開きます。保存するまで何もできません。
+  - これは Exment 7.3 のコピーの設定（作る画面でのコピー）を使います。セットアップが「案件 → 見積」「案件 → 契約」の 2 つを 1 回だけ作ります。案件の画面と、見積・契約の作る画面にも、そのボタンが出ます。管理者は、ほかのコピーの設定と同じように、変えたり消したりできます（消すと、何も入っていない作る画面が開きます）。
 - 出すのは、その人が見られる行だけです。活動を足せるのは、活動の表に書く権限がある人だけです。
 
 ## 使いはじめ
@@ -85,6 +86,7 @@ php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
 php crm/tools/test-pipeline.php
 php crm/tools/test-deal.php
+php crm/tools/test-copies.php
 ```
 
 ---
@@ -134,7 +136,8 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 - At the top: the stage, the amount, the probability, the expected close date (won: the won date), the next action date, the customer and the owner. The stage can be changed there too (the same dialogs as the pipeline).
 - **Timeline**: the activities, the comments, the changes of stage (the comments the event plugin wrote), the quotes and the contracts in one list, newest first.
 - **Add an activity**: type, date and time, status, subject and note. Without a status, a moment to come is planned and a past one is done. The customer and the owner (you) are filled in.
-- On the right: the quotes (valid until, total) and the contracts (term, auto renewal, amount) of the deal. "New quote" and "New contract" open Exment's screens to make one.
+- On the right: the quotes (valid until, total) and the contracts (term, auto renewal, amount) of the deal. "New quote" and "New contract" open Exment's form to make one with the deal, the customer and the title (a contract: the amount too) in it. Nothing is saved until you save.
+  - This uses Exment 7.3's copy settings (the copy on the new-record form). The setup makes two, deal → quote and deal → contract, once. Their buttons also show on Exment's deal screen and on the new-record forms of quotes and contracts. An administrator can change or remove them like any copy setting (removed: the empty form opens).
 - Only the rows the person may see are shown. Only a person who may write activities can add one.
 
 ## Getting started
@@ -161,4 +164,5 @@ php crm/tools/test-schema.php
 php crm/tools/test-metrics.php
 php crm/tools/test-pipeline.php
 php crm/tools/test-deal.php
+php crm/tools/test-copies.php
 ```

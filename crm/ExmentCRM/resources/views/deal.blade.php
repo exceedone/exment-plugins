@@ -117,7 +117,7 @@
             </div>
             <div class="col-md-5">
                 <h4>{{ $Crm::trans('deal.quotes') }}
-                    @if($canAddQuote)<a class="btn btn-xs btn-default" href="{{ admin_url('data/sales_quote/create') }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Crm::trans('deal.new_quote') }}</a>@endif</h4>
+                    @if($canAddQuote)<a class="btn btn-xs btn-default" href="{{ $quoteUrl }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Crm::trans('deal.new_quote') }}</a>@endif</h4>
                 @if(count($quotes) === 0)<p class="text-muted">{{ $Crm::trans('deal.quotes_none') }}</p>@else
                 <table class="table table-condensed">
                     <thead><tr><th>{{ $Crm::trans('deal.quote_title') }}</th><th>{{ $Crm::trans('deal.valid_until') }}</th><th style="text-align:right">{{ $Crm::trans('deal.total') }}</th></tr></thead>
@@ -128,7 +128,7 @@
                 </table>
                 @endif
                 <h4>{{ $Crm::trans('deal.contracts') }}
-                    @if($canAddContract)<a class="btn btn-xs btn-default" href="{{ admin_url('data/sales_contract/create') }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Crm::trans('deal.new_contract') }}</a>@endif</h4>
+                    @if($canAddContract)<a class="btn btn-xs btn-default" href="{{ $contractUrl }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Crm::trans('deal.new_contract') }}</a>@endif</h4>
                 @if(count($contracts) === 0)<p class="text-muted">{{ $Crm::trans('deal.contracts_none') }}</p>@else
                 <table class="table table-condensed">
                     <thead><tr><th>{{ $Crm::trans('deal.contract_name') }}</th><th>{{ $Crm::trans('deal.term') }}</th><th style="text-align:right">{{ $Crm::trans('deal.amount') }}</th></tr></thead>

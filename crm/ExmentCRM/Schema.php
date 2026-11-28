@@ -42,8 +42,9 @@ class Schema
      *
      * 1: crm_target; the columns of the sales pack of 7.3.1.
      * 2: the event plugin on the deals (target_tables, saving and saved).
+     * 3: the copy settings deal → quote and deal → contract (Copies), made once.
      */
-    const VERSION = 2;
+    const VERSION = 3;
 
     /** The choices of where a customer or a deal came from (the same keys as Exment's pack). */
     const SOURCES = ['inquiry' => '問い合わせ', 'referral' => '紹介', 'event' => '展示会', 'web' => 'Web', 'other' => 'その他'];
@@ -322,6 +323,7 @@ class Schema
     {
         $steps = [];
         try {
+            $before = intval(array_get(Crm::state(), 'schema_version', 0));
             $add = static::localize(static::columnsToAdd(static::existingSalesColumns()), static::siteLocale());
 
             (new TemplateImporter())->import(static::template($add), false, true);
@@ -343,6 +345,16 @@ class Schema
             }
             Menu::ensure();
             static::registerPluginRow();
+            // the copy settings, once (one an administrator removed later does not come back);
+            // also later when the pack was not there at the first setup
+            if ($before < 3 || !boolval(array_get(Crm::state(), 'copies_done'))) {
+                if (CopiesData::ensure() > 0) {
+                    $steps[] = Crm::trans('setup.step_copies');
+                }
+                if (Crm::salesPackInstalled()) {
+                    Crm::patchState(['copies_done' => true]);
+                }
+            }
 
             Crm::patchState(['installed' => true, 'schema_version' => static::VERSION, 'installed_at' => now()->toDateTimeString()]);
 
