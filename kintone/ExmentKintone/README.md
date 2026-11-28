@@ -12,7 +12,7 @@ kintone のアプリのレコードを、Exment のテーブルに決まった�
 
 **Unreleased / 未リリース**
 
-- The first version (ISS00113). / 最初の版です。
+- The first version. / 最初の版です。
   - A connection of "Data sync" to a kintone subdomain, with API tokens (one per app) or the login name and the password of a user. The secrets are kept encrypted by Exment and never shown again.
     「データ同期」のつながりで、kintone のサブドメインに、API トークン（アプリごと）か、ユーザーのログイン名とパスワードでつなぎます。秘密の値は Exment が暗号化して持ち、画面には出しません。
   - The records of an app are imported into a table: the ones changed since the last run (by the updated time and the record id), the attachments as the attachments of each record, the users by their login name (a mail address), a record deleted in kintone marked once a day.

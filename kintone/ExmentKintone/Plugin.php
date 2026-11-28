@@ -7,7 +7,7 @@ use Exceedone\Exment\Model\SyncConnection;
 use Exceedone\Exment\Services\Plugin\PluginPageBase;
 
 /**
- * Exment Plugin kintone 連携 (ISS00113): the kintone connector of the data sync of Exment
+ * Exment Plugin kintone 連携: the kintone connector of the data sync of Exment
  * (Exment 7.3.0 or later), and a page that makes an Exment table from the definition of a kintone
  * app. The connections, the mappings and the runs are on the admin page "Data sync" of Exment.
  *
