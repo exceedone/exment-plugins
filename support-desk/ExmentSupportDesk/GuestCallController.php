@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentSupportDesk;
 use Illuminate\Http\Request;
 
 /**
- * The customer's side of a call (ISS02941): /support/call/<token> (the page) and its API.
+ * The customer's side of a call: /support/call/<token> (the page) and its API.
  * No login: the link's token, and after the first opening the browser's own bind secret, both
  * in headers (X-Call-Token, X-Call-Bind). Writes only from the page itself (Exment's origin).
  */

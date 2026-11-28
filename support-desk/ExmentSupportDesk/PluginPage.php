@@ -24,7 +24,7 @@ class PluginPage extends PluginPageBase
     {
         parent::__construct($plugin);
 
-        // Exment's "?" of the header opens the manual of the plugin (ISS02882)
+        // Exment's "?" of the header opens the manual of the plugin
         ManualLink::register($plugin);
         try {
             Feature::register($plugin);
@@ -183,7 +183,7 @@ class PluginPage extends PluginPageBase
         return $this->desk()->postApproval(request(), $id);
     }
 
-    // ISS02941: the 受付箱 and their website forms
+    // the 受付箱 and their website forms
     public function boxes()
     {
         return $this->respond($this->desk()->boxes());

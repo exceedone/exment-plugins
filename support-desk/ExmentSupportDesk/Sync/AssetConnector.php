@@ -19,7 +19,7 @@ use Exceedone\Exment\Services\Sync\SyncWriteResult;
 use Exceedone\Exment\Services\Sync\SyncWriter;
 
 /**
- * The hosts of a monitoring tool into the IT assets (ISS02928, phase 3), on the data sync of
+ * The hosts of a monitoring tool into the IT assets, on the data sync of
  * Exment 7.3 (the schedule, the lock, the runs, the dry run, the bell, the secrets).
  *
  * Every run reads all the hosts (a few thousand at most; an unchanged one is not written again,

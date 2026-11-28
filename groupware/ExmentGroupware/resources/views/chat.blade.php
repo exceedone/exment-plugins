@@ -1,4 +1,4 @@
-{{-- Exment Plugin Groupware: the chat (ISS02945). Rooms on the left, the messages, the box to write. Everything through chat/api. --}}
+{{-- Exment Plugin Groupware: the chat. Rooms on the left, the messages, the box to write. Everything through chat/api. --}}
 <div class="gwc" id="gwc">
 <style>
 .gwc{--line:#e3e6ea;--ink:#1f2328;--sub:#5b6470;--faint:#8b939e;--box:#fff;--box2:#f7f8fa;--hover:#f1f4f8;--sel:#e6effc;--acc:#2563c9;--me:#e8f1ff;--ment:#fff4d6}
@@ -469,7 +469,7 @@ $('gwc-mute').addEventListener('click', function () {
     api(u('mute', S.room), { muted: !r.muted }).then(function (d) { if (d && d.rooms) { S.rooms = d.rooms; renderRooms(); showMute(); } });
 });
 
-// ---- calls from a room (ISS02946): up to 4 people, each browser connected to each other (WebRTC);
+// ---- calls from a room: up to 4 people, each browser connected to each other (WebRTC);
 // the signals pass through the server, addressed to one person each
 var CALL = null;
 function callJoinHtml(m, mine) {

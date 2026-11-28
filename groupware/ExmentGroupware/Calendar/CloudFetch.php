@@ -6,7 +6,7 @@ use App\Plugins\ExmentGroupware\Mail\HostGuard;
 use App\Plugins\ExmentGroupware\Mail\MailException;
 
 /**
- * The requests of the Google and Microsoft calendars (ISS02947, part 6): their sign-in (token)
+ * The requests of the Google and Microsoft calendars: their sign-in (token)
  * and their calendar API, and nothing else.
  *
  * Only https, port 443 and the fixed hosts (HOSTS): an address of another host (a nextLink or a

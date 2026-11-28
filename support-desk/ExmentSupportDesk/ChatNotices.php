@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk;
 
 /**
- * What happens to the tickets, told to a chat (ISS02941 step 3): a new ticket, the customer
+ * What happens to the tickets, told to a chat: a new ticket, the customer
  * writing back, the stage moving on. To Microsoft Teams (a workflow's URL), Slack (an incoming
  * webhook) or a Webhook of JSON, for the boxes chosen; off at first (settings 「チャットへの
  * 知らせ」).

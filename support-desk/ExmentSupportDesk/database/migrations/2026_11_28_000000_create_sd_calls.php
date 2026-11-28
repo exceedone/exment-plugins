@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Calls with a customer by a link from a ticket (ISS02941): the call (a one-time link: only
+ * Calls with a customer by a link from a ticket: the call (a one-time link: only
  * hashes kept) and the signals the two browsers pass to connect. The voice and the screen go
  * browser to browser; nothing of them is kept here.
  */

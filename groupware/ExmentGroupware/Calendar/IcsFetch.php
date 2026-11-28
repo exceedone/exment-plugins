@@ -6,7 +6,7 @@ use App\Plugins\ExmentGroupware\Mail\HostGuard;
 use App\Plugins\ExmentGroupware\Mail\MailException;
 
 /**
- * GET of an outside calendar's ICS (ISS02947, part 5), the way Exment may knock on another
+ * GET of an outside calendar's ICS, the way Exment may knock on another
  * machine: every address (and every redirect) through HostGuard::checkWeb, the connection to
  * the address checked (not the name resolved again), no redirect followed by the client, an
  * ETag / Last-Modified sent back (If-None-Match, If-Modified-Since), a limit of size and of time.

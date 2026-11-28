@@ -1,5 +1,5 @@
 <?php
-// ExmentGroupware: the calendar's ICS export and its ICS links (ISS02947 part 5), without Exment:
+// ExmentGroupware: the calendar's ICS export and its ICS links, without Exment:
 // the text written (escaping, folding, all day, UTC, what a busy block leaves out), the ICS read
 // (RRULE, EXDATE, RECURRENCE-ID, all day, TZID, broken text), the address check (HostGuard: no
 // private, loopback or link-local address, a redirect checked again), the fetch with a fake

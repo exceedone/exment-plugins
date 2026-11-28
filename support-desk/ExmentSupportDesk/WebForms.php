@@ -3,8 +3,8 @@
 namespace App\Plugins\ExmentSupportDesk;
 
 /**
- * The website form of a 受付箱 (ISS02941 step 2): a public form of Exment (PublicForm) made for
- * the box by the core's PublicFormService (exment 7.3.0, ISS02942). What a visitor sends lands
+ * The website form of a 受付箱: a public form of Exment (PublicForm) made for
+ * the box by the core's PublicFormService (exment 7.3.0). What a visitor sends lands
  * in the box (fixed values: the box, the channel); the receipt mail, the spam guard and the
  * limit per hour are the public form's own.
  *

@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Calendar;
 
 /**
- * The occurrences of an event in a window of time (ISS02947), without the database: the event's
+ * The occurrences of an event in a window of time, without the database: the event's
  * own times, its repeat (Rrule, in the event's time zone, so 09:00 stays 09:00 over a change of
  * summer time), the dates taken out (EXDATE), the dates added (RDATE), and the occurrences changed
  * or cancelled one by one (overrides).

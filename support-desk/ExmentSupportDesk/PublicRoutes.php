@@ -63,7 +63,7 @@ class PublicRoutes
             Route::get('t/{token}/file/{uuid}', $c . '@file');
         });
 
-        // The chat window on a website (ISS02941): its script and its page, and its API with
+        // The chat window on a website: its script and its page, and its API with
         // no session and no CSRF (the window is in another site's page), a guest token instead.
         $g = GuestChatController::class;
         Route::group(['prefix' => static::PREFIX . '/chat'], function () use ($g) {
@@ -74,7 +74,7 @@ class PublicRoutes
             Route::post('api/post', $g . '@post');
         });
 
-        // A call with a customer by a link (ISS02941): the page, and its API with no session and no
+        // A call with a customer by a link: the page, and its API with no session and no
         // CSRF; the link's token and the browser's own secret in headers instead.
         $k = GuestCallController::class;
         Route::group(['prefix' => static::PREFIX . '/call'], function () use ($k) {

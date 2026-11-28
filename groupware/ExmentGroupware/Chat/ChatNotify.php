@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The notices of the chat (ISS02945 step 3): who is told of a message, and how.
+ * The notices of the chat: who is told of a message, and how.
  *
  * - A direct room: the other person. A group room: the people named (@名前), everyone for
  *   @全員. Never the writer, never someone who muted the room.

@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The senders of alerts (ISS02928): each monitoring tool its own key, so one
+ * The senders of alerts: each monitoring tool its own key, so one
  * can be stopped or replaced without touching the others. Only the SHA-256 of
  * the key is kept; the signing secret, which has to be read back to check a
  * signature, is encrypted with the app key.

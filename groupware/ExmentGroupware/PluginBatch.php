@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * The plugin's scheduled work (config.json batch_cron: every 5 minutes with Exment's scheduler):
  *
  *   php artisan exment:batch --name=ExmentGroupware                     everything below
- *   php artisan exment:batch --name=ExmentGroupware --param1=calendar   the calendar's reminders and outside calendars (ISS02947)
- *   php artisan exment:batch --name=ExmentGroupware --param1=chat       the chat's retention (ISS02945)
+ *   php artisan exment:batch --name=ExmentGroupware --param1=calendar   the calendar's reminders and outside calendars
+ *   php artisan exment:batch --name=ExmentGroupware --param1=chat       the chat's retention
  *
  * Each part runs only when its tables are there, and a failure of one does not stop the other.
  */

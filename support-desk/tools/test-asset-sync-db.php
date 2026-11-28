@@ -1,6 +1,6 @@
 <?php
 // ExmentSupportDesk: the data sync of monitoring tools into the IT assets, in an Exment 7.3 with
-// ExmentSupportDesk set up (ISS02928, phase 3):
+// ExmentSupportDesk set up:
 //   php /path/to/support-desk/tools/test-asset-sync-db.php
 // The answers of Mackerel and Zabbix are given by a fake HTTP client (the fixtures, hosts of
 // example.invalid): nothing leaves the machine. What the test makes is in a transaction rolled

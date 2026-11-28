@@ -1,5 +1,5 @@
 <?php
-// Exment Plugin Groupware: calls from the chat (ChatCall, ISS02946), the parts with no database.
+// Exment Plugin Groupware: calls from the chat (ChatCall), the parts with no database.
 //   php groupware/tools/test-chat-call.php
 require __DIR__ . '/../ExmentGroupware/Chat/ChatCall.php';
 

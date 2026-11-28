@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk\Alerts;
 
 /**
- * The steps of the SLA escalation (ManageEngine research of ISS02928, idea 5), without the
+ * The steps of the SLA escalation (an idea taken from ManageEngine), without the
  * database, so the CI checks them:
  *
  *   1: the given share of the time to the due time has passed (75% at first) -> the assignee

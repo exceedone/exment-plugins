@@ -16,7 +16,7 @@ return [
         'placeholder_not_set' => '',
         'clear' => '値を消す',
     ],
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => 'カレンダー',
         'not_ready' => 'カレンダーの準備ができていません。プラグインを入れなおしてください。',
@@ -157,7 +157,7 @@ return [
     'feature_call_help' => 'チャットのルームから、4 人までの声・カメラ・画面の共有で通話する（ブラウザーどうしで直接つなぐ。録音はしない）。',
     'feature_calendar_links' => 'カレンダーの連携（ICS）',
     'feature_calendar_links_help' => '自分のカレンダーを ICS の URL でほかのカレンダーに見せる・ほかのカレンダー（ICS の URL、Google カレンダー、Microsoft 365）を読みこむ（Exment Plugin Groupware）。',
-    // the calendar's outside calendars and its ICS export (ISS02947 part 5)
+    // the calendar's outside calendars and its ICS export
     'cal_links' => [
         'open' => '連携',
         'title' => 'カレンダーの連携',

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * A Google or Microsoft calendar read into a person's calendar (ISS02947, part 6): read only,
+ * A Google or Microsoft calendar read into a person's calendar: read only,
  * the person's main calendar, from 30 days back to 180 days ahead, like an ICS link (events with
  * source=link, changed in place, removed when removed there, at most Ics::MAX_EVENTS).
  *

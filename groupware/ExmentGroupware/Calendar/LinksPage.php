@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The person's outside calendars in the calendar's settings (ISS02947, part 5), under
+ * The person's outside calendars in the calendar's settings, under
  * plugins/<uri>/cal/api (Feature management: exment_groupware.calendar_links):
  *
  *   GET  cal/api/links              the person's links (no address) and their ICS export address (whether there is one)

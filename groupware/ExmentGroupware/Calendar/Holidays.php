@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentGroupware\Calendar;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The days off the calendar shows (ISS02947): Japan's national holidays, and the company's own days
+ * The days off the calendar shows: Japan's national holidays, and the company's own days
  * off and working days, read as data from ExmentPM's table pm_portal_calendar_days when the site
  * has it (the same list as ExmentPM's business calendar; nothing of ExmentPM's code).
  */

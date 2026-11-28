@@ -138,7 +138,7 @@ class Desk
                 'slaColors' => Its::SLA_COLORS,
                 'agents' => (object) Tickets::agentOptions(),
                 'categories' => (object) Tickets::options(Its::T_CATEGORY),
-                // the 受付箱 (ISS02941): kind, group and stages of each, and the groups
+                // the 受付箱: kind, group and stages of each, and the groups
                 'boxes' => (object) Tickets::boxes(),
                 'groups' => Queue::GROUPS,
                 'group' => isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '',
@@ -188,10 +188,10 @@ class Desk
         if (!Its::isInstalled() || !static::isAgent()) {
             return response()->json(['error' => 'forbidden'], 403);
         }
-        // an agent is on the desk: the website chat says someone will answer (ISS02941)
+        // an agent is on the desk: the website chat says someone will answer
         GuestChat::markAgentSeen();
         $queue = isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo';
-        // IT support or the inquiries (ISS02941): the list and the counts
+        // IT support or the inquiries: the list and the counts
         $this->group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
         $f = $this->filters($request);
         $query = $this->queueQuery($queue);
@@ -321,14 +321,14 @@ class Desk
             'assignee' => strval($v['assignee'] ?? ''),
             'asset' => strval($assetId ?? ''),
             'tags' => strval($v['tags'] ?? ''),
-            // 「ExmentPM の課題にする」 (ISS02941): the issue it became, or the projects to choose
+            // 「ExmentPM の課題にする」: the issue it became, or the projects to choose
             'pm_on' => PmLink::available(),
             'pm' => PmLink::available() ? PmLink::issueOf($ticket) : null,
             'pm_can' => PmLink::available() && PmLink::canCreate(),
-            // the quote and the trial key (ISS02941): by the kind of the ticket's box
+            // the quote and the trial key: by the kind of the ticket's box
             'box_kind' => Tickets::boxOf($v['category'] ?? null)['kind'],
             'sales_on' => SalesLink::on(),
-            // 「通話のリンクを送る」 (ISS02941)
+            // 「通話のリンクを送る」
             'call_on' => GuestCall::enabled(),
             'quotes_on' => SalesLink::quotesAvailable(),
             'quote' => SalesLink::quotesAvailable() ? SalesLink::quoteOf($ticket) : null,
@@ -445,7 +445,7 @@ class Desk
         ];
     }
 
-    /** The group of boxes the list shows: '' for all (ISS02941). */
+    /** The group of boxes the list shows: '' for all. */
     protected $group = '';
 
     public function queueQuery(string $queue)
@@ -679,7 +679,7 @@ class Desk
         return $this->back(Its::url() . '?open=' . intval($ticket->id), $result['message'], !$result['ok']);
     }
 
-    // ---- calls with a customer by a link (ISS02941) ----------------------------
+    // ---- calls with a customer by a link ----------------------------
 
     protected function callGate()
     {
@@ -797,7 +797,7 @@ class Desk
                 $values[$col] = ctype_digit($v) ? $v : null;
             }
         }
-        // the trial key and its end (ISS02941), typed until the licences come
+        // the trial key and its end, typed until the licences come
         if (SalesLink::on()) {
             if ($request->has('trial_key')) {
                 $values['trial_key'] = SalesLink::cleanKey($request->get('trial_key'));
@@ -972,7 +972,7 @@ class Desk
         return null;
     }
 
-    // ---- the 受付箱 and their website forms (ISS02941) ------------------------
+    // ---- the 受付箱 and their website forms ------------------------
 
     public function boxes()
     {
@@ -1488,7 +1488,7 @@ class Desk
         return $this->back(Its::url('settings'), '新しいキーを作りました。監視の道具の設定も変えてください。');
     }
 
-    // ---- the senders of alerts (ISS02928) --------------------------------
+    // ---- the senders of alerts --------------------------------
 
     public function postIntakeSource(Request $request)
     {

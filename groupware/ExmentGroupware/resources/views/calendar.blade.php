@@ -1,4 +1,4 @@
-{{-- Exment Plugin Groupware: the calendar (ISS02947). Day, week, month, list, and people side by side; the event dialog and its form. Everything is read from cal/api. --}}
+{{-- Exment Plugin Groupware: the calendar. Day, week, month, list, and people side by side; the event dialog and its form. Everything is read from cal/api. --}}
 <script>
 var GWCAL_CFG = @json($cfg);
 </script>

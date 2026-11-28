@@ -5,7 +5,7 @@ namespace App\Plugins\ExmentSupportDesk;
 use Illuminate\Http\Request;
 
 /**
- * The chat window on a website (ISS02941): its script, its page in the iframe, and its API.
+ * The chat window on a website: its script, its page in the iframe, and its API.
  * All on Exment's own address (no CORS headers): the iframe calls the API as its own origin. The
  * API has no session and no CSRF (the iframe sits on another site, where cookies may be
  * blocked); the guest token goes in the X-Chat-Token header instead.

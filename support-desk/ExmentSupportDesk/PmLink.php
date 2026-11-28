@@ -9,7 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 
 /**
- * 「ExmentPM の課題にする」 (ISS02941 step 4): a ticket that needs work is made an issue of a
+ * 「ExmentPM の課題にする」: a ticket that needs work is made an issue of a
  * project of ExmentPM in one press, and the issue's status is shown on the ticket.
  *
  * The plugins share no code: this reads ExmentPM's tables as Exment's tables (project,

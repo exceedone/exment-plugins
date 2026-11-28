@@ -26,7 +26,7 @@
         @endif
     </nav>
     <div class="sd-right">
-        {{-- the manual of the plugin, in the language of the user (ISS02882) --}}
+        {{-- the manual of the plugin, in the language of the user --}}
         <a class="sd-btn" href="{{ \App\Plugins\ExmentSupportDesk\ManualLink::url() }}" target="_blank" rel="noopener" title="{{ \App\Plugins\ExmentSupportDesk\ManualLink::label() }}" aria-label="{{ \App\Plugins\ExmentSupportDesk\ManualLink::label() }}"><i class="fa fa-question-circle" aria-hidden="true"></i><span class="tx">{{ \App\Plugins\ExmentSupportDesk\ManualLink::label() }}</span></a>
         <span class="sd-status" title="最後の確認: {{ $st['imap_checked_at'] ?? '—' }}">
             <span class="sd-dot {{ !empty($st['imap_error']) ? 'err' : ($imapOn ? 'on' : '') }}" aria-hidden="true"></span>メール受信 {{ !empty($st['imap_error']) ? 'エラー' : ($imapOn ? 'オン' : 'オフ') }}

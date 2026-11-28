@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Google and Microsoft calendars read into a person's calendar (ISS02947, part 6), as links of
+ * Google and Microsoft calendars read into a person's calendar, as links of
  * gw_cal_links (provider google | microsoft; their tokens encrypted in secret_enc):
  *
  *   account       the email address of the account signed in (the only thing the page shows of it)

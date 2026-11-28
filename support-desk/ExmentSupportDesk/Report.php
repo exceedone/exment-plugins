@@ -26,7 +26,7 @@ class Report
         $created = Tickets::query()->whereBetween('created_at', [$from, $to])->get();
         $resolved = Tickets::query()->whereBetween('value->resolved_at', [$from, $to])->get();
         $open = Tickets::query()->whereIn('value->status', Its::ACTIVE_STATUSES)->get();
-        // IT support or the inquiries only (ISS02941); a ticket of no box is IT
+        // IT support or the inquiries only; a ticket of no box is IT
         if (isset(Queue::GROUPS[$group])) {
             $in = function ($t) use ($group) {
                 return Tickets::boxOf(array_get($t->value, 'category'))['group'] === $group;
@@ -196,7 +196,7 @@ class Report
     }
 
     /**
-     * Each 受付箱 (ISS02941): received and solved in the month, open now with their mean
+     * Each 受付箱: received and solved in the month, open now with their mean
      * progress, the first reply's median, the SLA kept, and for quotes won / lost and the rate.
      *
      * @return array<int, array<string, mixed>>

@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Calendar;
 
 /**
- * What a person sees of an event of the calendar (ISS02947), without the database. One place for
+ * What a person sees of an event of the calendar, without the database. One place for
  * every way out: the calendar's pages, its API, the people side by side, the ICS export.
  *
  * - the owner and the attendees: all of it

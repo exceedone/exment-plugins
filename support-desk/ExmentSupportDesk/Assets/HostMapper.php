@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk\Assets;
 
 /**
- * A host of a monitoring tool read into the one shape of an IT asset (ISS02928, phase 3), without
+ * A host of a monitoring tool read into the one shape of an IT asset, without
  * the database, so the CI checks it with the tools' sample answers.
  *
  * One host:

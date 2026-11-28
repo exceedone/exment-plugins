@@ -288,7 +288,32 @@ ok(strpos($ctrl, 'use PortalTodayTrait;') !== false, 'the controller has the vie
 ok(strpos($trait, '$api->create(Request::create(') !== false, "issues are made through the portal's own create");
 ok(strpos($trait, "!empty(\$card['can_add']) && empty(\$card['archived'])") !== false, 'projects: only where the user may add, not archived');
 ok(strpos($trait, 'PortalMembership::EDITORS') !== false, "people: the project's managers and members");
-ok($config['version'] === '1.9.0', 'no version bump in a PR (config.json stays 1.9.0)');
+// No version bump in a PR: config.json keeps the version on main (a release is its own
+// commit on main). CI fetches origin/main before this test. Without origin/main (a copy
+// with no remote) the latest ExmentPM-v* tag is used; with neither, the check is skipped.
+$base = null;
+$baseFrom = '';
+$root = escapeshellarg(dirname(__DIR__, 2));
+$devNull = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
+$out = [];
+exec('git -C ' . $root . ' show origin/main:project-management/ExmentPM/config.json 2>' . $devNull, $out, $rc);
+$baseConfig = $rc === 0 ? json_decode(implode("\n", $out), true) : null;
+if (is_array($baseConfig) && isset($baseConfig['version'])) {
+    $base = $baseConfig['version'];
+    $baseFrom = 'origin/main';
+} else {
+    $out = [];
+    exec('git -C ' . $root . ' tag -l "ExmentPM-v*" --sort=-v:refname 2>' . $devNull, $out, $rc);
+    if ($rc === 0 && isset($out[0]) && preg_match('/^ExmentPM-v(.+)$/', trim($out[0]), $tagMatch)) {
+        $base = $tagMatch[1];
+        $baseFrom = trim($out[0]);
+    }
+}
+if ($base === null) {
+    echo "skip no version bump in a PR (no origin/main and no ExmentPM-v* tag)\n";
+} else {
+    ok($config['version'] === $base, "no version bump in a PR (config.json {$config['version']}, $baseFrom $base)");
+}
 foreach (['ja', 'en', 'vi', 'zh_CN', 'ko', 'de', 'es'] as $loc) {
     $lang = include $dir . 'resources/lang/' . $loc . '/pmportal.php';
     $q = $lang['quick'] ?? [];

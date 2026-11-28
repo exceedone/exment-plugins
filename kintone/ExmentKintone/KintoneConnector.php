@@ -14,7 +14,7 @@ use Exceedone\Exment\Services\WebhookUrlGuard;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The kintone connector of the data sync of Exment (ISS00113, Exment 7.3.0 or later): the
+ * The kintone connector of the data sync of Exment (Exment 7.3.0 or later): the
  * records of a kintone app imported into a table of Exment (the import only in 7.3).
  *
  * A connection is a subdomain of kintone and either API tokens (one or more, comma separated:

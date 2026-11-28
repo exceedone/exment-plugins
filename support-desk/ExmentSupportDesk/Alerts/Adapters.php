@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSupportDesk\Alerts;
 
 /**
- * What each monitoring tool sends, read into one shape (ISS02928).
+ * What each monitoring tool sends, read into one shape.
  *
  * Plain PHP on purpose (no Laravel, no Exment): the tools' sample payloads
  * are checked by support-desk/tools/test-alert-intake.php in the CI.

@@ -17,7 +17,7 @@ return new class extends Migration
     public function up(): void
     {
         // A secret link. Only the SHA-256 of the token is stored, so a copy of
-        // the database does not hand out working links (EXMENT_CORE ISS00172).
+        // the database does not hand out working links.
         if (!Schema::hasTable('sd_tokens')) {
             Schema::create('sd_tokens', function (Blueprint $table) {
                 $table->bigIncrements('id');

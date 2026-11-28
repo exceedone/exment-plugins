@@ -5,14 +5,14 @@ namespace App\Plugins\ExmentGroupware\Chat;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A call from a 1:1 chat room (ISS02946 step 1): voice, and a screen shared either way. The
+ * A call from a 1:1 chat room: voice, and a screen shared either way. The
  * browsers connect to each other (WebRTC); here are only the call and the signals they pass
  * (offer, answer, ICE candidates, join, hangup), for the two members of the room.
  */
 class ChatCall
 {
     const TYPES = ['join', 'offer', 'answer', 'ice', 'hangup'];
-    /** People in one call: each is connected to each other, so a few only (ISS02946 step 2). */
+    /** People in one call: each is connected to each other, so a few only. */
     const MAX_PEOPLE = 4;
     const MAX_PAYLOAD = 65536;
     const SIGNALS_PER_CALL = 2000;
@@ -57,7 +57,7 @@ class ChatCall
     }
 
     /**
-     * The room of a calendar event (ISS02946 step 2): one group room per event, its attendees as
+     * The room of a calendar event: one group room per event, its attendees as
      * members (those added later join it; nobody is taken out). Only for an attendee who may see
      * the event (the calendar's own Visibility, through Events::callInfo).
      */

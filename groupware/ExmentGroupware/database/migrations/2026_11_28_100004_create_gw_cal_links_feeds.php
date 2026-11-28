@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The calendar's outside calendars (ISS02947, part 5): a person's links to other calendars (an
+ * The calendar's outside calendars: a person's links to other calendars (an
  * ICS address now; Google, Microsoft and CalDAV later), read into events with source=link, and
  * the ICS export addresses of a person's calendar (only the hash of the token is kept).
  */
