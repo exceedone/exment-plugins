@@ -10,10 +10,45 @@ return [
 
     'home' => [
         'title' => 'Sales app',
-        'lead' => 'The home, the pipeline, today\'s visits and follow-ups, and plan and results come in the next versions. For now, the sales tables open from here.',
         'no_pack' => 'There are no sales tables. Turn on "Sales (CRM / SFA)" in Feature management.',
-        'no_links' => 'There is no sales table you may open. Ask an administrator to add you to the role group "Sales".',
         'setup' => 'Setup',
+        'scope' => 'Whose numbers',
+        'scope_mine' => 'Mine',
+        'scope_team' => 'Team',
+        'scope_all' => 'All',
+        'period' => 'Period',
+        'period_month' => 'This month',
+        'period_quarter' => 'This quarter',
+        'period_year' => 'This year',
+        'chart' => 'Won and forecast by month',
+        'chart_won' => 'Won',
+        'chart_forecast' => 'Forecast',
+        'todo' => 'To do today',
+        'todo_none' => 'Nothing planned today, and no follow-up past its date.',
+        'tables' => 'Sales tables',
+    ],
+
+    'tiles' => [
+        'won' => 'Won',
+        'count' => ':count deals',
+        'forecast' => 'Forecast',
+        'weighted' => 'Weighted by probability: :amount',
+        'rate' => 'Against target',
+        'target' => 'Target :amount',
+        'no_target' => 'No target',
+        'open' => 'Open deals',
+        'activities_today' => 'Activities today',
+        'planned' => 'Not done yet: :count',
+        'overdue' => 'Follow-ups past their date',
+        'quotes_ending' => 'Quotes ending within :days days',
+        'contracts_ending' => 'Contracts ending within :days days',
+        'linked_note' => 'Quotes and contracts count for the owner of their deal (without a deal, the owner of their customer). Those linked to neither count in "All" only.',
+    ],
+
+    'dashboard' => [
+        'lead' => 'My numbers (:from – :to)',
+        'open' => 'Open the sales app',
+        'failed' => 'The sales numbers could not be shown.',
     ],
 
     'setup' => [

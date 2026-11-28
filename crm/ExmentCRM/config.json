@@ -5,7 +5,7 @@
     "description": "営業のアプリ。Exment の営業パック（顧客・案件・見積・契約・活動）の上で、ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実を使えるようにします。データは Exment の標準のテーブルのままです。",
     "author": "Exceedone",
     "version": "0.1.0",
-    "plugin_type": "page,batch",
+    "plugin_type": "page,batch,dashboard",
     "uri": "exment_crm",
     "batch_cron": "17 * * * *",
     "templates": false,

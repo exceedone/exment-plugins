@@ -15,7 +15,18 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — 内部名 `ExmentCRM`・URL `/admin/plugins/exment_crm` |
 
 - 動く Exment: 7.3.0 以上（PHP 8.2）
-- 開発中です。この版は骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）だけです。ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実は、次の版から入ります。
+- 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホームです。パイプライン・案件の詳細・今日の訪問とフォロー・予実は、次の版から入ります。
+
+## ホーム
+
+- 数字のタイル: 受注・見込み（確度をかけた額も）・予実・進行中の案件・今日の活動・期限をすぎたフォロー・14 日以内に有効期限の見積・60 日以内に終わる契約。
+- 「自分／チーム／全体」と「今月／今四半期／今年」を切りかえます。チームは、自分と同じ組織の人です。
+- 月ごとの受注と見込みのグラフ（5 か月前から 3 か月先まで）と、「今日やること」（今日のまだの活動・期限をすぎたフォロー）を出します。
+- 数字は、その人が見られる行だけで数えます（Exment の権限のまま）。
+- 「自分」「チーム」の見積と契約は、つながった案件の担当者（案件が無ければ顧客の担当者）で数えます。どちらにもつながっていない見積と契約は「全体」だけで数えます。
+- **受注（実績）** は、段階が「受注」で、**受注日がその期間に入る** 案件の金額の合計です。受注日の無い案件は数えません。**見込み** は、まだ終わっていない案件のうち、受注予定日がその期間に入るものです。確度の重みは A 80%・B 50%・C 20% です。
+- 目標は、二重に数えないようにします。自分は自分の目標です。チームは組織の目標で、無ければメンバーの目標の合計です。全体は会社の目標（担当者も組織も無いもの）で、無ければ組織の目標の合計、それも無ければ担当者の目標の合計です。
+- Exment のダッシュボードにも、ダッシュボードの「プラグイン」の箱として置けます（自分の今月の数字）。
 
 ## 使いはじめ
 
@@ -47,6 +58,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 ```
 php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
+php crm/tools/test-metrics.php
 ```
 
 ---
@@ -62,7 +74,18 @@ The sales app on the sales pack of Exment 7.3 (customers, contacts, deals, quote
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — internal name `ExmentCRM`, address `/admin/plugins/exment_crm` |
 
 - Exment 7.3.0 or later (PHP 8.2)
-- In development. This version is the frame only (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack). The home, the pipeline, the deal details, today's visits and follow-ups, and plan and results come in the next versions.
+- In development. There are the frame (the row of Feature management, the menu, the setup, the table of targets, the columns of the sales pack) and the home. The pipeline, the deal details, today's visits and follow-ups, and plan and results come in the next versions.
+
+## Home
+
+- Tiles: won, forecast (and weighted by probability), against target, open deals, activities today, follow-ups past their date, quotes ending within 14 days, contracts ending within 60 days.
+- Switch between mine, team and all, and this month, this quarter and this year. The team is the people of your organizations.
+- A chart of won and forecast by month (5 months back to 3 ahead) and "to do today" (activities not done yet, follow-ups past their date).
+- The numbers count only the rows the person may see (Exment's permissions).
+- For mine and team, quotes and contracts count for the owner of their deal (without a deal, the owner of their customer). Those linked to neither count in "all" only.
+- **Won** is the sum of the amounts of the deals in the stage "won" whose **won date is in the period**. A deal without a won date is not counted. **Forecast** is the open deals whose expected close date is in the period, weighted A 80%, B 50%, C 20%.
+- A target is not counted twice: mine is the person's; team is the organization's (else the sum of the members'); all is the company's (no owner, no organization), else the organizations', else the people's.
+- The tiles can also go on an Exment dashboard as a box of the type "plugin" (my numbers of this month).
 
 ## Getting started
 
@@ -85,4 +108,5 @@ Who may use it is decided by the permissions of the sales tables (the role group
 ```
 php crm/tools/test-plugin-name.php
 php crm/tools/test-schema.php
+php crm/tools/test-metrics.php
 ```

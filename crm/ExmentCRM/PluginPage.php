@@ -47,9 +47,13 @@ class PluginPage extends PluginPageBase
             return redirect(Crm::url('setup'));
         }
         Schema::ensureCurrent();
+        $packInstalled = Crm::salesPackInstalled();
+        $scope = strval(request()->get('scope', 'mine'));
+        $period = strval(request()->get('period', 'month'));
 
         return view(Crm::view('home'), [
-            'packInstalled' => Crm::salesPackInstalled(),
+            'packInstalled' => $packInstalled,
+            'home' => $packInstalled ? HomeData::home($scope, $period) : null,
             'links' => $this->links(),
             'isAdmin' => Crm::isAdmin(),
         ]);
@@ -93,8 +97,8 @@ class PluginPage extends PluginPageBase
     }
 
     /**
-     * The tables of the sales pack the person may open (the screens of the app come in the next
-     * versions; until then the home leads to Exment's own screens of the tables).
+     * The tables of the sales pack the person may open (Exment's own screens of the tables, at
+     * the bottom of the home).
      *
      * @return array<int, array{label: string, url: string, icon: string}>
      */
