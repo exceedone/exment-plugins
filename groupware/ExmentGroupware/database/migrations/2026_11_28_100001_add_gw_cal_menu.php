@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The menu "Calendar" (ISS02947): a custom menu to the calendar's page
+ * The menu "Calendar": a custom menu to the calendar's page
  * (plugins/exment_groupware/cal), in the group "Groupware" when Exment has the groups. On an
  * Exment with Feature management it goes while the calendar is not used or the user may not use
  * it (Features::hidesMenuUri). Made once; one removed by an administrator does not come back.

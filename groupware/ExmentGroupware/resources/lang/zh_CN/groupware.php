@@ -6,7 +6,7 @@ return [
     'feature_office' => 'Office（ibisOffice）',
     'feature_calendar' => '日历',
     'feature_calendar_help' => '共享日历：按日、周、月和列表查看您的、其他人的和部门的日程，支持重复、参与者与回复，以及公开范围（Exment Plugin Groupware）。',
-    // the calendar (ISS02947)
+    // the calendar
     'cal' => [
         'title' => '日历',
         'not_ready' => '日历尚未就绪。请重新安装插件。',

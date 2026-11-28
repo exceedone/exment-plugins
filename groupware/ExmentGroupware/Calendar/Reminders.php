@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The reminders of the calendar (ISS02947, part 2): before an occurrence, its owner and the
+ * The reminders of the calendar: before an occurrence, its owner and the
  * attendees who have not said 「出ない」 are told - the bell always, and the mail or Teams as each
  * person chose in ExmentPM's 「通知の受け取り方」 (read as data, Exment's user settings; with no
  * choice: the bell and the mail). Quiet hours there keep the mail and Teams back.

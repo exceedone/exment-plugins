@@ -23,11 +23,11 @@ class FeatureGate
     const MAIL = 'exment_groupware.mail';
     const OFFICE = 'exment_groupware.office';
     const CALENDAR = 'exment_groupware.calendar';
-    /** Outside calendars and the ICS export of the calendar (ISS02947 part 5): off at first, with the calendar. */
+    /** Outside calendars and the ICS export of the calendar: off at first, with the calendar. */
     const CALENDAR_LINKS = 'exment_groupware.calendar_links';
-    /** The chat (ISS02945): new, off at first. */
+    /** The chat: new, off at first. */
     const CHAT = 'exment_groupware.chat';
-    /** Calls from a chat room (ISS02946): new, off at first, with the chat. */
+    /** Calls from a chat room: new, off at first, with the chat. */
     const CALL = 'exment_groupware.call';
     const FILE_SERVER = 'file_server';
 
@@ -102,7 +102,7 @@ class FeatureGate
     }
 
     /**
-     * Office (ISS02827): a row of its own in Feature management. While ibisOffice is
+     * Office: a row of its own in Feature management. While ibisOffice is
      * not there, the row says what it needs and gives the button to install it (an
      * Exment whose Feature management has no buttons shows the words only). Its pages
      * stop when it is turned off. It stays on in the sites that had the plugin before.
@@ -147,7 +147,7 @@ class FeatureGate
         call_user_func([static::FEATURES, 'register'], static::OFFICE, $definition);
     }
 
-    /** The chat (ISS02945): its page and its API are plugins/<uri>/chat. Off at first. */
+    /** The chat: its page and its API are plugins/<uri>/chat. Off at first. */
     public static function registerCall($plugin): void
     {
         if (!static::available()) {
@@ -203,7 +203,7 @@ class FeatureGate
     }
 
     /**
-     * The calendar (ISS02947): a row of its own in Feature management, off at first (a new
+     * The calendar: a row of its own in Feature management, off at first (a new
      * feature of the plugin: not "existing").
      *
      * @param \Exceedone\Exment\Model\Plugin $plugin
@@ -222,7 +222,7 @@ class FeatureGate
     }
 
     /**
-     * The calendar's outside calendars (ISS02947, part 5): a person's ICS export address and
+     * The calendar's outside calendars: a person's ICS export address and
      * the ICS addresses read into their calendar. A row of its own, off at first, with the
      * calendar. Its API is under the calendar's pages (cal/api/link..., cal/api/feed...), which
      * check it themselves; the export address checks it for the person it belongs to.

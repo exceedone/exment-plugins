@@ -199,8 +199,11 @@ jobs:
 
       # Quick add in plain words: dates and times, #project, @person, !priority, names asked
       # rather than guessed, the user's time zone; the feature and the routes (ExmentPM, plain PHP)
+      # origin/main is fetched first: config.json must keep main's version (no bump in a PR).
       - name: Quick add (ExmentPM)
-        run: php project-management/tools/test-pm-quick-add.php
+        run: |
+          git fetch --no-tags --depth=1 origin main:refs/remotes/origin/main
+          php project-management/tools/test-pm-quick-add.php
 
       # Groupware's calendar: the occurrences and who sees what (plain PHP),
       # and the page's helpers - the days of a view, overlaps, repeats, UTC, busy items (JS).

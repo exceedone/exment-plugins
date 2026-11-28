@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The chat (ISS02945): rooms, their members, messages and the history of an edit. See
+ * The chat: rooms, their members, messages and the history of an edit. See
  * docs/chat-design.md. A guest (a customer by a one-time link, later from the help desk) has
  * room in gw_chat_members.guest_id and gw_chat_guests; step 1 uses Exment users only.
  */

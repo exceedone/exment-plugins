@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * A person's outside calendars (ISS02947, part 5): an ICS address, read (pull only) into their
+ * A person's outside calendars: an ICS address, read (pull only) into their
  * calendar as events with source=link, from 30 days back to 180 days ahead. An event removed
  * there is removed here. The others see them as the link says: 「予定あり」 (busy, the default) or
  * as an event open to all (details). Nobody can change them here.
