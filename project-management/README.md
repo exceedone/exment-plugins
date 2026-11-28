@@ -15,6 +15,24 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
 
+**Changed in 1.10.0 / 1.10.0 で変わったこと**
+
+- "My insights" of Exment 7.4 shows a card of the issues assigned to you (open, overdue, due within 7 days, finished, actual hours). The card is shown only when you can open ExmentPM.
+  Exment 7.4 の「マイインサイト」に、自分が担当の課題のカード（終わっていない・期限切れ・7 日以内が期限・終わった・実績の時間）を出します。カードは、ExmentPM を開ける人にだけ出ます。
+
+**Quick add, Today and Inbox / クイック追加・今日・受信箱** (off at first)
+
+- Turn on **プロジェクト管理：クイック追加・今日・受信箱** in **Admin settings → Feature management**. You can limit it to some role groups.
+  **管理者設定 → 機能の管理** で **プロジェクト管理：クイック追加・今日・受信箱** をオンにします。使える役割グループをしぼることもできます。
+- **Quick add** (the ⚡ button on the top bar, or the key `q`): write one line in plain words, for example `明日 15時 見積を送る #営業案件 @山田 !1`. `#` is the project, `@` is the assignee (a manager or member of the project; `@自分` is you), `!1`–`!4` or `p1`–`p4` is the priority, and dates and times can be written in Japanese or English. Put spaces between the words. The parts that were read show under the line. Press one to put its words back into the title. When a name fits more than one, you choose.
+  **クイック追加**（バーの ⚡、またはキー `q`）：1 行で書きます。例：`明日 15時 見積を送る #営業案件 @山田 !1`。`#` はプロジェクト、`@` は担当（そのプロジェクトの管理者かメンバー。`@自分` は自分）、`!1`〜`!4` か `p1`〜`p4` は優先度です。日付と時刻は、日本語でも英語でも書けます。言葉と言葉の間には空白を入れます。読み取った部分が下に出ます。押すと、その言葉は件名に戻ります。名前に合うものが 2 つ以上あるときは、選びます。
+- **今日 / 近日**: your own open issues due today and overdue, or in the next 7 days by day. Drag an issue to another day to change its due date (on a phone, use 📅).
+  **今日 / 近日**：自分が担当の、終わっていない課題です。今日が期限のものと期限切れのもの、または 7 日間を日ごとに出します。ほかの日へドラッグすると期限が変わります（スマホでは 📅）。
+- **受信箱 (Inbox)**: a quick add with no `#project` goes here. It is a project of your own, made the first time you use it (only for people who may add a project), and it does not show in the lists of projects. Use **Move to a project** to move an issue out of it.
+  **受信箱**：`#プロジェクト` を書かずにクイック追加すると、ここに入ります。自分だけのプロジェクトで、はじめて使うときに作ります（プロジェクトを追加できる人だけ）。プロジェクトの一覧には出ません。**プロジェクトへ移動** で、ほかのプロジェクトへ移します。
+- Repeats written in plain words (毎週…) are not read yet. They stay in the title.
+  くりかえしの言葉（毎週… など）はまだ読み取りません。件名のままにします。
+
 **Changed in 1.9.0 / 1.9.0 で変わったこと**
 
 - Push notifications (Web Push), off at first: with **Push notifications (Web Push)** and **Phone app (PWA)** on in Feature management, each person can turn on **⚙ → Notify this device**, and a new notice of the bell also shows as a notification on that phone or computer; a tap opens the portal's list of notices. Only the subject and the link are sent. The browsers' subscriptions and the site's key are stored encrypted, not shown again; the subscriptions kept before are encrypted on the update (`database/migrations`). See [Push notifications (Web Push)](#push-notifications-web-push--プッシュ通知).
