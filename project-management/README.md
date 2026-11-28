@@ -15,6 +15,26 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
 
+**Changed in 1.11.0 / 1.11.0 で変わったこと**
+
+**Quick add: repeats / クイック追加：くりかえし**
+
+- Write a repeat in the line, for example `毎週月曜 定例`, `毎月第2火曜 定例会`, `毎月末 請求`, `every 2nd tuesday review`, `every 3 days water the plants`. The preview shows the rule and its first date. The first due date is the next date of the rule.
+  1 行にくりかえしを書きます。例：`毎週月曜 定例`、`毎月第2火曜 定例会`、`毎月末 請求`、`every 2nd tuesday review`。下に、きまりと最初の日が出ます。最初の期限は、次にくる日です。
+- Every day, Monday to Friday, one day a week, a day of the month up to the 28th, and one date a year are saved as the issue's own repeat. Other rules (several days a week, every 3 days, the last day, the 2nd Tuesday ...) become a **recurring schedule** of the project. That needs recurring schedules turned on in Feature management, and only the project's managers can make one. It cannot be used in the inbox.
+  毎日・平日・週に 1 日・28 日までの日・年に 1 日は、課題のくりかえしとして保存します。ほかのきまり（週に何日か・3 日ごと・月末・第 2 火曜など）は、プロジェクトの **繰り返しの予定** になります。これは、機能の管理で繰り返しの予定がオンのときに、プロジェクトの管理者だけが作れます。受信箱では使えません。
+- A repeat that cannot be saved as written shows in red, with the reason: one counted from when it is done, one by the hour, a 5th weekday, or a date that does not exist. Press it to keep the words in the title.
+  そのままでは保存できないくりかえしは、赤く出て、わけも出ます（完了してから数えるもの・時間ごと・第 5 の曜日・ない日付）。押すと、その言葉は件名に戻ります。
+- Japanese can be written without spaces: `明日15時見積を送る`.
+  日本語は、空白なしでも書けます：`明日15時見積を送る`。
+
+**Keys / キー**
+
+- `?` shows all the keys of the portal. `g` then `t` opens Today, `g` then `u` Upcoming, `g` then `i` the Inbox (while the quick add is on).
+  `?` でポータルのキーの一覧が出ます。`g` のあと `t` で今日、`u` で近日、`i` で受信箱を開きます（クイック追加がオンのとき）。
+- The search box and the dashboard's "my issues" also show the issues of your inbox.
+  検索とダッシュボードの「自分の課題」にも、受信箱の課題が出ます。
+
 **Changed in 1.10.0 / 1.10.0 で変わったこと**
 
 - "My insights" of Exment 7.4 shows a card of the issues assigned to you (open, overdue, due within 7 days, finished, actual hours). The card is shown only when you can open ExmentPM.
