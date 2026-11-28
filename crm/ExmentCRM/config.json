@@ -15,6 +15,8 @@
         { "method": "get", "uri": "setup", "function": "setup" },
         { "method": "post", "uri": "setup", "function": "postSetup" },
         { "method": "get", "uri": "pipeline", "function": "pipeline" },
-        { "method": "post", "uri": "pipeline/move", "function": "postPipelineMove", "middleware_except": ["admin.bootstrap", "admin.pjax"] }
+        { "method": "post", "uri": "pipeline/move", "function": "postPipelineMove", "middleware_except": ["admin.bootstrap", "admin.pjax"] },
+        { "method": "get", "uri": "deal/{id}", "function": "deal" },
+        { "method": "post", "uri": "deal/{id}/activity", "function": "postDealActivity" }
     ]
 }
