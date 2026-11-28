@@ -279,6 +279,9 @@ jobs:
       # the numbers of the home: won by won_date, the forecast, the target counted once (CRM)
       - name: Home numbers (CRM)
         run: php crm/tools/test-metrics.php
+      # the pipeline: the columns, a move to won or lost, the won date a save adds (CRM)
+      - name: Pipeline (CRM)
+        run: php crm/tools/test-pipeline.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.

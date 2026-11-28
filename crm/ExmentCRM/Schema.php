@@ -41,8 +41,9 @@ class Schema
      * Bumped whenever this file gains something an install has to apply.
      *
      * 1: crm_target; the columns of the sales pack of 7.3.1.
+     * 2: the event plugin on the deals (target_tables, saving and saved).
      */
-    const VERSION = 1;
+    const VERSION = 2;
 
     /** The choices of where a customer or a deal came from (the same keys as Exment's pack). */
     const SOURCES = ['inquiry' => '問い合わせ', 'referral' => '紹介', 'event' => '展示会', 'web' => 'Web', 'other' => 'その他'];
@@ -341,6 +342,7 @@ class Schema
                 $steps[] = Crm::trans('setup.step_roles');
             }
             Menu::ensure();
+            static::registerPluginRow();
 
             Crm::patchState(['installed' => true, 'schema_version' => static::VERSION, 'installed_at' => now()->toDateTimeString()]);
 
@@ -436,6 +438,48 @@ class Schema
         System::clearCache();
 
         return $count;
+    }
+
+    /**
+     * Exment calls an event plugin only for the tables in its options.target_tables, so the deals
+     * are put there, with the triggers saving and saved; anything an administrator added stays.
+     */
+    public static function registerPluginRow(): void
+    {
+        $plugin = Crm::plugin();
+        if (!isset($plugin)) {
+            return;
+        }
+        $options = (array) $plugin->options;
+        $options['target_tables'] = static::withValues(array_get($options, 'target_tables', []), [Crm::T_DEAL]);
+        $options['event_triggers'] = static::withValues(array_get($options, 'event_triggers', []), ['saving', 'saved']);
+        $plugin->options = $options;
+        if ($plugin->isDirty()) {
+            $plugin->save();
+        }
+        Crm::forget();
+    }
+
+    /**
+     * A list (or a comma-separated string) with the values added that it lacks. Plain PHP.
+     *
+     * @param mixed $list
+     * @param string[] $add
+     * @return string[]
+     */
+    public static function withValues($list, array $add): array
+    {
+        $list = is_array($list) ? $list : explode(',', strval($list ?? ''));
+        $list = array_values(array_filter(array_map(function ($v) {
+            return trim(strval($v));
+        }, $list), 'strlen'));
+        foreach ($add as $value) {
+            if (!in_array($value, $list, true)) {
+                $list[] = $value;
+            }
+        }
+
+        return $list;
     }
 
     /**
