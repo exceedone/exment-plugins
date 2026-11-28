@@ -1,10 +1,15 @@
 <?php
 // ExmentPM: quick add in plain words. The parser alone: dates and times in
-// Japanese and English, #project, @person, !priority, the title, the parts taken off the
+// Japanese and English (also written without spaces), repeats (the schedule's rules), #project, @person, !priority, the title, the parts taken off the
 // preview, the user's time zone, and names that fit more than one (asked, never guessed).
 // Plain PHP, no Exment, no database:
 //
 //   php project-management/tools/test-pm-quick-add.php
+require __DIR__ . '/../ExmentPM/JapaneseHolidays.php';
+require __DIR__ . '/../ExmentPM/BusinessCalendar.php';
+require __DIR__ . '/../ExmentPM/PortalRrule.php';
+require __DIR__ . '/../ExmentPM/PortalSchedule.php';
+require __DIR__ . '/../ExmentPM/QuickAddRepeat.php';
 require __DIR__ . '/../ExmentPM/QuickAddParser.php';
 
 use App\Plugins\ExmentPM\QuickAddParser as P;
@@ -179,13 +184,244 @@ ok(parts($r, 'assignee') === ['佐藤'] && $r['title'] === '見積 @山田', 'dr
 $ids = array_column($p('明日 15時 見積を送る #営業案件 @山田 !1')['parts'], 'id');
 ok($ids === ['due:明日', 'time:15時', 'project:#営業案件', 'assignee:@山田', 'priority:!1'], 'chip ids: kind and the words');
 
-// ---- repetitions (item 4, later): left in the title, not read as a date ---------------------
-foreach (['毎週金曜 ゴミ出し', '毎日 日報', '毎週 金曜 会議', '毎月 第2火曜 定例', '毎月 15日 請求', 'every friday standup', 'every 2 weeks retro', 'daily report', 'every other monday 1on1'] as $t) {
-    $r = $p($t);
-    ok($r['repeat'] === true && part($r, 'due') === null && $r['title'] === $t, "repetition left as it is: $t");
+// ---- repeats in plain words: the schedule's rule, its first date, the issue's own kind --------
+// today is Saturday 28 November 2026 (Tokyo). [rule, first date, the issue's own recurrence or null]
+$rep = function (array $r) {
+    foreach ($r['parts'] as $x) {
+        if ($x['kind'] === 'repeat') {
+            return $x['value'];
+        }
+    }
+    return null;
+};
+$repeats = [
+    // Japanese
+    '毎日' => ['FREQ=DAILY', '2026-11-28', 'daily'],
+    '平日毎日' => ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', '2026-11-30', 'weekdays'],
+    '毎平日' => ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', '2026-11-30', 'weekdays'],
+    '毎週' => ['FREQ=WEEKLY;BYDAY=SA', '2026-11-28', 'weekly'],
+    '毎週月曜' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    '毎週月曜日' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    '毎週 月曜' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    '毎週の金曜' => ['FREQ=WEEKLY;BYDAY=FR', '2026-12-04', 'weekly'],
+    '毎週土曜' => ['FREQ=WEEKLY;BYDAY=SA', '2026-11-28', 'weekly'],
+    '毎週日曜' => ['FREQ=WEEKLY;BYDAY=SU', '2026-11-29', 'weekly'],
+    '毎週月・水' => ['FREQ=WEEKLY;BYDAY=MO,WE', '2026-11-30', null],
+    '毎週 月・水' => ['FREQ=WEEKLY;BYDAY=MO,WE', '2026-11-30', null],
+    '毎週月水金' => ['FREQ=WEEKLY;BYDAY=MO,WE,FR', '2026-11-30', null],
+    '毎週水、月' => ['FREQ=WEEKLY;BYDAY=MO,WE', '2026-11-30', null],
+    '毎週火曜と木曜' => ['FREQ=WEEKLY;BYDAY=TU,TH', '2026-12-01', null],
+    '毎週土日' => ['FREQ=WEEKLY;BYDAY=SA,SU', '2026-11-28', null],
+    '隔週金曜' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=FR', '2026-12-04', null],
+    '2週間ごとの水曜' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=WE', '2026-12-02', null],
+    '3日ごと' => ['FREQ=DAILY;INTERVAL=3', '2026-11-28', null],
+    '1日おき' => ['FREQ=DAILY;INTERVAL=2', '2026-11-28', null],
+    '隔日' => ['FREQ=DAILY;INTERVAL=2', '2026-11-28', null],
+    '毎月' => ['FREQ=MONTHLY;BYMONTHDAY=28', '2026-11-28', 'monthly'],
+    '毎月1日' => ['FREQ=MONTHLY;BYMONTHDAY=1', '2026-12-01', 'monthly'],
+    '毎月 15日' => ['FREQ=MONTHLY;BYMONTHDAY=15', '2026-12-15', 'monthly'],
+    '毎月の10日' => ['FREQ=MONTHLY;BYMONTHDAY=10', '2026-12-10', 'monthly'],
+    '毎月28日' => ['FREQ=MONTHLY;BYMONTHDAY=28', '2026-11-28', 'monthly'],
+    '毎月30日' => ['FREQ=MONTHLY;BYMONTHDAY=30', '2026-11-30', null],
+    '毎月31日' => ['FREQ=MONTHLY;BYMONTHDAY=31', '2026-12-31', null],
+    '毎月末' => ['FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', null],
+    '毎月末日' => ['FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', null],
+    '毎月最終日' => ['FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', null],
+    '毎月第2火曜' => ['FREQ=MONTHLY;BYDAY=2TU', '2026-12-08', null],
+    '毎月 第2火曜' => ['FREQ=MONTHLY;BYDAY=2TU', '2026-12-08', null],
+    '毎月第１月曜日' => ['FREQ=MONTHLY;BYDAY=1MO', '2026-12-07', null],
+    '毎月第4土曜' => ['FREQ=MONTHLY;BYDAY=4SA', '2026-11-28', null],
+    '毎月最終金曜' => ['FREQ=MONTHLY;BYDAY=-1FR', '2026-12-25', null],
+    '隔月15日' => ['FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15', '2026-12-15', null],
+    '3か月ごとの1日' => ['FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=1', '2026-12-01', null],
+    '毎年' => ['FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=28', '2026-11-28', 'yearly'],
+    '毎年4/1' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    '毎年 4/1' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    '毎年4月1日' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    '毎年１２月２５日' => ['FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25', '2026-12-25', 'yearly'],
+    '毎年2/29' => ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29', '2028-02-29', null],
+    '毎年3月末' => ['FREQ=YEARLY;BYMONTH=3;BYMONTHDAY=-1', '2027-03-31', null],
+    '毎年11月第4木曜' => ['FREQ=YEARLY;BYMONTH=11;BYDAY=4TH', '2027-11-25', null],
+    '毎週月曜から' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    // English
+    'every day' => ['FREQ=DAILY', '2026-11-28', 'daily'],
+    'daily' => ['FREQ=DAILY', '2026-11-28', 'daily'],
+    'Every Day' => ['FREQ=DAILY', '2026-11-28', 'daily'],
+    'every weekday' => ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', '2026-11-30', 'weekdays'],
+    'every workday' => ['FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR', '2026-11-30', 'weekdays'],
+    'every monday' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    'every mon' => ['FREQ=WEEKLY;BYDAY=MO', '2026-11-30', 'weekly'],
+    'every sat' => ['FREQ=WEEKLY;BYDAY=SA', '2026-11-28', 'weekly'],
+    'every mon, wed' => ['FREQ=WEEKLY;BYDAY=MO,WE', '2026-11-30', null],
+    'every monday and wednesday' => ['FREQ=WEEKLY;BYDAY=MO,WE', '2026-11-30', null],
+    'every mon/wed/fri' => ['FREQ=WEEKLY;BYDAY=MO,WE,FR', '2026-11-30', null],
+    'every other monday' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=MO', '2026-11-30', null],
+    'every other week' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=SA', '2026-11-28', null],
+    'every 2 weeks' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=SA', '2026-11-28', null],
+    'every 2 weeks on friday' => ['FREQ=WEEKLY;INTERVAL=2;BYDAY=FR', '2026-12-04', null],
+    'every week on tue and thu' => ['FREQ=WEEKLY;BYDAY=TU,TH', '2026-12-01', null],
+    'weekly' => ['FREQ=WEEKLY;BYDAY=SA', '2026-11-28', 'weekly'],
+    'every 3 days' => ['FREQ=DAILY;INTERVAL=3', '2026-11-28', null],
+    'every other day' => ['FREQ=DAILY;INTERVAL=2', '2026-11-28', null],
+    'monthly' => ['FREQ=MONTHLY;BYMONTHDAY=28', '2026-11-28', 'monthly'],
+    'every month' => ['FREQ=MONTHLY;BYMONTHDAY=28', '2026-11-28', 'monthly'],
+    'every month on the 1st' => ['FREQ=MONTHLY;BYMONTHDAY=1', '2026-12-01', 'monthly'],
+    'every month on the 15th' => ['FREQ=MONTHLY;BYMONTHDAY=15', '2026-12-15', 'monthly'],
+    'every 1st' => ['FREQ=MONTHLY;BYMONTHDAY=1', '2026-12-01', 'monthly'],
+    'every 15th' => ['FREQ=MONTHLY;BYMONTHDAY=15', '2026-12-15', 'monthly'],
+    'every 31st' => ['FREQ=MONTHLY;BYMONTHDAY=31', '2026-12-31', null],
+    'every last day' => ['FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', null],
+    'every month on the last day' => ['FREQ=MONTHLY;BYMONTHDAY=-1', '2026-11-30', null],
+    'every 2nd tuesday' => ['FREQ=MONTHLY;BYDAY=2TU', '2026-12-08', null],
+    'every second tuesday' => ['FREQ=MONTHLY;BYDAY=2TU', '2026-12-08', null],
+    'every 2nd tuesday of the month' => ['FREQ=MONTHLY;BYDAY=2TU', '2026-12-08', null],
+    'every last friday' => ['FREQ=MONTHLY;BYDAY=-1FR', '2026-12-25', null],
+    'every 1st monday' => ['FREQ=MONTHLY;BYDAY=1MO', '2026-12-07', null],
+    'every 3 months on the 10th' => ['FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=10', '2026-12-10', null],
+    'every year' => ['FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=28', '2026-11-28', 'yearly'],
+    'yearly' => ['FREQ=YEARLY;BYMONTH=11;BYMONTHDAY=28', '2026-11-28', 'yearly'],
+    'every apr 1' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    'every april 1st' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    'every 1 apr' => ['FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=1', '2027-04-01', 'yearly'],
+    'every year on dec 25' => ['FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25', '2026-12-25', 'yearly'],
+    'every feb 29' => ['FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29', '2028-02-29', null],
+];
+foreach ($repeats as $words => [$rule, $first, $simple]) {
+    $r = $p($words . ' 定例');
+    $v = $rep($r);
+    $got = $v === null ? 'none' : json_encode([$v['rrule'] ?? $v['error'] ?? '?', $v['first'] ?? null, $v['simple'] ?? null]);
+    ok($v !== null && ($v['rrule'] ?? null) === $rule && ($v['first'] ?? null) === $first && array_key_exists('simple', $v) && $v['simple'] === $simple
+        && part($r, 'due') === $first && $r['title'] === '定例' && $r['repeat'] === true, "repeat: $words => $rule from $first ($got, \"{$r['title']}\")");
 }
-$r = $p('毎週金曜 ゴミ出し 15時');
-ok($r['repeat'] === true && part($r, 'time') === '15:00', 'a repetition with a time: the time is still read');
+// the form is the schedule form's own: the rule built from it is the rule shown
+foreach (['毎月第2火曜', 'every mon, wed', '隔週金曜', '毎年3月末'] as $words) {
+    $v = $rep($p($words . ' x'));
+    ok(App\Plugins\ExmentPM\PortalSchedule::buildRule($v['form']) === $v['rrule'], "repeat: the form makes the same rule ($words)");
+}
+
+// what the schedules cannot say: an error part, never a nearby rule
+$errors = [
+    '完了から3日後' => 'after_done', '完了後3日' => 'after_done', 'every! 3 days' => 'after_done', 'every 3 days after done' => 'after_done',
+    'every week after completion' => 'after_done',
+    '毎時' => 'hourly', '2時間ごと' => 'hourly', 'every hour' => 'hourly', 'every 2 hours' => 'hourly',
+    '毎月第5火曜' => 'nth', 'every 5th tuesday' => 'nth', 'every fifth friday' => 'nth',
+    '毎年2/30' => 'no_date', '毎月32日' => 'no_date', 'every feb 30' => 'no_date', '毎年13月1日' => 'no_date',
+    '毎週末' => 'unknown', 'every other' => 'unknown',
+];
+foreach ($errors as $words => $code) {
+    $r = $p($words . ' 掃除');
+    $v = $rep($r);
+    ok($v !== null && ($v['error'] ?? null) === $code && !isset($v['rrule']) && part($r, 'due') === null && $r['title'] === '掃除',
+        "repeat error: $words => $code (" . json_encode($v) . ", \"{$r['title']}\")");
+}
+// words that only look like one stay in the title
+foreach (['check every file', 'do it every', '毎回確認', '毎朝 散歩', '完了報告を送る', 'every time we meet'] as $t) {
+    $r = $p($t);
+    ok($rep($r) === null && $r['title'] === $t && $r['repeat'] === false, "not a repeat: $t");
+}
+
+// with a date: the repeat starts there; with a time: both are read
+$r = $p('12/10 毎週金曜 報告');
+ok($rep($r)['first'] === '2026-12-11' && part($r, 'due') === '2026-12-11' && $r['title'] === '報告', 'a date with a repeat: the first Friday from it');
+$r = $p('毎月1日 来年1月 請求');
+ok(part($r, 'due') === '2026-12-01', 'a word that is not a date does not move the start');
+$r = $p('来週から毎週金曜 報告');
+ok(part($r, 'due') === '2026-12-04' && $r['title'] === '報告', '来週から: the first Friday of next week');
+$r = $p('2027/1/15 every month on the 1st pay');
+ok(part($r, 'due') === '2027-02-01' && $r['title'] === 'pay', 'a date with every month on the 1st: the 1st after it');
+$r = $p('毎月1日 15時 請求');
+ok(part($r, 'due') === '2026-12-01' && part($r, 'time') === '15:00', 'a repeat and a time');
+$r = $p('毎週月曜10時 定例');
+ok($rep($r)['rrule'] === 'FREQ=WEEKLY;BYDAY=MO' && part($r, 'time') === '10:00' && part($r, 'due') === '2026-11-30', 'one word with a repeat and a time');
+$r = $p('every friday at 5pm report');
+ok($rep($r)['rrule'] === 'FREQ=WEEKLY;BYDAY=FR' && part($r, 'time') === '17:00' && $r['title'] === 'report', 'every friday at 5pm');
+$r = $p('毎日 毎週月曜 x');
+ok($rep($r)['rrule'] === 'FREQ=DAILY' && $r['title'] === '毎週月曜 x', 'one repeat: a second one stays in the title');
+$r = $p('毎週月曜 会議', ['repeat:毎週月曜']);
+ok($rep($r) === null && part($r, 'due') === null && $r['title'] === '毎週月曜 会議', 'drop the repeat: its words go back, not read as a date');
+$r = $p('毎週 月曜 会議', ['repeat:毎週 月曜']);
+ok($rep($r) === null && part($r, 'due') === null && $r['title'] === '毎週 月曜 会議', 'drop a repeat of two words');
+$r = $p('毎週月曜10時 定例', ['time:毎週月曜10時']);
+ok($rep($r) === null && part($r, 'time') === null && $r['title'] === '毎週月曜10時 定例', 'drop the time of a repeat word: the word goes back whole');
+$r = $p('毎週月曜 会議 !2 #営業');
+ok(array_column($r['parts'], 'kind') === ['repeat', 'due', 'project', 'priority'], 'the repeat comes first in the preview');
+ok(P::chipId('repeat', '毎週月曜') === 'repeat:毎週月曜', 'the id of a repeat chip');
+foreach (['daily' => ['kind' => 'daily', 'interval' => 1], null => ['kind' => 'daily', 'interval' => 2]] as $want => $form) {
+    ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind($form) === ($want === '' ? null : $want), 'simple kind of ' . json_encode($form));
+}
+ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind(['kind' => 'weekly', 'interval' => 1, 'weekdays' => ['MO', 'TU']]) === null, 'two days a week: a schedule');
+ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind(['kind' => 'monthly', 'interval' => 1, 'by' => 'day', 'monthday' => 29]) === null, 'the 29th: a schedule (the issue\'s own monthly moves to the 28th in February and stays there)');
+ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind(['kind' => 'yearly', 'interval' => 1, 'month' => 2, 'by' => 'day', 'monthday' => 28]) === 'yearly', '28 February: the issue\'s own yearly');
+
+// repeats in the user's time zone: the same moment is Monday in Tokyo and Sunday in New York
+$at = (new DateTimeImmutable('2026-11-29 15:30:00', new DateTimeZone('UTC')))->getTimestamp();
+$tk = P::nowIn('Asia/Tokyo', $at);
+$nyc = P::nowIn('America/New_York', $at);
+ok($rep(P::parse('毎週日曜 x', $tk))['first'] === '2026-12-06', 'Tokyo (Monday 00:30): 毎週日曜 is the 6th');
+ok($rep(P::parse('毎週日曜 x', $nyc))['first'] === '2026-11-29', 'New York (Sunday 10:30): 毎週日曜 is today, the 29th');
+ok($rep(P::parse('every day x', $tk))['first'] === '2026-11-30', 'Tokyo: every day starts on the 30th');
+ok($rep(P::parse('every day x', $nyc))['first'] === '2026-11-29', 'New York: every day starts on the 29th');
+ok($rep(P::parse('毎週 x', $tk))['rrule'] === 'FREQ=WEEKLY;BYDAY=MO', 'Tokyo: 毎週 alone is on Mondays (today there)');
+ok($rep(P::parse('毎週 x', $nyc))['rrule'] === 'FREQ=WEEKLY;BYDAY=SU', 'New York: 毎週 alone is on Sundays (today there)');
+$at2 = (new DateTimeImmutable('2026-11-30 15:30:00', new DateTimeZone('UTC')))->getTimestamp();
+ok($rep(P::parse('毎月末 x', P::nowIn('Asia/Tokyo', $at2)))['first'] === '2026-12-31', 'Tokyo (1 December): 毎月末 is the 31st');
+ok($rep(P::parse('毎月末 x', P::nowIn('America/New_York', $at2)))['first'] === '2026-11-30', 'New York (30 November): 毎月末 is today');
+ok($rep(P::parse('毎月 x', P::nowIn('Asia/Tokyo', $at2)))['rrule'] === 'FREQ=MONTHLY;BYMONTHDAY=1', 'Tokyo: 毎月 alone is on the 1st (today there)');
+$jan31 = new DateTimeImmutable('2027-01-31 09:00', $tz);
+ok($rep(P::parse('毎月31日 x', $jan31))['first'] === '2027-01-31', '31 January: 毎月31日 is today');
+ok($rep(P::parse('毎月30日 x', $jan31))['first'] === '2027-03-30', '31 January: 毎月30日 skips February');
+ok($rep(P::parse('毎月末 x', $jan31))['first'] === '2027-01-31', '31 January: 毎月末 is today');
+ok($rep(P::parse('毎月 x', $jan31))['rrule'] === 'FREQ=MONTHLY;BYMONTHDAY=31' && $rep(P::parse('毎月 x', $jan31))['simple'] === null, '31 January: 毎月 alone is on the 31st, a schedule');
+$feb29 = new DateTimeImmutable('2028-02-29 09:00', $tz);
+ok($rep(P::parse('毎年2/29 x', $feb29))['first'] === '2028-02-29', 'a leap day: 毎年2/29 is today');
+ok($rep(P::parse('毎年 x', $feb29))['simple'] === null, 'a leap day: 毎年 alone needs a schedule (29 February)');
+$nye = new DateTimeImmutable('2026-12-31 23:30', $tz);
+ok($rep(P::parse('毎月1日 x', $nye))['first'] === '2027-01-01', 'over the new year: 毎月1日');
+ok($rep(P::parse('every monday x', $nye))['first'] === '2027-01-04', 'over the new year: every monday');
+
+// ---- Japanese without spaces -----------------------------------------------------------------
+$glued = [
+    '明日15時見積を送る' => ['2026-11-29', '15:00', '見積を送る'],
+    '見積を送る明日15時' => ['2026-11-29', '15:00', '見積を送る'],
+    '明日見積を送る' => ['2026-11-29', null, '見積を送る'],
+    '来週月曜10時から定例' => ['2026-11-30', '10:00', '定例'],
+    '金曜までに資料提出' => ['2026-12-04', null, '資料提出'],
+    '１２／３までに請求書' => ['2026-12-03', null, '請求書'],
+    '資料提出は12月3日' => ['2026-12-03', null, '資料提出は'],
+    '会議15時' => ['2026-11-28', '15:00', '会議'],
+    '午後3時半に電話' => ['2026-11-28', '15:30', '電話'],
+    '3日後に返事' => ['2026-12-01', null, '返事'],
+];
+foreach ($glued as $t => [$due, $time, $title]) {
+    $r = $p($t);
+    ok(part($r, 'due') === $due && part($r, 'time') === $time && $r['title'] === $title, "no spaces: $t (" . json_encode([part($r, 'due'), part($r, 'time'), $r['title']], JSON_UNESCAPED_UNICODE) . ')');
+}
+$r = $p('毎週月曜定例');
+ok($rep($r)['rrule'] === 'FREQ=WEEKLY;BYDAY=MO' && $r['title'] === '定例', 'no spaces: 毎週月曜定例');
+$r = $p('毎月末締め');
+ok($rep($r)['rrule'] === 'FREQ=MONTHLY;BYMONTHDAY=-1' && $r['title'] === '締め', 'no spaces: 毎月末締め');
+$r = $p('毎日日報');
+ok($rep($r)['rrule'] === 'FREQ=DAILY' && $r['title'] === '日報', 'no spaces: 毎日日報');
+$r = $p('日報を毎日');
+ok($rep($r)['rrule'] === 'FREQ=DAILY' && $r['title'] === '日報を', 'no spaces: a repeat at the end');
+$r = $p('毎週水やり');
+ok($rep($r)['rrule'] === 'FREQ=WEEKLY;BYDAY=SA' && $r['title'] === '水やり', 'no spaces: 毎週水やり is 毎週 (a day with no 曜 is read only at the end of a word)');
+$r = $p('毎週月曜10時見積');
+ok($rep($r)['rrule'] === 'FREQ=WEEKLY;BYDAY=MO' && part($r, 'time') === '10:00' && $r['title'] === '見積', 'no spaces: a repeat, a time, the title');
+foreach (['今日の会議', '明日の準備', 'abc15時', 'あした会議', '来週の打合せ資料', '月曜日の朝会'] as $t) {
+    $r = $p($t);
+    ok(part($r, 'due') === null && $r['title'] === $t, "no spaces, not cut: $t");
+}
+$r = $p('明日15時見積を送る', ['due:明日15時']);
+ok(part($r, 'due') === null && $r['title'] === '明日15時見積を送る', 'drop a cut date: the word goes back together');
+$r = $p('毎週月曜定例', ['repeat:毎週月曜']);
+ok($rep($r) === null && $r['title'] === '毎週月曜定例', 'drop a cut repeat: the word goes back together');
+$r = $p('資料 明日見積');
+ok(part($r, 'due') === '2026-11-29' && $r['title'] === '資料 見積', 'a cut word is not glued to the word before it');
+$r = $p('#営業明日 x');
+ok(part($r, 'project') === '営業明日' && part($r, 'due') === null, 'a #name is not cut');
+$r = $p('明日15時見積を送る #営業案件 @山田 !1');
+ok(part($r, 'due') === '2026-11-29' && part($r, 'time') === '15:00' && part($r, 'project') === '営業案件' && $r['title'] === '見積を送る', 'no spaces: the example of the issue');
 
 // ---- the user's time zone ------------------------------------------------------------------
 $ts = (new DateTimeImmutable('2026-11-28 20:00:00', new DateTimeZone('UTC')))->getTimestamp();
@@ -288,6 +524,64 @@ ok(strpos($ctrl, 'use PortalTodayTrait;') !== false, 'the controller has the vie
 ok(strpos($trait, '$api->create(Request::create(') !== false, "issues are made through the portal's own create");
 ok(strpos($trait, "!empty(\$card['can_add']) && empty(\$card['archived'])") !== false, 'projects: only where the user may add, not archived');
 ok(strpos($trait, 'PortalMembership::EDITORS') !== false, "people: the project's managers and members");
+// the repeat: the issue's own recurrence, or a schedule of the project (managers, schedules on)
+ok(strpos($trait, '$value[$recurColumn] = strval($rv[\'simple\']);') !== false, "a simple repeat: the issue's own recurrence column");
+ok(strpos($trait, "\$error = 'rep_err_inbox';") !== false, 'a repeat that needs a schedule is not put in the inbox');
+ok(strpos($trait, '!PortalSchedule::enabled()') !== false, 'a schedule only while schedules are on');
+ok(strpos($trait, '!PortalMembership::canManage($project) || !PortalSchedule::saverMayAdd($project, $me, $this->issue_table)') !== false, 'a schedule only by a manager who may add issues (as the schedule page)');
+$saveAt = strpos($trait, 'PortalSchedule::save(intval($project->id), null,');
+$adoptAt = strpos($trait, 'PortalSchedule::adopt(');
+$enableAt = strpos($trait, 'PortalSchedule::enable(');
+ok($saveAt !== false && $adoptAt > $saveAt && $enableAt > $adoptAt, 'the schedule is saved off, its first date tied to the new issue, then turned on');
+ok(strpos($trait, "'template' => intval(\$body['id'])") !== false && strpos($trait, "'start_date' => \$s['first']") !== false, 'the schedule: this issue is its template, its first date the start');
+ok(strpos($trait, 'PortalSchedule::delete(intval($project->id), intval($sid));') !== false, 'a schedule whose first date could not be tied is taken away (it would make the issue twice)');
+$schedule = file_get_contents($dir . 'PortalSchedule.php');
+ok(strpos($schedule, 'public static function adopt(int $scheduleId, string $original, int $issueId): bool') !== false, 'PortalSchedule::adopt');
+foreach (['quickParse', 'quickAdd'] as $fn) {
+    $at = strpos($trait, 'public function ' . $fn . '(');
+    ok(strpos(substr($trait, $at, 1400), "'_schedule']") !== false, "$fn does not send the schedule plan to the browser");
+}
+// the inbox: in the bar's search and the dashboard's "my issues", for its owner only
+ok(strpos($topbar, '$cards = $this->topbarCards() + $this->ownInboxCards();') !== false, "the bar's search finds the user's own inbox issues");
+$dash = file_get_contents($dir . 'PortalDashboardTrait.php');
+ok(strpos($dash, '$this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(),') !== false, "the dashboard's my-issues tabs list the user's own inbox issues");
+ok(strpos($dash, 'dashboardProjectCounts($cards,') !== false && strpos($dash, 'dashboardProjectCounts($cards + ') === false, 'the inbox is not a project card of the dashboard');
+$own = substr($trait, strpos($trait, 'protected function ownInboxCards()'), 700);
+ok(strpos($own, 'PortalInbox::of($me)') !== false && strpos($own, 'hasPermissionData($row)') !== false, "only the login user's own inbox, and only when they may read it");
+// the keys: ? on every page, q and g t / g u / g i
+$tb = file_get_contents($dir . 'resources/views/_topbar.blade.php');
+$boot = file_get_contents($dir . 'resources/js/src/boot.js');
+$index = file_get_contents($dir . 'resources/views/index.blade.php');
+ok(strpos($tb, 'id="pp-tkh-data"') !== false && strpos($tb, "if (document.getElementById('pmportal-data')) { return; }") !== false, '? on the pages outside a project (a project has its own list)');
+ok(strpos($tb, "[['g', 't'], \$khT('kh_go_today')]") !== false && strpos($tb, "var GO = { t: URLS.today, u: URLS.upcoming, i: URLS.inbox };") !== false, 'g t / g u / g i go to today, upcoming, inbox');
+ok(strpos($tb, "\$khPortal[] = ['q', \$khT('kh_quick')];") !== false, 'the list has q');
+ok(strpos($tb, 'repeat_later') === false, 'no "repeats are not read yet" any more');
+ok(strpos($boot, "KEY_HELP.push(['kh_portal',") !== false && strpos($boot, 'goTimer = setTimeout(') !== false, "a project's list has the portal keys; its g waits for g t");
+foreach (['kh_portal', 'kh_quick', 'kh_go_today', 'kh_go_upcoming', 'kh_go_inbox'] as $k) {
+    ok(strpos($index, "'$k'") !== false, "the project page sends the lang key $k");
+}
+foreach (['ja', 'en', 'vi', 'zh_CN', 'ko', 'de', 'es'] as $loc) {
+    $lang = include $dir . 'resources/lang/' . $loc . '/pmportal.php';
+    $q = $lang['quick'] ?? [];
+    $missing = [];
+    foreach (array_merge(App\Plugins\ExmentPM\QuickAddRepeat::ERRORS, ['inbox', 'schedule_off', 'manager']) as $code) {
+        if (!isset($q['rep_err_' . $code])) {
+            $missing[] = 'rep_err_' . $code;
+        }
+    }
+    foreach (['help_repeat', 'rep_daily', 'rep_weekly', 'rep_monthly', 'rep_yearly', 'rep_nth', 'nth_last', 'wd_mo', 'wd_su', 'wd_join', 'rep_from', 'rep_as_issue', 'rep_as_schedule', 'added_schedule', 'schedule_failed'] as $k) {
+        if (!isset($q[$k])) {
+            $missing[] = $k;
+        }
+    }
+    foreach (['kh_portal', 'kh_in_project', 'kh_quick', 'kh_go_today', 'kh_go_upcoming', 'kh_go_inbox', 'kh_then'] as $k) {
+        if (!isset($lang[$k])) {
+            $missing[] = $k;
+        }
+    }
+    ok($missing === [] && !isset($q['repeat_later']), "lang $loc has the repeats and the keys" . ($missing ? ' (missing ' . implode(', ', $missing) . ')' : ''));
+}
+
 // No version bump in a PR: config.json keeps the version on main (a release is its own
 // commit on main). CI fetches origin/main before this test. Without origin/main (a copy
 // with no remote) the latest ExmentPM-v* tag is used; with neither, the check is skipped.

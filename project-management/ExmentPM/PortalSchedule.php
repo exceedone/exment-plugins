@@ -316,6 +316,34 @@ class PortalSchedule
         return [$newId, []];
     }
 
+    /**
+     * Tie a date of a schedule to an issue that is already there (the quick add's first issue is
+     * the schedule's template and its first date): the run then does not make that date again.
+     */
+    public static function adopt(int $scheduleId, string $original, int $issueId): bool
+    {
+        $original = BusinessCalendar::normalize($original);
+        if ($original === null || $issueId <= 0) {
+            return false;
+        }
+        $now = now();
+        try {
+            DB::table(static::ITEMS)->insert(['schedule_id' => $scheduleId, 'original_date' => $original, 'issue_id' => $issueId, 'created_at' => $now, 'updated_at' => $now]);
+        } catch (\Throwable $e) {
+            Log::warning('PmPortal schedule ' . $scheduleId . ' on ' . $original . ': ' . $e->getMessage());
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Turn a schedule on (saved off first, so a run in between cannot make its first date). */
+    public static function enable(int $id): void
+    {
+        DB::table(static::TABLE)->where('id', $id)->update(['enabled' => 1, 'updated_at' => now()]);
+    }
+
     public static function delete(int $projectId, int $id): void
     {
         if (static::find($projectId, $id) === null) {

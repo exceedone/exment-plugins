@@ -93,7 +93,7 @@ trait PortalTodayTrait
             abort(404);
         }
         $r = $this->quickResolve($request);
-        unset($r['_project'], $r['_value']);
+        unset($r['_project'], $r['_value'], $r['_schedule']);
 
         return response()->json(['ok' => true] + $r, 200, ['Cache-Control' => 'no-store']);
     }
@@ -108,7 +108,7 @@ trait PortalTodayTrait
         $r = $this->quickResolve($request);
         if (!$r['can_save']) {
             $out = $r;
-            unset($out['_project'], $out['_value']);
+            unset($out['_project'], $out['_value'], $out['_schedule']);
 
             return response()->json(['ok' => false, 'message' => $r['message'] !== '' ? $r['message'] : strval(PortalDefinition::trans('quick.cannot_save'))] + $out, 422);
         }
@@ -147,6 +147,38 @@ trait PortalTodayTrait
         }
 
         $issue = $this->issue_table->getValueModel()->find(intval($body['id']));
+        $message = strval(PortalDefinition::trans(PortalInbox::isInbox($project->id) ? 'quick.added_inbox' : 'quick.added', [
+            'name' => strval($project->getLabel()),
+        ]));
+
+        // a repeat the issue's own recurrence cannot say: a recurring schedule of the project, with
+        // this issue as its template and its first date (so the schedule does not make it again)
+        $scheduleUrl = '';
+        if (!empty($r['_schedule'])) {
+            $s = $r['_schedule'];
+            [$sid, $errors] = PortalSchedule::save(intval($project->id), null, $s['form'] + [
+                'name' => mb_substr(strval($r['title']), 0, 100),
+                'template' => intval($body['id']),
+                'start_date' => $s['first'],
+                'end_date' => '',
+                'rdates' => '',
+                'shift' => BusinessCalendar::KEEP,
+                'lead_days' => 7,
+                // on only once its first date is this issue's (a run in between would make it again)
+                'enabled' => 0,
+            ], $me, $this->issue_table);
+            if ($sid !== null && PortalSchedule::adopt(intval($sid), $s['first'], intval($body['id']))) {
+                PortalSchedule::enable(intval($sid));
+                $message .= ' ' . strval(PortalDefinition::trans('quick.added_schedule'));
+                $scheduleUrl = PortalDefinition::url($project->id, 'schedules');
+            } else {
+                if ($sid !== null) {
+                    // the first date could not be tied to this issue: the schedule would make it twice
+                    PortalSchedule::delete(intval($project->id), intval($sid));
+                }
+                $message .= ' ' . strval(PortalDefinition::trans('quick.schedule_failed', ['error' => implode(' ', (array) $errors)]));
+            }
+        }
 
         return response()->json([
             'ok' => true,
@@ -154,9 +186,8 @@ trait PortalTodayTrait
             'url' => $issue !== null ? $this->issueUrl($project, $issue) : PortalDefinition::projectUrl($project),
             'key' => $issue !== null ? $this->issueKey($project, $issue->id) : '',
             'inbox' => PortalInbox::isInbox($project->id),
-            'message' => strval(PortalDefinition::trans(PortalInbox::isInbox($project->id) ? 'quick.added_inbox' : 'quick.added', [
-                'name' => strval($project->getLabel()),
-            ])),
+            'schedule_url' => $scheduleUrl,
+            'message' => $message,
         ]);
     }
 
@@ -345,6 +376,50 @@ trait PortalTodayTrait
             }
         }
 
+        // the repeat: the issue's own recurrence when one of its kinds says exactly the same, or a
+        // recurring schedule of the project (the project's managers, while schedules are on)
+        $schedule = null;
+        foreach ($parsed['parts'] as $part) {
+            if ($part['kind'] !== 'repeat') {
+                continue;
+            }
+            $chip = $this->quickChip($part);
+            $rv = (array) $part['value'];
+            $error = isset($rv['error']) ? 'rep_err_' . $rv['error'] : null;
+            $how = null;
+            if ($error === null) {
+                $chip['label'] = $this->quickRepeatLabel((array) $rv['form']);
+                $chip['first'] = strval($rv['first']);
+                $recurColumn = PortalRecurrence::columnName();
+                if (!empty($rv['simple']) && CustomColumn::getEloquent($recurColumn, $this->issue_table) !== null) {
+                    $how = 'issue';
+                    $value[$recurColumn] = strval($rv['simple']);
+                } elseif ($project === null) {
+                    $how = 'wait';
+                } elseif ($project === 'inbox') {
+                    $error = 'rep_err_inbox';
+                } elseif (!PortalSchedule::enabled()) {
+                    $error = 'rep_err_schedule_off';
+                } elseif (!PortalMembership::canManage($project) || !PortalSchedule::saverMayAdd($project, $me, $this->issue_table)) {
+                    $error = 'rep_err_manager';
+                } else {
+                    $how = 'schedule';
+                    $schedule = ['form' => (array) $rv['form'], 'first' => strval($rv['first'])];
+                }
+            }
+            if ($error !== null) {
+                $chip['state'] = 'none';
+                $chip['label'] = strval(PortalDefinition::trans('quick.' . $error));
+                $none = true;
+            } else {
+                $chip['state'] = $how === 'wait' ? 'wait' : 'ok';
+                $chip['how'] = $how;
+                $chip['note'] = $how === 'wait' ? '' : strval(PortalDefinition::trans('quick.rep_as_' . $how));
+            }
+            unset($chip['value']);
+            $chips[] = $chip;
+        }
+
         // the inbox is the user's own: its issues are theirs
         if ($project === 'inbox' && empty($assignees)) {
             $assignees = [strval($me)];
@@ -373,7 +448,53 @@ trait PortalTodayTrait
             'message' => $message,
             '_project' => $project,
             '_value' => $value,
+            '_schedule' => $schedule,
         ];
+    }
+
+    /**
+     * A repeat in words, from the fields of the schedule form (QuickAddRepeat): 毎週 月曜・水曜,
+     * 毎月 第2火曜, Every 3 days.
+     *
+     * @param array<string, mixed> $form
+     */
+    protected function quickRepeatLabel(array $form): string
+    {
+        $t = function (string $key, array $args = []) {
+            return strval(PortalDefinition::trans('quick.' . $key, $args));
+        };
+        $wd = function ($code) use ($t) {
+            return $t('wd_' . strtolower(strval($code)));
+        };
+        $n = intval($form['interval'] ?? 1);
+        $day = function () use ($form, $t, $wd) {
+            if (($form['by'] ?? 'day') === 'nth') {
+                $nth = intval($form['nth'] ?? 1);
+
+                return $t('rep_nth', ['nth' => $t($nth === -1 ? 'nth_last' : 'nth_' . $nth), 'wd' => $wd($form['weekday'] ?? '')]);
+            }
+            $d = intval($form['monthday'] ?? 1);
+
+            return $d === -1 ? $t('rep_last_day') : $t('rep_day', ['d' => $d]);
+        };
+        switch ($form['kind'] ?? '') {
+            case 'daily':
+                return $n > 1 ? $t('rep_days', ['n' => $n]) : $t('rep_daily');
+            case 'weekly':
+                $days = array_values((array) ($form['weekdays'] ?? []));
+                if ($n === 1 && $days === QuickAddRepeat::WEEKDAYS) {
+                    return $t('rep_weekdays');
+                }
+                $list = implode($t('wd_join'), array_map($wd, $days));
+
+                return $n > 1 ? $t('rep_weeks', ['n' => $n, 'days' => $list]) : $t('rep_weekly', ['days' => $list]);
+            case 'monthly':
+                return $n > 1 ? $t('rep_months', ['n' => $n, 'day' => $day()]) : $t('rep_monthly', ['day' => $day()]);
+            case 'yearly':
+                return $t('rep_yearly', ['m' => intval($form['month'] ?? 1), 'day' => $day()]);
+        }
+
+        return '';
     }
 
     /** @param array<string, mixed> $part */
@@ -501,6 +622,31 @@ trait PortalTodayTrait
 
             return [null, $failed];
         }
+    }
+
+    /**
+     * The login user's own inbox as a card keyed by id, for the lists that are the user's own (the
+     * dashboard's "my issues" tabs, the bar's search), or none. Only its owner gets it: the
+     * inbox of somebody else is never added, whatever the shares say.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function ownInboxCards(): array
+    {
+        if (!isset($this->project_table)) {
+            return [];
+        }
+        $me = intval(\Exment::getUserId());
+        $id = $me > 0 && PortalInbox::ready() ? PortalInbox::of($me) : null;
+        if ($id === null) {
+            return [];
+        }
+        $row = $this->project_table->getValueModel()->find($id);
+        if ($row === null || !$this->project_table->hasPermissionData($row)) {
+            return [];
+        }
+
+        return [strval($row->id) => $this->quickInboxCard($row)];
     }
 
     /** The card of the user's inbox, in the shape of topbarCards() (for dashboardRow). */

@@ -58,7 +58,8 @@ trait PortalDashboardTrait
         $this->dashboardProjectCounts($cards, $done_ids, $today);
         $this->dashboardStars($cards);
 
-        $tabs = $this->dashboardTabs($me, $done_ids, $cards, $status_meta, $priority_meta, $today);
+        // the "my issues" tabs also list the issues of the user's own inbox (not the project cards)
+        $tabs = $this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(), $status_meta, $priority_meta, $today);
 
         return [
             'me' => $me,

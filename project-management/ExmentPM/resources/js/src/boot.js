@@ -5,14 +5,33 @@
     // place; a tab hidden by a feature switch reports no offsetParent and
     // its key does nothing. Unhooks itself once the page is replaced (pjax).
     var SHORTCUT_TABS = { h: 'home', b: 'board', f: 'issues', g: 'gantt', u: 'burndown', w: 'wiki' };
+    // With the quick add on, g is also the start of g t / g u / g i (the top bar goes to 今日,
+    // 近日, 受信箱): the Gantt tab then waits a moment for a second key.
+    var goTimer = null;
     document.addEventListener('keydown', function onPpShortcut(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpShortcut); return; }
+        var k = String(ev.key || '').toLowerCase();
+        if (goTimer) {
+            clearTimeout(goTimer);
+            goTimer = null;
+            if (k === 't' || k === 'u' || k === 'i') { return; }
+            // another key: the g was the Gantt tab after all
+            var waited = root.querySelector('.bl-tab[data-scr="gantt"]');
+            if (waited) { waited.click(); }
+        }
         if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || ev.defaultPrevented) { return; }
         var t = ev.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
         if (FM.el && !FM.el.hidden) { return; }
         if (NED.el && !NED.el.hidden) { return; }
-        var k = String(ev.key || '').toLowerCase();
+        if (k === 'g' && document.getElementById('pp-qa')) {
+            var gantt = root.querySelector('.bl-tab[data-scr="gantt"]');
+            if (gantt && gantt.offsetParent !== null) {
+                ev.preventDefault();
+                goTimer = setTimeout(function () { goTimer = null; gantt.click(); }, 700);
+            }
+            return;
+        }
         if (SHORTCUT_TABS[k]) {
             var tab = root.querySelector('.bl-tab[data-scr="' + SHORTCUT_TABS[k] + '"]');
             if (tab && tab.offsetParent !== null) { ev.preventDefault(); tab.click(); }
@@ -81,6 +100,10 @@
         ['kh_issue', [['e', 'edit'], ['c', 'kh_comment'], ['s', 'kh_status'], ['[ ]', 'kh_prevnext']]],
         ['kh_other', [['Ctrl+K', 'kh_palette'], ['Ctrl+Enter', 'kh_send'], ['Esc', 'kh_close'], ['?', 'kh_help']]]
     ];
+    // the keys of every portal page, while the quick add is on (the top bar has it): q, g t, g u, g i
+    if (document.getElementById('pp-qa')) {
+        KEY_HELP.push(['kh_portal', [['q', 'kh_quick'], ['g t', 'kh_go_today'], ['g u', 'kh_go_upcoming'], ['g i', 'kh_go_inbox']]]);
+    }
     // HELP-1: what the buttons of this screen do, above the keys. The lines
     // are lang keys sh_<screen>_1, _2, ... (as many as the screen has).
     function screenHelpLines(scr) {

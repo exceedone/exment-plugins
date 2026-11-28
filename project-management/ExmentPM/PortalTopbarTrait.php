@@ -348,7 +348,8 @@ trait PortalTopbarTrait
         }
         $q = mb_substr($q, 0, 100);
 
-        $cards = $this->topbarCards();
+        // the projects the user may open, and their own inbox of the quick add (theirs alone)
+        $cards = $this->topbarCards() + $this->ownInboxCards();
         if (empty($cards)) {
             return response()->json(['items' => [], 'more' => false]);
         }

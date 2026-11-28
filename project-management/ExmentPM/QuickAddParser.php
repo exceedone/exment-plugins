@@ -15,16 +15,20 @@ namespace App\Plugins\ExmentPM;
  * two names that fit as well as each other are given back as a question, never guessed.
  *
  * The words are separated by spaces. A date word may carry its time (明日15時, 来週月曜10:00) and
- * a particle after it (明日まで, 金曜までに). The dates are the user's: $now is the user's clock in
- * the user's time zone, and "today" is the date of $now there.
+ * a particle after it (明日まで, 金曜までに). Japanese written without spaces is cut where a date,
+ * a time or a repeat meets the other words (明日15時見積を送る: 明日15時 / 見積を送る; also at the
+ * end: 見積を送る明日); the pieces go back together, with no space, when a part is taken off.
+ * The dates are the user's: $now is the user's clock in the user's time zone, and "today" is
+ * the date of $now there.
  *
- * Words of a repetition (毎週金曜, every friday) are left in the title, and the answer says it
- * saw one (repeat): the repetition in plain words is a later step.
+ * A repeat (毎週月曜, 毎月第2火曜, every 3 days: QuickAddRepeat) is a part of its own (repeat).
+ * The due date is then its first date from today on (or from the date written with it), and a
+ * rule that the schedules cannot say is a part with an error, never a nearby rule.
  */
 class QuickAddParser
 {
     /** The kinds of the parts read, in the order the preview shows them. */
-    const KINDS = ['due', 'time', 'project', 'assignee', 'priority'];
+    const KINDS = ['repeat', 'due', 'time', 'project', 'assignee', 'priority'];
 
     /** The most people one line may name. */
     const MAX_ASSIGNEES = 10;
@@ -60,18 +64,28 @@ class QuickAddParser
      *        (chipId()): their words stay in the title
      * @return array{title: string, parts: array<int, array<string, mixed>>, repeat: bool}
      *         parts: kind, text (as typed), value (due Y-m-d, time H:i, project / assignee the
-     *         name, priority 1-9: the n-th of the list, one past it is an error), id (chipId)
+     *         name, priority 1-9: the n-th of the list, one past it is an error; repeat: the
+     *         form of the schedule and its plan, QuickAddRepeat::plan), id (chipId)
      */
     public static function parse(string $text, \DateTimeImmutable $now, array $drop = []): array
     {
         $drop = array_flip(array_map('strval', $drop));
-        $words = static::words($text);
+        [$words, $glued] = static::pieces($text, $now);
         $n = count($words);
+        // the title: [word, glued to the word before it]
         $title = [];
         $parts = [];
-        $have = ['due' => false, 'time' => false, 'project' => false, 'priority' => false];
+        $have = ['due' => false, 'time' => false, 'project' => false, 'priority' => false, 'repeat' => false];
         $assignees = 0;
         $repeat = false;
+        $lastInTitle = -2;
+        $toTitle = function (int $from, int $to) use (&$title, &$lastInTitle, $words, $glued) {
+            for ($k = $from; $k <= $to; $k++) {
+                // glued again only to the piece it was cut from
+                $title[] = [$words[$k], !empty($glued[$k]) && $lastInTitle === $k - 1];
+                $lastInTitle = $k;
+            }
+        };
 
         $take = function (string $kind, string $typed, $value) use (&$parts, $drop): bool {
             $id = static::chipId($kind, $typed);
@@ -87,17 +101,26 @@ class QuickAddParser
             $w = $words[$i];
             $plain = static::plain($w);
 
-            // a repetition: left as it is, for the step that reads it (毎週 金曜 = one)
-            if (preg_match('/^毎/u', $plain) || in_array(strtolower($plain), ['every', 'everyday', 'daily', 'weekly', 'monthly', 'yearly'], true)) {
+            // a repeat (毎週 金曜 is one, every 2nd tuesday is one)
+            $rep = static::repeatAt($words, $i, $now);
+            if ($rep !== null) {
+                [$used, $form, $time] = $rep;
+                $typed = implode(' ', array_slice($words, $i, $used));
                 $repeat = true;
-                $title[] = $w;
-                $lower = strtolower($plain);
-                if ($lower === 'every' || preg_match('/^毎(週|月|年)$/u', $plain)) {
-                    // the word it repeats on, so it is not read as a date
-                    while ($i + 1 < $n && static::isRepeatTail(static::plain($words[$i + 1]))) {
-                        $title[] = $words[++$i];
+                if (!$have['repeat'] && !isset($drop[static::chipId('repeat', $typed)])
+                    && ($time === null || (!$have['time'] && !isset($drop[static::chipId('time', $typed)])))) {
+                    $take('repeat', $typed, $form);
+                    $have['repeat'] = true;
+                    if ($time !== null) {
+                        // one word with both (毎週月曜10時) is one chip of each, dropped together
+                        $take('time', $typed, $time);
+                        $have['time'] = true;
                     }
+                } else {
+                    // taken off, or a second one: the words stay in the title, not read as a date
+                    $toTitle($i, $i + $used - 1);
                 }
+                $i += $used - 1;
                 continue;
             }
 
@@ -165,7 +188,35 @@ class QuickAddParser
                 }
             }
 
-            $title[] = $w;
+            $toTitle($i, $i);
+        }
+
+        // a repeat: the due date is its first date from today on, or from the date written with it
+        foreach ($parts as $k => $p) {
+            if ($p['kind'] !== 'repeat') {
+                continue;
+            }
+            $start = $now->format('Y-m-d');
+            foreach ($parts as $q) {
+                if ($q['kind'] === 'due') {
+                    $start = strval($q['value']);
+                }
+            }
+            $plan = QuickAddRepeat::plan((array) $p['value'], $start);
+            $parts[$k]['value'] = ['form' => (array) $p['value']] + $plan;
+            if (isset($plan['first'])) {
+                $found = false;
+                foreach ($parts as $j => $q) {
+                    if ($q['kind'] === 'due') {
+                        $parts[$j]['value'] = $plan['first'];
+                        $found = true;
+                    }
+                }
+                if (!$found) {
+                    $parts[] = ['kind' => 'due', 'text' => '', 'value' => $plan['first'], 'id' => static::chipId('due', ''), 'implied' => true];
+                    $have['due'] = true;
+                }
+            }
         }
 
         // a time with no date is today's
@@ -182,7 +233,12 @@ class QuickAddParser
             return array_search($a['kind'], self::KINDS, true) <=> array_search($b['kind'], self::KINDS, true);
         });
 
-        return ['title' => trim(implode(' ', $title)), 'parts' => array_values($parts), 'repeat' => $repeat];
+        $joined = '';
+        foreach ($title as [$word, $glue]) {
+            $joined .= ($joined === '' || $glue ? '' : ' ') . $word;
+        }
+
+        return ['title' => trim($joined), 'parts' => array_values($parts), 'repeat' => $repeat];
     }
 
     /** The id of a part in the preview: its kind and the words it was read from. */
@@ -289,6 +345,184 @@ class QuickAddParser
         $text = trim(strval(preg_replace('/[\s\x{3000}]+/u', ' ', $text)));
 
         return $text === '' ? [] : explode(' ', $text);
+    }
+
+    /** A date, a time and the particle after them, at the start or the end of Japanese words. */
+    const JA_DATE = '(?:今日|本日|明後日|明日|(?:今週|来週|再来週)の?[月火水木金土日](?:曜日|曜)?|再来週|来週|[月火水木金土日](?:曜日|曜)'
+        . '|(?:今|来)?月末|(?:今月|来月)\d{1,2}日|\d{4}年\d{1,2}月\d{1,2}日|\d{1,2}月\d{1,2}日|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}'
+        . '|\d{1,2}\/\d{1,2}(?![\d\/])|\d{1,3}日後|\d{1,2}週間後)';
+    const JA_TIME = '(?:(?:午前|午後)?\d{1,2}時(?:半|\d{1,2}分)?|\d{1,2}:\d{2})';
+    const JA_PARTICLE = '(?:までに|まで|迄に|迄|には|に|は|から)?';
+
+    /**
+     * The words, and Japanese words cut where a date, a time or a repeat meets the rest
+     * (明日15時見積を送る: 明日15時 + 見積を送る).
+     *
+     * @return array{0: array<int, string>, 1: array<int, bool>} the pieces, and whether each is
+     *         glued to the one before it (no space between them as typed)
+     */
+    protected static function pieces(string $text, \DateTimeImmutable $now): array
+    {
+        $out = [];
+        $glued = [];
+        foreach (static::words($text) as $w) {
+            foreach (static::splitJa($w, $now) as $k => $piece) {
+                $out[] = $piece;
+                $glued[] = $k > 0;
+            }
+        }
+
+        return [$out, $glued];
+    }
+
+    /** @return array<int, string> one word, or its pieces */
+    protected static function splitJa(string $w, \DateTimeImmutable $now, int $depth = 0): array
+    {
+        if ($depth > 4 || mb_strlen($w) < 3 || preg_match('/^[#＃@＠!！]/u', $w) || !preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}]/u', $w)) {
+            return [$w];
+        }
+        $p = static::plain($w);
+        $len = mb_strlen($p);
+        // a whole word that is a date, a time or a repeat is not cut (毎週月曜, 来週月曜10:00)
+        $today = new \DateTimeImmutable('2026-01-05');
+        if (QuickAddRepeat::ja($p, $today) !== null || static::oneWord($p, $today) !== null) {
+            return [$w];
+        }
+        $n = static::leadJa($p, $now);
+        if ($n > 0 && $n < $len) {
+            return array_merge([mb_substr($w, 0, $n)], static::splitJa(mb_substr($w, $n), $now, $depth + 1));
+        }
+        $m = static::tailJa($p, $now);
+        if ($m > 0 && $m < $len) {
+            return array_merge(static::splitJa(mb_substr($w, 0, $len - $m), $now, $depth + 1), [mb_substr($w, $len - $m)]);
+        }
+
+        return [$w];
+    }
+
+    /** Whether $s starts (or, $end, ends) with a Japanese letter: a place a word may be cut. */
+    protected static function cjkAt(string $s, bool $end = false): bool
+    {
+        return preg_match($end ? '/[\p{Han}\p{Hiragana}\p{Katakana}ー々]$/u' : '/^[\p{Han}\p{Hiragana}\p{Katakana}ー々]/u', $s) === 1;
+    }
+
+    /** The length of a date, a time or a repeat at the start of $p that the rest may be cut from (0: none). */
+    protected static function leadJa(string $p, \DateTimeImmutable $now): int
+    {
+        $today = new \DateTimeImmutable('2026-01-05');
+        $len = mb_strlen($p);
+        if (QuickAddRepeat::startsJa($p)) {
+            if (QuickAddRepeat::ja($p, $today) !== null) {
+                // the whole word is one
+                return 0;
+            }
+            // the longest repeat that is followed by other words (毎週水やり: 毎週, not 毎週水)
+            for ($k = $len - 1; $k >= 2; $k--) {
+                $pre = mb_substr($p, 0, $k);
+                $rest = mb_substr($p, $k);
+                $r = QuickAddRepeat::ja($pre, $today);
+                if ($r === null || isset($r[0]['error'])) {
+                    continue;
+                }
+                // a day of the week with no 曜 (毎週水, 毎週月水) is cut only at the end of a word
+                if (preg_match('/(?:週|[・、,，\/と月火水木金土日])[月火水木金土日]$/u', $pre) || !static::cjkAt($rest)) {
+                    continue;
+                }
+
+                return in_array(mb_substr($rest, 0, 1), ['の', '末'], true) ? 0 : $k;
+            }
+
+            return 0;
+        }
+        if (preg_match('/^(?:' . self::JA_DATE . '(?:' . self::JA_TIME . ')?|' . self::JA_TIME . ')' . self::JA_PARTICLE . '/u', $p, $m)) {
+            $k = mb_strlen($m[0]);
+            $rest = mb_substr($p, $k);
+            if ($rest !== '' && static::cjkAt($rest) && mb_substr($rest, 0, 1) !== 'の' && static::oneWord($m[0], $today) !== null) {
+                return $k;
+            }
+        }
+
+        return 0;
+    }
+
+    /** The length of a date, a time or a repeat at the end of $p that may be cut off (0: none). */
+    protected static function tailJa(string $p, \DateTimeImmutable $now): int
+    {
+        $today = new \DateTimeImmutable('2026-01-05');
+        $len = mb_strlen($p);
+        // a repeat: from the first 毎 / 隔 / 平日 that starts one reaching the end
+        for ($k = 1; $k < $len - 1; $k++) {
+            $suffix = mb_substr($p, $k);
+            if (!QuickAddRepeat::startsJa($suffix) || !static::cjkAt(mb_substr($p, 0, $k), true)) {
+                continue;
+            }
+            $r = QuickAddRepeat::ja($suffix, $today);
+            if ($r !== null && !isset($r[0]['error'])) {
+                return $len - $k;
+            }
+        }
+        if (preg_match('/(?:' . self::JA_DATE . '(?:' . self::JA_TIME . ')?|' . self::JA_TIME . ')' . self::JA_PARTICLE . '$/u', $p, $m)) {
+            $k = mb_strlen($m[0]);
+            $head = mb_substr($p, 0, $len - $k);
+            if ($head !== '' && static::cjkAt($head, true) && !preg_match('/[毎隔第]$/u', $head) && static::oneWord($m[0], $today) !== null) {
+                return $k;
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * A repeat starting at word $i: Japanese (one word, or 毎週 / 毎月 / 毎年 and the next word)
+     * or English (every … over a few words).
+     *
+     * @param array<int, string> $words
+     * @return array{0: int, 1: array<string, mixed>, 2: ?string}|null words used, the form (or
+     *         ['error' => code]), a time written in the same word
+     */
+    protected static function repeatAt(array $words, int $i, \DateTimeImmutable $now): ?array
+    {
+        $n = count($words);
+        $p = static::plain($words[$i]);
+        $today = new \DateTimeImmutable($now->format('Y-m-d'));
+        if (QuickAddRepeat::startsJa($p)) {
+            if ($i + 1 < $n && preg_match('/^(毎週|毎月|毎年|隔週|隔月)$/u', $p)) {
+                $two = QuickAddRepeat::ja($p . static::plain($words[$i + 1]), $today);
+                if ($two !== null && !isset($two[0]['error'])) {
+                    return [2, $two[0], $two[1]];
+                }
+            }
+            $one = QuickAddRepeat::ja($p, $today);
+            if ($one !== null) {
+                return [1, $one[0], $one[1]];
+            }
+            if (preg_match('/^(毎(日|週|月|年)|隔(日|週|月))/u', $p)) {
+                // 毎週… that is not a rule: an error, and the word it repeats on is not a date
+                // (毎回, 毎朝 are words of the title)
+                $used = 1;
+                while ($i + $used < $n && static::isRepeatTail(static::plain($words[$i + $used]))) {
+                    $used++;
+                }
+
+                return [$used, ['error' => 'unknown'], null];
+            }
+
+            return null;
+        }
+        $l = strtolower(rtrim($p, ',.'));
+        if (!QuickAddRepeat::startsEn($l)) {
+            return null;
+        }
+        $lower = [];
+        for ($k = $i; $k < $n; $k++) {
+            $lower[] = strtolower(rtrim(static::plain($words[$k]), ',.'));
+        }
+        $r = QuickAddRepeat::en($lower, 0, $today);
+        if ($r === null) {
+            return null;
+        }
+
+        return [max(1, $r[0]), $r[1], null];
     }
 
     /** A word as it is read: half-width letters, digits and signs. */
@@ -473,7 +707,7 @@ class QuickAddParser
         }
 
         // Japanese: a date, then a time, then a particle; each part may be missing, not all
-        $rest = preg_replace('/(までに|まで|迄に|迄|に)$/u', '', $w);
+        $rest = preg_replace('/(までに|まで|迄に|迄|には|に|は|から)$/u', '', $w);
         if ($rest === null || $rest === '') {
             return null;
         }
