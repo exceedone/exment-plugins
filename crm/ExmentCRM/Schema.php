@@ -105,6 +105,89 @@ class Schema
         ];
     }
 
+    /** The languages of Exment's sales pack (resources/lang/<locale>/sales_pack.php). */
+    const LOCALES = ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'];
+
+    /** The prefix of a name in another language in the options of a column (Exment 7.3, NameLocales). */
+    const NAME_LOCALE_PREFIX = 'name_locale_';
+
+    /**
+     * The language the columns of the pack are named in: the default language of the site
+     * (APP_LOCALE), as Exment's pack; a language the pack does not have: en.
+     */
+    public static function siteLocale(): string
+    {
+        $locale = '';
+        if (method_exists(\Exceedone\Exment\Model\Menu::class, 'siteLocale')) {
+            $locale = strval(\Exceedone\Exment\Model\Menu::siteLocale());
+        } elseif (function_exists('config')) {
+            $locale = strval(config('exment.locale') ?: config('app.locale'));
+        }
+
+        return static::localeOf($locale);
+    }
+
+    public static function localeOf(string $locale): string
+    {
+        return in_array($locale, static::LOCALES, true) ? $locale : 'en';
+    }
+
+    /**
+     * The names of the columns of the pack (and of their choices) in a language, copied from
+     * Exment's sales pack. Plain PHP.
+     *
+     * @return array<string, array<string, array{name: string, choices?: array<string, string>}>>
+     */
+    public static function names(string $locale): array
+    {
+        $file = __DIR__ . '/resources/lang/' . static::localeOf($locale) . '/sales_pack.php';
+        $names = is_file($file) ? require $file : [];
+
+        return is_array($names) ? $names : [];
+    }
+
+    /**
+     * The columns named as Exment's pack names them: the name and the choices in the language
+     * of the site, and the names in the other languages of the pack (as Exment's import of the
+     * pack writes them). Plain PHP.
+     *
+     * @param array<string, array<int, array{0: string, 1: string, 2: string, 3: array<string, mixed>}>> $columns
+     * @return array<string, array<int, array{0: string, 1: string, 2: string, 3: array<string, mixed>}>>
+     */
+    public static function localize(array $columns, string $locale): array
+    {
+        $locale = static::localeOf($locale);
+        $names = static::names($locale);
+        $others = [];
+        foreach (static::LOCALES as $other) {
+            if ($other !== $locale) {
+                $others[$other] = static::names($other);
+            }
+        }
+        foreach ($columns as $table => $list) {
+            foreach ($list as $i => [$name, $label, $type, $options]) {
+                $entry = $names[$table][$name] ?? null;
+                if (is_array($entry)) {
+                    $label = strval($entry['name'] ?? $label);
+                    if (isset($options['valtext']) && is_array($entry['choices'] ?? null)) {
+                        foreach (array_keys($options['valtext']) as $key) {
+                            $options['valtext'][$key] = strval($entry['choices'][strval($key)] ?? $options['valtext'][$key]);
+                        }
+                    }
+                }
+                foreach ($others as $other => $otherNames) {
+                    $otherName = $otherNames[$table][$name]['name'] ?? null;
+                    if (is_string($otherName) && $otherName !== '') {
+                        $options[static::NAME_LOCALE_PREFIX . $other] = $otherName;
+                    }
+                }
+                $columns[$table][$i] = [$name, $label, $type, $options];
+            }
+        }
+
+        return $columns;
+    }
+
     /**
      * The columns of the sales pack to make, given what the site has. Plain PHP (the rule of
      * the class): a table that is not there (null) gets nothing; a column whose name the table
@@ -238,7 +321,7 @@ class Schema
     {
         $steps = [];
         try {
-            $add = static::columnsToAdd(static::existingSalesColumns());
+            $add = static::localize(static::columnsToAdd(static::existingSalesColumns()), static::siteLocale());
 
             (new TemplateImporter())->import(static::template($add), false, true);
             System::clearCache();

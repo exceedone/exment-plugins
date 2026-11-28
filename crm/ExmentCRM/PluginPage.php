@@ -69,7 +69,7 @@ class PluginPage extends PluginPageBase
             'state' => Crm::state(),
             'packInstalled' => Crm::salesPackInstalled(),
             'needsUpgrade' => Schema::needsUpgrade(),
-            'missing' => Schema::columnsToAdd(Schema::existingSalesColumns()),
+            'missing' => Schema::localize(Schema::columnsToAdd(Schema::existingSalesColumns()), Schema::siteLocale()),
             'steps' => (array) session()->get('crm_setup_steps', []),
             'flash' => session()->get('crm_flash'),
             'flashError' => session()->get('crm_flash_error'),

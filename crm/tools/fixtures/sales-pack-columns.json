@@ -1,5 +1,5 @@
 {
-    "_comment": "The columns of templates/sales_pack of Exment 7.3.1 that ExmentCRM adds on Exment 7.3.0 (name, type, keys of the choices, default, target table). Copied from Exment; crm/tools/test-schema.php compares Schema::salesColumns() with it.",
+    "_comment": "The columns of templates/sales_pack of Exment 7.3.1 that ExmentCRM adds on Exment 7.3.0 (name, type, keys of the choices, default, target table, and the names of the column and of its choices in the 7 languages). Copied from Exment; crm/tools/test-schema.php compares the plugin with it.",
     "tables": {
         "sales_customer": [
             {
@@ -11,13 +11,82 @@
                     "event",
                     "web",
                     "other"
-                ]
+                ],
+                "names": {
+                    "ja": "流入元",
+                    "en": "Source",
+                    "de": "Quelle",
+                    "es": "Origen",
+                    "ko": "유입 경로",
+                    "vi": "Nguồn",
+                    "zh_CN": "来源"
+                },
+                "choice_names": {
+                    "ja": {
+                        "inquiry": "問い合わせ",
+                        "referral": "紹介",
+                        "event": "展示会",
+                        "web": "Web",
+                        "other": "その他"
+                    },
+                    "en": {
+                        "inquiry": "Inquiry",
+                        "referral": "Referral",
+                        "event": "Trade show",
+                        "web": "Web",
+                        "other": "Other"
+                    },
+                    "de": {
+                        "inquiry": "Anfrage",
+                        "referral": "Empfehlung",
+                        "event": "Messe",
+                        "web": "Web",
+                        "other": "Sonstiges"
+                    },
+                    "es": {
+                        "inquiry": "Consulta",
+                        "referral": "Recomendación",
+                        "event": "Feria",
+                        "web": "Web",
+                        "other": "Otro"
+                    },
+                    "ko": {
+                        "inquiry": "문의",
+                        "referral": "소개",
+                        "event": "전시회",
+                        "web": "웹",
+                        "other": "기타"
+                    },
+                    "vi": {
+                        "inquiry": "Liên hệ",
+                        "referral": "Giới thiệu",
+                        "event": "Triển lãm",
+                        "web": "Web",
+                        "other": "Khác"
+                    },
+                    "zh_CN": {
+                        "inquiry": "咨询",
+                        "referral": "介绍",
+                        "event": "展会",
+                        "web": "网站",
+                        "other": "其他"
+                    }
+                }
             }
         ],
         "sales_deal": [
             {
                 "column_name": "won_date",
-                "column_type": "date"
+                "column_type": "date",
+                "names": {
+                    "ja": "受注日",
+                    "en": "Won date",
+                    "de": "Gewonnen am",
+                    "es": "Fecha de ganada",
+                    "ko": "수주일",
+                    "vi": "Ngày thành công",
+                    "zh_CN": "成交日期"
+                }
             },
             {
                 "column_name": "lost_reason",
@@ -28,11 +97,80 @@
                     "timing",
                     "competitor",
                     "other"
-                ]
+                ],
+                "names": {
+                    "ja": "失注の理由",
+                    "en": "Lost reason",
+                    "de": "Verlustgrund",
+                    "es": "Motivo de pérdida",
+                    "ko": "실주 사유",
+                    "vi": "Lý do thất bại",
+                    "zh_CN": "丢单原因"
+                },
+                "choice_names": {
+                    "ja": {
+                        "price": "価格",
+                        "feature": "機能",
+                        "timing": "時期",
+                        "competitor": "他社",
+                        "other": "その他"
+                    },
+                    "en": {
+                        "price": "Price",
+                        "feature": "Features",
+                        "timing": "Timing",
+                        "competitor": "Competitor",
+                        "other": "Other"
+                    },
+                    "de": {
+                        "price": "Preis",
+                        "feature": "Funktionen",
+                        "timing": "Zeitpunkt",
+                        "competitor": "Wettbewerber",
+                        "other": "Sonstiges"
+                    },
+                    "es": {
+                        "price": "Precio",
+                        "feature": "Funciones",
+                        "timing": "Momento",
+                        "competitor": "Competidor",
+                        "other": "Otro"
+                    },
+                    "ko": {
+                        "price": "가격",
+                        "feature": "기능",
+                        "timing": "시기",
+                        "competitor": "경쟁사",
+                        "other": "기타"
+                    },
+                    "vi": {
+                        "price": "Giá",
+                        "feature": "Tính năng",
+                        "timing": "Thời điểm",
+                        "competitor": "Đối thủ",
+                        "other": "Khác"
+                    },
+                    "zh_CN": {
+                        "price": "价格",
+                        "feature": "功能",
+                        "timing": "时机",
+                        "competitor": "竞争对手",
+                        "other": "其他"
+                    }
+                }
             },
             {
                 "column_name": "next_action_date",
-                "column_type": "date"
+                "column_type": "date",
+                "names": {
+                    "ja": "次のアクション日",
+                    "en": "Next action date",
+                    "de": "Nächste Aktion am",
+                    "es": "Fecha de la próxima acción",
+                    "ko": "다음 액션일",
+                    "vi": "Ngày hành động tiếp theo",
+                    "zh_CN": "下次行动日期"
+                }
             },
             {
                 "column_name": "source",
@@ -43,7 +181,67 @@
                     "event",
                     "web",
                     "other"
-                ]
+                ],
+                "names": {
+                    "ja": "流入元",
+                    "en": "Source",
+                    "de": "Quelle",
+                    "es": "Origen",
+                    "ko": "유입 경로",
+                    "vi": "Nguồn",
+                    "zh_CN": "来源"
+                },
+                "choice_names": {
+                    "ja": {
+                        "inquiry": "問い合わせ",
+                        "referral": "紹介",
+                        "event": "展示会",
+                        "web": "Web",
+                        "other": "その他"
+                    },
+                    "en": {
+                        "inquiry": "Inquiry",
+                        "referral": "Referral",
+                        "event": "Trade show",
+                        "web": "Web",
+                        "other": "Other"
+                    },
+                    "de": {
+                        "inquiry": "Anfrage",
+                        "referral": "Empfehlung",
+                        "event": "Messe",
+                        "web": "Web",
+                        "other": "Sonstiges"
+                    },
+                    "es": {
+                        "inquiry": "Consulta",
+                        "referral": "Recomendación",
+                        "event": "Feria",
+                        "web": "Web",
+                        "other": "Otro"
+                    },
+                    "ko": {
+                        "inquiry": "문의",
+                        "referral": "소개",
+                        "event": "전시회",
+                        "web": "웹",
+                        "other": "기타"
+                    },
+                    "vi": {
+                        "inquiry": "Liên hệ",
+                        "referral": "Giới thiệu",
+                        "event": "Triển lãm",
+                        "web": "Web",
+                        "other": "Khác"
+                    },
+                    "zh_CN": {
+                        "inquiry": "咨询",
+                        "referral": "介绍",
+                        "event": "展会",
+                        "web": "网站",
+                        "other": "其他"
+                    }
+                }
             }
         ],
         "sales_quote_detail": [
@@ -55,7 +253,53 @@
                     "8",
                     "0"
                 ],
-                "default": "10"
+                "default": "10",
+                "names": {
+                    "ja": "税率",
+                    "en": "Tax rate",
+                    "de": "Steuersatz",
+                    "es": "Tipo impositivo",
+                    "ko": "세율",
+                    "vi": "Thuế suất",
+                    "zh_CN": "税率"
+                },
+                "choice_names": {
+                    "ja": {
+                        "0": "0%（対象外）",
+                        "8": "8%（軽減税率）",
+                        "10": "10%"
+                    },
+                    "en": {
+                        "0": "0% (exempt)",
+                        "8": "8% (reduced)",
+                        "10": "10%"
+                    },
+                    "de": {
+                        "0": "0 % (steuerfrei)",
+                        "8": "8 % (ermäßigt)",
+                        "10": "10 %"
+                    },
+                    "es": {
+                        "0": "0 % (exento)",
+                        "8": "8 % (reducido)",
+                        "10": "10 %"
+                    },
+                    "ko": {
+                        "0": "0%(비과세)",
+                        "8": "8%(경감)",
+                        "10": "10%"
+                    },
+                    "vi": {
+                        "0": "0% (miễn thuế)",
+                        "8": "8% (giảm)",
+                        "10": "10%"
+                    },
+                    "zh_CN": {
+                        "0": "0%（免税）",
+                        "8": "8%（减免）",
+                        "10": "10%"
+                    }
+                }
             }
         ],
         "sales_activity": [
@@ -66,12 +310,60 @@
                     "planned",
                     "done"
                 ],
-                "default": "done"
+                "default": "done",
+                "names": {
+                    "ja": "状態",
+                    "en": "Status",
+                    "de": "Status",
+                    "es": "Estado",
+                    "ko": "상태",
+                    "vi": "Trạng thái",
+                    "zh_CN": "状态"
+                },
+                "choice_names": {
+                    "ja": {
+                        "planned": "予定",
+                        "done": "済み"
+                    },
+                    "en": {
+                        "planned": "Planned",
+                        "done": "Done"
+                    },
+                    "de": {
+                        "planned": "Geplant",
+                        "done": "Erledigt"
+                    },
+                    "es": {
+                        "planned": "Planificada",
+                        "done": "Hecha"
+                    },
+                    "ko": {
+                        "planned": "예정",
+                        "done": "완료"
+                    },
+                    "vi": {
+                        "planned": "Dự kiến",
+                        "done": "Đã xong"
+                    },
+                    "zh_CN": {
+                        "planned": "计划",
+                        "done": "已完成"
+                    }
+                }
             },
             {
                 "column_name": "contact",
                 "column_type": "select_table",
-                "select_target_table_name": "sales_customer_contact"
+                "select_target_table_name": "sales_customer_contact",
+                "names": {
+                    "ja": "相手の担当者",
+                    "en": "Contact",
+                    "de": "Ansprechpartner",
+                    "es": "Contacto",
+                    "ko": "상대 담당자",
+                    "vi": "Người liên hệ",
+                    "zh_CN": "对方联系人"
+                }
             }
         ]
     }

@@ -36,13 +36,48 @@ foreach (Schema::salesColumns() as $table => $columns) {
         if (isset($options['select_target_table_name'])) {
             $row['select_target_table_name'] = $options['select_target_table_name'];
         }
+        // the names in the 7 languages (resources/lang/<locale>/sales_pack.php)
+        foreach (Schema::LOCALES as $locale) {
+            $entry = Schema::names($locale)[$table][$name] ?? [];
+            $row['names'][$locale] = $entry['name'] ?? null;
+            if (isset($options['valtext'])) {
+                $row['choice_names'][$locale] = $entry['choices'] ?? null;
+            }
+        }
         $ours[$table][] = $row;
     }
 }
 
 $fixture = json_decode((string) file_get_contents(__DIR__ . '/fixtures/sales-pack-columns.json'), true);
 $check('the fixture of Exment reads', is_array($fixture) && is_array($fixture['tables'] ?? null));
-$check('the columns are those of Exment\'s sales pack (fixture)', ($fixture['tables'] ?? null) == $ours, ['plugin' => $ours, 'exment' => $fixture['tables'] ?? null]);
+$check('the columns are those of Exment\'s sales pack, with their names in the 7 languages (fixture)', ($fixture['tables'] ?? null) == $ours, ['plugin' => $ours, 'exment' => $fixture['tables'] ?? null]);
+foreach (Schema::LOCALES as $locale) {
+    $check("$locale: resources/lang/$locale/sales_pack.php", is_file(dirname(__DIR__) . "/ExmentCRM/resources/lang/$locale/sales_pack.php"));
+}
+
+// the names a site gets: its default language, else en; the others as the names in other languages
+$de = Schema::localize(Schema::salesColumns(), 'de');
+$lost = $de['sales_deal'][1];
+$check('de: the name and the choices in German', $lost[1] === 'Verlustgrund'
+    && ($lost[3]['valtext'] ?? null) === ['price' => 'Preis', 'feature' => 'Funktionen', 'timing' => 'Zeitpunkt', 'competitor' => 'Wettbewerber', 'other' => 'Sonstiges'], $lost);
+$check('de: the names in the other 6 languages (name_locale_*), not de', ($lost[3]['name_locale_ja'] ?? null) === '失注の理由'
+    && ($lost[3]['name_locale_en'] ?? null) === 'Lost reason' && !isset($lost[3]['name_locale_de'])
+    && count(array_filter(array_keys($lost[3]), function ($k) {
+        return strpos($k, 'name_locale_') === 0;
+    })) === 6, $lost[3]);
+$fr = Schema::localize(Schema::salesColumns(), 'fr');
+$check('a language the pack does not have: en', $fr['sales_deal'][0][1] === 'Won date' && Schema::localeOf('fr') === 'en' && Schema::localeOf('zh_CN') === 'zh_CN', $fr['sales_deal'][0]);
+$ja = Schema::localize(Schema::salesColumns(), 'ja');
+$check('ja: the names of Exment\'s config.json', $ja['sales_activity'][1][1] === '相手の担当者' && ($ja['sales_quote_detail'][0][3]['valtext']['8'] ?? null) === '8%（軽減税率）', $ja['sales_activity'][1]);
+$check('localize keeps the keys, types and settings', array_map(function ($list) {
+    return array_map(function ($c) {
+        return [$c[0], $c[2], array_keys($c[3]['valtext'] ?? []), $c[3]['default'] ?? null, $c[3]['select_target_table_name'] ?? null];
+    }, $list);
+}, $de) === array_map(function ($list) {
+    return array_map(function ($c) {
+        return [$c[0], $c[2], array_keys($c[3]['valtext'] ?? []), $c[3]['default'] ?? null, $c[3]['select_target_table_name'] ?? null];
+    }, $list);
+}, Schema::salesColumns()));
 
 // the file of Exment itself
 $pos = array_search('--exment', $argv, true);
@@ -73,6 +108,34 @@ if ($pos !== false) {
                 && (!isset($row['select_target_table_name']) || ($options['select_target_table_name'] ?? null) === $row['select_target_table_name']);
             $check($label . ' with the same type, choices, default and target', $same, $column);
         }
+    }
+    // the names in every language: config.json (ja) and lang/<locale>/lang.json next to it
+    foreach (Schema::LOCALES as $locale) {
+        $file = dirname($path) . "/lang/$locale/lang.json";
+        $lang = $locale === 'ja' ? $config : (is_file($file) ? json_decode((string) file_get_contents($file), true) : null);
+        $names = [];
+        foreach ((array) ($lang['custom_tables'] ?? []) as $table) {
+            foreach ((array) ($table['custom_columns'] ?? []) as $column) {
+                $entry = ['name' => $column['column_view_name'] ?? null];
+                $valtext = $column['options']['select_item_valtext'] ?? null;
+                if (is_string($valtext)) {
+                    foreach (explode("\n", $valtext) as $line) {
+                        [$k, $v] = array_pad(explode(',', $line, 2), 2, '');
+                        $entry['choices'][$k] = $v;
+                    }
+                }
+                $names[$table['table_name']][$column['column_name']] = $entry;
+            }
+        }
+        $diff = [];
+        foreach (Schema::names($locale) as $table => $columns) {
+            foreach ($columns as $name => $entry) {
+                if (($names[$table][$name] ?? null) != $entry) {
+                    $diff[] = "$table.$name";
+                }
+            }
+        }
+        $check("$locale: the names are Exment's" . ($diff ? ': ' . implode(', ', $diff) : ''), is_array($lang) && count($diff) === 0);
     }
 }
 

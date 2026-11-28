@@ -38,6 +38,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 | sales_activity 活動 | `status` 状態（予定／済み）・`contact` 相手の担当者 | 選択肢・テーブルの選択 |
 | sales_quote_detail 見積明細 | `tax_rate` 税率（10／8／0） | 選択肢 |
 
+- 列と選択肢の名前は、Exment の営業パックと同じ 7 か国語の字です。サイトの既定の言語の名前を使い（その言語が無いときは英語）、ほかの言語の名前も入れます。
 - 足した列は、その表のフォームの最後に入ります（見積明細は、見積のフォームの明細の欄）。
 - 役割グループ「営業」に、このアプリと目標の表（見るだけ）を使える権限を付けます。
 
@@ -75,6 +76,7 @@ Who may use it is decided by the permissions of the sales tables (the role group
 
 - It makes the table "Sales targets" (`crm_target`: month, owner, organization, target amount).
 - It adds the columns in the table above to the tables of the sales pack **only when a table has no column of that name** (the same names and types as the sales pack of Exment 7.3.1). A column of the same name is not changed. Running it again changes nothing.
+- The names of the columns and their choices are those of Exment's sales pack in its 7 languages: the default language of the site (en when the pack does not have it), with the names in the other languages.
 - The added columns go at the end of the form of their table (the quote lines: the lines block of the quote form).
 - The role group "Sales" may use the app and read the targets.
 
