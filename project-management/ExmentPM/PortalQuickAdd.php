@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Log;
  * Feature management, off at first (「プロジェクト管理：クイック追加・今日・受信箱」).
  *
  *   - quick add: one line in plain words read into a new issue (QuickAddParser), from the top
- *     bar of every portal page or the key q
+ *     bar of every portal page or the key q; a repeat in it (QuickAddRepeat) is saved as the
+ *     issue's own recurrence or as a recurring schedule of the project, never a rule of its own
+ *   - keys: ? lists the keys of the portal; g t / g u / g i go to 今日 / 近日 / 受信箱
  *   - 今日 / 近日: the user's own open issues due today and before (today), or in the next
  *     7 days by day (upcoming); an issue dragged to another day gets that due date
  *   - 受信箱: the issues the quick add filed with no project named, in a project of the user's

@@ -235,6 +235,19 @@
 .pp-qa .pp-qa-foot .pp-qa-save{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));border-color:transparent;color:#fff;font-weight:700;}
 .pp-qa .pp-qa-foot .pp-qa-save[disabled]{opacity:.5;cursor:default;}
 @media (max-width:640px){.pp-qa{padding-top:8px;}.pp-qa input.pp-qa-in{font-size:16px;}}
+/* ? : the keys of the portal (the pages outside a project; a project's page has its own list) */
+.pp-tkh{position:fixed;inset:0;z-index:1090;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(23,31,37,.35);}
+.pp-tkh .in{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);
+    border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding-bottom:12px;}
+.pp-tkh .hd{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bl-line,#dfe5ea);font-weight:700;font-size:14px;}
+.pp-tkh .hd .x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;color:var(--bl-sub,#8a97a3);cursor:pointer;}
+.pp-tkh .grp{padding:8px 16px 0;}
+.pp-tkh .gt{font-size:11.5px;font-weight:700;color:var(--bl-sub,#8a97a3);margin-bottom:4px;}
+.pp-tkh .kr{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;}
+.pp-tkh .kr span{margin-left:8px;}
+.pp-tkh .kr small{color:var(--bl-sub,#8a97a3);}
+.pp-tkh kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--bl-line,#dfe5ea);border-bottom-width:2px;border-radius:4px;
+    background:var(--bl-bg,#f6f8fa);color:inherit;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;box-shadow:none;}
 
 /* add issue ------------------------------------------------------------ */
 .pp-top .pp-top-addwrap>button{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));color:#fff;border-radius:6px;height:32px;
@@ -567,7 +580,7 @@
 @if(!empty($topbar['quick']))
 @php
     $quickLang = [];
-    foreach (['title', 'add', 'adding', 'title_label', 'to', 'today', 'tomorrow', 'chip_drop', 'choose', 'repeat_later', 'save_failed', 'open', 'cannot_save'] as $quickKey) {
+    foreach (['title', 'add', 'adding', 'title_label', 'to', 'today', 'tomorrow', 'chip_drop', 'choose', 'rep_from', 'save_failed', 'open', 'cannot_save'] as $quickKey) {
         $quickLang[$quickKey] = strval(PortalDefinition::trans('quick.' . $quickKey));
     }
     $quickLang['locale'] = str_replace('_', '-', app()->getLocale());
@@ -586,7 +599,7 @@
         <div class="pp-qa-asks"></div>
         <div class="pp-qa-sum" hidden></div>
         <div class="pp-qa-msg" role="status"></div>
-        <div class="pp-qa-help">{{ PortalDefinition::trans('quick.help') }}</div>
+        <div class="pp-qa-help">{{ PortalDefinition::trans('quick.help') }}<br>{{ PortalDefinition::trans('quick.help_repeat') }}</div>
         <div class="pp-qa-foot">
             <button type="button" class="pp-qa-cancel">{{ PortalDefinition::trans('quick.close') }}</button>
             <button type="button" class="pp-qa-save" disabled>{{ PortalDefinition::trans('quick.add') }}</button>
@@ -594,6 +607,34 @@
     </div>
 </div>
 @endif
+
+@php
+    // ? : every key of the portal (a key pair in an array is one, then the other)
+    $khT = function ($key) { return strval(PortalDefinition::trans($key)); };
+    $khPortal = [['/', $khT('kh_search')]];
+    if (!empty($topbar['quick'])) {
+        $khPortal[] = ['q', $khT('kh_quick')];
+        $khPortal[] = [['g', 't'], $khT('kh_go_today')];
+        $khPortal[] = [['g', 'u'], $khT('kh_go_upcoming')];
+        $khPortal[] = [['g', 'i'], $khT('kh_go_inbox')];
+    }
+    $khPortal[] = ['?', $khT('kh_help')];
+    $khPortal[] = ['Esc', $khT('kh_close')];
+    $khIn = $khT('kh_in_project') . ' · ';
+    $keyHelp = [
+        'title' => $khT('kh_title'),
+        'close' => $khT('kh_close'),
+        'then' => $khT('kh_then'),
+        'groups' => [
+            ['t' => $khT('kh_portal'), 'k' => $khPortal],
+            ['t' => $khIn . $khT('kh_move'), 'k' => [['h', $khT('tab_home')], ['b', $khT('tab_board')], ['f', $khT('tab_issues')], ['g', $khT('tab_gantt')], ['u', $khT('tab_burndown')], ['w', $khT('tab_wiki')]]],
+            ['t' => $khIn . $khT('kh_list'), 'k' => [['a', $khT('add_issue')], ['j k', $khT('kh_updown')], ['o', $khT('kh_open')]]],
+            ['t' => $khIn . $khT('kh_issue'), 'k' => [['e', $khT('edit')], ['c', $khT('kh_comment')], ['s', $khT('kh_status')], ['[ ]', $khT('kh_prevnext')]]],
+            ['t' => $khIn . $khT('kh_other'), 'k' => [['Ctrl+K', $khT('kh_palette')], ['Ctrl+Enter', $khT('kh_send')]]],
+        ],
+    ];
+@endphp
+<div id="pp-tkh-data" hidden data-keys="{{ json_encode($keyHelp, JSON_UNESCAPED_UNICODE) }}"></div>
 
 {{-- Exment's messages for this page (an expired form, a save) and the bar for a request refused as expired (419) --}}
 @include(PortalDefinition::view('_flash'))
@@ -1696,7 +1737,7 @@
         var msgEl = qa.querySelector('.pp-qa-msg');
         var saveBtn = qa.querySelector('.pp-qa-save');
         var drop = [], picks = {}, pickProject = '', last = null, timer = null, seq = 0, busy = false, added = false, back = null;
-        var ICON = { due: 'fa-calendar', time: 'fa-clock-o', project: 'fa-folder-o', assignee: 'fa-user', priority: 'fa-flag' };
+        var ICON = { repeat: 'fa-repeat', due: 'fa-calendar', time: 'fa-clock-o', project: 'fa-folder-o', assignee: 'fa-user', priority: 'fa-flag' };
 
         function h(s) {
             return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -1719,6 +1760,10 @@
             return shown;
         }
         function chipText(c) {
+            if (c.kind === 'repeat' && c.state !== 'none') {
+                // 毎週 月曜 · 12/7 から
+                return (c.label || c.text) + (c.first ? ' · ' + String(QL.rep_from || ':date').replace(':date', dayLabel(c.first)) : '');
+            }
             if (c.state === 'none' || c.state === 'wait') { return c.label || c.text; }
             if (c.kind === 'due') { return dayLabel(c.value); }
             if (c.kind === 'time') { return String(c.value); }
@@ -1736,7 +1781,7 @@
                 var b = document.createElement('button');
                 b.type = 'button';
                 b.className = 'pp-qa-chip k-' + c.kind + ' s-' + c.state;
-                b.title = QL.chip_drop + ' (' + c.text + ')';
+                b.title = (c.note ? c.note + '\n' : '') + QL.chip_drop + ' (' + c.text + ')';
                 b.innerHTML = (c.kind === 'priority' && c.color ? '<span class="dot" style="background:' + h(c.color) + '"></span>' : '<i class="fa ' + (ICON[c.kind] || 'fa-tag') + '"></i>') +
                     '<span>' + h(chipText(c)) + '</span>';
                 b.addEventListener('click', function () {
@@ -1768,7 +1813,7 @@
             if (j.project) { parts.push(h(QL.to) + ': <b>' + h(j.project.name) + '</b>'); }
             if (parts.length) { sumEl.innerHTML = parts.join('　'); sumEl.hidden = false; }
             msgEl.className = 'pp-qa-msg';
-            msgEl.textContent = j.message ? j.message : (j.repeat ? QL.repeat_later : '');
+            msgEl.textContent = j.message ? j.message : '';
             saveBtn.disabled = !j.can_save;
         }
         function params() {
@@ -1820,7 +1865,8 @@
                     drop = []; picks = {}; pickProject = ''; last = null;
                     render(null);
                     msgEl.className = 'pp-qa-msg ok';
-                    msgEl.innerHTML = h(j.message) + (j.key ? ' ' + h(j.key) : '') + (j.url ? '<a href="' + h(j.url) + '">' + h(QL.open) + '</a>' : '');
+                    msgEl.innerHTML = h(j.message) + (j.key ? ' ' + h(j.key) : '') + (j.url ? '<a href="' + h(j.url) + '">' + h(QL.open) + '</a>' : '') +
+                        (j.schedule_url ? '<a href="' + h(j.schedule_url) + '"><i class="fa fa-repeat"></i></a>' : '');
                     input.focus();
                     return;
                 }
@@ -1870,6 +1916,96 @@
             if (other) { return; }
             ev.preventDefault();
             openQa();
+        });
+        // g then t / u / i: 今日, 近日, 受信箱 (within a second). The g itself is left to the page:
+        // inside a project it is the Gantt tab, which waits a moment for a second key (boot.js).
+        var goAt = 0;
+        var GO = { t: URLS.today, u: URLS.upcoming, i: URLS.inbox };
+        document.addEventListener('keydown', function onGoKey(ev) {
+            if (!alive()) { document.removeEventListener('keydown', onGoKey); return; }
+            if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) { goAt = 0; return; }
+            var t = ev.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { goAt = 0; return; }
+            var other = Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"], .modal.in, .modal.show'), function (el) {
+                return !el.hidden && el.offsetParent !== null;
+            });
+            if (other) { goAt = 0; return; }
+            var k = String(ev.key || '');
+            if (k === 'g') { goAt = Date.now(); return; }
+            if (goAt && Date.now() - goAt < 1000 && GO[k]) {
+                goAt = 0;
+                ev.preventDefault();
+                location.href = GO[k];
+                return;
+            }
+            goAt = 0;
+        });
+    })();
+
+    // ---- ? : the keys of the portal (inside a project, the project's own list adds its keys) ----
+    (function () {
+        var data = document.getElementById('pp-tkh-data');
+        if (!data) { return; }
+        var KH = {};
+        try { KH = JSON.parse(data.getAttribute('data-keys') || '{}'); } catch (e) { return; }
+        function h(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        function keys(k) {
+            // ["g", "t"]: g, then t. "j k": j or k
+            if (Array.isArray(k)) {
+                return k.map(function (x) { return '<kbd>' + h(x) + '</kbd>'; }).join(' <small>' + h(KH.then || '') + '</small> ');
+            }
+            return String(k).split(' ').map(function (x) { return '<kbd>' + h(x) + '</kbd>'; }).join(' ');
+        }
+        var back = null;
+        function close() {
+            var box = document.getElementById('pp-tkh');
+            if (box) { box.remove(); }
+            if (back && back.focus) { try { back.focus(); } catch (e) { /* gone */ } }
+        }
+        function open() {
+            if (document.getElementById('pp-tkh')) { return; }
+            back = document.activeElement;
+            var box = document.createElement('div');
+            box.id = 'pp-tkh';
+            box.className = 'pp-tkh';
+            box.setAttribute('role', 'dialog');
+            box.setAttribute('aria-modal', 'true');
+            box.setAttribute('aria-label', KH.title || '');
+            box.innerHTML = '<div class="in"><div class="hd"><span>' + h(KH.title) + '</span>' +
+                '<button type="button" class="x" aria-label="' + h(KH.close) + '">&times;</button></div>' +
+                (KH.groups || []).map(function (g) {
+                    return '<div class="grp"><div class="gt">' + h(g.t) + '</div>' + (g.k || []).map(function (r) {
+                        return '<div class="kr">' + keys(r[0]) + '<span>' + h(r[1]) + '</span></div>';
+                    }).join('') + '</div>';
+                }).join('') + '</div>';
+            box.addEventListener('click', function (ev) {
+                if (ev.target === box || (ev.target.closest && ev.target.closest('.x'))) { close(); }
+            });
+            box.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+            });
+            document.body.appendChild(box);
+            var x = box.querySelector('.x');
+            if (x) { x.focus(); }
+        }
+        window.ppPortalKeys = open;
+        document.addEventListener('keydown', function onHelpKey(ev) {
+            if (!alive()) { document.removeEventListener('keydown', onHelpKey); return; }
+            if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
+            // a project's page has its own list (with these keys in it)
+            if (document.getElementById('pmportal-data')) { return; }
+            var t = ev.target;
+            if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
+            var other = Array.prototype.some.call(document.querySelectorAll('[aria-modal="true"], .modal.in, .modal.show'), function (el) {
+                return el.id !== 'pp-tkh' && !el.hidden && el.offsetParent !== null;
+            });
+            if (other) { return; }
+            ev.preventDefault();
+            if (document.getElementById('pp-tkh')) { close(); } else { open(); }
         });
     })();
 })();
