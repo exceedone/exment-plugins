@@ -260,7 +260,7 @@ jobs:
       - name: Morph-less routes check (ExmentPM)
         run: php project-management/tools/test-pm-morph-routes.php
 
-      # Every ja key is also in en (ExmentPM, Support Desk, Groupware): a key only in ja shows as
+      # Every ja key is also in en (ExmentPM, Support Desk, Groupware, CRM): a key only in ja shows as
       # "undefined" in the other languages. An error: add the en text in the same PR.
       - name: Lang keys check (ja and en)
         run: php project-management/tools/test-lang-keys.php --ja-en
@@ -269,6 +269,13 @@ jobs:
       # value with the old product name (IT サポート / サポート窓口 / Help desk).
       - name: Plugin names (Support Desk)
         run: php support-desk/tools/test-plugin-name.php
+
+      # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
+      # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
+      - name: Plugin names (CRM)
+        run: php crm/tools/test-plugin-name.php
+      - name: Sales pack columns (CRM)
+        run: php crm/tools/test-schema.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.

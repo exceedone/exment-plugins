@@ -24,7 +24,7 @@ on:
 permissions:
   contents: write
 
-# The free official plugins (ExmentPM, ExmentSupportDesk, ExmentGroupware) also go,
+# The free official plugins (ExmentPM, ExmentSupportDesk, ExmentGroupware, ExmentCRM) also go,
 # as the same zip and its release record NOT signed, into a pull request to
 # exceedone/exment-plugins-release (Exment bundles them). That repository signs
 # the record automatically (its sign workflow), and the pull request is checked
@@ -100,7 +100,7 @@ jobs:
         id: official
         run: |
           case "${{ steps.plugin.outputs.name }}" in
-            ExmentPM|ExmentSupportDesk|ExmentGroupware) echo "yes=1" >> "$GITHUB_OUTPUT" ;;
+            ExmentPM|ExmentSupportDesk|ExmentGroupware|ExmentCRM) echo "yes=1" >> "$GITHUB_OUTPUT" ;;
             *) echo "yes=" >> "$GITHUB_OUTPUT" ;;
           esac
           # "security: <note>" in the message of the tag

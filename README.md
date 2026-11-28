@@ -19,6 +19,7 @@ Official plugins for [Exment](https://github.com/exceedone/exment), made, tested
 | [`groupware/`](groupware/) | Exment Plugin Groupware | Web mail (Xserver, KAGOYA, Microsoft 365, Gmail over IMAP and SMTP), and opening the Word, Excel and PowerPoint files of the file server in a browser Office (ibisOffice); attachments of records shown and edited | 0.4.6 in development (Office needs the file server of Exment) |
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export | The attachments of the records of a list (attachments and file/image columns) in one zip, a folder a record | In development |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | The kintone connector of the data sync of Exment 7.3.0: the records of kintone apps imported into Exment tables, and a table made from the definition of an app | In development |
+| [`crm/`](crm/) | Exment Plugin CRM | The sales app on the sales pack of Exment 7.3 (customers, deals, quotes, contracts, activities): home, pipeline, deal details, today's visits and follow-ups, plan and results | In development (needs Exment 7.3.0) |
 
 Exment Plugin Project Management is one Exment plugin:
 
@@ -132,6 +133,7 @@ Folders in this repository and the rule:
 | Folder | `plugin_name` | `uri` | Name in the list | Follows the rule |
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | Yes (since 1.4.0) |
+| `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | Yes |
 
 ### CI
 
@@ -172,6 +174,7 @@ cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/php
 | [`support-desk/`](support-desk/) | Exment Plugin Support Desk（サポートデスク） | IT サポートと問い合わせの窓口（メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ・IT 資産・監視からの起票・レポート） | 新しい名前ではまだリリースしていません（次は ExmentSupportDesk-1.1.0） |
 | [`groupware/`](groupware/) | Exment Plugin Groupware | Web メール（Xserver・KAGOYA・Microsoft 365・Gmail に IMAP・SMTP でつなぐ）と、ファイルサーバーの Word・Excel・PowerPoint をブラウザーの Office（ibisOffice）で開いて新しい版として保存、データの添付の表示・編集 | 0.4.6 開発中（Office は Exment のファイルサーバーが必要） |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | kintone のアプリのレコードを Exment のテーブルに取り込む（Exment 7.3.0 のデータ同期のコネクタ）・アプリの定義からテーブルを作る | 開発中 |
+| [`crm/`](crm/) | Exment Plugin CRM（営業） | Exment 7.3 の営業パック（顧客・案件・見積・契約・活動）の上の営業のアプリ：ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実 | 開発中（Exment 7.3.0 から） |
 
 Exment Plugin Project Management は、1 つの Exment プラグインです。
 
@@ -285,6 +288,7 @@ Issue・プルリクエストを歓迎します。まず [CONTRIBUTING.ja.md](CO
 | フォルダ | `plugin_name` | `uri` | 一覧に出る名前 | 決まりに合っているか |
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | 合っている（1.4.0 から） |
+| `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | 合っている |
 
 ### 自動チェック（CI）
 

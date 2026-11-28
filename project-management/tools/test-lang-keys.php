@@ -14,6 +14,7 @@ $plugins = [
     ['project-management/ExmentPM/resources/lang', 'pmportal.php', 'ja'],
     ['support-desk/ExmentSupportDesk/resources/lang', 'sd.php', 'en'],
     ['groupware/ExmentGroupware/resources/lang', 'groupware.php', 'en'],
+    ['crm/ExmentCRM/resources/lang', 'crm.php', 'en'],
 ];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
