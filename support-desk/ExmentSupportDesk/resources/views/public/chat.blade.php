@@ -1,7 +1,7 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 {{-- The chat window of a 受付箱 on a website: GuestChatController@window. Everything a person writes is drawn as text. --}}
 <!doctype html>
-<html lang="ja">
+<html lang="{{ \App\Plugins\ExmentSupportDesk\PublicLocale::htmlLang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

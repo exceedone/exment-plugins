@@ -1,7 +1,7 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 {{-- A call with the help desk by a link: GuestCallController@page. Voice and a shared screen, browser to browser. --}}
 <!doctype html>
-<html lang="ja">
+<html lang="{{ \App\Plugins\ExmentSupportDesk\PublicLocale::htmlLang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

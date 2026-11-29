@@ -14,7 +14,7 @@
     <div class="sd-card">
         <h2><i class="fa fa-envelope" aria-hidden="true"></i>{{ $T('v_settings.receive_mail_imap') }}</h2>
         @include($Its::view('_feature_note'))
-        <div class="sd-sub sd-lead">{{ $T('v_settings.reads_the_intake_mailbox_e') }}@{{ $T('v_settings.every_5_minutes_and_turns') }}</div>
+        <div class="sd-sub sd-lead">{{ $T('v_settings.reads_the_intake_mailbox_e') }}{{ '@' }}{{ $T('v_settings.every_5_minutes_and_turns') }}</div>
         @if(!empty($state['imap_error']))<div class="sd-flash error" role="alert"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><div><b>{{ $T('v_settings.mail_intake_has_errors') }}</b><br>{{ $state['imap_error'] }}</div></div>@endif
         <div class="sd-form-grid">
             <label for="s-imap-on">{{ $T('v_settings.receive') }}</label><label class="sd-check"><input type="checkbox" class="sd-sw" id="s-imap-on" name="imap_enabled" value="1" @checked($s['imap_enabled'] === '1')> {{ $T('v_settings.on') }}</label>

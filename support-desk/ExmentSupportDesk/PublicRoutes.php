@@ -39,7 +39,8 @@ class PublicRoutes
 
         $c = PublicController::class;
 
-        Route::group(['prefix' => static::PREFIX, 'middleware' => ['adminweb']], function () use ($c) {
+        // the language of the visitor (PublicLocale): the link of the page, its cookie, the browser, else the site's
+        Route::group(['prefix' => static::PREFIX, 'middleware' => ['adminweb', PublicLocale::class]], function () use ($c) {
             Route::get('/', $c . '@home');
             Route::get('request', $c . '@requestForm');
             Route::post('request', $c . '@postRequest');
@@ -66,7 +67,7 @@ class PublicRoutes
         // The chat window on a website: its script and its page, and its API with
         // no session and no CSRF (the window is in another site's page), a guest token instead.
         $g = GuestChatController::class;
-        Route::group(['prefix' => static::PREFIX . '/chat'], function () use ($g) {
+        Route::group(['prefix' => static::PREFIX . '/chat', 'middleware' => [PublicLocale::class]], function () use ($g) {
             Route::get('{key}.js', $g . '@script')->where('key', '[0-9a-f]{24}');
             Route::get('{key}', $g . '@window')->where('key', '[0-9a-f]{24}');
             Route::post('api/start', $g . '@start');
@@ -77,7 +78,7 @@ class PublicRoutes
         // A call with a customer by a link: the page, and its API with no session and no
         // CSRF; the link's token and the browser's own secret in headers instead.
         $k = GuestCallController::class;
-        Route::group(['prefix' => static::PREFIX . '/call'], function () use ($k) {
+        Route::group(['prefix' => static::PREFIX . '/call', 'middleware' => [PublicLocale::class]], function () use ($k) {
             Route::get('{token}', $k . '@page')->where('token', '[0-9a-f]{64}');
             Route::post('api/join', $k . '@join');
             Route::post('api/signal', $k . '@signal');
