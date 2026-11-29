@@ -11,6 +11,7 @@
         'f_all', 'f_kw', 'f_as', 'f_ty', 'f_ms', 'f_cat', 'f_rd', 'f_rd_unread', 'f_rd_read', 'f_save', 'f_saved',
         'f_pr', 'f_mine', 'f_clear', 'f_cleared', 'f_csv', 'f_csv_title', 'f_csv_empty',
         'sort_asc', 'sort_desc',
+        'f_not_done', 'tree_view', 'tree_open_all', 'tree_close_all', 'tree_expand', 'tree_collapse',
         'q_overdue', 'q_soon', 'q_created', 'q_watch', 'q_unread', 'q_review',
         'rv_ask', 'rv_ask_hint', 'rv_need_people', 'rv_need_text', 'rv_label', 'rv_wait', 'rv_ok',
         'rv_confirm', 'rv_confirm_tip', 'rv_undo', 'rv_undo_tip', 'rv_done', 'rv_undone', 'rv_fail',

@@ -17,10 +17,20 @@
         }
         return $default;
     };
-    $wdays = ['MO' => '月', 'TU' => '火', 'WE' => '水', 'TH' => '木', 'FR' => '金', 'SA' => '土', 'SU' => '日'];
+    $wdNames = (array) PortalDefinition::trans('dash.weekdays');
+    $wdays = [];
+    foreach (['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as $i => $k) {
+        $wdays[$k] = $wdNames[$i] ?? $k;
+    }
+    $wdays = array_merge(array_slice($wdays, 1), array_slice($wdays, 0, 1));
+    $months = (array) $s('months');
+    $sep = $s('sep');
     $kind = strval($v('kind', 'monthly'));
     $rdatesText = $edit ? implode(', ', json_decode(strval($edit->rdates ?? '[]'), true) ?: []) : '';
-    $wd = function ($date) { return ['日', '月', '火', '水', '木', '金', '土'][intval(date('w', strtotime($date)))]; };
+    $wd = function ($date) use ($wdNames) { return $wdNames[intval(date('w', strtotime($date)))] ?? ''; };
+    $paren = function ($text) {
+        return PortalDefinition::trans('paren', ['text' => $text]);
+    };
 @endphp
 <style>
 .pp-sc{--s-line:#dfe5ea;--s-mute:#8a97a3;--s-accent:#4cae93;--s-red:#e5544b;color:#33434f;}
@@ -80,14 +90,14 @@
                 <span data-k="yearly monthly weekly daily">{{ $s('every') }} <input type="number" name="interval" min="1" max="99" value="{{ $v('interval', 1) }}" style="width:60px;"> {{ $s('interval_unit') }}</span>
             </div>
             <div class="f" data-k="yearly"><label class="h">{{ $s('month') }}</label>
-                <select name="month">@for($m = 1; $m <= 12; $m++)<option value="{{ $m }}" @if(intval($v('month', 4)) === $m) selected @endif>{{ $m }} 月</option>@endfor</select></div>
+                <select name="month">@for($m = 1; $m <= 12; $m++)<option value="{{ $m }}" @if(intval($v('month', 4)) === $m) selected @endif>{{ $months[$m - 1] ?? $m }}</option>@endfor</select></div>
             <div class="f" data-k="yearly monthly">
                 <label class="ck"><input type="radio" name="by" value="day" @if($v('by', 'day') !== 'nth') checked @endif> {{ $s('by_day') }}</label>
-                <select name="monthday">@for($d = 1; $d <= 31; $d++)<option value="{{ $d }}" @if(intval($v('monthday', 1)) === $d) selected @endif>{{ $d }} 日</option>@endfor<option value="-1" @if(intval($v('monthday', 1)) === -1) selected @endif>{{ $s('last_day') }}</option></select>
+                <select name="monthday">@for($d = 1; $d <= 31; $d++)<option value="{{ $d }}" @if(intval($v('monthday', 1)) === $d) selected @endif>{{ $s('day_n', ['n' => $d]) }}</option>@endfor<option value="-1" @if(intval($v('monthday', 1)) === -1) selected @endif>{{ $s('last_day') }}</option></select>
                 <br>
                 <label class="ck"><input type="radio" name="by" value="nth" @if($v('by', 'day') === 'nth') checked @endif> {{ $s('by_nth') }}</label>
                 <select name="nth">@foreach([1, 2, 3, 4, -1] as $n)<option value="{{ $n }}" @if(intval($v('nth', 1)) === $n) selected @endif>{{ $n === -1 ? $s('nth_last') : $s('nth', ['n' => $n]) }}</option>@endforeach</select>
-                <select name="weekday">@foreach($wdays as $k => $l)<option value="{{ $k }}" @if($v('weekday', 'MO') === $k) selected @endif>{{ $l }}曜</option>@endforeach</select>
+                <select name="weekday">@foreach($wdays as $k => $l)<option value="{{ $k }}" @if($v('weekday', 'MO') === $k) selected @endif>{{ $s('weekday_n', ['wd' => $l]) }}</option>@endforeach</select>
             </div>
             <div class="f" data-k="weekly"><label class="h">{{ $s('weekdays') }}</label>
                 @foreach($wdays as $k => $l)<label class="ck"><input type="checkbox" name="weekdays[]" value="{{ $k }}" @if(in_array($k, (array) $v('weekdays', []), true)) checked @endif> {{ $l }}</label>@endforeach</div>
@@ -108,17 +118,17 @@
         @php $row = $item['row']; @endphp
         <div class="box2">
             <h4><i class="fa fa-repeat"></i> {{ $row->name }}
-                @if(!$row->enabled)<span class="mute">（{{ $s('off') }}）</span>@endif
+                @if(!$row->enabled)<span class="mute">{{ $paren($s('off')) }}</span>@endif
                 <span class="r"><a href="{{ $base_url }}?edit={{ $row->id }}">{{ $s('edit') }}</a>
                 <form class="inl" method="post" action="{{ $base_url }}/{{ $row->id }}/delete" onsubmit="return confirm('{{ $s('delete_ask') }}');"><input type="hidden" name="_token" value="{{ csrf_token() }}"><button class="lnk" type="submit">{{ $s('delete') }}</button></form></span></h4>
-            @if(in_array(strval($row->run_error ?? ''), ['no_owner', 'no_right'], true))<div class="ng">{{ $s('blocked_' . $row->run_error) }}@if(!empty($row->run_error_at))（{{ $s('blocked_since', ['at' => $row->run_error_at]) }}）@endif</div>@endif
-            <div class="mute">{{ $s('template') }}: {{ $item['template'] }} ・ {{ $row->rrule !== '' ? $row->rrule : $s('kind_dates') }} ・ {{ $s('shift_' . $row->shift) }} ・ {{ $s('lead_short', ['n' => $row->lead_days]) }}</div>
+            @if(in_array(strval($row->run_error ?? ''), ['no_owner', 'no_right'], true))<div class="ng">{{ $s('blocked_' . $row->run_error) }}@if(!empty($row->run_error_at)){{ $paren($s('blocked_since', ['at' => $row->run_error_at])) }}@endif</div>@endif
+            <div class="mute">{{ $s('template') }}: {{ $item['template'] }}{{ $sep }}{{ $row->rrule !== '' ? $row->rrule : $s('kind_dates') }}{{ $sep }}{{ $s('shift_' . $row->shift) }}{{ $sep }}{{ $s('lead_short', ['n' => $row->lead_days]) }}</div>
             <table>
                 <tr><th>{{ $s('col_orig') }}</th><th>{{ $s('col_due') }}</th><th>{{ $s('col_issue') }}</th><th>{{ $s('col_change') }}</th></tr>
                 @forelse($item['next'] as $n)
                 <tr>
-                    <td>{{ $n['orig'] }}（{{ $wd($n['orig']) }}）</td>
-                    <td class="{{ $n['due'] === null ? 'skip' : ($n['due'] !== $n['orig'] ? 'moved' : '') }}">{{ $n['due'] === null ? $s('skipped') : $n['due'] . '（' . $wd($n['due']) . '）' }}</td>
+                    <td>{{ $n['orig'] }}{{ $paren($wd($n['orig'])) }}</td>
+                    <td class="{{ $n['due'] === null ? 'skip' : ($n['due'] !== $n['orig'] ? 'moved' : '') }}">{{ $n['due'] === null ? $s('skipped') : $n['due'] . $paren($wd($n['due'])) }}</td>
                     <td>@if($n['issue'])<a href="{{ $project_url }}#issue-{{ $n['issue'] }}">#{{ $n['issue'] }}</a>@else<span class="mute">—</span>@endif</td>
                     <td>
                         <form class="inl" method="post" action="{{ $base_url }}/{{ $row->id }}/exception"><input type="hidden" name="_token" value="{{ csrf_token() }}"><input type="hidden" name="orig" value="{{ $n['orig'] }}">

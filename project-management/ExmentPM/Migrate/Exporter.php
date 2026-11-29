@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentPM\Migrate;
 
+use App\Plugins\ExmentPM\PortalDefinition;
 use Exceedone\Exment\Model\Define;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -186,7 +187,7 @@ class Exporter
         $desc = $this->descs[$this->roles['project_table']];
         $rows = DB::table($desc['physical'])->select($desc['dataColumns'])->whereIn('id', $ids)->orderBy('id')->get();
         if ($rows->count() !== count($ids)) {
-            throw new MigrateException('選択したプロジェクトの一部が見つかりません。画面を開き直してやり直してください。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.projects_missing'));
         }
 
         $projects = [];
@@ -293,7 +294,7 @@ class Exporter
         }, 'id');
 
         if ($excluded > 0) {
-            $this->warnings[] = "{$desc['table_name']}: 選択外の課題とのリンク {$excluded} 件は含めていません。";
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.links_excluded', ['table' => strval($desc['table_name']), 'count' => strval($excluded)]);
         }
     }
 
@@ -321,7 +322,7 @@ class Exporter
             return 'all';
         }
 
-        throw new MigrateException("テーブル「{$desc['table_name']}」とプロジェクトの関係を判定できません。");
+        throw new MigrateException(PortalDefinition::trans('migrate.msg.table_relation', ['table' => strval($desc['table_name'])]));
     }
 
     protected function readComments(): void
@@ -483,7 +484,7 @@ class Exporter
             foreach (array_slice($missing, 0, 5, true) as $id => $from) {
                 $sample[] = "{$from} → {$targetName}#{$id}";
             }
-            $this->warnings[] = count($missing) . " 件の参照先が含まれていません（{$targetName}）: " . implode(', ', $sample);
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.refs_missing', ['count' => strval(count($missing)), 'target' => strval($targetName), 'list' => implode(', ', $sample)]);
         }
     }
 
@@ -533,7 +534,7 @@ class Exporter
         $path = tempnam(sys_get_temp_dir(), 'pmm');
         $zip = new \ZipArchive();
         if ($path === false || $zip->open($path, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-            throw new MigrateException('ZIP ファイルを作成できません。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.zip_create'));
         }
 
         $zip->addFile($this->bundle->dir() . DIRECTORY_SEPARATOR . Bundle::MANIFEST, Bundle::MANIFEST);

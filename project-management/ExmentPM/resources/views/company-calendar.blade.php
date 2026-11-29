@@ -5,7 +5,11 @@
     $c = function ($key, $args = []) {
         return PortalDefinition::trans('cal.' . $key, $args);
     };
-    $wd = function ($date) { return ['日', '月', '火', '水', '木', '金', '土'][intval(date('w', strtotime($date)))]; };
+    $wdNames = (array) PortalDefinition::trans('dash.weekdays');
+    $wd = function ($date) use ($wdNames) { return $wdNames[intval(date('w', strtotime($date)))] ?? ''; };
+    $paren = function ($text) {
+        return PortalDefinition::trans('paren', ['text' => $text]);
+    };
 @endphp
 <style>
 .pp-cc{--c-line:#dfe5ea;--c-mute:#8a97a3;--c-accent:#4cae93;--c-red:#e5544b;color:#33434f;}
@@ -52,7 +56,7 @@
                 <table>
                     @forelse($days as $d)
                     <tr>
-                        <td>{{ $d->date }}（{{ $wd($d->date) }}）</td>
+                        <td>{{ $d->date }}{{ $paren($wd($d->date)) }}</td>
                         <td class="{{ $d->kind === 'work' ? 'work' : 'off' }}">{{ $d->kind === 'work' ? $c('kind_work') : $c('kind_off') }}</td>
                         <td>{{ $d->name }}</td>
                         <td><form method="post" action="{{ $base_url }}/delete" style="margin:0;"><input type="hidden" name="_token" value="{{ csrf_token() }}"><input type="hidden" name="date" value="{{ $d->date }}"><button class="lnk" type="submit">{{ $c('remove') }}</button></form></td>
@@ -66,7 +70,7 @@
                 <h4>{{ $c('holidays', ['year' => $year]) }}</h4>
                 <table>
                     @forelse($holidays as $date => $name)
-                    <tr><td>{{ $date }}（{{ $wd($date) }}）</td><td>{{ $name }}</td></tr>
+                    <tr><td>{{ $date }}{{ $paren($wd($date)) }}</td><td>{{ $name }}</td></tr>
                     @empty
                     <tr><td class="mute">{{ $c('holidays_none') }}</td></tr>
                     @endforelse
