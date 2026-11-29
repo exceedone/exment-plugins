@@ -1,7 +1,8 @@
 name: ci
 
 # Checks for every plugin in this repository (any folder that has Plugin.php).
-# - check:        PHP syntax (php -l) on PHP 8.2 / 8.3, and config.json of each plugin
+# - check:        PHP syntax (php -l) on PHP 8.2 / 8.3, config.json of each plugin, and the version
+#                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
 # - phpstan:      static analysis against Exment 7 (only NEW errors fail; see .github/ci/phpstan.neon)
 # - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it
@@ -32,6 +33,9 @@ jobs:
         php: ["8.2", "8.3"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # HEAD^1: main before this pull request (or before this push), for the README versions
+          fetch-depth: 2
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -50,6 +54,13 @@ jobs:
 
       - name: config.json of each plugin
         run: php .github/ci/check-config.php
+
+      # Only when the version in a config.json changed (the release commit): the top README.md
+      # ("Released: <Name> <version>", "リリース済み: <名前> <版>") and the table of the folder's
+      # README (Version, ExmentPM) say that version. A plugin in development is not in the table.
+      # A pull request without a version change checks nothing. Every plugin: --all
+      - name: Versions in the READMEs (release commit)
+        run: node .github/ci/check-readme-versions.js HEAD^1
 
       # A plugin with several types: its Plugin.php (if any) is the page, so a site whose
       # plugins.plugin_types still lists one type does not fail on every request.
