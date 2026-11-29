@@ -483,13 +483,41 @@
             if (key && messages[key]) { return messages[key]; }
             return fallback || messages.other || '';
         }
+        // pp-not-exment: an answer of something in front of the site (a firewall,
+        // a proxy), not of Exment. Exment's own check (ExmentBlockedNotice, from
+        // Exment 7.3) when the page has it; else a 403 that is not JSON. Exment
+        // shows its notice of the block; this form says the same, never that the
+        // user has no permission.
+        function ppNotExment(r, text) {
+            var notice = window.ExmentBlockedNotice;
+            if (notice && typeof notice.isBlockedXhr === 'function') {
+                try {
+                    return !!notice.isBlockedXhr({
+                        status: r.status,
+                        responseText: String(text || ''),
+                        getResponseHeader: function (name) {
+                            return r.headers && typeof r.headers.get === 'function' ? r.headers.get(name) : null;
+                        }
+                    }, true);
+                } catch (e) { /* the rule below */ }
+            }
+            if (r.status !== 403) { return false; }
+            try { JSON.parse(String(text || '')); return false; } catch (e) { return true; }
+        }
+        // pp-not-exment:end
         // A response as { status, body }. A body that is not JSON - a proxy's
         // error page, an expired session's login page - is null rather than
         // a rejected promise, so it is worded by its status, not as a lost
-        // connection.
+        // connection. An answer refused before Exment (ppNotExment) is given
+        // as the portal's own sentence of a block, so every caller says that.
         function readJson(r) {
             var parsed = typeof r.text === 'function'
-                ? r.text().then(function (text) { return text ? JSON.parse(text) : null; })
+                ? r.text().then(function (text) {
+                    if (ppNotExment(r, text)) {
+                        return { ok: false, message: (HTTP.messages || {}).blocked || '' };
+                    }
+                    return text ? JSON.parse(text) : null;
+                })
                 : r.json();
             return parsed.then(function (body) {
                 return { status: r.status, body: body };

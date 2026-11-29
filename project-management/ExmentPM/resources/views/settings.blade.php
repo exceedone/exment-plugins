@@ -465,13 +465,41 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             options.body = JSON.stringify(body);
         }
         return fetch(path, options).then(function (res) {
-            return res.json().catch(function () { return {}; }).then(function (json) {
+            return res.text().catch(function () { return ''; }).then(function (text) {
+                // refused before Exment: said as a block, as the portal's own sentence
+                if (ppNotExment(res, text)) {
+                    return { ok: false, status: res.status, json: { ok: false, message: ((httpErrors || {}).messages || {}).blocked || '' } };
+                }
+                var json = {};
+                try { json = text ? JSON.parse(text) : {}; } catch (e) { json = {}; }
                 return { ok: res.ok, status: res.status, json: json || {} };
             });
         }).catch(function () {
             return { ok: false, status: 0, json: {} };
         });
     }
+    // pp-not-exment: an answer of something in front of the site (a firewall,
+    // a proxy), not of Exment. Exment's own check (ExmentBlockedNotice, from
+    // Exment 7.3) when the page has it; else a 403 that is not JSON. Exment
+    // shows its notice of the block; this form says the same, never that the
+    // user has no permission.
+    function ppNotExment(r, text) {
+        var notice = window.ExmentBlockedNotice;
+        if (notice && typeof notice.isBlockedXhr === 'function') {
+            try {
+                return !!notice.isBlockedXhr({
+                    status: r.status,
+                    responseText: String(text || ''),
+                    getResponseHeader: function (name) {
+                        return r.headers && typeof r.headers.get === 'function' ? r.headers.get(name) : null;
+                    }
+                }, true);
+            } catch (e) { /* the rule below */ }
+        }
+        if (r.status !== 403) { return false; }
+        try { JSON.parse(String(text || '')); return false; } catch (e) { return true; }
+    }
+    // pp-not-exment:end
 
     // A stored colour as the #rrggbb a colour input can hold, or '' when it
     // is not a colour at all. #abc is expanded rather than lost to black.
