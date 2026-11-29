@@ -122,7 +122,7 @@ class Lang
         'notice_failed_body' => "Backlog 連携「:name」の同期に失敗しました。\n\n:message\n\n失敗が続くあいだは間隔を広げて試し続けます。直ったときにもう一度お知らせします。\n:url",
         'notice_recovered_subject' => 'Backlog 連携「:name」の同期が直りました',
         'notice_recovered_body' => "Backlog 連携「:name」の同期が、:count 回の失敗のあとに成功しました。\n:url",
-        'import' => '社内用ツール（backlog_sync）からの引き継ぎ',
+        'import' => '以前の同期ツール（backlog_sync）からの引き継ぎ',
         'import_help' => 'backlog_sync で取り込んだプロジェクトを、作り直さずに続きから同期します。state.json（必須）と mapping.json（ユーザーの割り付け、任意）を選んでください。先に「割り付け」を済ませてください。',
         'import_state' => 'state.json',
         'import_mapping' => 'mapping.json',

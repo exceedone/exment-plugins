@@ -6,7 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Take over a project the internal tool (backlog_sync) imported, so this
+ * Take over a project the earlier sync tool (backlog_sync) imported, so this
  * plugin goes on from where the tool stopped instead of importing it again.
  *
  * state.json: issues {backlog id: {exment_id, key, updated, last_comment_id,

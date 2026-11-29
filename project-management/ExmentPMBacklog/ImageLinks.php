@@ -10,7 +10,7 @@ use Exceedone\Exment\Model\File;
  * Backlog's ![image][name] (an image among the issue's attachments, by
  * name) -> Markdown pointing at the Exment document of that name on the
  * issue. The documents are read once, and only when the text has such a
- * reference. Found by name, so files taken by the internal tool before this
+ * reference. Found by name, so files taken by the earlier sync tool before this
  * plugin are found too.
  */
 class ImageLinks
