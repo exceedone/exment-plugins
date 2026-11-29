@@ -1,3 +1,4 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 @include($Its::view('_style'))
 <div class="sd sd-narrow">
@@ -9,25 +10,25 @@
     @endif
     <div class="sd-card sd-hero">
         <span class="sd-logo l" aria-hidden="true"><i class="fa fa-life-ring"></i></span>
-        <h2>サポートデスクのセットアップ</h2>
+        <h2>{{ $T('v_setup.support_desk_setup') }}</h2>
         @if(!$installed)
-        <p>ボタンを 1 回押すと、サポートデスクに使うテーブル・メニュー・役割グループを作ります。最初からすぐに使えるよう、SLA・チケットの種類・定型文・FAQ の例も入れます（あとで自由に変えられます）。</p>
+        <p>{{ $T('v_setup.one_press_makes_the_tables') }}</p>
         <ul class="sd-list">
-            <li><i class="fa fa-ticket" aria-hidden="true"></i><span>チケット・チケットのやりとり</span></li>
-            <li><i class="fa fa-building-o" aria-hidden="true"></i><span>お客様（会社）・お客様の担当者</span></li>
-            <li><i class="fa fa-clock-o" aria-hidden="true"></i><span>チケットの種類・SLA・定型文</span></li>
-            <li><i class="fa fa-book" aria-hidden="true"></i><span>ナレッジ（FAQ）・IT 資産</span></li>
+            <li><i class="fa fa-ticket" aria-hidden="true"></i><span>{{ $T('v_setup.tickets_ticket_messages') }}</span></li>
+            <li><i class="fa fa-building-o" aria-hidden="true"></i><span>{{ $T('v_setup.customers_companies_customer_contacts') }}</span></li>
+            <li><i class="fa fa-clock-o" aria-hidden="true"></i><span>{{ $T('v_setup.ticket_categories_slas_templates') }}</span></li>
+            <li><i class="fa fa-book" aria-hidden="true"></i><span>{{ $T('v_setup.knowledge_faq_it_assets') }}</span></li>
         </ul>
         <form method="post" action="{{ $Its::url('setup') }}">
             @csrf
-            <label class="sd-check" style="margin:16px 0"><input type="checkbox" class="sd-sw" name="seed" value="1" checked> 例のデータを入れる</label>
-            <div><button class="sd-btn primary big" type="submit"><i class="fa fa-rocket" aria-hidden="true"></i>セットアップする</button></div>
+            <label class="sd-check" style="margin:16px 0"><input type="checkbox" class="sd-sw" name="seed" value="1" checked> {{ $T('v_setup.add_example_data') }}</label>
+            <div><button class="sd-btn primary big" type="submit"><i class="fa fa-rocket" aria-hidden="true"></i>{{ $T('v_setup.set_up') }}</button></div>
         </form>
         @else
-        <p><span class="sd-badge" style="--c:#30a46c"><i class="fa fa-check" aria-hidden="true"></i>セットアップは終わっています</span> <span class="sd-sub sd-num">{{ $state['installed_at'] ?? '' }}・構成 {{ $state['schema_version'] ?? '?' }}</span></p>
-        <p>プラグインを新しくしたときは、次のボタンで足りないテーブル・列だけを足します。データと、Exment の画面で変えた項目はそのままです。</p>
-        <form method="post" action="{{ $Its::url('setup') }}">@csrf<input type="hidden" name="seed" value="0"><button class="sd-btn" type="submit"><i class="fa fa-refresh" aria-hidden="true"></i>テーブルを更新</button></form>
-        <div class="sd-actions"><a class="sd-btn primary" href="{{ $Its::url() }}"><i class="fa fa-inbox" aria-hidden="true"></i>受付箱へ</a><a class="sd-btn" href="{{ $Its::url('settings') }}"><i class="fa fa-cog" aria-hidden="true"></i>設定</a></div>
+        <p><span class="sd-badge" style="--c:#30a46c"><i class="fa fa-check" aria-hidden="true"></i>{{ $T('v_setup.setup_is_done') }}</span> <span class="sd-sub sd-num">{{ $state['installed_at'] ?? '' }}{{ $T('v_setup.structure') }} {{ $state['schema_version'] ?? '?' }}</span></p>
+        <p>{{ $T('v_setup.after_updating_the_plugin_the') }}</p>
+        <form method="post" action="{{ $Its::url('setup') }}">@csrf<input type="hidden" name="seed" value="0"><button class="sd-btn" type="submit"><i class="fa fa-refresh" aria-hidden="true"></i>{{ $T('v_setup.update_tables') }}</button></form>
+        <div class="sd-actions"><a class="sd-btn primary" href="{{ $Its::url() }}"><i class="fa fa-inbox" aria-hidden="true"></i>{{ $T('v_setup.to_the_boxes') }}</a><a class="sd-btn" href="{{ $Its::url('settings') }}"><i class="fa fa-cog" aria-hidden="true"></i>{{ $T('v_setup.settings') }}</a></div>
         @endif
     </div>
 </div>

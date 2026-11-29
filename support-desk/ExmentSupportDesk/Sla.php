@@ -269,9 +269,9 @@ class Sla
         $due = Carbon::parse($due);
         $now = Carbon::now();
         $minutes = intval(abs($now->diffInMinutes($due)));
-        $text = $minutes >= 1440 ? intdiv($minutes, 1440) . ' 日 ' . intdiv($minutes % 1440, 60) . ' 時間'
-            : ($minutes >= 60 ? intdiv($minutes, 60) . ' 時間 ' . ($minutes % 60) . ' 分' : $minutes . ' 分');
+        $text = $minutes >= 1440 ? Lang::t('words.time.dh', ['d' => intdiv($minutes, 1440), 'h' => intdiv($minutes % 1440, 60)])
+            : ($minutes >= 60 ? Lang::t('words.time.hm', ['h' => intdiv($minutes, 60), 'm' => $minutes % 60]) : Lang::t('words.time.m', ['m' => $minutes]));
 
-        return $now->greaterThan($due) ? $text . ' 超過' : 'あと ' . $text;
+        return $now->greaterThan($due) ? Lang::t('words.time.over', ['t' => $text]) : Lang::t('words.time.left', ['t' => $text]);
     }
 }

@@ -395,7 +395,39 @@ class Its
 
     public static function label(array $map, $key): string
     {
-        return strval($map[strval($key)] ?? strval($key));
+        $key = strval($key);
+        foreach (static::WORD_LISTS as $name => $const) {
+            if (constant(static::class . '::' . $const) === $map) {
+                return strval(static::words($name)[$key] ?? $key);
+            }
+        }
+        return strval($map[$key] ?? $key);
+    }
+
+    /** The word lists shown on the screens: name => constant. The constants stay Japanese: the setup writes them as the choices of the columns. */
+    const WORD_LISTS = [
+        'status' => 'STATUSES',
+        'priority' => 'PRIORITIES',
+        'channel' => 'CHANNELS',
+        'message_kind' => 'MESSAGE_KINDS',
+        'sla_state' => 'SLA_STATES',
+        'mail_status' => 'MAIL_STATUSES',
+        'asset_kind' => 'ASSET_KINDS',
+        'problem_status' => 'PROBLEM_STATUSES',
+    ];
+
+    /**
+     * A word list (key => label) in the user's language.
+     *
+     * @return array<string, string>
+     */
+    public static function words(string $name): array
+    {
+        $const = static::WORD_LISTS[$name] ?? null;
+        if ($const === null) {
+            return [];
+        }
+        return Lang::labels('words.' . $name, constant(static::class . '::' . $const));
     }
 
     /**

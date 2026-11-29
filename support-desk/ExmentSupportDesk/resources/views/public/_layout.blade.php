@@ -1,3 +1,4 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 @php($here = function ($path) { return request()->is(\App\Plugins\ExmentSupportDesk\PublicRoutes::PREFIX . '/' . $path) ? 'on' : ''; })
 <!doctype html>
@@ -213,18 +214,18 @@ footer{width:100%;max-width:880px;margin:0 auto;padding:0 16px 28px;color:var(--
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4"/></symbol>
 </defs></svg>
-<a class="skip" href="#main">本文へ</a>
+<a class="skip" href="#main">{{ $T('v_public_layout.skip_to_content') }}</a>
 <header><div class="in">
     <a class="brand" href="{{ $Its::publicUrl() }}"><span class="logo" aria-hidden="true"><svg class="ic"><use href="#i-buoy"/></svg></span><span class="t">{{ $title }}</span></a>
-    <nav aria-label="メニュー">
-        <a href="{{ $Its::publicUrl('request') }}" class="{{ $here('request') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>依頼する</a>
-        <a href="{{ $Its::publicUrl('faq') }}" class="{{ $here('faq*') }}"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>よくある質問</a>
-        <a href="{{ $Its::publicUrl('mine') }}" class="{{ $here('mine*') }}"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>自分の依頼を見る</a>
+    <nav aria-label="{{ $T('v_public_layout.menu') }}">
+        <a href="{{ $Its::publicUrl('request') }}" class="{{ $here('request') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>{{ $T('v_public_layout.request') }}</a>
+        <a href="{{ $Its::publicUrl('faq') }}" class="{{ $here('faq*') }}"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>{{ $T('v_public_layout.faq') }}</a>
+        <a href="{{ $Its::publicUrl('mine') }}" class="{{ $here('mine*') }}"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>{{ $T('v_public_layout.my_requests') }}</a>
     </nav>
 </div></header>
 <main id="main" class="@yield('mainclass')">
 @yield('content')
 </main>
-<footer><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>このページはお客様専用です。リンクはほかの人に教えないでください。</span></footer>
+<footer><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>{{ $T('v_public_layout.this_page_is_for_the') }}</span></footer>
 </body>
 </html>

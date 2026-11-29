@@ -123,18 +123,18 @@ class Desk
                 'me' => ['id' => strval($user->getUserId()), 'name' => strval($user->user_name)],
                 'open' => $openId !== null ? intval($openId) : null,
                 'queue' => isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo',
-                'queues' => static::QUEUES,
+                'queues' => Lang::labels('words.queue', static::QUEUES),
                 // a link of the report (?category= / ?customer=): the list opens filtered
                 'filter' => [
                     'category' => ctype_digit(strval($request->get('category'))) ? strval($request->get('category')) : '',
                     'customer' => ctype_digit(strval($request->get('customer'))) ? strval($request->get('customer')) : '',
                 ],
-                'statuses' => Its::STATUSES,
+                'statuses' => Its::words('status'),
                 'statusColors' => Its::STATUS_COLORS,
-                'priorities' => Its::PRIORITIES,
+                'priorities' => Its::words('priority'),
                 'priorityColors' => Its::PRIORITY_COLORS,
-                'channels' => Its::CHANNELS,
-                'slaStates' => Its::SLA_STATES,
+                'channels' => Its::words('channel'),
+                'slaStates' => Its::words('sla_state'),
                 'slaColors' => Its::SLA_COLORS,
                 'agents' => (object) Tickets::agentOptions(),
                 'categories' => (object) Tickets::options(Its::T_CATEGORY),
@@ -260,7 +260,7 @@ class Desk
             'assignee' => $assignee,
             'assignee_name' => $labels['assignee'][$assignee] ?? '',
             'sla' => strval($v['sla_state'] ?? 'none'),
-            'sla_kind' => empty($v['first_responded_at']) ? '返事' : '解決',
+            'sla_kind' => empty($v['first_responded_at']) ? Lang::t('p_desk.reply') : Lang::t('p_desk.sla_resolve'),
             'sla_left' => $active && $due ? Sla::humanLeft($due) : '',
             'sla_due' => $active && $due ? Carbon::parse($due)->toIso8601String() : null,
             'waiting' => $active && !empty($v['last_customer_at']) && (empty($v['last_agent_at']) || $v['last_customer_at'] > $v['last_agent_at']),
@@ -639,7 +639,7 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $body = trim(strval($request->get('body', '')));
         $files = [];
@@ -649,7 +649,7 @@ class Desk
             }
         }
         if ($body === '' && empty($files)) {
-            return $this->back(Its::url('ticket', strval($ticket->id)), '本文を書いてください。', true);
+            return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.please_write_the_body'), true);
         }
         $result = Tickets::reply($ticket, [
             'body' => $body,
@@ -659,8 +659,8 @@ class Desk
             'cc' => $request->has('cc') ? strval($request->get('cc')) : null,
         ], $files);
 
-        $message = $request->get('kind') === 'note' ? '社内メモを残しました。'
-            : ($result['mailed'] === true ? 'お客様にメールで送りました。' : ($result['mailed'] === false ? '保存しましたが、メールを送れませんでした（メールの設定を確かめてください）。' : '保存しました（お客様のメールアドレスがないので、メールは送っていません）。'));
+        $message = $request->get('kind') === 'note' ? Lang::t('p_desk.internal_note_added')
+            : ($result['mailed'] === true ? Lang::t('p_desk.sent_to_the_customer_by') : ($result['mailed'] === false ? Lang::t('p_desk.saved_but_the_mail_could') : Lang::t('p_desk.saved_the_customer_has_no')));
 
         return $this->back(Its::url('ticket', strval($ticket->id)), $message, $result['mailed'] === false);
     }
@@ -672,7 +672,7 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $result = PmLink::create($ticket, intval($request->get('project')));
 
@@ -701,11 +701,11 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $to = strval(array_get($ticket->value, 'requester_email'));
         if (!Its::isEmail($to)) {
-            return $this->back(Its::url(), 'お客様のメールアドレスがないので、リンクを送れません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.the_customer_has_no_mail'), true);
         }
         $made = GuestCall::create($ticket, intval(\Exment::getUserId()));
         $body = "お客様\n\nサポートデスクから通話のご案内です。次のリンクをブラウザーで開いて「通話をはじめる」を押してください（" . GuestCall::MINUTES . " 分のあいだ、はじめに開いたブラウザーで使えます）。\n\n" . $made['link'];
@@ -724,7 +724,7 @@ class Desk
         $json = strval($request->input('payload_json', ''));
         $payload = $json !== '' ? json_decode($json, true) : null;
         if ($json !== '' && !is_array($payload)) {
-            return response()->json(['ok' => false, 'message' => '合図を読めませんでした。'], 422);
+            return response()->json(['ok' => false, 'message' => Lang::t('p_desk.could_not_read_the_signal')], 422);
         }
         try {
             GuestCall::signal($call, 'agent', strval($request->input('type')), $payload);
@@ -760,7 +760,7 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $result = SalesLink::createQuote($ticket);
 
@@ -783,7 +783,7 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $values = [];
         foreach (['status' => Its::STATUSES, 'priority' => Its::PRIORITIES] as $col => $allowed) {
@@ -806,7 +806,7 @@ class Desk
                 // empty clears it; a value that is not a date is refused, the saved one stays
                 $until = trim(strval($request->get('trial_until')));
                 if ($until !== '' && SalesLink::cleanDate($until) === null) {
-                    return $this->back(Its::url() . '?open=' . intval($ticket->id), '試用の期限は 2027-01-31 のような日付で入れてください。', true);
+                    return $this->back(Its::url() . '?open=' . intval($ticket->id), Lang::t('p_desk.enter_the_trial_end_as'), true);
                 }
                 $values['trial_until'] = $until === '' ? null : $until;
             }
@@ -843,7 +843,7 @@ class Desk
             return response()->json(['ok' => true]);
         }
 
-        return $this->back(Its::url('ticket', strval($ticket->id)), '保存しました。');
+        return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.saved'));
     }
 
     /** Make, revoke the customer's links. A new link is shown once. */
@@ -854,25 +854,25 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $url = Its::url('ticket', strval($ticket->id));
         if ($request->get('action') === 'revoke') {
             $n = Tokens::revokeTicket(intval($ticket->id));
 
-            return $this->back($url, "リンクを {$n} 件取り消しました。前に送ったリンクは開けなくなります。");
+            return $this->back($url, Lang::t('p_desk.links_revoked', ['n' => $n]));
         }
         if (!Its::portalOn()) {
-            return $this->back($url, 'お客様の窓口を使っていないので、リンクは作れません。', true);
+            return $this->back($url, Lang::t('p_desk.the_customer_portal_is_not'), true);
         }
         $email = Its::normalizeEmail(strval(array_get($ticket->value, 'requester_email')));
         $link = Tokens::linkFor(intval($ticket->id), Its::isEmail($email) ? $email : null);
         if ($request->ajax() || $request->wantsJson()) {
-            return response()->json(['ok' => true, 'link' => $link, 'message' => 'お客様のリンクです。コピーして送れます。']);
+            return response()->json(['ok' => true, 'link' => $link, 'message' => Lang::t('p_desk.the_customer_link_copy_it')]);
         }
         session()->flash('sd_new_link', $link);
 
-        return $this->back($url, 'お客様のリンクです。コピーして送れます。');
+        return $this->back($url, Lang::t('p_desk.the_customer_link_copy_it'));
     }
 
     public function postToKnowledge(Request $request, $id)
@@ -883,7 +883,7 @@ class Desk
         $ticket = Tickets::find($id);
         $table = Its::table(Its::T_KNOWLEDGE);
         if (!isset($ticket, $table)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         // The last answer to the customer is usually the solution.
         $answer = Tickets::messages($ticket)->filter(function ($m) {
@@ -903,7 +903,7 @@ class Desk
         $row->save();
 
         // Exment's own edit screen: rewrite, remove names, then publish.
-        return $this->back(Its::dataUrl(Its::T_KNOWLEDGE, $row->id, 'edit'), 'ナレッジの下書きを作りました。お客様の名前などを消してから「お客様に公開」にしてください。');
+        return $this->back(Its::dataUrl(Its::T_KNOWLEDGE, $row->id, 'edit'), Lang::t('p_desk.a_knowledge_draft_was_made_2'));
     }
 
     public function postMerge(Request $request, $id)
@@ -918,11 +918,11 @@ class Desk
         }
         $into = $no !== '' ? Tickets::findByNo($no) : null;
         if (!isset($ticket, $into) || intval($into->id) === intval($ticket->id)) {
-            return $this->back(Its::url('ticket', strval($id)), 'まとめ先のチケット番号が見つかりません。', true);
+            return $this->back(Its::url('ticket', strval($id)), Lang::t('p_desk.the_ticket_number_to_merge'), true);
         }
         Tickets::merge($ticket, $into);
 
-        return $this->back(Its::url('ticket', strval($into->id)), array_get($ticket->value, 'ticket_no') . ' をこのチケットにまとめました。');
+        return $this->back(Its::url('ticket', strval($into->id)), array_get($ticket->value, 'ticket_no') . Lang::t('p_desk.was_merged_into_this_ticket'));
     }
 
     // ---- the request catalog (Catalog) ------------------------------------
@@ -935,8 +935,8 @@ class Desk
         $n = Catalog::installTemplates();
 
         return $this->back(Its::dataUrl(Its::T_CATALOG), $n > 0
-            ? "申請メニューのひな形を {$n} 件入れました。承認がいるものは「承認する人」を選んでください（選ぶまでは承認なしで受け付けます）。"
-            : '申請メニューのひな形は、もう入っています。');
+            ? Lang::t('p_desk.catalog_added', ['n' => $n])
+            : Lang::t('p_desk.the_request_menu_templates_are'));
     }
 
     /**
@@ -966,7 +966,7 @@ class Desk
             return $r;
         }
         if (!Problems::enabled()) {
-            return $this->back(Its::url(), '問題は使っていません（設定の「問題」）。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.problems_are_not_in_use'), true);
         }
 
         return null;
@@ -1012,12 +1012,12 @@ class Desk
         }
         $box = ctype_digit(strval($id)) ? Tickets::boxOf(strval($id)) : null;
         if (!isset($box) || empty($box['id'])) {
-            return $this->back(Its::url('boxes'), '受付箱が見つかりません。', true);
+            return $this->back(Its::url('boxes'), Lang::t('p_desk.box_not_found'), true);
         }
         $result = WebForms::ensure($box);
         $message = $result['message'];
         if (!empty($result['dropped'])) {
-            $message .= '（フォームに出せない項目は外しました：' . implode('・', $result['dropped']) . '）';
+            $message .= Lang::t('p_desk.fields_that_cannot_be_on') . implode(Lang::t('p_desk.x_4'), $result['dropped']) . Lang::t('p_desk.x_3');
         }
 
         return $this->back(Its::url('boxes'), $message, !$result['ok']);
@@ -1030,7 +1030,7 @@ class Desk
         }
         $all = $request->get('all') === '1';
 
-        return $this->view('problems', ['rows' => Problems::listRows($all), 'all' => $all, 'statuses' => Its::PROBLEM_STATUSES]);
+        return $this->view('problems', ['rows' => Problems::listRows($all), 'all' => $all, 'statuses' => Its::words('problem_status')]);
     }
 
     public function problem(Request $request, $id)
@@ -1040,14 +1040,14 @@ class Desk
         }
         $problem = Problems::find($id);
         if (!isset($problem)) {
-            return $this->back(Its::url('problems'), '問題が見つかりません。', true);
+            return $this->back(Its::url('problems'), Lang::t('p_desk.problem_not_found'), true);
         }
 
         return $this->view('problem', [
             'problem' => $problem,
             'tickets' => Problems::tickets($problem),
-            'statuses' => Its::PROBLEM_STATUSES,
-            'ticketStatuses' => Its::STATUSES,
+            'statuses' => Its::words('problem_status'),
+            'ticketStatuses' => Its::words('status'),
         ]);
     }
 
@@ -1059,26 +1059,26 @@ class Desk
         }
         $ticket = Tickets::find($id);
         if (!isset($ticket)) {
-            return $this->back(Its::url(), 'チケットが見つかりません。', true);
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $url = Its::url('ticket', strval($ticket->id));
         switch (strval($request->get('action'))) {
             case 'new':
                 $problem = Problems::createFrom($ticket);
 
-                return $this->back(Its::url('problem', strval($problem->id)), '問題 ' . array_get($problem->value, 'problem_no') . ' を作って、このチケットをつなぎました。');
+                return $this->back(Its::url('problem', strval($problem->id)), Lang::t('p_desk.problem') . array_get($problem->value, 'problem_no') . Lang::t('p_desk.was_made_and_this_ticket'));
             case 'unlink':
                 Problems::unlink($ticket);
 
-                return $this->back($url, '問題とのつながりを外しました。');
+                return $this->back($url, Lang::t('p_desk.unlinked_from_the_problem'));
         }
         $problem = Problems::findByNo(strval($request->get('no', '')));
         if (!isset($problem)) {
-            return $this->back($url, '問題の番号が見つかりません。', true);
+            return $this->back($url, Lang::t('p_desk.problem_number_not_found'), true);
         }
         Problems::link($ticket, $problem);
 
-        return $this->back($url, '問題 ' . array_get($problem->value, 'problem_no') . ' につなぎました。');
+        return $this->back($url, Lang::t('p_desk.problem') . array_get($problem->value, 'problem_no') . Lang::t('p_desk.linked'));
     }
 
     public function postProblem(Request $request, $id)
@@ -1088,27 +1088,27 @@ class Desk
         }
         $problem = Problems::find($id);
         if (!isset($problem)) {
-            return $this->back(Its::url('problems'), '問題が見つかりません。', true);
+            return $this->back(Its::url('problems'), Lang::t('p_desk.problem_not_found'), true);
         }
         $url = Its::url('problem', strval($problem->id));
         switch (strval($request->get('action'))) {
             case 'resolve':
                 $n = Problems::resolveAll($problem, strval($request->get('note', '')));
 
-                return $this->back($url, "つないだチケット {$n} 件を解決にしました。問題も「解決」にしました。");
+                return $this->back($url, Lang::t('p_desk.problem_resolved', ['n' => $n]));
             case 'knowledge':
                 $row = Problems::toKnowledge($problem);
 
                 return isset($row)
-                    ? $this->back(Its::dataUrl(Its::T_KNOWLEDGE, $row->id, 'edit'), 'ナレッジの下書きを作りました。読み直してから「お客様に公開」にしてください。')
-                    : $this->back($url, 'ナレッジを作れませんでした。', true);
+                    ? $this->back(Its::dataUrl(Its::T_KNOWLEDGE, $row->id, 'edit'), Lang::t('p_desk.a_knowledge_draft_was_made'))
+                    : $this->back($url, Lang::t('p_desk.could_not_make_the_knowledge'), true);
             case 'unlink':
                 $ticket = Tickets::find($request->get('ticket'));
                 if (isset($ticket) && strval(array_get($ticket->value, 'problem')) === strval($problem->id)) {
                     Problems::unlink($ticket);
                 }
 
-                return $this->back($url, 'つながりを外しました。');
+                return $this->back($url, Lang::t('p_desk.unlinked'));
         }
         // the fields of the problem
         $values = [];
@@ -1126,7 +1126,7 @@ class Desk
         $problem->setValue($values);
         $problem->save();
 
-        return $this->back($url, '保存しました。');
+        return $this->back($url, Lang::t('p_desk.saved'));
     }
 
     public function postLock(Request $request, $id)
@@ -1160,7 +1160,7 @@ class Desk
             $set = ['assignee' => ctype_digit($value) ? $value : null];
         }
         if (empty($ids) || $set === null) {
-            return $this->back(url()->previous(), 'チケットと変える内容を選んでください。', true);
+            return $this->back(url()->previous(), Lang::t('p_desk.choose_the_tickets_and_what'), true);
         }
         $n = 0;
         foreach (Tickets::query()->whereIn('id', array_slice($ids, 0, 200))->get() as $t) {
@@ -1169,7 +1169,7 @@ class Desk
             $n++;
         }
 
-        return $this->back(url()->previous(), "{$n} 件を変えました。");
+        return $this->back(url()->previous(), Lang::t('p_desk.bulk_changed', ['n' => $n]));
     }
 
     // ---- new ticket (phone, walk-in) ---------------------------------------
@@ -1204,7 +1204,7 @@ class Desk
             'customer' => 'nullable|integer',
             'assignee' => 'nullable|integer',
             'notify' => 'nullable|in:1',
-        ], [], ['subject' => '件名', 'requester_email' => 'メールアドレス']);
+        ], [], ['subject' => Lang::t('p_desk.subject'), 'requester_email' => Lang::t('p_desk.mail_address')]);
 
         $ticket = Tickets::create(array_merge($data, ['status' => 'open']), [
             'body' => strval($data['description'] ?? ''),
@@ -1217,7 +1217,7 @@ class Desk
             Inbox::acknowledge($ticket);
         }
 
-        return $this->back(Its::url('ticket', strval($ticket->id)), array_get($ticket->value, 'ticket_no') . ' を作りました。');
+        return $this->back(Its::url('ticket', strval($ticket->id)), array_get($ticket->value, 'ticket_no') . Lang::t('p_desk.was_created'));
     }
 
     // ---- knowledge for the reply box ---------------------------------------
@@ -1319,7 +1319,7 @@ class Desk
         }
         $month = preg_match('/^\d{4}-\d{2}$/', strval($request->get('month'))) ? strval($request->get('month')) : Carbon::now()->format('Y-m');
         $report = Report::build($month);
-        $rows = [['お客様', 'チケット', '解決', '作業時間（時間）', '契約時間（時間）', 'SLA 達成率', '満足度']];
+        $rows = [[Lang::t('p_desk.customer'), Lang::t('p_desk.tickets'), '解決', Lang::t('p_desk.work_time_hours'), Lang::t('p_desk.contract_hours'), Lang::t('p_desk.sla_met'), Lang::t('p_desk.satisfaction')]];
         foreach ($report['byCustomer'] as $c) {
             $rows[] = [$c['name'], $c['count'], $c['resolved'], round($c['minutes'] / 60, 1), $c['contract'] ?? '', $c['sla'] === null ? '' : $c['sla'] . '%', $c['csat'] ?? ''];
         }
@@ -1351,15 +1351,15 @@ class Desk
             'intakeMail' => Its::publicUrl('intake', 'mail'),
             'sources' => IntakeSources::all(),
             'sourcesReady' => IntakeSources::ready(),
-            'sourceKinds' => \App\Plugins\ExmentSupportDesk\Alerts\Adapters::KINDS,
-            'onResolvedOptions' => \App\Plugins\ExmentSupportDesk\Alerts\Rules::ON_RESOLVED,
+            'sourceKinds' => Lang::labels('words.source_kind', \App\Plugins\ExmentSupportDesk\Alerts\Adapters::KINDS),
+            'onResolvedOptions' => Lang::labels('words.on_resolved', \App\Plugins\ExmentSupportDesk\Alerts\Rules::ON_RESOLVED),
             'newSource' => session('sd_new_source'),
             'mailFrom' => Mailer::fromAddress(),
             'portalDoorShut' => !Feature::on(Feature::PORTAL),
             'featureUrl' => Feature::manageUrl(),
             'agentOptions' => Tickets::agentOptions(),
-            'escChannels' => Escalation::CHANNELS,
-            'chatEvents' => ChatNotices::EVENTS,
+            'escChannels' => Lang::labels('words.esc_channel', Escalation::CHANNELS),
+            'chatEvents' => Lang::labels('words.chat_event', ChatNotices::EVENTS),
             'chatBoxes' => Tickets::boxes(),
         ]);
     }
@@ -1405,7 +1405,7 @@ class Desk
             } elseif (array_key_exists($key, $values) && strval($values[$key]) === '-') {
                 $values[$key] = '';
             } elseif (array_key_exists($key, $values) && !preg_match('#^https://#i', strval($values[$key]))) {
-                return $this->back(Its::url('settings'), '送り先（Teams・Slack・Webhook）は https:// で始まる URL にしてください。', true);
+                return $this->back(Its::url('settings'), Lang::t('p_desk.chat_destinations_teams_slack_webhook'), true);
             }
         }
         foreach (['esc_lead_users', 'esc_manager_users'] as $key) {
@@ -1424,7 +1424,7 @@ class Desk
         }
         Its::saveSettings($values);
 
-        return $this->back(Its::url('settings'), '設定を保存しました。');
+        return $this->back(Its::url('settings'), Lang::t('p_desk.settings_saved'));
     }
 
     public function postChatTest(Request $request)
@@ -1434,15 +1434,15 @@ class Desk
         }
         $result = ChatNotices::test();
         if (empty($result)) {
-            return $this->back(Its::url('settings'), 'チャットの送り先がまだありません。URL を入れて保存してから試してください。', true);
+            return $this->back(Its::url('settings'), Lang::t('p_desk.there_is_no_chat_destination'), true);
         }
         $names = ['teams' => 'Teams', 'slack' => 'Slack', 'webhook' => 'Webhook'];
         $parts = [];
         foreach ($result as $k => $ok) {
-            $parts[] = $names[$k] . '：' . ($ok ? '届きました' : '届きませんでした');
+            $parts[] = $names[$k] . Lang::t('p_desk.x_2') . ($ok ? Lang::t('p_desk.delivered') : Lang::t('p_desk.not_delivered'));
         }
 
-        return $this->back(Its::url('settings'), '試しの知らせ … ' . implode('、', $parts), in_array(false, $result, true));
+        return $this->back(Its::url('settings'), Lang::t('p_desk.test_notice') . implode(Lang::t('p_desk.x'), $parts), in_array(false, $result, true));
     }
 
     public function postMailTest(Request $request)
@@ -1458,13 +1458,13 @@ class Desk
             $unseen = count($client->unseenUids(0));
             $client->logout();
 
-            return $this->back(Its::url('settings'), "つながりました。メールが {$box['exists']} 通、未読が {$unseen} 通あります。");
+            return $this->back(Its::url('settings'), Lang::t('p_desk.imap_ok', ['exists' => $box['exists'], 'unseen' => $unseen]));
         } catch (Mail\MailException $e) {
             return $this->back(Its::url('settings'), $e->getMessage(), true);
         } catch (\Throwable $e) {
             \Log::warning('ExmentSupportDesk mail test failed: ' . $e->getMessage());
 
-            return $this->back(Its::url('settings'), 'つながりませんでした。', true);
+            return $this->back(Its::url('settings'), Lang::t('p_desk.could_not_connect'), true);
         }
     }
 
@@ -1485,7 +1485,7 @@ class Desk
         }
         Its::saveSettings(['intake_key' => bin2hex(random_bytes(24))]);
 
-        return $this->back(Its::url('settings'), '新しいキーを作りました。監視の道具の設定も変えてください。');
+        return $this->back(Its::url('settings'), Lang::t('p_desk.a_new_key_was_made_2'));
     }
 
     // ---- the senders of alerts --------------------------------
@@ -1496,17 +1496,17 @@ class Desk
             return $r;
         }
         if (!IntakeSources::ready()) {
-            return $this->back(Its::url('settings'), 'セットアップの「テーブルを更新」を押してから作ってください。', true);
+            return $this->back(Its::url('settings'), Lang::t('p_desk.press_update_tables_in_the'), true);
         }
         $kind = strval($request->get('kind', 'generic'));
         if (!array_key_exists($kind, \App\Plugins\ExmentSupportDesk\Alerts\Adapters::KINDS)) {
-            return $this->back(Its::url('settings'), '監視の道具を選んでください。', true);
+            return $this->back(Its::url('settings'), Lang::t('p_desk.choose_a_monitoring_tool'), true);
         }
         $made = IntakeSources::create(strval($request->get('name', '')), $kind);
         // Shown once, on the next page only: the database keeps the hash.
         session()->flash('sd_new_source', ['id' => $made['id'], 'key' => $made['key'], 'secret' => $made['secret']]);
 
-        return $this->back(Its::url('settings') . '#sd-sources', '送り元を作りました。キーは今だけ表示します。設定を確かめて「使う」にしてください。');
+        return $this->back(Its::url('settings') . '#sd-sources', Lang::t('p_desk.the_sender_was_added_the'));
     }
 
     public function postIntakeSourceUpdate(Request $request, $id)
@@ -1516,23 +1516,23 @@ class Desk
         }
         $source = IntakeSources::find(intval($id));
         if (!isset($source)) {
-            return $this->back(Its::url('settings'), '送り元が見つかりません。', true);
+            return $this->back(Its::url('settings'), Lang::t('p_desk.sender_not_found'), true);
         }
         $action = strval($request->get('do', 'save'));
         if ($action === 'delete') {
             IntakeSources::delete(intval($source->id));
 
-            return $this->back(Its::url('settings') . '#sd-sources', '送り元「' . $source->name . '」を消しました。そのキーは、もう使えません。');
+            return $this->back(Its::url('settings') . '#sd-sources', Lang::t('p_desk.sender') . $source->name . Lang::t('p_desk.was_deleted_its_key_no'));
         }
         if ($action === 'renew') {
             $made = IntakeSources::renew(intval($source->id));
             session()->flash('sd_new_source', ['id' => intval($source->id), 'key' => $made['key'], 'secret' => $made['secret']]);
 
-            return $this->back(Its::url('settings') . '#sd-sources', '新しいキーを作りました。前のキーは、もう使えません。監視の道具の設定も変えてください。');
+            return $this->back(Its::url('settings') . '#sd-sources', Lang::t('p_desk.a_new_key_was_made'));
         }
         $ips = strval($request->get('allowed_ips', ''));
         if (!IntakeSources::validIpList($ips)) {
-            return $this->back(Its::url('settings') . '#sd-sources', '送り元の IP アドレスは、1 行に 1 つ（192.0.2.10 や 192.0.2.0/24 の形）で書いてください。', true);
+            return $this->back(Its::url('settings') . '#sd-sources', Lang::t('p_desk.write_the_sender_ip_addresses'), true);
         }
         IntakeSources::update(intval($source->id), [
             'name' => $request->get('name', $source->name),
@@ -1544,7 +1544,7 @@ class Desk
             'allowed_ips' => $ips,
         ]);
 
-        return $this->back(Its::url('settings') . '#sd-sources', '送り元「' . $source->name . '」を保存しました。');
+        return $this->back(Its::url('settings') . '#sd-sources', Lang::t('p_desk.sender') . $source->name . Lang::t('p_desk.was_saved'));
     }
 
     public function postAlertSharedKey(Request $request)
@@ -1555,7 +1555,7 @@ class Desk
         $on = $request->get('alert_shared_key') === '1';
         Its::saveSettings(['alert_shared_key' => $on ? '1' : '0']);
 
-        return $this->back(Its::url('settings') . '#sd-sources', $on ? '共有のキーでも、アラートを受けます。' : '共有のキーでは、アラートを受けません（メールの受け口は今までどおり）。');
+        return $this->back(Its::url('settings') . '#sd-sources', $on ? Lang::t('p_desk.alerts_are_accepted_with_the') : Lang::t('p_desk.alerts_are_not_accepted_with'));
     }
 
     public function setup()
