@@ -78,11 +78,18 @@ test('PM: the form shows the times the server formatted for the user', () => {
 
 // ---- Groupware: the dates of the web mail -----------------------------------
 const mail = read('groupware/ExmentGroupware/resources/views/mail.blade.php');
-function mailWhen(timezone) {
+// the words of the dates, as in resources/lang/<locale>/groupware.php (mail.wd0-6, po, pcs, pc)
+const MAIL_WORDS = {
+    ja: { wd0: '日', wd1: '月', wd2: '火', wd3: '水', wd4: '木', wd5: '金', wd6: '土', po: '（', pcs: '） ', pc: '）' },
+    en: { wd0: 'Sun', wd1: 'Mon', wd2: 'Tue', wd3: 'Wed', wd4: 'Thu', wd5: 'Fri', wd6: 'Sat', po: ' (', pcs: ') ', pc: ')' },
+};
+function mailWhen(timezone, locale) {
     const from = mail.indexOf('var TZ_FMT = null;');
     const to = mail.indexOf('function size(n)');
     assert.ok(from >= 0 && to > from, 'the date code of mail.blade.php');
-    return new Function('GWM_CFG', mail.slice(from, to) + '; return when;')({ timezone: timezone });
+    const words = MAIL_WORDS[locale || 'ja'];
+    const t = (k) => (typeof words[k] === 'string' ? words[k] : k);
+    return new Function('GWM_CFG', 't', mail.slice(from, to) + '; return when;')({ timezone: timezone }, t);
 }
 
 test('Mail: the dates are the days and hours of the user (New York)', () => {
@@ -93,6 +100,11 @@ test('Mail: the dates are the days and hours of the user (New York)', () => {
     assert.strictEqual(when('2026-07-01T09:30:00+09:00', true), '2026/6/30（火） 20:30');
     // midnight is 00, not 24
     assert.strictEqual(when('2026-11-24T14:05:00+09:00', true), '2026/11/24（火） 00:05');
+});
+
+test('Mail: the dates in English', () => {
+    const when = mailWhen('America/New_York', 'en');
+    assert.strictEqual(when('2026-11-24T09:30:00+09:00', true), '2026/11/23 (Mon) 19:30');
 });
 
 test('Mail: the dates of a user in Tokyo, whatever the computer is set to', () => {
