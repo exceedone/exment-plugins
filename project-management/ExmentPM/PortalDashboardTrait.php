@@ -589,8 +589,10 @@ trait PortalDashboardTrait
         // read ("today", formatted times): a user who changes it is not handed
         // the lists kept for the old one. Nothing is added for the time zone
         // of the site, so those keys are the ones they always were.
+        // The language is part of it too: the lists hold words ("3 days overdue",
+        // "Tomorrow"), so a user who changes the language does not get the old ones.
         $zone = PortalTime::zone();
-        $id = 'pmportal:' . $name . ':' . md5(json_encode(array_merge([\Exment::getUserId()], $zone === '' ? [] : [$zone], $key)));
+        $id = 'pmportal:' . $name . ':' . md5(json_encode(array_merge([\Exment::getUserId(), strval(app()->getLocale())], $zone === '' ? [] : [$zone], $key)));
         try {
             return \Illuminate\Support\Facades\Cache::remember($id, 86400, $read);
         } catch (\Throwable $e) {
