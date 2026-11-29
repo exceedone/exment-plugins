@@ -31,7 +31,7 @@ $group = function () use ($table) {
     return DB::table($table)->where('menu_type', 'parent_node')->where('menu_name', 'groupware')->value('id');
 };
 // the mail, in the group as its migrations put it (made here when the site has none)
-$withMail = function () use ($table, $group) {
+$withMail = function () use ($table) {
     $g = intval(\Exceedone\Exment\Model\Menu::groupParentId('groupware'));
     $mail = DB::table($table)->where('menu_name', 'exment_groupware_mail')->first();
     if (!isset($mail)) {
