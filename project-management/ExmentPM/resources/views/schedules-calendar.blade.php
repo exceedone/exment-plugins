@@ -20,7 +20,14 @@
             break;
         }
     }
-    $wdays = ['月', '火', '水', '木', '金', '土', '日'];
+    // Monday first
+    $wdNames = array_values((array) PortalDefinition::trans('dash.weekdays'));
+    $wdays = array_merge(array_slice($wdNames, 1), array_slice($wdNames, 0, 1));
+    $monthNames = (array) $s('months');
+    $sep = $s('sep');
+    $paren = function ($text) {
+        return PortalDefinition::trans('paren', ['text' => $text]);
+    };
 @endphp
 <style>
 .pp-scal{--k-line:#dfe5ea;--k-mute:#8a97a3;--k-accent:#4cae93;--k-red:#e5544b;color:#33434f;}
@@ -45,16 +52,16 @@
 <div class="pp-scal">
     @include(PortalDefinition::view('_topbar'))
     <div class="wrap">
-        <p><a href="{{ $base_url }}"><i class="fa fa-angle-left"></i> {{ $s('page_title') }}（{{ $project_name }}）</a></p>
+        <p><a href="{{ $base_url }}"><i class="fa fa-angle-left"></i> {{ $s('page_title') }}{{ $paren($project_name) }}</a></p>
         <div class="bar">
             <h3 style="margin:0;font-size:18px;"><i class="fa fa-calendar"></i> {{ $s('cal_title') }}</h3>
             <a href="{{ $base_url }}/calendar?view={{ $view }}&ym={{ $prev }}">«</a>
             <b>{{ $label }}</b>
             <a href="{{ $base_url }}/calendar?view={{ $view }}&ym={{ $next }}">»</a>
             <span class="r">
-                <a href="{{ $base_url }}/calendar?view=month&ym={{ substr($from, 0, 7) }}" @if($view === 'month') style="font-weight:700;" @endif>{{ $s('cal_month') }}</a> ・
+                <a href="{{ $base_url }}/calendar?view=month&ym={{ substr($from, 0, 7) }}" @if($view === 'month') style="font-weight:700;" @endif>{{ $s('cal_month') }}</a>{{ $sep }}
                 <a href="{{ $base_url }}/calendar?view=year&ym={{ substr($from, 0, 4) }}" @if($view === 'year') style="font-weight:700;" @endif>{{ $s('cal_year') }}</a>
-                @if($admin) ・ <a href="{{ $company_url }}"><i class="fa fa-cog"></i> {{ PortalDefinition::trans('cal.page_title') }}</a>@endif
+                @if($admin){{ $sep }}<a href="{{ $company_url }}"><i class="fa fa-cog"></i> {{ PortalDefinition::trans('cal.page_title') }}</a>@endif
             </span>
         </div>
 
@@ -86,9 +93,9 @@
             @foreach($months as $m)
             @php $ym = $m->format('Y-m'); $list = array_filter($events, function ($v, $k) use ($ym) { return substr($k, 0, 7) === $ym; }, ARRAY_FILTER_USE_BOTH); ksort($list); @endphp
             <div class="ymon">
-                <h5><a href="{{ $base_url }}/calendar?view=month&ym={{ $ym }}">{{ intval($m->format('n')) }} 月</a></h5>
+                <h5><a href="{{ $base_url }}/calendar?view=month&ym={{ $ym }}">{{ $monthNames[intval($m->format('n')) - 1] ?? intval($m->format('n')) }}</a></h5>
                 @forelse($list as $date => $evs)
-                    @foreach($evs as $e)<div>{{ intval(substr($date, 8)) }} 日　{{ $e['name'] }}@if($e['moved']) <span class="mute">（{{ $s('moved') }}）</span>@endif</div>@endforeach
+                    @foreach($evs as $e)<div>{{ $s('day_item', ['d' => intval(substr($date, 8)), 'name' => $e['name']]) }}@if($e['moved']) <span class="mute">{{ $paren($s('moved')) }}</span>@endif</div>@endforeach
                 @empty
                     <div class="mute">—</div>
                 @endforelse

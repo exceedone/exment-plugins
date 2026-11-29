@@ -2,6 +2,8 @@
 
 namespace App\Plugins\ExmentPM\Migrate;
 
+use App\Plugins\ExmentPM\PortalDefinition;
+
 /**
  * Data migration, originally written by TTM as the separate PmMigrate plugin
  * and folded into PmPortal in 1.2.0.
@@ -37,7 +39,7 @@ class UserMap
 
             $parts = explode('=', $line, 2);
             if (count($parts) !== 2 || trim($parts[0]) === '' || trim($parts[1]) === '') {
-                throw new MigrateException('ユーザー対応表 ' . ($no + 1) . ' 行目が「旧コード=新コード」の形式ではありません。');
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.user_map_line', ['no' => strval($no + 1)]));
             }
 
             $old = trim($parts[0]);

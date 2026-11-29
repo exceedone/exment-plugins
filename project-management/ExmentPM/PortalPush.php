@@ -132,7 +132,7 @@ class PortalPush
         $public = PortalPushCrypto::unb64u($row['public_key']);
         $private = PortalChannels::decrypt($row['private_enc']);
         if ($public === null || $private === null || PortalPushCrypto::publicOf($private) !== $public) {
-            Log::warning('pm_portal web push: the key pair could not be read (「鍵を作り直す」 makes a new one)');
+            Log::warning('pm_portal web push: the key pair could not be read ("Make new keys" in the settings makes a new one)');
 
             return null;
         }

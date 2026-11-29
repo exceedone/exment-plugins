@@ -2,6 +2,8 @@
 
 namespace App\Plugins\ExmentPM\Migrate;
 
+use App\Plugins\ExmentPM\PortalDefinition;
+
 /**
  * Data migration, originally written by TTM as the separate PmMigrate plugin
  * and folded into PmPortal in 1.2.0.
@@ -60,7 +62,7 @@ class Bundle
             }
             $handle = fopen($this->dataPath($name), 'wb');
             if ($handle === false) {
-                throw new MigrateException('作業ファイルを作成できません。');
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.work_create'));
             }
             $this->handles[$name] = $handle;
             $this->counts[$name] = 0;
@@ -110,7 +112,7 @@ class Bundle
         $path = $this->dir . DIRECTORY_SEPARATOR . static::MANIFEST;
         $manifest = is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
         if (!is_array($manifest)) {
-            throw new MigrateException('移行ファイルに manifest.json がありません。このツールで出力した ZIP を指定してください。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.no_manifest'));
         }
 
         return $manifest;
@@ -133,7 +135,7 @@ class Bundle
 
         $handle = fopen($this->dataPath($name), 'rb');
         if ($handle === false) {
-            throw new MigrateException('作業ファイルを開けません。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.work_open'));
         }
 
         try {

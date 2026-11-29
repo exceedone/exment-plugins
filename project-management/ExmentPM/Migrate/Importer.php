@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentPM\Migrate;
 
+use App\Plugins\ExmentPM\PortalDefinition;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\ZipService;
 use Illuminate\Support\Facades\DB;
@@ -180,7 +181,7 @@ class Importer
     {
         $zip = new \ZipArchive();
         if ($zip->open($zipPath) !== true) {
-            throw new MigrateException('ZIP ファイルを開けません。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.zip_open'));
         }
 
         $entryError = ZipService::validateZipEntries($zip);
@@ -200,23 +201,23 @@ class Importer
     protected function checkManifest(): void
     {
         if (intval($this->manifest['format'] ?? 0) !== Exporter::FORMAT) {
-            throw new MigrateException('この移行ファイルの形式(format)には対応していません。');
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.format'));
         }
 
         $here = $this->exmentVersion();
         $there = $this->manifest['exment_version'] ?? null;
         if ($here !== null && $there !== null && $here !== $there) {
-            $this->warnings[] = "Exment のバージョンが違います（移行元 {$there} / 移行先 {$here}）。";
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.version', ['there' => strval($there), 'here' => strval($here)]);
         }
 
         foreach (($this->manifest['warnings'] ?? []) as $warning) {
-            $this->warnings[] = '出力時: ' . $warning;
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.export_warning', ['text' => strval($warning)]);
         }
         if (!empty($this->manifest['missing_files'])) {
-            $this->warnings[] = '出力時にファイル本体を読めなかった添付が ' . count($this->manifest['missing_files']) . ' 件あります（行だけ移行し、ファイルは複写しません）。';
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.missing_files', ['count' => strval(count($this->manifest['missing_files']))]);
         }
         if (!empty($this->manifest['org_values']) || !empty($this->manifest['org_authorities'])) {
-            $this->warnings[] = '組織(organization)の値/権限が含まれています。組織の ID は移行先で意味が違うため、値は変えずに移行します。権限行は移行しません。';
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.org_values');
         }
     }
 
@@ -230,7 +231,7 @@ class Importer
 
         foreach ((array)($this->manifest['roles'] ?? []) as $role => $spec) {
             if (!isset($this->roles[$role])) {
-                throw new MigrateException("移行元のテーブル役割「{$role}」を移行先は持っていません。");
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.role_missing', ['role' => strval($role)]));
             }
             $this->tableMap[$spec['table_name']] = $this->roles[$role];
         }
@@ -248,15 +249,15 @@ class Importer
             $desc = $this->descs[$this->roles[$role]];
             $missing = array_diff($spec['columns'], $desc['columns']);
             if (!empty($missing)) {
-                $this->errors[] = "「{$desc['table_name']}」に移行元の列がありません: " . implode(', ', $missing);
+                $this->errors[] = PortalDefinition::trans('migrate.msg.cols_missing', ['table' => strval($desc['table_name']), 'list' => implode(', ', $missing)]);
             }
             $extra = array_diff($desc['columns'], $spec['columns']);
             if (!empty($extra)) {
-                $this->warnings[] = "「{$desc['table_name']}」には移行元にない列があります（空のままになります）: " . implode(', ', $extra);
+                $this->warnings[] = PortalDefinition::trans('migrate.msg.cols_extra', ['table' => strval($desc['table_name']), 'list' => implode(', ', $extra)]);
             }
             $missingData = array_diff($spec['data_columns'], $desc['dataColumns']);
             if (!empty($missingData)) {
-                $this->errors[] = "「{$desc['table_name']}」のデータ列が足りません: " . implode(', ', $missingData);
+                $this->errors[] = PortalDefinition::trans('migrate.msg.data_cols', ['table' => strval($desc['table_name']), 'list' => implode(', ', $missingData)]);
             }
         }
     }
@@ -290,32 +291,32 @@ class Importer
             }
             $count = DB::table($desc['physical'])->count();
             if ($count > 0) {
-                $this->errors[] = "「{$desc['table_name']}」には既に {$count} 件のデータがあります。ID を保ったまま移行するため、空である必要があります。";
+                $this->errors[] = PortalDefinition::trans('migrate.msg.not_empty', ['table' => strval($desc['table_name']), 'count' => strval($count)]);
             }
         }
 
         foreach ([MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE] as $name) {
             $count = DB::table($this->descs[$name]['physical'])->whereIn('parent_type', $names)->count();
             if ($count > 0) {
-                $this->errors[] = "「{$name}」にプロジェクト管理のデータに付いた行が既に {$count} 件あります。";
+                $this->errors[] = PortalDefinition::trans('migrate.msg.linked_rows', ['name' => strval($name), 'count' => strval($count)]);
             }
         }
 
         $count = DB::table('revisions')->whereIn('revisionable_type', $ownedNames)->count();
         if ($count > 0) {
-            $this->errors[] = "変更履歴(revisions)にプロジェクト管理のデータの行が既に {$count} 件あります。";
+            $this->errors[] = PortalDefinition::trans('migrate.msg.revision_rows', ['count' => strval($count)]);
         }
 
         $table = MigrateSchema::authoritableTable();
         if (Schema::hasTable($table) && DB::table($table)->whereIn('parent_type', $names)->count() > 0) {
-            $this->errors[] = '権限の行(' . $table . ')にプロジェクト管理のデータの行が既にあります。';
+            $this->errors[] = PortalDefinition::trans('migrate.msg.authority_rows', ['table' => strval($table)]);
         }
 
         if ($this->bundle->has('stars')) {
             if (!Schema::hasTable(MigrateSchema::STARS_TABLE)) {
-                $this->errors[] = 'スター用のテーブル(' . MigrateSchema::STARS_TABLE . ')がありません。プロジェクト管理の「データ構造の更新」が必要です。';
+                $this->errors[] = PortalDefinition::trans('migrate.msg.stars_table', ['table' => MigrateSchema::STARS_TABLE, 'action' => strval(PortalDefinition::trans('upgrade.title'))]);
             } elseif (DB::table(MigrateSchema::STARS_TABLE)->whereIn('target_type', $ownedNames)->count() > 0) {
-                $this->errors[] = 'スターの行がプロジェクト管理のデータに対して既にあります。';
+                $this->errors[] = PortalDefinition::trans('migrate.msg.stars_rows');
             }
         }
     }
@@ -358,19 +359,19 @@ class Importer
         if ($conflict === 0) {
             $this->masterPlan[$role] = 'merge';
             $this->masterSkip[$role] = $identical;
-            $this->info[] = "「{$name}」: 既にある " . count($identical) . ' 件は移行元と同じなので、足りない行だけ追加します。';
+            $this->info[] = PortalDefinition::trans('migrate.msg.master_identical', ['name' => strval($name), 'count' => strval(count($identical))]);
 
             return;
         }
 
         if ($masterMode === static::MASTER_REPLACE) {
             $this->masterPlan[$role] = 'replace';
-            $this->warnings[] = "「{$name}」: 移行先の既存 {$here->count()} 件を削除し、移行元の行で置き換えます。";
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.master_replacing', ['name' => strval($name), 'count' => strval($here->count())]);
 
             return;
         }
 
-        $this->errors[] = "「{$name}」の既存の行 {$conflict} 件が移行元と一致しません。置き換えてよければ「" . \App\Plugins\ExmentPM\PortalDefinition::trans('migrate.master_replace') . "」を選んでください。";
+        $this->errors[] = PortalDefinition::trans('migrate.msg.master_conflict', ['name' => strval($name), 'count' => strval($conflict), 'option' => strval(PortalDefinition::trans('migrate.master_replace'))]);
     }
 
     /**
@@ -415,7 +416,7 @@ class Importer
         }
         foreach ($codes as $code) {
             if (!isset($found[$code])) {
-                $this->errors[] = "移行先にユーザー「{$code}」がありません。";
+                $this->errors[] = PortalDefinition::trans('migrate.msg.user_missing', ['code' => strval($code)]);
             }
         }
 
@@ -427,8 +428,8 @@ class Importer
             $code = $info['user_code'] ?? null;
             $target = ($code !== null && isset($spec[$code])) ? $spec[$code] : ($spec['*'] ?? null);
             if ($target === null) {
-                $label = $code ?? ('ID ' . $id . '（移行元で削除済み）');
-                $this->errors[] = "ユーザー「{$label}」の移行先が指定されていません。「*=ユーザーコード」の行で既定を指定してください。";
+                $label = $code ?? strval(PortalDefinition::trans('migrate.msg.user_deleted', ['id' => strval($id)]));
+                $this->errors[] = PortalDefinition::trans('migrate.msg.user_unmapped', ['label' => strval($label)]);
                 continue;
             }
             if (isset($found[$target])) {
@@ -458,7 +459,7 @@ class Importer
             return 0;
         }
 
-        throw new MigrateException("ユーザー ID {$id} の移行先が決まりません。");
+        throw new MigrateException(PortalDefinition::trans('migrate.msg.user_undecided', ['id' => strval($id)]));
     }
 
     /**
@@ -490,12 +491,12 @@ class Importer
         }
 
         if ($clash > 0) {
-            $this->errors[] = "添付ファイルの保存先に同じ名前のファイルが既に {$clash} 件あります。";
+            $this->errors[] = PortalDefinition::trans('migrate.msg.file_clash', ['count' => strval($clash)]);
         }
         foreach (array_chunk($uuids, static::CHUNK) as $chunk) {
             $count = DB::table('files')->whereIn('uuid', $chunk)->count();
             if ($count > 0) {
-                $this->errors[] = "files テーブルに同じ uuid の行が既に {$count} 件あります。";
+                $this->errors[] = PortalDefinition::trans('migrate.msg.uuid_clash', ['count' => strval($count)]);
             }
         }
     }
@@ -681,7 +682,7 @@ class Importer
 
             $type = $this->tableMap[$row['revisionable_type']] ?? $row['revisionable_type'];
             if (!in_array($type, $valid, true)) {
-                throw new MigrateException("変更履歴の対象テーブル「{$row['revisionable_type']}」が移行先にありません。");
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.revision_table', ['table' => strval($row['revisionable_type'])]));
             }
             $row['revisionable_type'] = $type;
             if ($this->isSkippedParent($type, $row['revisionable_id'])) {
@@ -785,7 +786,7 @@ class Importer
         $unknown = array_diff(array_keys($row), $columns);
         if (!empty($unknown) && !isset($this->unknownKeys[$dataset])) {
             $this->unknownKeys[$dataset] = true;
-            $this->errors[] = "「{$dataset}」の列 " . implode(', ', $unknown) . ' が移行先にありません。';
+            $this->errors[] = PortalDefinition::trans('migrate.msg.cols_unknown', ['dataset' => strval($dataset), 'list' => implode(', ', $unknown)]);
         }
 
         return array_intersect_key($row, array_flip($columns));
@@ -816,7 +817,7 @@ class Importer
                 ->where('custom_columns.column_name', $columnName)
                 ->value('custom_columns.id');
             if ($id === null) {
-                throw new MigrateException("添付ファイルの列「{$key}」が移行先にありません。");
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.file_col', ['key' => strval($key)]));
             }
             $this->columnIds[$key] = intval($id);
         }
@@ -865,7 +866,7 @@ class Importer
                 $this->errors[] = $e->getMessage();
             } else {
                 Log::error('pm_portal migrate import failed: ' . $e->getMessage(), ['exception' => $e]);
-                $this->errors[] = '書き込み中にエラーが発生したため、すべて取り消しました（ログを確認してください）。';
+                $this->errors[] = PortalDefinition::trans('migrate.msg.rolled_back');
             }
         }
 
@@ -920,16 +921,16 @@ class Importer
     protected function addPassWarnings(): void
     {
         if ($this->mentionRows > 0) {
-            $this->warnings[] = "{$this->mentionRows} 件のコメント本文に、移行先で別のユーザーに置き換わる「@ユーザーコード」が含まれます（本文は変更しません）。";
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.mentions', ['count' => strval($this->mentionRows)]);
         }
         if (!empty($this->dropped['stars'])) {
-            $this->info[] = "スター {$this->dropped['stars']} 件は、ユーザーが同じ人にまとまるため重複として除きました。";
+            $this->info[] = PortalDefinition::trans('migrate.msg.stars_dropped', ['count' => strval($this->dropped['stars'])]);
         }
         if (!empty($this->dropped['authorities'])) {
-            $this->info[] = "権限 {$this->dropped['authorities']} 件は、ユーザーが同じ人にまとまるため重複として除きました。";
+            $this->info[] = PortalDefinition::trans('migrate.msg.authorities_dropped', ['count' => strval($this->dropped['authorities'])]);
         }
         if (!empty($this->dropped['authorities_org'])) {
-            $this->warnings[] = "組織向けの権限 {$this->dropped['authorities_org']} 件は移行しませんでした。";
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.authorities_org', ['count' => strval($this->dropped['authorities_org'])]);
         }
 
         $odd = [];
@@ -939,7 +940,7 @@ class Importer
             }
         }
         if (!empty($odd)) {
-            $this->warnings[] = '変更履歴に、ユーザー ID の置き換えを確認していない項目があります: ' . implode(', ', $odd);
+            $this->warnings[] = PortalDefinition::trans('migrate.msg.revisions_odd', ['list' => implode(', ', $odd)]);
         }
     }
 
