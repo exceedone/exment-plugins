@@ -2,6 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
+
 /**
  * Users type the mail server's name, and Exment connects to it. Without a
  * check, that is a way to make the Exment server knock on machines of its
@@ -31,7 +37,7 @@ class HostGuard
             return;
         }
         if (!in_array($port, static::PORTS, true)) {
-            throw new MailException('ポート ' . $port . ' は使えません（使えるのは ' . implode('・', static::PORTS) . '）。');
+            throw new MailException(GwText::get('mail_err.port', ['port' => $port, 'ports' => implode(GwText::get('mail_err.list_sep'), static::PORTS)]));
         }
         $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
         $v6 = @dns_get_record($host, DNS_AAAA);
@@ -43,11 +49,11 @@ class HostGuard
             }
         }
         if (empty($ips)) {
-            throw new MailException('サーバー「' . $host . '」が見つかりません。名前を確かめてください。');
+            throw new MailException(GwText::get('mail_err.host_unknown', ['host' => $host]));
         }
         foreach ($ips as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                throw new MailException('サーバー「' . $host . '」は社内のネットワークのアドレスなので、つなげません。社内のメールサーバーを使うときは、システム管理者がプラグインの設定で許可してください。');
+                throw new MailException(GwText::get('mail_err.host_private', ['host' => $host]));
             }
         }
     }

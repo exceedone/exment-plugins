@@ -2,6 +2,10 @@
 
 namespace App\Plugins\ExmentGroupware;
 
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/GwText.php';
+}
+
 /**
  * Adds "Office で開く" to the page of a Word, Excel or PowerPoint file of the
  * file server (core: Services\FileServer\Preview::registerOpener). On an
@@ -72,14 +76,14 @@ class OfficeOpener
                 return null;
             }
             return [
-                'label' => 'ibisOffice を入れる',
+                'label' => GwText::get('office_err.install_button'),
                 'url' => $plugin->getFullUrl(),
                 'icon' => 'fa-download',
                 'embed_url' => $plugin->getFullUrl('office-missing'),
             ];
         }
         return [
-            'label' => 'Office で開く',
+            'label' => GwText::get('office_err.open_button'),
             'url' => $plugin->getFullUrl('office', intval($node->workspace_id), intval($node->id)),
             'icon' => 'fa-pencil-square-o',
             // shown read only in the preview of the file page

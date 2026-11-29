@@ -70,7 +70,7 @@ class MigrateSchema
         // "mariadb" driver name, with the same SQL.
         $driver = DB::connection()->getDriverName();
         if (!in_array($driver, ['mysql', 'mariadb'], true)) {
-            throw new MigrateException("この移行ツールは MySQL / MariaDB にのみ対応しています（現在のドライバー: {$driver}）。");
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.mysql_only', ['driver' => strval($driver)]));
         }
     }
 
@@ -111,12 +111,12 @@ class MigrateSchema
 
         $table = DB::table('custom_tables')->where('table_name', $tableName)->first();
         if (!$table) {
-            throw new MigrateException("テーブル「{$tableName}」が見つかりません。プロジェクト管理のセットアップが済んでいるか確認してください。");
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.table_missing', ['table' => strval($tableName)]));
         }
 
         $physical = 'exm__' . $table->suuid;
         if (!Schema::hasTable($physical)) {
-            throw new MigrateException("テーブル「{$tableName}」のデータテーブルがありません。");
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.data_table_missing', ['table' => strval($tableName)]));
         }
 
         $userTableId = DB::table('custom_tables')->where('table_name', static::USER_TABLE)->value('id');

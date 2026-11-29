@@ -6,6 +6,10 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/GwText.php';
+}
+
 /**
  * ibisOffice (ibis inc., AGPL-3.0-only / commercial): the browser Office the
  * Groupware opens the Word, Excel and PowerPoint files in.
@@ -185,7 +189,7 @@ class IbisOffice
     {
         $problems = [];
         if (!class_exists(\ZipArchive::class)) {
-            $problems[] = 'PHP の zip の拡張がありません（php-zip を入れてください）。';
+            $problems[] = GwText::get('office_err.no_zip');
         }
         // the folder it goes into, or the nearest one that is there
         $dir = dirname($this->installDir());
@@ -193,11 +197,11 @@ class IbisOffice
             $dir = dirname($dir);
         }
         if (!is_writable($dir)) {
-            $problems[] = 'サイトの public/ に書き込めません（' . $dir . '）。Web サーバーのユーザーが書けるようにしてください。';
+            $problems[] = GwText::get('office_err.not_writable', ['dir' => $dir]);
         } else {
             $free = @disk_free_space($dir);
             if (is_float($free) && $free < static::NEEDED_BYTES) {
-                $problems[] = 'public/ のあるディスクの空きが足りません（約 180MB 要ります。今 ' . intval($free / 1048576) . 'MB）。';
+                $problems[] = GwText::get('office_err.no_space', ['mb' => intval($free / 1048576)]);
             }
         }
         return $problems;
@@ -345,10 +349,10 @@ HTACCESS;
             try {
                 $response = Http::timeout(600)->connectTimeout(15)->withOptions(['sink' => $zipPath])->get(sprintf(static::RELEASE_URL, static::VERSION));
             } catch (\Illuminate\Http\Client\ConnectionException $e) {
-                throw new \RuntimeException('GitHub（github.com）につながりません。サーバーから外へつながるか（プロキシ・ファイアウォール）を確かめてください。' . static::ELSEWHERE);
+                throw new \RuntimeException(GwText::get('office_err.no_github') . GwText::get('office_err.elsewhere'));
             }
             if (!$response->successful() || !is_file($zipPath)) {
-                throw new \RuntimeException('ダウンロードできませんでした（HTTP ' . $response->status() . '）。' . static::ELSEWHERE);
+                throw new \RuntimeException(GwText::get('office_err.download_failed', ['status' => $response->status()]) . GwText::get('office_err.elsewhere'));
             }
             if (!hash_equals(static::SHA256, strval(hash_file('sha256', $zipPath)))) {
                 throw new \RuntimeException('The SHA-256 of the download does not match. It was not installed.');

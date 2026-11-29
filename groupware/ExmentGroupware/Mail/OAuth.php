@@ -2,8 +2,13 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
 use App\Plugins\ExmentGroupware\SecretOption;
 use Illuminate\Support\Facades\Http;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * Sign-in with Microsoft 365 and Google (OAuth 2.0, authorization code + PKCE).
@@ -74,10 +79,10 @@ class OAuth
     protected function assertSecret(string $provider, array $c): void
     {
         if (empty($c['client_id'])) {
-            throw new MailException('OAuth のアプリがまだ設定されていません。システム管理者に、プラグインの設定（' . (Providers::get($provider)['short'] ?? $provider) . ' のクライアント ID）を頼んでください。');
+            throw new MailException(GwText::get('mail_err.no_client_id', ['name' => (Providers::get($provider)['short'] ?? $provider)]));
         }
         if (empty($c['client_secret'])) {
-            throw new MailException('OAuth のアプリのクライアント シークレットが設定されていません。システム管理者に、プラグインの設定（' . (Providers::get($provider)['short'] ?? $provider) . ' のクライアント シークレット）を頼んでください。');
+            throw new MailException(GwText::get('mail_err.no_client_secret', ['name' => (Providers::get($provider)['short'] ?? $provider)]));
         }
     }
 
@@ -139,7 +144,7 @@ class OAuth
         unset($pending[$state]);
         session(['gw_mail_oauth' => $pending]);
         if (!is_array($entry) || time() - intval($entry['at']) > 900) {
-            throw new MailException('サインインの有効期限が切れました。もう一度やり直してください。');
+            throw new MailException(GwText::get('mail_err.signin_timeout'));
         }
         $provider = strval($entry['provider']);
         $c = $this->config($provider);
@@ -154,12 +159,12 @@ class OAuth
         ]);
         $json = $res->json();
         if (!$res->successful() || empty($json['access_token'])) {
-            throw new MailException('サインインできませんでした: ' . strval($json['error_description'] ?? ($json['error'] ?? $res->status())));
+            throw new MailException(GwText::get('mail_err.signin_failed', ['error' => strval($json['error_description'] ?? ($json['error'] ?? $res->status()))]));
         }
         $claims = static::claims(strval($json['id_token'] ?? ''));
         $email = mb_strtolower(strval($claims['email'] ?? ($claims['preferred_username'] ?? ($claims['upn'] ?? ''))));
         if ($email === '' || strpos($email, '@') === false) {
-            throw new MailException('サインインした人のメールアドレスがわかりませんでした。');
+            throw new MailException(GwText::get('mail_err.no_email'));
         }
 
         return [
@@ -188,7 +193,7 @@ class OAuth
         }
         $refresh = strval($secret['refresh_token'] ?? '');
         if ($refresh === '') {
-            throw new MailException('サインインの期限が切れました。アカウントの設定から、もう一度サインインしてください。');
+            throw new MailException(GwText::get('mail_err.signin_expired'));
         }
         $c = $this->config(strval($account->provider));
         $this->assertSecret(strval($account->provider), $c);
@@ -204,7 +209,7 @@ class OAuth
         $res = Http::asForm()->timeout(20)->post($c['token'], $form);
         $json = $res->json();
         if (!$res->successful() || empty($json['access_token'])) {
-            throw new MailException('サインインの期限が切れました。アカウントの設定から、もう一度サインインしてください（' . strval($json['error'] ?? $res->status()) . '）。');
+            throw new MailException(GwText::get('mail_err.signin_expired_why', ['error' => strval($json['error'] ?? $res->status())]));
         }
         $secret = [
             'access_token' => strval($json['access_token']),

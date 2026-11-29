@@ -2,7 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\GwText;
 use Illuminate\Support\Facades\DB;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * A call from a 1:1 chat room: voice, and a screen shared either way. The
@@ -123,11 +128,11 @@ class ChatCall
     {
         [$call] = static::call($uid, $callId);
         if ($call->ended_at !== null) {
-            throw new \InvalidArgumentException('この通話は終わっています。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.call_over'));
         }
         $people = array_values(array_diff(static::people($callId), [$uid]));
         if (count($people) >= static::MAX_PEOPLE) {
-            throw new \InvalidArgumentException('この通話は ' . static::MAX_PEOPLE . ' 人までです。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.call_full', ['n' => static::MAX_PEOPLE]));
         }
         $row = DB::table('gw_chat_call_members')->where('call_id', $callId)->where('user_id', $uid);
         if ($row->exists()) {
@@ -171,7 +176,7 @@ class ChatCall
         if ($to === null) {
             // only a 1:1 room has an "other one"
             if ($room->kind !== 'direct') {
-                throw new \InvalidArgumentException('合図の相手を決めてください。');
+                throw new \InvalidArgumentException(GwText::get('chat_err.signal_to'));
             }
             $to = static::other($uid, $room);
         }
@@ -185,17 +190,17 @@ class ChatCall
             abort(404);
         }
         if ($call->ended_at !== null && $type !== 'hangup') {
-            throw new \InvalidArgumentException('この通話は終わっています。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.call_over'));
         }
         if (!in_array($type, static::TYPES, true)) {
-            throw new \InvalidArgumentException('その合図は使えません。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.signal_bad'));
         }
         $json = $payload === null ? null : json_encode($payload);
         if ($json !== null && strlen($json) > static::MAX_PAYLOAD) {
-            throw new \InvalidArgumentException('合図が大きすぎます。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.signal_big'));
         }
         if (DB::table('gw_chat_signals')->where('call_id', $callId)->count() >= static::SIGNALS_PER_CALL) {
-            throw new \InvalidArgumentException('合図が多すぎます。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.signal_many'));
         }
         if ($type === 'answer' && $call->answered_at === null) {
             DB::table('gw_chat_calls')->where('id', $callId)->update(['answered_at' => now()]);

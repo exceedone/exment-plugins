@@ -2,12 +2,17 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\GwText;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * 「タスクにする」 and 「課題にする」 from a chat message, and the search of the chat. A task is the chat's own (assignee, due, done). An issue is made in
@@ -44,10 +49,10 @@ class ChatTasks
     {
         $m = static::message($uid, $messageId);
         if ($assignee !== null && ChatService::member($assignee, intval($m->room_id)) === null) {
-            throw new \InvalidArgumentException('担当はこのルームのメンバーから選んでください。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.bad_assignee'));
         }
         if ($due !== null && $due !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $due)) {
-            throw new \InvalidArgumentException('期限は 2027-01-31 のような日付で入れてください。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.bad_due'));
         }
         $title = ChatText::cleanName(trim($title) !== '' ? $title : static::titleOf(strval($m->body)));
         $now = now();
@@ -137,11 +142,11 @@ class ChatTasks
     {
         $m = static::message($uid, $messageId);
         if (!static::pmAvailable() || !static::pmCanCreate()) {
-            throw new \InvalidArgumentException('ExmentPM の課題を作る権限がありません。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.no_pm_right'));
         }
         $project = CustomTable::getEloquent(static::PROJECT_TABLE)->getValueModel()->query()->find($projectId);
         if (!isset($project)) {
-            throw new \InvalidArgumentException('プロジェクトが見つかりません（見られるプロジェクトを選んでください）。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.no_project'));
         }
         $issues = CustomTable::getEloquent(static::ISSUE_TABLE);
         $values = [

@@ -8,7 +8,7 @@
     $texts = [];
     foreach (['projects', 'assignees', 'me', 'status', 'open', 'priority', 'type', 'due', 'due_any', 'due_overdue', 'due_today', 'due_week', 'due_none',
               'words', 'sort_due', 'sort_pr', 'sort_up', 'sort_key', 'count', 'none', 'loading', 'fail', 'prev', 'next', 'clear', 'save', 'save_ask',
-              'saved', 'del', 'all', 'pick', 'fav_only', 'dl', 'dl_xlsx_all', 'dl_xlsx_screen', 'dl_csv_all', 'dl_csv_screen', 'col_key', 'col_subject', 'col_project', 'col_type', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up'] as $k) {
+              'saved', 'del', 'all', 'pick', 'fav_only', 'dl', 'dl_xlsx_all', 'dl_xlsx_screen', 'dl_csv_all', 'dl_csv_screen', 'col_key', 'col_subject', 'col_project', 'col_type', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up', 'archived', 'sep'] as $k) {
         $texts[$k] = strval($a($k));
     }
 @endphp
@@ -103,7 +103,7 @@
     // the filters: lists of values, each list one filter; also in the address, so a view can be bookmarked
     var F = { pj: [], as: [], st: [], pr: [], ty: [], due: '', q: '', fav: '', sort: 'due', dir: 'asc', page: 1 };
     var FILTERS = [
-        { k: 'pj', l: L.projects, items: function () { return D.projects.map(function (p) { return { v: p.id, l: (p.k ? p.k + ' ' : '') + p.n + (p.ar ? '（アーカイブ）' : '') }; }); }, search: true },
+        { k: 'pj', l: L.projects, items: function () { return D.projects.map(function (p) { return { v: p.id, l: (p.k ? p.k + ' ' : '') + p.n + (p.ar ? L.archived : '') }; }); }, search: true },
         { k: 'as', l: L.assignees, items: function () { return [{ v: 'me', l: L.me }].concat(D.users.map(function (u) { return { v: String(u.id), l: u.n }; })); }, search: true },
         { k: 'st', l: L.status, items: function () { return [{ v: '_open', l: L.open }].concat(D.status.map(function (s) { return { v: s.l, l: s.l }; })); } },
         { k: 'pr', l: L.priority, items: function () { return D.priority.map(function (s) { return { v: s.l, l: s.l }; }); } },
@@ -225,7 +225,7 @@
         var list = saved();
         document.getElementById('pp-a-sv').innerHTML = list.map(function (v, n) {
             return '<span><a href="?' + esc(v.q) + '">' + esc(v.n) + '</a><a href="javascript:void(0);" class="x" data-del="' + n + '" title="' + esc(L.del) + '">×</a></span>';
-        }).join(' ・ ');
+        }).join(L.sep);
     }
     function saveView() {
         var name = window.prompt(L.save_ask);

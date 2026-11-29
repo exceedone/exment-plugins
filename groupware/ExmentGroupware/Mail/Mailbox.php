@@ -2,6 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
+
 /**
  * One account's mailbox on its IMAP server: folders, lists, one mail,
  * flags, moving, deleting, and keeping copies in Sent and Drafts.
@@ -107,7 +113,7 @@ class Mailbox
             $out[] = [
                 'name' => $f['name'],
                 // Gmail and Microsoft 365 name these by the user's language; Xserver and KAGOYA in English.
-                'label' => $role !== false && isset(static::ROLE_LABELS[$role]) && preg_match('/^[ -~]*$/', $label) === 1 ? static::ROLE_LABELS[$role] : $label,
+                'label' => $role !== false && isset(static::ROLE_LABELS[$role]) && preg_match('/^[ -~]*$/', $label) === 1 ? GwText::get('mail_err.role_' . $role) : $label,
                 'role' => $role === false ? null : $role,
                 'depth' => $role === false ? $depth : 0,
                 'selectable' => $f['selectable'],
@@ -239,7 +245,7 @@ class Mailbox
     {
         // Folder names come from the URL: only the ones the server listed.
         if ($this->selected !== $folder && !in_array($folder, array_column($this->folders(false), 'name'), true)) {
-            throw new MailException('フォルダーが見つかりません。');
+            throw new MailException(GwText::get('mail_err.no_folder'));
         }
         $info = $this->imap()->select($folder);
         $this->selected = $folder;
@@ -417,7 +423,7 @@ class Mailbox
         [$mail] = $this->fetchParsed($folder, $uid);
         $att = $mail['attachments'][$index] ?? null;
         if (!is_array($att)) {
-            throw new MailException('添付ファイルが見つかりません。');
+            throw new MailException(GwText::get('mail_err.no_attachment'));
         }
 
         return ['name' => strval($att['name']), 'type' => strval($att['type']), 'content' => strval($att['content'])];
@@ -429,7 +435,7 @@ class Mailbox
         $this->select($folder);
         $items = $this->imap()->fetch(strval($uid), 'UID BODY.PEEK[]');
         if (!isset($items[$uid])) {
-            throw new MailException('メールが見つかりません。ほかの場所で移動・削除された可能性があります。');
+            throw new MailException(GwText::get('mail_err.no_mail'));
         }
 
         return strval($items[$uid]['BODY'] ?? '');
@@ -443,7 +449,7 @@ class Mailbox
         $this->select($folder);
         $items = $this->imap()->fetch(strval($uid), 'UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[]');
         if (!isset($items[$uid])) {
-            throw new MailException('メールが見つかりません。ほかの場所で移動・削除された可能性があります。');
+            throw new MailException(GwText::get('mail_err.no_mail'));
         }
 
         return [MimeParser::parse(strval($items[$uid]['BODY'] ?? '')), $items[$uid]];
@@ -456,7 +462,7 @@ class Mailbox
     {
         $map = ['seen' => '\\Seen', 'flagged' => '\\Flagged', 'answered' => '\\Answered'];
         if (!isset($map[$flag])) {
-            throw new MailException('このフラグは変えられません。');
+            throw new MailException(GwText::get('mail_err.bad_flag'));
         }
         $this->select($folder);
         $this->imap()->store($uids, $on, [$map[$flag]]);
@@ -470,7 +476,7 @@ class Mailbox
         }
         $known = array_column($this->folders(false), 'name');
         if (!in_array($target, $known, true)) {
-            throw new MailException('移動先のフォルダーがありません。');
+            throw new MailException(GwText::get('mail_err.no_target'));
         }
         $this->select($folder);
         $this->imap()->move($uids, $target);
@@ -500,7 +506,7 @@ class Mailbox
     {
         $label = trim(str_replace(["\r", "\n"], '', $label));
         if ($label === '' || mb_strlen($label) > 100) {
-            throw new MailException('フォルダーの名前を入れてください（100 文字まで）。');
+            throw new MailException(GwText::get('mail_err.need_folder_name'));
         }
         $delim = '/';
         $prefix = '';
@@ -516,7 +522,7 @@ class Mailbox
             }
         }
         if (strpos($label, $delim) !== false) {
-            throw new MailException('フォルダーの名前に「' . $delim . '」は使えません。');
+            throw new MailException(GwText::get('mail_err.folder_delim', ['delim' => $delim]));
         }
         $name = $prefix . ImapClient::encodeFolder($label);
         $this->imap()->create($name);
@@ -539,7 +545,7 @@ class Mailbox
     {
         $drafts = $this->folderFor('drafts');
         if ($drafts === null) {
-            throw new MailException('下書きのフォルダーがありません。');
+            throw new MailException(GwText::get('mail_err.no_drafts'));
         }
         $this->imap()->append($drafts, $raw, ['\\Seen', '\\Draft']);
         if ($replaceUid) {

@@ -2,8 +2,13 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\GwText;
 use App\Plugins\ExmentGroupware\Mail\Accounts;
 use Illuminate\Http\Request;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * The chat's page and its API: plugins/exment_groupware/chat and chat/api/*.
@@ -45,7 +50,7 @@ class ChatPage
         } catch (\Throwable $e) {
             \Log::error('[ExmentGroupware] chat: ' . $e->getMessage(), ['exception' => $e]);
 
-            return response()->json(['ok' => false, 'message' => 'エラーが起きました。しばらくしてからやり直してください。'], 500);
+            return response()->json(['ok' => false, 'message' => GwText::get('chat_err.error')], 500);
         }
     }
 
@@ -105,7 +110,7 @@ class ChatPage
                 $content = new $class();
                 $content->row($view->render());
 
-                return response($content->header('チャット')->headericon('fa-comments'));
+                return response($content->header(GwText::get('chat_err.title'))->headericon('fa-comments'));
             }
         }
 
@@ -129,7 +134,7 @@ class ChatPage
             $json = $request->input('payload_json');
             $payload = is_string($json) && $json !== '' ? json_decode($json, true) : null;
             if (is_string($json) && $json !== '' && !is_array($payload)) {
-                throw new \InvalidArgumentException('合図を読めませんでした。');
+                throw new \InvalidArgumentException(GwText::get('chat_err.signal_read'));
             }
             $to = intval($request->input('to', 0)) ?: null;
             ChatCall::signal($this->uid(), intval($id), strval($request->input('type')), $payload, $to);
@@ -237,7 +242,7 @@ class ChatPage
                     continue;
                 }
                 if ($up->getSize() > ChatService::MAX_FILE_BYTES) {
-                    throw new \InvalidArgumentException('25 MB をこえるファイルは送れません。');
+                    throw new \InvalidArgumentException(GwText::get('chat_err.too_big'));
                 }
                 // kept on Exment's disk but not as an Exment file: Exment's /files/{uuid} gives a
                 // file without a parent row to anyone signed in, so these are served by the chat only

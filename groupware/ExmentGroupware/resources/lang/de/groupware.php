@@ -143,4 +143,9 @@ return [
     'feature_chat_help' => 'Sprechen Sie in Gruppen- und Einzelräumen, mit @Erwähnungen, Lesezahlen und Dateien (Exment Plugin Groupware).',
     'feature_call' => 'Anrufe',
     'feature_call_help' => 'Rufen Sie aus einem Chatraum an, mit bis zu 4 Personen, mit Stimme, Kamera und geteiltem Bildschirm (direkt von Browser zu Browser, ohne Aufzeichnung).',
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => '„:name“ in Office (ibisOffice) bearbeitet.',
+        'before' => 'Die Datei vor der Bearbeitung: :url',
+    ],
 ];

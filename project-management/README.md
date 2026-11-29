@@ -438,6 +438,8 @@ Data migration was the separate PmMigrate plugin until 1.2.0; it is now part of 
 - **Wiki and files / Wiki・ファイル共有**
 - **Members and roles / メンバーと権限**: project manager, members and viewers, on Exment's role groups
   プロジェクトの管理者・メンバー・閲覧者（Exment の役割グループを使う）
+- **Languages / 言語**: each user sees the screens in their own Exment language. Japanese and English cover every screen, including data migration and recurring schedules; Vietnamese, Simplified Chinese, Korean, German and Spanish show English for a line not translated yet. The names the setup writes into the data (statuses, issue types, priorities and so on) stay Japanese, and Japanese public holidays keep their Japanese names
+  画面は、ユーザーごとの Exment の言語で出ます。日本語と英語は、データ移行・繰り返しの予定を含むすべての画面に対応しています。ベトナム語・中国語（簡体字）・韓国語・ドイツ語・スペイン語は、まだ訳していない文言を英語で出します。セットアップがデータに書く名前（状態・種別・優先度など）と、日本の祝日の名前は日本語のままです
 - **Data migration / データ移行** (**⚙ Settings → データ移行**, system administrators only): export projects with comments, history, attachments, stars and review requests to a ZIP, and import it into another Exment (check first, then write)
   プロジェクトをコメント・変更履歴・添付・スター・レビュー依頼ごと ZIP に書き出し、別の Exment に取り込む（先に確認だけして、それから書き込む）。**⚙ 設定 → データ移行** から、システム管理者だけが使えます
   The data migration feature was originally written by TTM (as the PmMigrate plugin).
