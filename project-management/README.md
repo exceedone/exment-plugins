@@ -601,8 +601,8 @@ It looks in the issue table, the wiki table and Exment's `comment` table (`--tab
   公式プラグインの名前の決まり: `plugin_name`・フォルダ・namespace・zip は `Exment<名前>`（`ExmentPM`）、`uri` は `exment_<名前>`（`exment_pm`。`config.json` に必ず書く）、一覧に出る名前は `Exment Plugin <名前>（日本語名）` です。くわしくは [いちばん上の README](../README.md#公式プラグインの名前の決まり) にあります。
 - To release, raise `version` in `config.json`, merge to `main`, then push a tag `<Folder>-v<version>` (for example `git tag ExmentPM-v1.4.0 && git push origin ExmentPM-v1.4.0`). The release workflow builds the zip (top `config.json` last) and publishes it on Releases.
   出すときは、`config.json` の `version` を上げて `main` にマージし、`<フォルダ名>-v<版>` のタグ（例: `git tag ExmentPM-v1.4.0 && git push origin ExmentPM-v1.4.0`）を push します。release のワークフローが zip を作り（いちばん上の `config.json` を最後に入れる）、Releases に出します。
-- After a release, update the download links (version numbers) in the top-level `README.md`.
-  出したあとは、いちばん上の `README.md` のダウンロードのリンク（版の番号）を直します。
+- In the release commit, update the version in the status table of the top-level `README.md` and in the table at the top of this README ([docs/releasing.md](../docs/releasing.md)). The download links go to the releases of the plugin and need no change.
+  リリースのコミットで、いちばん上の `README.md` の状態の表の版と、この README のいちばん上の表の版を直します（[docs/ja/releasing.md](../docs/ja/releasing.md)）。ダウンロードのリンクはプラグインのリリースの一覧なので、直す必要はありません。
 - When you add tables or columns, raise `PortalSchema::VERSION` and add the step to `PortalUpgrade`.
   テーブルや列を足したら、`PortalSchema::VERSION` を上げ、`PortalUpgrade` に手順を足します。
 - UI text is in `ExmentPM/resources/lang/ja/pmportal.php`. A key used by the screen's script must also be listed in `resources/views/index.blade.php`.
