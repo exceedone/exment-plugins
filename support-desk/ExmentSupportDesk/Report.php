@@ -267,6 +267,8 @@ class Report
             return '—';
         }
 
-        return $minutes >= 60 ? intdiv($minutes, 60) . ' 時間 ' . ($minutes % 60) . ' 分' : $minutes . ' 分';
+        return $minutes >= 60
+            ? Lang::t('words.time.hm', ['h' => intdiv($minutes, 60), 'm' => $minutes % 60])
+            : Lang::t('words.time.m', ['m' => $minutes]);
     }
 }

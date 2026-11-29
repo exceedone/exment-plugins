@@ -1,1 +1,2 @@
-@if(!empty($portalDoorShut))<div class="sd-sub" style="color:#b45309"><i class="fa fa-info-circle" aria-hidden="true"></i> 「お客様の窓口」が、管理者設定の「機能の管理」でオフです。ここをオンにしても使われません。@if(!empty($featureUrl)) <a href="{{ $featureUrl }}">機能の管理を開く</a>@endif</div>@endif
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
+@if(!empty($portalDoorShut))<div class="sd-sub" style="color:#b45309"><i class="fa fa-info-circle" aria-hidden="true"></i> {{ $T('v_feature_note.customer_portal_is_off_in') }}@if(!empty($featureUrl)) <a href="{{ $featureUrl }}">{{ $T('v_feature_note.open_feature_management') }}</a>@endif</div>@endif

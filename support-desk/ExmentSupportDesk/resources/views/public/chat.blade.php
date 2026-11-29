@@ -1,6 +1,7 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 {{-- The chat window of a 受付箱 on a website: GuestChatController@window. Everything a person writes is drawn as text. --}}
 <!doctype html>
-<html lang="ja">
+<html lang="{{ \App\Plugins\ExmentSupportDesk\PublicLocale::htmlLang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,21 +34,22 @@ button:disabled{opacity:.6}
   <div class="hd" id="hd"></div>
   <div class="list" id="list" aria-live="polite"></div>
   <form class="form" id="form">
-    <p class="note" id="offline" hidden>ただいま担当者がいません。メールでお返事します。</p>
-    <input type="text" id="name" placeholder="お名前" maxlength="100" autocomplete="name" required>
-    <input type="email" id="email" placeholder="メールアドレス" maxlength="255" autocomplete="email" required>
-    <textarea id="first" placeholder="お問い合わせ" rows="3" required></textarea>
+    <p class="note" id="offline" hidden>{{ $T('v_public_chat.no_agent_is_available_now') }}</p>
+    <input type="text" id="name" placeholder="{{ $T('v_public_chat.name') }}" maxlength="100" autocomplete="name" required>
+    <input type="email" id="email" placeholder="{{ $T('v_public_chat.mail_address') }}" maxlength="255" autocomplete="email" required>
+    <textarea id="first" placeholder="{{ $T('v_public_chat.your_question') }}" rows="3" required></textarea>
     <div id="robot" style="margin-bottom:6px"></div>
     <div class="err" id="err1"></div>
-    <button type="submit" id="go">はじめる</button>
+    <button type="submit" id="go">{{ $T('v_public_chat.start') }}</button>
   </form>
   <form class="comp" id="comp" hidden>
-    <textarea id="body" placeholder="メッセージ（Ctrl+Enter で送る）" aria-label="メッセージ"></textarea>
-    <button type="submit" id="send">送る</button>
+    <textarea id="body" placeholder="{{ $T('v_public_chat.message_ctrl_enter_to_send') }}" aria-label="{{ $T('v_public_chat.message') }}"></textarea>
+    <button type="submit" id="send">{{ $T('v_public_chat.send') }}</button>
   </form>
   <div class="err" id="err2" style="padding:0 12px"></div>
 </div>
 <script nonce="{{ $nonce }}">
+var SDL = @json(\App\Plugins\ExmentSupportDesk\Lang::group('js_public_chat'));
 (function () {
 'use strict';
 var B = @json($boot);
@@ -56,7 +58,7 @@ var S = { token: null, after: 0, timer: null, idleAt: Date.now() };
 try { S.token = sessionStorage.getItem('sd_chat_' + B.key); } catch (e) { /* no storage: the window starts again */ }
 $('hd').textContent = @json($boxName);
 var sub = document.createElement('small');
-sub.textContent = B.online ? '担当者がお返事します' : 'ただいま担当者がいません（メールでお返事します）';
+sub.textContent = B.online ? SDL['an_agent_will_reply'] : SDL['no_agent_is_available_now'];
 $('hd').appendChild(sub);
 $('offline').hidden = !!B.online;
 
@@ -64,13 +66,13 @@ function api(url, body) {
     var o = { headers: { 'Accept': 'application/json' }, credentials: 'omit' };
     if (S.token) { o.headers['X-Chat-Token'] = S.token; }
     if (body) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
-    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: '応答を読めませんでした（' + r.status + '）' }; }); });
+    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: SDL['could_not_read_the_response'] + r.status + SDL['x'] }; }); });
 }
 // every line as text: textContent only
 function add(l) {
     var m = document.createElement('div');
     m.className = 'm' + (l.me ? ' me' : '');
-    if (!l.me) { var n = document.createElement('span'); n.className = 'n'; n.textContent = l.name || '担当者'; m.appendChild(n); }
+    if (!l.me) { var n = document.createElement('span'); n.className = 'n'; n.textContent = l.name || SDL['assignee']; m.appendChild(n); }
     var b = document.createElement('div'); b.className = 'b'; b.textContent = l.text; m.appendChild(b);
     $('list').appendChild(m);
     $('list').scrollTop = $('list').scrollHeight;
@@ -109,7 +111,7 @@ if (B.robot) {
 }
 function robotToken() {
     if (!B.robot) { return Promise.resolve(''); }
-    if (!window.grecaptcha) { return Promise.reject(new Error('ロボットでないことの確かめを読み込めませんでした。')); }
+    if (!window.grecaptcha) { return Promise.reject(new Error(SDL['could_not_load_the_check'])); }
     if (B.robot.version === 'v2') { return Promise.resolve(ROBOT.widget !== null ? window.grecaptcha.getResponse(ROBOT.widget) : ''); }
     return new Promise(function (ok) { window.grecaptcha.ready(function () { window.grecaptcha.execute(B.robot.sitekey, { action: B.robot.action || 'publicform' }).then(ok, function () { ok(''); }); }); });
 }
@@ -121,23 +123,23 @@ $('form').addEventListener('submit', function (ev) {
     }).then(function (d) {
         if (B.robot && B.robot.version === 'v2' && ROBOT.widget !== null && (!d || !d.ok)) { window.grecaptcha.reset(ROBOT.widget); }
         $('go').disabled = false;
-        if (!d || !d.ok) { $('err1').textContent = (d && d.message) || 'はじめられませんでした'; return; }
+        if (!d || !d.ok) { $('err1').textContent = (d && d.message) || SDL['could_not_start']; return; }
         S.token = d.token;
         try { sessionStorage.setItem('sd_chat_' + B.key, d.token); } catch (e) { /* the window only */ }
         chatting();
-    }).catch(function (e) { $('go').disabled = false; $('err1').textContent = (e && e.message) || 'はじめられませんでした'; });
+    }).catch(function (e) { $('go').disabled = false; $('err1').textContent = (e && e.message) || SDL['could_not_start']; });
 });
 function send() {
     var t = $('body').value;
     if (!t.trim()) { return; }
-    if (t.length > B.max) { $('err2').textContent = B.max + ' 文字までです。'; return; }
+    if (t.length > B.max) { $('err2').textContent = B.max + SDL['characters_at_most']; return; }
     $('send').disabled = true; $('err2').textContent = '';
     api(B.post, { body: t }).then(function (d) {
         $('send').disabled = false;
-        if (!d || !d.ok) { $('err2').textContent = (d && d.message) || '送れませんでした'; return; }
+        if (!d || !d.ok) { $('err2').textContent = (d && d.message) || SDL['could_not_send']; return; }
         $('body').value = '';
         poll();
-    }).catch(function () { $('send').disabled = false; $('err2').textContent = '送れませんでした'; });
+    }).catch(function () { $('send').disabled = false; $('err2').textContent = SDL['could_not_send']; });
 }
 $('comp').addEventListener('submit', function (ev) { ev.preventDefault(); send(); });
 $('body').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); } });

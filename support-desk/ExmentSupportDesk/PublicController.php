@@ -44,15 +44,15 @@ class PublicController extends Controller
     protected function notFound()
     {
         return $this->page('message', [
-            'heading' => 'ページが見つかりません',
-            'text' => 'リンクの期限が切れたか、取り消されたか、まちがっています。お手数ですが「自分の依頼を見る」から新しいリンクを受け取ってください。',
+            'heading' => Lang::t('p_publiccontroller.page_not_found'),
+            'text' => Lang::t('p_publiccontroller.the_link_has_expired_was'),
             'showMine' => true,
         ], 404);
     }
 
     protected function tooMany()
     {
-        return $this->page('message', ['heading' => 'しばらくお待ちください', 'text' => '短い時間に続けて操作されました。1 分ほどしてからもう一度お試しください。'], 429);
+        return $this->page('message', ['heading' => Lang::t('p_publiccontroller.please_wait'), 'text' => Lang::t('p_publiccontroller.too_many_actions_in_a')], 429);
     }
 
     // ---- home / request -------------------------------------------------
@@ -101,7 +101,7 @@ class PublicController extends Controller
         }
         // A field people do not see; bots fill it in.
         if (trim(strval($request->get('website', ''))) !== '') {
-            return $this->page('message', ['heading' => '受け付けました', 'text' => 'ありがとうございました。']);
+            return $this->page('message', ['heading' => Lang::t('p_publiccontroller.received'), 'text' => Lang::t('p_publiccontroller.thank_you')]);
         }
 
         // an item of the request catalog: its own fields instead of the subject and the text
@@ -119,7 +119,7 @@ class PublicController extends Controller
             'urgent' => 'nullable|in:1',
             'files.*' => 'file|max:10240',
         ], [], [
-            'name' => 'お名前', 'email' => 'メールアドレス', 'subject' => '件名', 'body' => '内容', 'files.*' => '添付ファイル',
+            'name' => Lang::t('p_publiccontroller.name'), 'email' => Lang::t('p_publiccontroller.mail_address'), 'subject' => Lang::t('p_publiccontroller.subject'), 'body' => Lang::t('p_publiccontroller.content'), 'files.*' => Lang::t('p_publiccontroller.attachments'),
         ]);
 
         $files = [];
@@ -174,10 +174,10 @@ class PublicController extends Controller
         $mailed = Inbox::acknowledge($ticket);
 
         return $this->page('message', [
-            'heading' => '受け付けました',
-            'text' => 'チケット番号は ' . array_get($ticket->value, 'ticket_no') . ' です。' . ($mailed
-                ? '確認のメールを ' . $data['email'] . ' にお送りしました。進み具合は、メールにあるリンクからいつでも見られます（ログインは要りません）。メールが届かないときは、アドレスをお確かめのうえ、もう一度お送りください。'
-                : 'いま確認のメールをお送りできませんでした。担当者から ' . $data['email'] . ' にご連絡します。'),
+            'heading' => Lang::t('p_publiccontroller.received'),
+            'text' => Lang::t('p_publiccontroller.your_ticket_number_is') . array_get($ticket->value, 'ticket_no') . Lang::t('p_publiccontroller.x_2') . ($mailed
+                ? Lang::t('p_publiccontroller.we_sent_a_confirmation_mail') . $data['email'] . Lang::t('p_publiccontroller.you_can_see_the_progress')
+                : Lang::t('p_publiccontroller.we_could_not_send_the') . $data['email'] . Lang::t('p_publiccontroller.x')),
             'warnPassword' => Its::looksLikePassword($data['body']),
         ]);
     }
@@ -205,8 +205,8 @@ class PublicController extends Controller
         $ticket = Tickets::find($id);
         if (!isset($ticket) || empty(array_get($ticket->value, 'catalog')) || !Catalog::mayDecide($ticket)) {
             return $this->page('message', [
-                'heading' => 'この申請は承認できません',
-                'text' => '承認できるのは、申請メニューで決めた「承認する人」と、システム管理者だけです。',
+                'heading' => Lang::t('p_publiccontroller.you_cannot_approve_this_request'),
+                'text' => Lang::t('p_publiccontroller.only_the_approvers_set_in'),
             ], 403);
         }
 
@@ -221,7 +221,7 @@ class PublicController extends Controller
             return $ticket;
         }
 
-        return $this->page('approval', ['ticket' => $ticket, 'states' => Catalog::APPROVAL_STATES]);
+        return $this->page('approval', ['ticket' => $ticket, 'states' => Lang::labels('words.approval_state', Catalog::APPROVAL_STATES)]);
     }
 
     public function postApproval(Request $request, $id)
@@ -240,12 +240,12 @@ class PublicController extends Controller
         }
         $approve = $decision === 'approve';
         if (!Catalog::decide($ticket, $approve, strval($request->get('comment', '')))) {
-            return $this->page('message', ['heading' => 'この申請は、もう承認待ちではありません', 'text' => 'ほかの人が先に決めたか、取り下げられました。']);
+            return $this->page('message', ['heading' => Lang::t('p_publiccontroller.this_request_is_no_longer'), 'text' => Lang::t('p_publiccontroller.someone_else_decided_first_or')]);
         }
 
         return $this->page('message', [
-            'heading' => $approve ? '承認しました' : '却下しました',
-            'text' => $approve ? '担当者が対応を始めます。' : '依頼した人にメールで知らせました。',
+            'heading' => $approve ? Lang::t('p_publiccontroller.approved') : Lang::t('p_publiccontroller.rejected'),
+            'text' => $approve ? Lang::t('p_publiccontroller.an_agent_will_start_working') : Lang::t('p_publiccontroller.the_requester_was_told_by'),
         ]);
     }
 
@@ -351,8 +351,8 @@ class PublicController extends Controller
         }
 
         return $this->page('message', [
-            'heading' => 'メールをご確認ください',
-            'text' => 'このアドレスでご依頼がある場合は、一覧のリンクをメールでお送りしました。数分たっても届かないときは、迷惑メールのフォルダもご確認ください。',
+            'heading' => Lang::t('p_publiccontroller.please_check_your_mail'),
+            'text' => Lang::t('p_publiccontroller.if_there_are_requests_for'),
         ]);
     }
 
@@ -494,7 +494,7 @@ class PublicController extends Controller
         $email = strval($row->email ?: array_get($ticket->value, 'requester_email'));
         Tickets::customerWrote($ticket, '📞 通話をお願いしたいです。' . ($when !== '' ? "\n都合のよい時間：" . $when : ''), 'portal', $email, strval(array_get($ticket->value, 'requester_name')));
         Tokens::touch($row, 'call_request');
-        session()->flash('sd_flash', '通話のお願いを送りました。担当者から通話のリンクをメールでお送りします。');
+        session()->flash('sd_flash', Lang::t('p_publiccontroller.your_call_request_was_sent'));
 
         return redirect(Its::publicUrl('t', strval($token)));
     }
@@ -509,7 +509,7 @@ class PublicController extends Controller
         if (!isset($row) || !$this->otpPassed($row, $ticket)) {
             return $this->notFound();
         }
-        $data = $request->validate(['body' => 'required|string|max:20000', 'files.*' => 'file|max:10240'], [], ['body' => '内容', 'files.*' => '添付ファイル']);
+        $data = $request->validate(['body' => 'required|string|max:20000', 'files.*' => 'file|max:10240'], [], ['body' => Lang::t('p_publiccontroller.content'), 'files.*' => Lang::t('p_publiccontroller.attachments')]);
         $files = [];
         foreach ((array) $request->file('files', []) as $file) {
             if ($file && $file->isValid() && count($files) < 5) {
@@ -525,7 +525,7 @@ class PublicController extends Controller
             // The old ticket was long closed: send them to the new one.
             return redirect(Tokens::linkFor(intval($after->id), $email));
         }
-        session()->flash('sd_flash', 'お送りしました。担当者から返事をお送りします。' . (Its::looksLikePassword($data['body']) ? '（パスワードらしき文字がありました。パスワードは書かないでください。必要なときは担当者から別の方法をご案内します。）' : ''));
+        session()->flash('sd_flash', Lang::t('p_publiccontroller.sent_an_agent_will_reply') . (Its::looksLikePassword($data['body']) ? Lang::t('p_publiccontroller.this_seemed_to_include_a') : ''));
 
         return redirect(Its::publicUrl('t', strval($token)));
     }
@@ -544,7 +544,7 @@ class PublicController extends Controller
             Tokens::touch($row, 'solved');
             $this->addressShown($row, $ticket);
         }
-        session()->flash('sd_flash', 'ありがとうございました。解決にしました。');
+        session()->flash('sd_flash', Lang::t('p_publiccontroller.thank_you_it_is_marked'));
 
         return redirect(Its::publicUrl('t', strval($token)));
     }
@@ -571,7 +571,7 @@ class PublicController extends Controller
             Tokens::touch($row, 'rate');
             $this->addressShown($row, $ticket);
         }
-        session()->flash('sd_flash', 'ご意見ありがとうございました。');
+        session()->flash('sd_flash', Lang::t('p_publiccontroller.thank_you_for_your_feedback'));
 
         return redirect(Its::publicUrl('t', strval($token)));
     }
@@ -589,7 +589,7 @@ class PublicController extends Controller
         // A few codes an hour for one link, whatever the IP: a mailbox is not
         // flooded, and new codes do not give new tries (see Tokens::otpLocked).
         if (Tokens::otpLocked($row)) {
-            return $this->page('message', ['heading' => 'このリンクのコードは使えません', 'text' => 'まちがったコードが続いたので、このリンクのコードは明日まで使えません。お急ぎのときは、担当者にご連絡ください（新しいリンクをお送りします）。'], 429);
+            return $this->page('message', ['heading' => Lang::t('p_publiccontroller.the_code_of_this_link'), 'text' => Lang::t('p_publiccontroller.wrong_codes_were_entered_several_2')], 429);
         }
         $email = strval($row->email ?: array_get($ticket->value, 'requester_email'));
         $code = Its::isEmail($email) ? Tokens::withLinkLock($row, function () use ($row) {
@@ -635,8 +635,8 @@ class PublicController extends Controller
         } else {
             Tokens::log($row->id, $row->ticket_id, 'otp_ng');
             session()->flash('sd_otp_error', Tokens::otpLocked($row)
-                ? 'まちがいが続いたので、このリンクのコードは明日まで使えません。担当者にご連絡ください。'
-                : 'コードがちがうか、期限が切れています。');
+                ? Lang::t('p_publiccontroller.wrong_codes_were_entered_several')
+                : Lang::t('p_publiccontroller.the_code_is_wrong_or'));
         }
 
         return redirect(Its::publicUrl('t', strval($token)));
@@ -678,7 +678,7 @@ class PublicController extends Controller
     protected function maskEmail(string $email): string
     {
         if (!Its::isEmail($email)) {
-            return '登録のメールアドレス';
+            return Lang::t('p_publiccontroller.registered_mail_address');
         }
         [$local, $domain] = explode('@', $email, 2);
 

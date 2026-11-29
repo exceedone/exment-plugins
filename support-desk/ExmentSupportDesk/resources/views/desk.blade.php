@@ -1,3 +1,4 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 <div class="sd itsd" id="itsd">
 @include($Its::view('_nav'), ['tab' => 'inbox'])
@@ -231,72 +232,73 @@
 </style>
 
 <div class="d-wrap"><div class="d-app" id="d-app">
-    <aside class="d-queues" aria-label="受付箱">
-        <div class="d-qhead">受付箱</div>
-        <div class="d-qgroup"><select id="d-group" aria-label="受付箱のまとまり"></select></div>
-        <div class="d-qhead">一覧</div>
+    <aside class="d-queues" aria-label="{{ $T('v_desk.boxes') }}">
+        <div class="d-qhead">{{ $T('v_desk.boxes') }}</div>
+        <div class="d-qgroup"><select id="d-group" aria-label="{{ $T('v_desk.box_group') }}"></select></div>
+        <div class="d-qhead">{{ $T('v_desk.lists') }}</div>
         <div id="d-qlist"></div>
         <div class="d-qfoot" id="d-qfoot"></div>
     </aside>
 
-    <section class="d-list" aria-label="チケットの一覧">
+    <section class="d-list" aria-label="{{ $T('v_desk.ticket_list') }}">
         <div class="d-lhead">
-            <div class="d-search"><i class="fa fa-search" aria-hidden="true"></i><input type="search" id="d-kw" placeholder="件名・本文・やりとり・メール・番号" aria-label="チケットを探す" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
-            <button type="button" class="sd-btn small ghost" id="d-ftoggle" title="絞り込み" aria-label="絞り込み" aria-expanded="false" aria-controls="d-filters"><i class="fa fa-sliders"></i></button>
-            <button type="button" class="sd-btn small ghost icon" id="d-reload" title="更新" aria-label="更新"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+            <div class="d-search"><i class="fa fa-search" aria-hidden="true"></i><input type="search" id="d-kw" placeholder="{{ $T('v_desk.subject_body_messages_mail_number') }}" aria-label="{{ $T('v_desk.search_tickets') }}" autocomplete="off"><kbd aria-hidden="true">/</kbd></div>
+            <button type="button" class="sd-btn small ghost" id="d-ftoggle" title="{{ $T('v_desk.filters') }}" aria-label="{{ $T('v_desk.filters') }}" aria-expanded="false" aria-controls="d-filters"><i class="fa fa-sliders"></i></button>
+            <button type="button" class="sd-btn small ghost icon" id="d-reload" title="{{ $T('v_desk.refresh') }}" aria-label="{{ $T('v_desk.refresh') }}"><i class="fa fa-refresh" aria-hidden="true"></i></button>
         </div>
         <div class="d-filters" id="d-filters">
-            <div><div class="d-flabel">状態</div><div class="d-chips" id="d-fstatus"></div></div>
-            <div><div class="d-flabel">優先度</div><div class="d-chips" id="d-fprio"></div></div>
+            <div><div class="d-flabel">{{ $T('v_desk.status') }}</div><div class="d-chips" id="d-fstatus"></div></div>
+            <div><div class="d-flabel">{{ $T('v_desk.priority') }}</div><div class="d-chips" id="d-fprio"></div></div>
             <div class="d-fgrid">
-                <select id="d-fassignee" aria-label="担当者"></select>
-                <select id="d-fcustomer" aria-label="お客様"></select>
-                <select id="d-fcategory" aria-label="種類" class="w"></select>
+                <select id="d-fassignee" aria-label="{{ $T('v_desk.assignee') }}"></select>
+                <select id="d-fcustomer" aria-label="{{ $T('v_desk.customers') }}"></select>
+                <select id="d-fcategory" aria-label="{{ $T('v_desk.category') }}" class="w"></select>
                 <div class="w">
-                    <input type="text" id="d-ftags" placeholder="タグ（カンマ区切り）" aria-label="タグ">
-                    <select id="d-ftagmode" aria-label="タグの合わせ方"><option value="and">すべて含む</option><option value="or">どれか</option></select>
+                    <input type="text" id="d-ftags" placeholder="{{ $T('v_desk.tags_comma_separated') }}" aria-label="{{ $T('v_desk.tags') }}">
+                    <select id="d-ftagmode" aria-label="{{ $T('v_desk.how_tags_match') }}"><option value="and">{{ $T('v_desk.all_of_them') }}</option><option value="or">{{ $T('v_desk.any_of_them') }}</option></select>
                 </div>
             </div>
-            <div><button type="button" class="sd-btn small ghost" id="d-fclear"><i class="fa fa-times" aria-hidden="true"></i>クリア</button></div>
+            <div><button type="button" class="sd-btn small ghost" id="d-fclear"><i class="fa fa-times" aria-hidden="true"></i>{{ $T('v_desk.clear') }}</button></div>
         </div>
         <div class="d-bulk" id="d-bulk">
-            <span class="cnt"><b id="d-bcount"></b> 件の</span>
-            <select id="d-baction" aria-label="変える項目"><option value="status">状態</option><option value="priority">優先度</option><option value="assignee">担当者</option></select>
-            <span>を</span>
-            <select id="d-bvalue" aria-label="変えたあとの値"></select>
-            <button type="button" class="sd-btn small primary" id="d-bapply">変える</button>
-            <button type="button" class="sd-btn small ghost" id="d-bcancel">やめる</button>
+            <span class="cnt"><b id="d-bcount"></b> {{ $T('v_desk.selected') }}</span>
+            <select id="d-baction" aria-label="{{ $T('v_desk.field_to_change') }}"><option value="status">{{ $T('v_desk.status') }}</option><option value="priority">{{ $T('v_desk.priority') }}</option><option value="assignee">{{ $T('v_desk.assignee') }}</option></select>
+            <span>{{ $T('v_desk.x') }}</span>
+            <select id="d-bvalue" aria-label="{{ $T('v_desk.new_value') }}"></select>
+            <button type="button" class="sd-btn small primary" id="d-bapply">{{ $T('v_desk.change') }}</button>
+            <button type="button" class="sd-btn small ghost" id="d-bcancel">{{ $T('v_desk.cancel') }}</button>
         </div>
-        <div class="d-meta"><select id="d-qsel" aria-label="一覧"></select><span id="d-total"></span><span class="sp"></span>
-            <select id="d-sort" aria-label="並び順"><option value="due">期限が近い順</option><option value="priority">優先度順</option><option value="new">新しい順</option><option value="old">古い順</option><option value="updated">更新順</option></select>
+        <div class="d-meta"><select id="d-qsel" aria-label="{{ $T('v_desk.lists') }}"></select><span id="d-total"></span><span class="sp"></span>
+            <select id="d-sort" aria-label="{{ $T('v_desk.sort') }}"><option value="due">{{ $T('v_desk.due_soonest') }}</option><option value="priority">{{ $T('v_desk.by_priority') }}</option><option value="new">{{ $T('v_desk.newest') }}</option><option value="old">{{ $T('v_desk.oldest') }}</option><option value="updated">{{ $T('v_desk.recently_updated') }}</option></select>
         </div>
         <div class="d-items" id="d-items"></div>
-        <div class="d-lfoot"><button type="button" class="sd-btn small icon" id="d-prev" aria-label="前のページ" title="前のページ"><i class="fa fa-chevron-left" aria-hidden="true"></i></button><span id="d-page"></span><button type="button" class="sd-btn small icon" id="d-next" aria-label="次のページ" title="次のページ"><i class="fa fa-chevron-right" aria-hidden="true"></i></button></div>
+        <div class="d-lfoot"><button type="button" class="sd-btn small icon" id="d-prev" aria-label="{{ $T('v_desk.previous_page') }}" title="{{ $T('v_desk.previous_page') }}"><i class="fa fa-chevron-left" aria-hidden="true"></i></button><span id="d-page"></span><button type="button" class="sd-btn small icon" id="d-next" aria-label="{{ $T('v_desk.next_page') }}" title="{{ $T('v_desk.next_page') }}"><i class="fa fa-chevron-right" aria-hidden="true"></i></button></div>
     </section>
 
-    <section class="d-detail" id="d-detail" aria-label="チケット">
-        <div class="d-empty"><div><i class="fa fa-comments-o big" aria-hidden="true"></i><b>チケットを選んでください</b><div class="d-hint" style="margin-top:10px"><kbd>J</kbd> <kbd>K</kbd> で上下 · <kbd>?</kbd> でショートカット</div></div></div>
+    <section class="d-detail" id="d-detail" aria-label="{{ $T('v_desk.tickets') }}">
+        <div class="d-empty"><div><i class="fa fa-comments-o big" aria-hidden="true"></i><b>{{ $T('v_desk.select_a_ticket') }}</b><div class="d-hint" style="margin-top:10px"><kbd>J</kbd> <kbd>K</kbd> {{ $T('v_desk.to_move') }} <kbd>?</kbd> {{ $T('v_desk.for_shortcuts') }}</div></div></div>
     </section>
 </div>
 </div>
 <div class="d-toast" id="d-toast" role="status" aria-live="polite"></div>
 <div class="d-help" id="d-help" role="dialog" aria-modal="true" aria-labelledby="d-help-t"><div>
-    <h3 id="d-help-t">キーボードショートカット</h3>
+    <h3 id="d-help-t">{{ $T('v_desk.keyboard_shortcuts') }}</h3>
     <table>
-        <tr><td><kbd>J</kbd> / <kbd>K</kbd></td><td>次・前のチケット</td></tr>
-        <tr><td><kbd>/</kbd></td><td>探す</td></tr>
-        <tr><td><kbd>R</kbd></td><td>お客様へ返信</td></tr>
-        <tr><td><kbd>N</kbd></td><td>社内メモ</td></tr>
-        <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>送る</td></tr>
-        <tr><td><kbd>A</kbd></td><td>自分を担当者にする</td></tr>
-        <tr><td><kbd>E</kbd></td><td>解決にする</td></tr>
-        <tr><td><kbd>\</kbd></td><td>右の欄を開く・閉じる</td></tr>
-        <tr><td><kbd>Esc</kbd></td><td>閉じる・入力から抜ける</td></tr>
+        <tr><td><kbd>J</kbd> / <kbd>K</kbd></td><td>{{ $T('v_desk.next_previous_ticket') }}</td></tr>
+        <tr><td><kbd>/</kbd></td><td>{{ $T('v_desk.search') }}</td></tr>
+        <tr><td><kbd>R</kbd></td><td>{{ $T('v_desk.reply_to_customer') }}</td></tr>
+        <tr><td><kbd>N</kbd></td><td>{{ $T('v_desk.internal_note') }}</td></tr>
+        <tr><td><kbd>Ctrl</kbd> + <kbd>Enter</kbd></td><td>{{ $T('v_desk.send') }}</td></tr>
+        <tr><td><kbd>A</kbd></td><td>{{ $T('v_desk.assign_to_me') }}</td></tr>
+        <tr><td><kbd>E</kbd></td><td>{{ $T('v_desk.resolve') }}</td></tr>
+        <tr><td><kbd>\</kbd></td><td>{{ $T('v_desk.show_hide_the_right_panel') }}</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>{{ $T('v_desk.close_leave_the_input') }}</td></tr>
     </table>
-    <div style="text-align:right;margin-top:12px"><button type="button" class="sd-btn small" onclick="document.getElementById('d-help').classList.remove('on')">閉じる</button></div>
+    <div style="text-align:right;margin-top:12px"><button type="button" class="sd-btn small" onclick="document.getElementById('d-help').classList.remove('on')">{{ $T('v_desk.close') }}</button></div>
 </div></div>
 </div>
 <script>
+var SDL = @json(\App\Plugins\ExmentSupportDesk\Lang::group('js_desk'));
 (function () {
 'use strict';
 var root = document.getElementById('itsd');
@@ -311,7 +313,7 @@ try { S.side = localStorage.getItem('sd_side') !== '0'; } catch (e) {}
 var $ = function (id) { return document.getElementById(id); };
 var app = $('d-app');
 var QICON = { todo: 'fa-inbox', mine: 'fa-user', unassigned: 'fa-user-plus', replied: 'fa-reply', sla: 'fa-clock-o', pending: 'fa-hourglass-half', on_hold: 'fa-pause-circle', alerts: 'fa-bell', resolved: 'fa-check-circle', closed: 'fa-archive', all: 'fa-list' };
-var KIND = { customer: 'お客様から', reply: 'お客様への返信', note: '社内メモ', system: 'システム' };
+var KIND = { customer: SDL['from_customer'], reply: SDL['reply_to_customer'], note: SDL['internal_note'], system: SDL['system'] };
 var KICON = { reply: 'fa-reply', note: 'fa-lock' };
 var PALETTE = ['#4f6bed', '#7c5cf0', '#e5484d', '#30a46c', '#f08c2b', '#0ea5a4', '#d6409f', '#3e8bea', '#8e4ec6', '#c2701b'];
 
@@ -320,13 +322,13 @@ function u(name, id) { return B.url[name].replace('__ID__', id); }
 function hue(s) { var h = 0; s = String(s || '?'); for (var i = 0; i < s.length; i++) { h = (h * 31 + s.charCodeAt(i)) >>> 0; } return PALETTE[h % PALETTE.length]; }
 function initials(s) { s = String(s || '?').trim(); if (!s) { return '?'; } if (/^[\x00-\x7F]/.test(s)) { var p = s.split(/[\s@._-]+/).filter(Boolean); return ((p[0] || '?')[0] + ((p[1] || '')[0] || '')).toUpperCase(); } return s.replace(/\s/g, '').slice(0, 2); }
 function av(name, cls) { return '<span class="d-av ' + (cls || '') + '" style="background:' + hue(name) + '">' + esc(initials(name)) + '</span>'; }
-var CHICON = { monitor: ['fa-bell', '#e5484d', '監視'], asset: ['fa-desktop', '#0ea5a4', 'IT 資産'], chat: ['fa-comments', '#2563c9', 'チャット'] };
+var CHICON = { monitor: ['fa-bell', '#e5484d', SDL['monitoring']], asset: ['fa-desktop', '#0ea5a4', SDL['it_assets']], chat: ['fa-comments', '#2563c9', SDL['chat']] };
 function avFor(channel, name, cls) { var c = CHICON[channel]; return c ? '<span class="d-av ' + (cls || '') + '" style="background:' + c[1] + '"><i class="fa ' + c[0] + '"></i></span>' : av(name, cls); }
 function rel(iso) {
     if (!iso) { return ''; }
     var d = new Date(iso), s = (Date.now() - d.getTime()) / 1000;
-    if (s < 60) { return 'いま'; } if (s < 3600) { return Math.floor(s / 60) + '分前'; } if (s < 86400) { return Math.floor(s / 3600) + '時間前'; }
-    if (s < 86400 * 7) { return Math.floor(s / 86400) + '日前'; }
+    if (s < 60) { return SDL['just_now']; } if (s < 3600) { return Math.floor(s / 60) + SDL['min_ago']; } if (s < 86400) { return Math.floor(s / 3600) + SDL['h_ago']; }
+    if (s < 86400 * 7) { return Math.floor(s / 86400) + SDL['d_ago']; }
     return (d.getMonth() + 1) + '/' + d.getDate();
 }
 function fmt(iso) { if (!iso) { return ''; } var d = new Date(String(iso).replace(' ', 'T')); if (isNaN(d)) { return iso; } var p = function (n) { return ('0' + n).slice(-2); }; return d.getFullYear() + '/' + p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
@@ -334,14 +336,14 @@ function fmt(iso) { if (!iso) { return ''; } var d = new Date(String(iso).replac
 function pill(text, color) { return '<span class="sd-badge" style="--c:' + color + '"><span class="dot"></span>' + esc(text) + '</span>'; }
 function soft(text, color, icon, title) { return '<span class="sd-badge" style="--c:' + color + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + (icon ? '<i class="fa ' + icon + '" aria-hidden="true"></i>' : '') + esc(text) + '</span>'; }
 var PRIO_ICON = { urgent: 'fa-exclamation-circle', high: 'fa-arrow-up', normal: 'fa-minus', low: 'fa-arrow-down' };
-function prio(p, withWord) { return soft((withWord ? '優先度 ' : '') + (B.priorities[p] || p), B.priorityColors[p] || '#888', PRIO_ICON[p] || 'fa-minus', '優先度: ' + (B.priorities[p] || p)); }
+function prio(p, withWord) { return soft((withWord ? SDL['priority_3'] : '') + (B.priorities[p] || p), B.priorityColors[p] || '#888', PRIO_ICON[p] || 'fa-minus', SDL['priority_2'] + (B.priorities[p] || p)); }
 function toast(msg, err) { var t = document.createElement('div'); if (err) { t.className = 'err'; } t.textContent = msg; $('d-toast').appendChild(t); setTimeout(function () { t.remove(); }, err ? 6000 : 3200); }
 function opts(map, sel, blank) { var h = blank != null ? '<option value="">' + esc(blank) + '</option>' : ''; Object.keys(map).forEach(function (k) { h += '<option value="' + esc(k) + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }); return h; }
 
 function api(url, data) {
     var o = { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF }, credentials: 'same-origin' };
     if (data) { o.method = 'POST'; var fd = data instanceof FormData ? data : new FormData(); if (!(data instanceof FormData)) { Object.keys(data).forEach(function (k) { var v = data[k]; if (Array.isArray(v)) { v.forEach(function (x) { fd.append(k + '[]', x); }); } else { fd.append(k, v == null ? '' : v); } }); } fd.append('_token', CSRF); o.body = fd; }
-    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: 'サーバーの応答を読めませんでした（' + r.status + '）' }; }).then(function (j) { j._status = r.status; return j; }); });
+    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: SDL['could_not_read_the_server'] + r.status + SDL['x_13'] }; }).then(function (j) { j._status = r.status; return j; }); });
 }
 
 // ---- sizing: the app fills the window below Exment's header -------------
@@ -355,21 +357,21 @@ function renderQueues() {
         var n = S.counts[q];
         var hot = (q === 'sla' || q === 'replied' || q === 'unassigned') && n > 0;
         h += '<div class="d-q' + (S.queue === q ? ' on' : '') + '" data-q="' + q + '" role="button" tabindex="0"' + (S.queue === q ? ' aria-current="true"' : '') + '><i class="fa ' + (QICON[q] || 'fa-circle-o') + '" aria-hidden="true"></i><span class="n">' + esc(B.queues[q]) + '</span>' + (n != null ? '<span class="c' + (hot ? ' hot' : (n ? '' : ' zero')) + '">' + n + '</span>' : '') + '</div>';
-        if (q === 'alerts') { h += '<div class="d-qhead">状態</div>'; }
-        sel += '<option value="' + q + '"' + (S.queue === q ? ' selected' : '') + '>' + esc(B.queues[q]) + (n != null ? '（' + n + '）' : '') + '</option>';
+        if (q === 'alerts') { h += SDL['status_2']; }
+        sel += '<option value="' + q + '"' + (S.queue === q ? ' selected' : '') + '>' + esc(B.queues[q]) + (n != null ? SDL['x_14'] + n + SDL['x_13'] : '') + '</option>';
     });
     var hadFocus = document.activeElement && document.activeElement.classList.contains('d-q') ? document.activeElement.dataset.q : null;
     $('d-qlist').innerHTML = h;
     if (hadFocus) { var again = $('d-qlist').querySelector('[data-q="' + hadFocus + '"]'); if (again) { again.focus(); } }
     if (document.activeElement !== $('d-qsel')) { $('d-qsel').innerHTML = sel; }
     var st = B.state;
-    $('d-qfoot').innerHTML = '<div><span class="sd-dot ' + (st.imap_error ? 'err' : (st.imap_on ? 'on' : '')) + '" aria-hidden="true"></span>メール受信 ' + (st.imap_error ? '<b>エラー</b>' : (st.imap_on ? 'オン' : 'オフ')) + '</div><div><i class="fa fa-magic" aria-hidden="true" style="width:8px;margin-right:6px;font-size:10px"></i>自動処理 ' + esc(st.batch_at ? rel(st.batch_at.replace(' ', 'T')) : 'まだ') + '</div>';
+    $('d-qfoot').innerHTML = '<div><span class="sd-dot ' + (st.imap_error ? 'err' : (st.imap_on ? 'on' : '')) + SDL['aria_hidden_true_mail_intake'] + (st.imap_error ? SDL['error'] : (st.imap_on ? SDL['on'] : SDL['off'])) + SDL['automation'] + esc(st.batch_at ? rel(st.batch_at.replace(' ', 'T')) : SDL['not_yet']) + '</div>';
 }
 function pickQueue(q) { S.queue = q; S.page = 1; S.checked = {}; renderBulk(); load(); }
 (function () {
     var g = $('d-group');
     if (!g) { return; }
-    g.innerHTML = '<option value="">すべての受付箱</option>' + Object.keys(B.groups || {}).map(function (k) { return '<option value="' + k + '"' + (S.group === k ? ' selected' : '') + '>' + esc(B.groups[k]) + '</option>'; }).join('');
+    g.innerHTML = SDL['all_boxes'] + Object.keys(B.groups || {}).map(function (k) { return '<option value="' + k + '"' + (S.group === k ? ' selected' : '') + '>' + esc(B.groups[k]) + '</option>'; }).join('');
     g.onchange = function () { S.group = g.value; S.page = 1; load(); };
 })();
 $('d-qlist').addEventListener('click', function (e) { var q = e.target.closest('.d-q'); if (!q) { return; } pickQueue(q.dataset.q); });
@@ -380,14 +382,14 @@ function renderFilters() {
     var chips = function (map, colors, key) { return Object.keys(map).map(function (k) { var on = S.f[key].indexOf(k) >= 0; return '<span class="d-chip' + (on ? ' on' : '') + '" data-k="' + key + '" data-v="' + k + '" role="button" tabindex="0" aria-pressed="' + (on ? 'true' : 'false') + '"><b style="background:' + colors[k] + '"></b>' + esc(map[k]) + '</span>'; }).join(''); };
     $('d-fstatus').innerHTML = chips(B.statuses, B.statusColors, 'status');
     $('d-fprio').innerHTML = chips(B.priorities, B.priorityColors, 'priority');
-    $('d-fassignee').innerHTML = '<option value="">担当者: すべて</option><option value="none"' + (S.f.assignee === 'none' ? ' selected' : '') + '>担当者なし</option>' + opts(B.agents, S.f.assignee);
-    $('d-fcustomer').innerHTML = opts(B.customers, S.f.customer, 'お客様: すべて');
-    $('d-fcategory').innerHTML = opts(B.categories, S.f.category, '受付箱: すべて');
+    $('d-fassignee').innerHTML = SDL['assignee_all_option_value_none'] + (S.f.assignee === 'none' ? ' selected' : '') + SDL['unassigned_3'] + opts(B.agents, S.f.assignee);
+    $('d-fcustomer').innerHTML = opts(B.customers, S.f.customer, SDL['customer_all']);
+    $('d-fcategory').innerHTML = opts(B.categories, S.f.category, SDL['box_all']);
     $('d-ftags').value = S.f.tags; $('d-ftagmode').value = S.f.tag_mode;
     var n = S.f.status.length + S.f.priority.length + (S.f.assignee ? 1 : 0) + (S.f.customer ? 1 : 0) + (S.f.category ? 1 : 0) + (S.f.tags ? 1 : 0);
     $('d-ftoggle').innerHTML = '<i class="fa fa-sliders" aria-hidden="true"></i>' + (n ? ' <b>' + n + '</b>' : '');
     $('d-ftoggle').classList.toggle('has', n > 0); $('d-ftoggle').classList.toggle('icon', !n);
-    $('d-ftoggle').setAttribute('aria-label', n ? '絞り込み（' + n + ' 個）' : '絞り込み');
+    $('d-ftoggle').setAttribute('aria-label', n ? SDL['filters_2'] + n + SDL['x_12'] : SDL['filters']);
 }
 $('d-ftoggle').onclick = function () { this.setAttribute('aria-expanded', $('d-filters').classList.toggle('on') ? 'true' : 'false'); };
 $('d-filters').addEventListener('click', function (e) { var c = e.target.closest('.d-chip'); if (!c) { return; } var a = S.f[c.dataset.k], i = a.indexOf(c.dataset.v); if (i >= 0) { a.splice(i, 1); } else { a.push(c.dataset.v); } S.page = 1; var back = document.activeElement === c ? [c.dataset.k, c.dataset.v] : null; renderFilters(); if (back) { var el = $('d-filters').querySelector('.d-chip[data-k="' + back[0] + '"][data-v="' + back[1] + '"]'); if (el) { el.focus(); } } load(); });
@@ -407,37 +409,37 @@ function load(silent) {
     if (S.group) { p.append('group', S.group); }
     if (!silent) { $('d-items').innerHTML = '<div style="padding:14px">' + '<div class="d-skel"></div><div class="d-skel" style="width:70%"></div><div class="d-skel" style="width:85%"></div>'.repeat(3) + '</div>'; }
     return api(B.url.list + '?' + p.toString()).then(function (d) {
-        if (d.error) { toast('一覧を読めませんでした', true); return; }
+        if (d.error) { toast(SDL['could_not_load_the_list'], true); return; }
         S.items = d.items; S.counts = d.counts; S.total = d.total; S.pages = d.pages; S.page = d.page;
         renderQueues(); renderList(); syncUrl();
     });
 }
 function slaChip(it) {
-    if (it.sla === 'none' || !it.sla_left) { return it.sla === 'met' ? soft('SLA 達成', B.slaColors.met, 'fa-check') : ''; }
+    if (it.sla === 'none' || !it.sla_left) { return it.sla === 'met' ? soft(SDL['sla_met'], B.slaColors.met, 'fa-check') : ''; }
     return soft(it.sla_kind + ' ' + it.sla_left, B.slaColors[it.sla] || '#888', it.sla === 'breached' ? 'fa-exclamation-triangle' : 'fa-clock-o', 'SLA: ' + (B.slaStates[it.sla] || ''));
 }
 function renderList() {
     var box = $('d-items');
-    $('d-total').innerHTML = '<b>' + esc(B.queues[S.queue]) + '</b><small>' + S.total + ' 件</small>';
+    $('d-total').innerHTML = '<b>' + esc(B.queues[S.queue]) + '</b><small>' + S.total + SDL['x_11'];
     $('d-page').textContent = S.page + ' / ' + S.pages;
     $('d-prev').disabled = S.page <= 1; $('d-next').disabled = S.page >= S.pages;
     $('d-sort').value = S.f.sort;
-    if (!S.items.length) { box.innerHTML = '<div class="d-empty"><div><i class="fa fa-check big" aria-hidden="true"></i><b>チケットはありません</b>' + (S.f.kw || $('d-ftoggle').classList.contains('has') ? '探す言葉や絞り込みを変えてみてください。' : 'この受付箱は空です。') + '</div></div>'; return; }
+    if (!S.items.length) { box.innerHTML = SDL['no_tickets'] + (S.f.kw || $('d-ftoggle').classList.contains('has') ? SDL['try_other_search_words_or'] : SDL['this_box_is_empty']) + '</div></div>'; return; }
     var keepFocus = document.activeElement && document.activeElement.classList.contains('d-item') ? document.activeElement.dataset.id : null;
     box.innerHTML = S.items.map(function (it) {
         var who = it.requester || (CHICON[it.channel] ? CHICON[it.channel][2] : '—');
-        return '<div class="d-item' + (S.sel === it.id ? ' sel' : '') + (it.waiting ? ' unread' : '') + '" data-id="' + it.id + '" role="button" tabindex="0" aria-label="' + esc(it.no + ' ' + it.subject + '、' + (B.statuses[it.status] || it.status) + (it.waiting ? '、お客様から返事あり' : '')) + '">' +
-            '<input type="checkbox" class="ck" data-ck="' + it.id + '"' + (S.checked[it.id] ? ' checked' : '') + ' aria-label="' + esc(it.no) + ' を選ぶ">' +
+        return '<div class="d-item' + (S.sel === it.id ? ' sel' : '') + (it.waiting ? ' unread' : '') + '" data-id="' + it.id + '" role="button" tabindex="0" aria-label="' + esc(it.no + ' ' + it.subject + SDL['x_10'] + (B.statuses[it.status] || it.status) + (it.waiting ? SDL['customer_replied'] : '')) + '">' +
+            '<input type="checkbox" class="ck" data-ck="' + it.id + '"' + (S.checked[it.id] ? ' checked' : '') + ' aria-label="' + esc(it.no) + SDL['select'] +
             avFor(it.channel, it.requester || it.subject) +
             '<div class="d-im"><div class="d-r1"><span class="who">' + esc(who) + '</span>' + (it.customer ? '<span class="org">' + esc(it.customer) + '</span>' : '') + '<span class="t" title="' + esc(fmt(it.updated)) + '">' + rel(it.updated) + '</span></div>' +
             '<div class="d-subj">' + esc(it.subject) + '</div>' +
-            '<div class="d-prev"><span class="k">' + esc(it.no) + ' · </span>' + (it.last_kind === 'reply' ? '<i class="fa fa-reply" aria-hidden="true" title="最後は担当者の返信"></i> ' : (it.last_kind === 'note' ? '<i class="fa fa-lock" aria-hidden="true" title="最後は社内メモ"></i> ' : '')) + esc(it.preview) + '</div>' +
+            '<div class="d-prev"><span class="k">' + esc(it.no) + ' · </span>' + (it.last_kind === 'reply' ? SDL['x_9'] : (it.last_kind === 'note' ? SDL['x_8'] : '')) + esc(it.preview) + '</div>' +
             '<div class="d-r4"><span class="chips">' + pill(B.statuses[it.status] || it.status, B.statusColors[it.status] || '#888') +
             (it.priority === 'urgent' || it.priority === 'high' ? prio(it.priority) : '') + slaChip(it) +
-            (it.occurrences > 1 ? soft(it.occurrences + ' 回', '#e5484d', 'fa-repeat', '同じアラートが ' + it.occurrences + ' 回') : '') +
-            (it.internal ? soft('社内', '#8b95a3', 'fa-eye-slash', 'お客様には見せない') : '') +
+            (it.occurrences > 1 ? soft(it.occurrences + SDL['times_2'], '#e5484d', 'fa-repeat', SDL['same_alert'] + it.occurrences + SDL['times_2']) : '') +
+            (it.internal ? soft(SDL['internal'], '#8b95a3', 'fa-eye-slash', SDL['not_shown_to_the_customer']) : '') +
             it.tags.slice(0, 3).map(function (t) { return '<span class="sd-tag">' + esc(t) + '</span>'; }).join('') +
-            '</span><span class="who2" title="' + esc(it.assignee_name ? '担当: ' + it.assignee_name : '担当者なし') + '">' + (it.assignee_name ? av(it.assignee_name, 's') : '<span class="d-av s none" aria-label="担当者なし"></span>') + '</span>' +
+            '</span><span class="who2" title="' + esc(it.assignee_name ? SDL['assignee_3'] + it.assignee_name : SDL['unassigned_2']) + '">' + (it.assignee_name ? av(it.assignee_name, 's') : SDL['x_7']) + '</span>' +
             '</div></div></div>';
     }).join('');
     if (keepFocus) { var kf = box.querySelector('.d-item[data-id="' + keepFocus + '"]'); if (kf) { kf.focus({ preventScroll: true }); } }
@@ -454,12 +456,12 @@ function renderBulk() {
     var n = Object.keys(S.checked).length;
     $('d-bulk').classList.toggle('on', n > 0); $('d-bcount').textContent = n;
     var a = $('d-baction').value;
-    $('d-bvalue').innerHTML = a === 'status' ? opts(B.statuses) : (a === 'priority' ? opts(B.priorities) : '<option value="">（担当者なし）</option>' + opts(B.agents, B.me.id));
+    $('d-bvalue').innerHTML = a === 'status' ? opts(B.statuses) : (a === 'priority' ? opts(B.priorities) : SDL['unassigned'] + opts(B.agents, B.me.id));
 }
 $('d-baction').onchange = renderBulk;
 $('d-bcancel').onclick = function () { S.checked = {}; renderBulk(); renderList(); };
 $('d-bapply').onclick = function () {
-    api(B.url.bulk, { action: $('d-baction').value, value: $('d-bvalue').value, ids: Object.keys(S.checked) }).then(function (r) { toast(r.message || '変えました', !r.ok); S.checked = {}; renderBulk(); load(true); if (S.sel) { openTicket(S.sel, true); } });
+    api(B.url.bulk, { action: $('d-baction').value, value: $('d-bvalue').value, ids: Object.keys(S.checked) }).then(function (r) { toast(r.message || SDL['changed'], !r.ok); S.checked = {}; renderBulk(); load(true); if (S.sel) { openTicket(S.sel, true); } });
 };
 
 // ---- ticket -------------------------------------------------------------
@@ -472,7 +474,7 @@ function openTicket(id, keep) {
     document.querySelectorAll('.d-item').forEach(function (el) { el.classList.toggle('sel', parseInt(el.dataset.id, 10) === id); });
     if (!keep) { $('d-detail').innerHTML = '<div style="padding:24px"><div class="d-skel" style="width:30%"></div><div class="d-skel" style="height:22px;width:60%"></div><div class="d-skel"></div><div class="d-skel" style="width:80%"></div></div>'; }
     api(u('ticket', id)).then(function (t) {
-        if (t.error) { $('d-detail').innerHTML = '<div class="d-empty"><div><i class="fa fa-question big" aria-hidden="true"></i><b>チケットが見つかりません</b></div></div>'; return; }
+        if (t.error) { $('d-detail').innerHTML = SDL['ticket_not_found']; return; }
         if (S.sel !== id) { return; }
         var draft = keep && S.ticket && S.ticket.id === id ? { body: $('d-body') ? $('d-body').value : '', kind: S.kind } : null;
         S.ticket = t; renderTicket(draft); syncUrl();
@@ -483,114 +485,114 @@ function syncUrl() {
     try { history.replaceState(history.state, '', url); } catch (e) {}
 }
 function msgHtml(m) {
-    if (m.kind === 'system') { return '<div class="d-sys"><span>' + esc(m.body) + ' · ' + esc(fmt(m.at)) + (m.mail === 'failed' ? ' · <b><i class="fa fa-exclamation-circle" aria-hidden="true"></i> メールを送れませんでした</b>' : '') + '</span></div>'; }
-    var name = m.author || (m.kind === 'customer' ? 'お客様' : '担当者');
+    if (m.kind === 'system') { return '<div class="d-sys"><span>' + esc(m.body) + ' · ' + esc(fmt(m.at)) + (m.mail === 'failed' ? SDL['the_mail_could_not_be'] : '') + '</span></div>'; }
+    var name = m.author || (m.kind === 'customer' ? SDL['customers'] : SDL['assignee_2']);
     return '<div class="d-msg ' + m.kind + '">' + av(name) + '<div class="d-bubble"><div class="d-mh"><b>' + esc(name) + '</b><span class="kind">' + (KICON[m.kind] ? '<i class="fa ' + KICON[m.kind] + '" aria-hidden="true"></i>' : '') + esc(KIND[m.kind] || m.kind) + '</span>' +
         (m.kind === 'customer' && m.via ? '<span>' + esc(B.channels[m.via] || m.via) + '</span>' : '') +
-        (m.mail === 'sent' ? '<span><i class="fa fa-envelope-o" aria-hidden="true"></i> 送信済み</span>' : '') + (m.mail === 'failed' ? '<span class="bad"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> 送信できず</span>' : '') +
-        (m.minutes ? '<span><i class="fa fa-clock-o" aria-hidden="true"></i> ' + m.minutes + ' 分</span>' : '') +
+        (m.mail === 'sent' ? SDL['sent_2'] : '') + (m.mail === 'failed' ? SDL['not_sent'] : '') +
+        (m.minutes ? '<span><i class="fa fa-clock-o" aria-hidden="true"></i> ' + m.minutes + SDL['min_3'] : '') +
         '<span class="t" title="' + esc(fmt(m.at)) + '">' + rel(m.at) + '</span></div><div class="d-mb">' + esc(m.body) + '</div>' + (m.files ? '<div class="d-mf"><i class="fa fa-paperclip" aria-hidden="true"></i> ' + esc(m.files) + '</div>' : '') + '</div></div>';
 }
 function slaBlock(t) {
     var s = t.sla, rows = '';
     var line = function (label, due, done, left) {
         if (!due) { return ''; }
-        var state = done ? (new Date(String(done).replace(' ', 'T')) > new Date(String(due).replace(' ', 'T')) ? 'breached' : 'met') : (left.indexOf('超過') >= 0 ? 'breached' : (t.sla.state === 'warning' ? 'warning' : 'ok'));
+        var state = done ? (new Date(String(done).replace(' ', 'T')) > new Date(String(due).replace(' ', 'T')) ? 'breached' : 'met') : (left.indexOf(SDL['over']) >= 0 ? 'breached' : (t.sla.state === 'warning' ? 'warning' : 'ok'));
         var color = B.slaColors[state];
         var ic = state === 'breached' ? 'fa-exclamation-triangle' : (done ? 'fa-check' : 'fa-clock-o');
-        return '<div class="d-slab"><span>' + label + '</span><b class="sd-tone" style="--c:' + color + '"><i class="fa ' + ic + '" aria-hidden="true"></i> ' + (done ? (state === 'met' ? '期限内' : '超過して完了') : esc(left)) + '</b></div><div class="sd-sub">期限 ' + esc(fmt(due)) + '</div>';
+        return '<div class="d-slab"><span>' + label + '</span><b class="sd-tone" style="--c:' + color + '"><i class="fa ' + ic + '" aria-hidden="true"></i> ' + (done ? (state === 'met' ? SDL['on_time'] : SDL['closed_late']) : esc(left)) + SDL['due_2'] + esc(fmt(due)) + '</div>';
     };
-    rows += line('最初の返事', s.first_due, s.first_done, s.first_left || '');
-    rows += line('解決', s.resolve_due, s.resolve_done, s.resolve_left || '');
-    if (!rows) { return '<div class="sd-sub">SLA はありません（お客様に SLA が決まっていないか、標準の SLA がありません）。</div>'; }
-    return rows + (s.paused ? '<div class="sd-sub"><i class="fa fa-pause" aria-hidden="true"></i> お客様の返事待ちの間、時計を止めています</div>' : '');
+    rows += line(SDL['first_reply'], s.first_due, s.first_done, s.first_left || '');
+    rows += line(SDL['resolved_2'], s.resolve_due, s.resolve_done, s.resolve_left || '');
+    if (!rows) { return SDL['no_sla_the_customer_has']; }
+    return rows + (s.paused ? SDL['the_clock_is_stopped_while'] : '');
 }
 function renderTicket(draft) {
     var t = S.ticket, st = t.status;
-    var tpl = '<option value="">定型文…</option>' + B.templates.filter(function (x) { return !x.category || x.category === String(t.category || ''); }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
-    var h = '<div class="d-dhead"><div class="d-crumb"><button type="button" class="sd-btn small ghost icon d-back" id="d-back" aria-label="一覧へ戻る" title="一覧へ戻る"><i class="fa fa-chevron-left" aria-hidden="true"></i></button><span class="no">' + esc(t.no) + '</span><span class="m">' + esc(B.channels[t.channel] || '') + ' · 受付 ' + esc(fmt(t.created)) + '</span>' +
-        '<span class="acts"><a class="sd-btn small ghost icon" href="' + esc(u('edit', t.id)) + '" title="Exment の画面ですべての項目を編集" aria-label="Exment の画面ですべての項目を編集"><i class="fa fa-pencil" aria-hidden="true"></i></a><button type="button" class="sd-btn small ghost icon" id="d-sidebtn" title="右の欄を開く・閉じる（\\）" aria-label="右の欄を開く・閉じる" aria-pressed="' + (S.side ? 'true' : 'false') + '"><i class="fa fa-columns" aria-hidden="true"></i></button></span></div>' +
+    var tpl = SDL['templates'] + B.templates.filter(function (x) { return !x.category || x.category === String(t.category || ''); }).map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('');
+    var h = SDL['x_6'] + esc(t.no) + '</span><span class="m">' + esc(B.channels[t.channel] || '') + SDL['received'] + esc(fmt(t.created)) + '</span>' +
+        '<span class="acts"><a class="sd-btn small ghost icon" href="' + esc(u('edit', t.id)) + SDL['title_edit_all_fields_on'] + (S.side ? 'true' : 'false') + '"><i class="fa fa-columns" aria-hidden="true"></i></button></span></div>' +
         '<h2 class="d-title">' + esc(t.subject) + '</h2><div class="d-chips2">' + pill(B.statuses[st] || st, B.statusColors[st] || '#888') + prio(t.priority, true) +
         (t.sla.state !== 'none' ? soft('SLA ' + (B.slaStates[t.sla.state] || ''), B.slaColors[t.sla.state] || '#888', t.sla.state === 'breached' ? 'fa-exclamation-triangle' : (t.sla.state === 'met' ? 'fa-check' : 'fa-clock-o')) : '') +
-        (!t.customer_visible ? soft('お客様には見せない', '#8b95a3', 'fa-eye-slash') : '') + (t.require_otp ? soft('確認のコードあり', '#8e4ec6', 'fa-shield') : '') +
-        (t.occurrences > 1 ? soft(t.occurrences + ' 回発生', '#e5484d', 'fa-repeat') : '') + (t.csat ? soft('満足度 ' + t.csat + ' / 5', '#f08c2b', 'fa-star') : '') +
-        (t.stage ? soft(t.stage, '#3b82f6', 'fa-flag-o', '段階') : '') +
+        (!t.customer_visible ? soft(SDL['not_shown_to_the_customer'], '#8b95a3', 'fa-eye-slash') : '') + (t.require_otp ? soft(SDL['verification_code_on'], '#8e4ec6', 'fa-shield') : '') +
+        (t.occurrences > 1 ? soft(t.occurrences + SDL['times'], '#e5484d', 'fa-repeat') : '') + (t.csat ? soft(SDL['satisfaction'] + t.csat + ' / 5', '#f08c2b', 'fa-star') : '') +
+        (t.stage ? soft(t.stage, '#3b82f6', 'fa-flag-o', SDL['stage_2']) : '') +
         (t.requester_name || t.requester_email ? '<span class="from"><i class="fa fa-user-o" aria-hidden="true"></i><span>' + (t.requester_name ? '<b>' + esc(t.requester_name) + '</b> ' : '') + (t.requester_email ? (t.requester_name ? '&lt;' + esc(t.requester_email) + '&gt;' : esc(t.requester_email)) : '') + '</span></span>' : '') + '</div></div>';
 
     h += '<div class="d-body' + (S.side ? '' : ' noside') + '" id="d-bodybox"><div class="d-main">';
-    if (t.other_editor) { h += '<div class="d-banner red" id="d-lockbar" role="alert"><i class="fa fa-user" aria-hidden="true"></i> ' + esc(t.other_editor) + ' さんが返事を書いています。二重に返事をしないよう確かめてください。</div>'; } else { h += '<div class="d-banner red" id="d-lockbar" role="alert" style="display:none"></div>'; }
-    if (t.has_password) { h += '<div class="d-banner amber"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><span>パスワードらしき文字があります。チケットに残さず、別の安全な場所で預かってください。</span></div>'; }
-    h += '<div class="d-thread" id="d-thread"><div class="d-msg customer">' + avFor(t.channel, t.requester_name || t.requester_email || 'お客様') + '<div class="d-bubble"><div class="d-mh"><b>' + esc(t.requester_name || t.requester_email || (CHICON[t.channel] ? CHICON[t.channel][2] : 'お客様')) + '</b><span class="kind">内容</span><span class="t" title="' + esc(fmt(t.created)) + '">' + rel(t.created) + '</span></div><div class="d-mb">' + esc(t.description) + '</div>' + (t.description_files ? '<div class="d-mf"><i class="fa fa-paperclip" aria-hidden="true"></i> ' + esc(t.description_files) + '</div>' : '') + '</div></div>';
+    if (t.other_editor) { h += '<div class="d-banner red" id="d-lockbar" role="alert"><i class="fa fa-user" aria-hidden="true"></i> ' + esc(t.other_editor) + SDL['is_writing_a_reply_make_2']; } else { h += '<div class="d-banner red" id="d-lockbar" role="alert" style="display:none"></div>'; }
+    if (t.has_password) { h += SDL['this_looks_like_a_password']; }
+    h += '<div class="d-thread" id="d-thread"><div class="d-msg customer">' + avFor(t.channel, t.requester_name || t.requester_email || SDL['customers']) + '<div class="d-bubble"><div class="d-mh"><b>' + esc(t.requester_name || t.requester_email || (CHICON[t.channel] ? CHICON[t.channel][2] : SDL['customers'])) + SDL['content_span_class_t_title'] + esc(fmt(t.created)) + '">' + rel(t.created) + '</span></div><div class="d-mb">' + esc(t.description) + '</div>' + (t.description_files ? '<div class="d-mf"><i class="fa fa-paperclip" aria-hidden="true"></i> ' + esc(t.description_files) + '</div>' : '') + '</div></div>';
     h += t.messages.map(msgHtml).join('') + '</div>';
 
-    h += '<div class="d-comp" id="d-comp"><div class="d-ctabs"><span class="d-ctab" data-kind="reply" role="button" tabindex="0"><i class="fa fa-reply" aria-hidden="true"></i>お客様へ返信</span><span class="d-ctab" data-kind="note" role="button" tabindex="0"><i class="fa fa-lock" aria-hidden="true"></i>社内メモ</span>' +
-        '<select id="d-tpl" aria-label="定型文を入れる" title="定型文を入れる">' + tpl + '</select></div>' +
-        '<div class="d-to" id="d-to">' + (t.requester_email ? '<span>宛先</span><b>' + esc(t.requester_email) + '</b><label for="d-cc">CC</label><input type="text" id="d-cc" value="' + esc(t.cc) + '" placeholder="なし">' : '<span class="warn"><i class="fa fa-exclamation-circle" aria-hidden="true"></i> お客様のメールアドレスがないので、メールでは届きません（チケットとリンクに残ります）。</span>') + '</div>' +
-        '<textarea id="d-body" placeholder="返事を書く…" aria-label="本文"></textarea>' +
-        '<div class="d-ctools"><label class="sd-btn small ghost" title="ファイルを付ける" aria-label="ファイルを付ける"><i class="fa fa-paperclip" aria-hidden="true"></i><span id="d-fcount"></span><input type="file" id="d-files" multiple style="display:none"></label>' +
-        '<label class="d-min" title="この返事・メモにかかった作業時間（分）"><i class="fa fa-clock-o" aria-hidden="true"></i><input type="number" id="d-min" min="0" step="5" placeholder="分" aria-label="作業時間（分）"></label><span class="d-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> で送る</span>' +
-        '<div class="send"><select id="d-after" aria-label="送ったあとの状態"><option value="">状態はそのまま</option>' + opts(B.statuses) + '</select><button type="button" class="sd-btn primary" id="d-send"><i class="fa fa-paper-plane" aria-hidden="true"></i><span>送る</span></button></div></div></div>';
+    h += SDL['reply_to_customer_internal_note'] +
+        SDL['x_5'] + tpl + '</select></div>' +
+        '<div class="d-to" id="d-to">' + (t.requester_email ? SDL['to'] + esc(t.requester_email) + '</b><label for="d-cc">CC</label><input type="text" id="d-cc" value="' + esc(t.cc) + SDL['placeholder_none'] : SDL['the_customer_has_no_mail_2']) + '</div>' +
+        SDL['x_4'] +
+        SDL['x_3'] +
+        SDL['ctrl_enter_to_send'] +
+        SDL['keep_the_status'] + opts(B.statuses) + SDL['send_2'];
     h += '</div>';
 
     // side
-    var agents = '<option value="">（なし）</option>' + opts(B.agents, t.assignee);
-    var assets = Object.keys(t.assets || {}).length ? '<div class="d-field"><label for="d-p-asset">IT 資産</label><select id="d-p-asset" data-p="asset"><option value="">（なし）</option>' + opts(t.assets, t.asset) + '</select></div>' : '';
-    h += '<aside class="d-side" aria-label="チケットの項目">' +
-        '<div class="d-sec"><h4><i class="fa fa-sliders" aria-hidden="true"></i>チケット</h4>' +
-        ((t.stages || []).length ? '<div class="d-field"><label for="d-p-stage">段階</label><select id="d-p-stage" data-p="stage">' + t.stages.map(function (s) { return '<option value="' + esc(s) + '"' + (s === t.stage ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
-            '<div class="d-prog" title="進捗率"><span class="bar"><span style="width:' + Math.max(0, Math.min(100, t.progress | 0)) + '%"></span></span><small>' + (t.progress | 0) + '%</small></div></div>' : '') +
-        '<div class="d-field"><label for="d-p-status">状態</label><select id="d-p-status" data-p="status">' + opts(B.statuses, st) + '</select></div>' +
-        '<div class="d-field"><label for="d-p-priority">優先度</label><select id="d-p-priority" data-p="priority">' + opts(B.priorities, t.priority) + '</select></div>' +
-        '<div class="d-field"><label for="d-p-assignee">担当者</label><select id="d-p-assignee" data-p="assignee">' + agents + '</select></div>' +
-        '<div class="d-field"><label for="d-p-category">種類</label><select id="d-p-category" data-p="category">' + opts(B.categories, t.category, '（なし）') + '</select></div>' +
-        '<div class="d-field"><label for="d-p-customer">お客様</label><select id="d-p-customer" data-p="customer">' + opts(B.customers, t.customer, '（なし）') + '</select></div>' + assets +
-        '<div class="d-field"><label for="d-p-tags">タグ</label><input type="text" id="d-p-tags" data-p="tags" value="' + esc(t.tags) + '" placeholder="カンマ区切り"></div>' +
-        '<label class="d-switch"><span>お客様に見せる</span><span class="d-tg"><input type="checkbox" data-p="customer_visible"' + (t.customer_visible ? ' checked' : '') + '><span></span></span></label>' +
-        '<label class="d-switch"><span>開くときに確認のコード</span><span class="d-tg"><input type="checkbox" data-p="require_otp"' + (t.require_otp ? ' checked' : '') + '><span></span></span></label>' +
-        '<div class="d-time"><span><i class="fa fa-clock-o" aria-hidden="true"></i> 作業時間 合計</span><b>' + t.time_spent + ' 分</b></div></div>';
+    var agents = SDL['none_2'] + opts(B.agents, t.assignee);
+    var assets = Object.keys(t.assets || {}).length ? SDL['it_assets_none'] + opts(t.assets, t.asset) + '</select></div>' : '';
+    h += SDL['x_2'] +
+        SDL['tickets'] +
+        ((t.stages || []).length ? SDL['stage'] + t.stages.map(function (s) { return '<option value="' + esc(s) + '"' + (s === t.stage ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>' +
+            SDL['span_style_width'] + Math.max(0, Math.min(100, t.progress | 0)) + '%"></span></span><small>' + (t.progress | 0) + '%</small></div></div>' : '') +
+        SDL['status'] + opts(B.statuses, st) + '</select></div>' +
+        SDL['priority'] + opts(B.priorities, t.priority) + '</select></div>' +
+        SDL['assignee'] + agents + '</select></div>' +
+        SDL['category'] + opts(B.categories, t.category, SDL['none']) + '</select></div>' +
+        SDL['customers_3'] + opts(B.customers, t.customer, SDL['none']) + '</select></div>' + assets +
+        SDL['tags_input_type_text_id'] + esc(t.tags) + SDL['placeholder_comma_separated'] +
+        SDL['show_to_the_customer_input'] + (t.customer_visible ? ' checked' : '') + '><span></span></span></label>' +
+        SDL['verification_code_to_open_input'] + (t.require_otp ? ' checked' : '') + '><span></span></span></label>' +
+        SDL['total_work_time'] + t.time_spent + SDL['min_2'];
     h += '<div class="d-sec"><h4><i class="fa fa-clock-o" aria-hidden="true"></i>SLA</h4>' + slaBlock(t) + '</div>';
     if (t.call_on) {
-        h += '<div class="d-sec"><h4><i class="fa fa-phone" aria-hidden="true"></i>通話</h4>' + (t.requester_email
-            ? '<button type="button" class="sd-btn small" id="d-call-link"><i class="fa fa-phone" aria-hidden="true"></i>通話のリンクを送る</button><div class="sd-sub">お客様にリンク（30 分・はじめに開いたブラウザーだけ）をメールし、声と画面の共有で話します。</div>'
-            : '<div class="sd-sub">お客様のメールアドレスがないので、リンクを送れません。</div>') + '</div>';
+        h += SDL['call'] + (t.requester_email
+            ? SDL['send_a_call_link_mails']
+            : SDL['the_customer_has_no_mail']) + '</div>';
     }
     if (t.quotes_on && t.box_kind === 'quote') {
-        h += '<div class="d-sec"><h4><i class="fa fa-file-text-o" aria-hidden="true"></i>見積</h4>' + (t.quote
+        h += SDL['quote'] + (t.quote
             ? (t.quote.url ? '<a href="' + esc(t.quote.url) + '" target="_blank" rel="noopener"><b>' + esc(t.quote.title) + '</b></a>' : '<b>' + esc(t.quote.title) + '</b>') + (t.quote.total ? ' <span class="sd-sub">' + esc(t.quote.total) + '</span>' : '')
-            : !t.quote_can ? '<div class="sd-sub">見積はまだありません（作る権限がありません）。</div>'
-            : '<button type="button" class="sd-btn small" id="d-quote-make"><i class="fa fa-file-text-o" aria-hidden="true"></i>見積を作る</button><div class="sd-sub">営業のパックの「見積」を作って開きます。金額と明細はそこで入れます。</div>') + '</div>';
+            : !t.quote_can ? SDL['no_quote_yet_you_may']
+            : SDL['make_a_quote_makes_and']) + '</div>';
     }
     if (t.sales_on && t.box_kind === 'trial') {
-        h += '<div class="d-sec"><h4><i class="fa fa-key" aria-hidden="true"></i>試用キー</h4>' +
-            '<div class="d-field"><label for="d-p-trial_key">キー</label><input type="text" id="d-p-trial_key" data-p="trial_key" value="' + esc(t.trial_key) + '" autocomplete="off"></div>' +
-            '<div class="d-field"><label for="d-p-trial_until">期限</label><input type="date" id="d-p-trial_until" data-p="trial_until" value="' + esc(t.trial_until) + '"></div>' +
-            '<div class="sd-sub">返事の {trial_key}・{trial_until} に入ります。ライセンスとつながるまでは、ここに入れます。</div></div>';
+        h += SDL['trial_key'] +
+            SDL['key_input_type_text_id'] + esc(t.trial_key) + '" autocomplete="off"></div>' +
+            SDL['due_input_type_date_id'] + esc(t.trial_until) + '"></div>' +
+            SDL['used_for_and_in_replies'];
     }
     if (t.pm_on) {
         h += '<div class="d-sec"><h4><i class="fa fa-tasks" aria-hidden="true"></i>ExmentPM</h4>' + (t.pm
-            ? (t.pm.url ? '<a href="' + esc(t.pm.url) + '" target="_blank" rel="noopener"><b>' + esc(t.pm.subject) + '</b></a>' : '<b>' + esc(t.pm.subject) + '</b>') + (t.pm.status ? ' ' + soft(t.pm.status, '#3b82f6', 'fa-flag-o', '課題の状態') : '')
-            : !t.pm_can ? '<div class="sd-sub">課題はまだありません（ExmentPM の課題を作る権限がありません）。</div>'
-            : '<div class="sd-row" style="gap:6px;flex-wrap:wrap"><select id="d-pm-project" aria-label="課題にするプロジェクト"><option value="">プロジェクトを選ぶ…</option></select><button type="button" class="sd-btn small" id="d-pm-make" disabled><i class="fa fa-tasks" aria-hidden="true"></i>ExmentPM の課題にする</button></div>') + '</div>';
+            ? (t.pm.url ? '<a href="' + esc(t.pm.url) + '" target="_blank" rel="noopener"><b>' + esc(t.pm.subject) + '</b></a>' : '<b>' + esc(t.pm.subject) + '</b>') + (t.pm.status ? ' ' + soft(t.pm.status, '#3b82f6', 'fa-flag-o', SDL['issue_status']) : '')
+            : !t.pm_can ? SDL['no_issue_yet_you_may']
+            : SDL['choose_a_project_make_an']) + '</div>';
     }
     if (t.customer_info) {
         var c = t.customer_info, pct = c.contract_hours ? Math.min(100, Math.round(c.month_minutes * 100 / (parseFloat(c.contract_hours) * 60))) : null;
-        h += '<div class="d-sec"><h4><i class="fa fa-building-o" aria-hidden="true"></i>お客様</h4><div class="d-cust">' + av(c.name, 'l') + '<div><a href="' + esc(u('customer', c.id)) + '"><b>' + esc(c.name) + '</b></a>' + (c.phone ? '<div class="sd-sub"><i class="fa fa-phone" aria-hidden="true"></i> ' + esc(c.phone) + '</div>' : '') + '</div></div>' +
-            '<div class="d-slab" style="margin:12px 0 5px"><span>今月の作業</span><b>' + Math.floor(c.month_minutes / 60) + ' 時間 ' + (c.month_minutes % 60) + ' 分' + (c.contract_hours ? ' / ' + esc(c.contract_hours) + ' 時間' : '') + '</b></div>' +
-            (pct != null ? '<div class="sd-bar" role="img" aria-label="契約時間の ' + pct + '%"><span class="' + (pct >= 100 ? 'over' : (pct >= 80 ? 'warn' : '')) + '" style="width:' + pct + '%"></span></div>' + (pct >= 100 ? '<div class="sd-sub sd-tone" style="--c:#e5484d;margin-top:5px"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> 契約時間を超えています</div>' : '') : '') +
+        h += SDL['customers_2'] + av(c.name, 'l') + '<div><a href="' + esc(u('customer', c.id)) + '"><b>' + esc(c.name) + '</b></a>' + (c.phone ? '<div class="sd-sub"><i class="fa fa-phone" aria-hidden="true"></i> ' + esc(c.phone) + '</div>' : '') + '</div></div>' +
+            SDL['work_this_month'] + Math.floor(c.month_minutes / 60) + SDL['h_2'] + (c.month_minutes % 60) + SDL['min'] + (c.contract_hours ? ' / ' + esc(c.contract_hours) + SDL['h'] : '') + '</b></div>' +
+            (pct != null ? SDL['div_class_sd_bar_role'] + pct + '%"><span class="' + (pct >= 100 ? 'over' : (pct >= 80 ? 'warn' : '')) + '" style="width:' + pct + '%"></span></div>' + (pct >= 100 ? SDL['over_the_contract_hours'] : '') : '') +
             (c.note ? '<div class="sd-sub" style="margin-top:8px;white-space:pre-wrap">' + esc(c.note) + '</div>' : '') + '</div>';
     }
-    if (t.asset_info) { var a = t.asset_info; h += '<div class="d-sec"><h4><i class="fa fa-desktop" aria-hidden="true"></i>IT 資産</h4><a href="' + esc(u('asset', a.id)) + '"><b>' + esc(a.name) + '</b></a><div class="sd-sub">' + esc([a.kind, a.model, a.os].filter(Boolean).join(' · ')) + '</div>' + (a.warranty_end ? '<div class="sd-sub">保守・保証 ' + esc(a.warranty_end) + '</div>' : '') + (a.expires_on ? '<div class="sd-sub">期限 ' + esc(a.expires_on) + '</div>' : '') + '</div>'; }
-    h += '<div class="d-sec"><h4><i class="fa fa-link" aria-hidden="true"></i>お客様のリンク</h4>' + (t.customer_visible ? '<div class="sd-row"><button type="button" class="sd-btn small" id="d-link"><i class="fa fa-clipboard" aria-hidden="true"></i>リンクをコピー</button>' + (t.links ? '<button type="button" class="sd-btn small ghost danger" id="d-revoke">取り消す</button>' : '') + '</div><div class="sd-sub" style="margin-top:8px">ログインなしで、このチケットだけが見えます。返信のメールにも入ります。</div>' +
-        (t.access.length ? '<div class="d-log"><b>開いた記録</b>' + t.access.map(function (x) { return '<div>' + esc(rel(x.at)) + ' · ' + esc(x.action) + ' · ' + esc(x.ip || '') + '</div>'; }).join('') + '</div>' : '') : '<div class="sd-sub">お客様に見せない設定です。</div>') + '</div>';
-    h += '<div class="d-sec d-kn"><h4><i class="fa fa-book" aria-hidden="true"></i>ナレッジ</h4><input type="search" id="d-ks" placeholder="探して返事に入れる" aria-label="ナレッジを探して返事に入れる"><div id="d-klist">' + knHtml(t.suggest) + '</div><button type="button" class="sd-btn small ghost" id="d-tok" style="margin-top:8px"><i class="fa fa-plus" aria-hidden="true"></i>このチケットからナレッジを作る</button></div>';
-    if (t.files.length) { h += '<div class="d-sec d-files"><h4><i class="fa fa-paperclip" aria-hidden="true"></i>ファイル</h4>' + t.files.map(function (f) { return '<a href="' + esc(f.url) + '" target="_blank" rel="noopener"><i class="fa fa-file-o" aria-hidden="true"></i>' + esc(f.name) + '</a>'; }).join('') + '</div>'; }
-    if (t.related.length) { h += '<div class="d-sec d-rel"><h4><i class="fa fa-history" aria-hidden="true"></i>同じお客様のチケット</h4>' + t.related.map(function (r) { return '<a href="#" data-open="' + r.id + '">' + pill(B.statuses[r.status] || r.status, B.statusColors[r.status] || '#888') + '<span class="s">' + esc(r.subject) + '</span></a>'; }).join('') + '</div>'; }
+    if (t.asset_info) { var a = t.asset_info; h += SDL['it_assets_a_href'] + esc(u('asset', a.id)) + '"><b>' + esc(a.name) + '</b></a><div class="sd-sub">' + esc([a.kind, a.model, a.os].filter(Boolean).join(' · ')) + '</div>' + (a.warranty_end ? SDL['maintenance_warranty'] + esc(a.warranty_end) + '</div>' : '') + (a.expires_on ? SDL['due'] + esc(a.expires_on) + '</div>' : '') + '</div>'; }
+    h += SDL['customer_link'] + (t.customer_visible ? SDL['copy_link'] + (t.links ? SDL['revoke'] : '') + SDL['shows_only_this_ticket_without'] +
+        (t.access.length ? SDL['access_log'] + t.access.map(function (x) { return '<div>' + esc(rel(x.at)) + ' · ' + esc(x.action) + ' · ' + esc(x.ip || '') + '</div>'; }).join('') + '</div>' : '') : SDL['set_not_to_show_to']) + '</div>';
+    h += SDL['knowledge'] + knHtml(t.suggest) + SDL['make_knowledge_from_this_ticket'];
+    if (t.files.length) { h += SDL['files'] + t.files.map(function (f) { return '<a href="' + esc(f.url) + '" target="_blank" rel="noopener"><i class="fa fa-file-o" aria-hidden="true"></i>' + esc(f.name) + '</a>'; }).join('') + '</div>'; }
+    if (t.related.length) { h += SDL['tickets_of_the_same_customer'] + t.related.map(function (r) { return '<a href="#" data-open="' + r.id + '">' + pill(B.statuses[r.status] || r.status, B.statusColors[r.status] || '#888') + '<span class="s">' + esc(r.subject) + '</span></a>'; }).join('') + '</div>'; }
     if (t.problems_on) {
-        h += '<div class="d-sec"><h4><i class="fa fa-bug" aria-hidden="true"></i>問題</h4>' + (t.problem
-            ? '<a href="' + esc(u('problem', t.problem.id)) + '"><b>' + esc(t.problem.no) + '</b> ' + esc(t.problem.title) + '</a><div class="sd-row" style="margin-top:6px"><button type="button" class="sd-btn small ghost" id="d-punlink">つながりを外す</button></div>'
-            : '<div class="sd-row" style="flex-wrap:nowrap"><input type="text" id="d-pno" placeholder="PRB-00012 または 12" aria-label="つなぐ問題の番号" style="flex:1;min-width:0;height:30px"><button type="button" class="sd-btn small" id="d-plink" style="height:30px">つなぐ</button></div><button type="button" class="sd-btn small ghost" id="d-pnew" style="margin-top:6px"><i class="fa fa-plus" aria-hidden="true"></i>このチケットから問題を作る</button><div class="sd-sub" style="margin-top:6px">同じ原因のチケットを 1 つの問題にまとめ、あとでまとめて解決にできます。</div>') + '</div>';
+        h += SDL['problems'] + (t.problem
+            ? '<a href="' + esc(u('problem', t.problem.id)) + '"><b>' + esc(t.problem.no) + '</b> ' + esc(t.problem.title) + SDL['unlink']
+            : SDL['link_make_a_problem_from']) + '</div>';
     }
-    h += '<div class="d-sec"><h4><i class="fa fa-compress" aria-hidden="true"></i>まとめる</h4><div class="sd-row" style="flex-wrap:nowrap"><input type="text" id="d-into" placeholder="SUP-00012 または 12" aria-label="まとめる先のチケット番号" style="flex:1;min-width:0;height:30px"><button type="button" class="sd-btn small" id="d-merge" style="height:30px">まとめる</button></div><div class="sd-sub" style="margin-top:6px">このチケットを別のチケットにまとめて、完了にします。</div></div>';
+    h += SDL['merge_merge_merges_this_ticket'];
     h += '</aside></div>';
 
     $('d-detail').innerHTML = h;
@@ -599,21 +601,21 @@ function renderTicket(draft) {
     var saved = draft ? draft.body : loadDraft(t.id); if (saved) { $('d-body').value = saved; }
     bindTicket();
 }
-function knHtml(list) { if (!list || !list.length) { return '<div class="sd-sub">見つかりませんでした。</div>'; } return list.map(function (k) { return '<a href="#" data-k="' + k.id + '">' + esc(k.title) + (k.public ? ' <span class="sd-tag">公開</span>' : '') + '<small>' + esc(k.snippet) + '</small></a>'; }).join(''); }
+function knHtml(list) { if (!list || !list.length) { return SDL['nothing_found']; } return list.map(function (k) { return '<a href="#" data-k="' + k.id + '">' + esc(k.title) + (k.public ? SDL['public'] : '') + '<small>' + esc(k.snippet) + '</small></a>'; }).join(''); }
 function setKind(kind) {
     S.kind = kind; var c = $('d-comp'); if (!c) { return; }
     c.classList.toggle('note', kind === 'note');
     c.querySelectorAll('.d-ctab').forEach(function (x) { x.classList.toggle('on', x.dataset.kind === kind); x.setAttribute('aria-pressed', x.dataset.kind === kind ? 'true' : 'false'); });
     $('d-to').style.display = kind === 'note' ? 'none' : '';
-    $('d-send').querySelector('span').textContent = kind === 'note' ? 'メモを残す' : '送る';
-    $('d-body').placeholder = kind === 'note' ? '社内メモ（お客様には見えません）' : '返事を書く…（パスワードは書かないでください）';
+    $('d-send').querySelector('span').textContent = kind === 'note' ? SDL['add_note'] : SDL['send'];
+    $('d-body').placeholder = kind === 'note' ? SDL['internal_note_not_shown_to'] : SDL['write_a_reply_do_not'];
 }
 function insert(text) { var b = $('d-body'); b.value = b.value ? b.value.replace(/\s*$/, '') + '\n\n' + text : text; b.focus(); hold(); }
-function hold() { var now = Date.now(); if (!S.sel || now - lastHold < 50000) { return; } lastHold = now; api(u('lock', S.sel), {}).then(function (d) { var bar = $('d-lockbar'); if (!bar) { return; } if (d && d.mine === false && d.user_name) { bar.style.display = ''; bar.innerHTML = '<i class="fa fa-user"></i> ' + esc(d.user_name) + ' さんが返事を書いています。二重に返事をしないよう確かめてください。'; } else { bar.style.display = 'none'; } }); }
+function hold() { var now = Date.now(); if (!S.sel || now - lastHold < 50000) { return; } lastHold = now; api(u('lock', S.sel), {}).then(function (d) { var bar = $('d-lockbar'); if (!bar) { return; } if (d && d.mine === false && d.user_name) { bar.style.display = ''; bar.innerHTML = '<i class="fa fa-user"></i> ' + esc(d.user_name) + SDL['is_writing_a_reply_make']; } else { bar.style.display = 'none'; } }); }
 function draftKey(id) { return 'sd_draft_' + id; }
 function saveDraft() { try { var b = $('d-body'); if (b && S.ticket) { if (b.value.trim()) { localStorage.setItem(draftKey(S.ticket.id), b.value); } else { localStorage.removeItem(draftKey(S.ticket.id)); } } } catch (e) {} }
 function loadDraft(id) { try { return localStorage.getItem(draftKey(id)) || ''; } catch (e) { return ''; } }
-function update(data, msg) { return api(u('update', S.sel), data).then(function (r) { if (r.ok === false) { toast(r.message || '保存できませんでした', true); } else { toast(msg || '保存しました'); } load(true); openTicket(S.sel, true); }); }
+function update(data, msg) { return api(u('update', S.sel), data).then(function (r) { if (r.ok === false) { toast(r.message || SDL['could_not_save'], true); } else { toast(msg || SDL['saved']); } load(true); openTicket(S.sel, true); }); }
 
 // ---- a call with the customer by a link: the agent's side --------------------------
 var CALL = null;
@@ -628,13 +630,13 @@ function callOpen(id, ice, t) {
     w.style.cssText = 'position:fixed;right:16px;bottom:16px;width:min(520px,calc(100% - 32px));background:#111;color:#fff;border-radius:12px;z-index:1090;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden';
     w.innerHTML = '<video autoplay playsinline style="width:100%;max-height:50vh;background:#000;display:none"></video><audio autoplay></audio>' +
         '<div style="padding:8px 10px"><div class="st" style="font-size:12px;color:#ccc;margin-bottom:6px"></div>' +
-        '<textarea class="nt" rows="2" placeholder="通話のメモ（切るとチケットの社内メモになります）" style="width:100%;border-radius:6px;border:0;padding:4px 6px;color:#111"></textarea>' +
-        '<div style="display:flex;gap:6px;margin-top:6px"><button type="button" class="mu sd-btn small">マイク</button><button type="button" class="sh sd-btn small">画面</button><span style="flex:1"></span><button type="button" class="end sd-btn small" style="background:#e5484d;color:#fff">切る</button></div></div>';
+        SDL['x'] +
+        SDL['mic_screen_hang_up'];
     document.body.appendChild(w);
     var pc = new RTCPeerConnection({ iceServers: ice });
     CALL = { id: id, pc: pc, box: w, after: 0, mic: null, screen: null, timer: null, making: false, ready: false, ticket: t.id };
     var stx = function (s) { if (CALL) { w.querySelector('.st').textContent = s; } };
-    stx('お客様がリンクを開くのを待っています…');
+    stx(SDL['waiting_for_the_customer_to']);
     pc.onicecandidate = function (e) { if (e.candidate) { callSend('ice', e.candidate.toJSON()); } };
     pc.ontrack = function (e) {
         var v = w.querySelector('video');
@@ -646,7 +648,7 @@ function callOpen(id, ice, t) {
     };
     pc.onconnectionstatechange = function () {
         var s = pc.connectionState;
-        stx(s === 'connected' ? '通話中' : s === 'failed' ? 'つながりませんでした（ネットワークの中つぎが要るかもしれません）' : s === 'disconnected' ? '切れそうです…' : 'つないでいます…');
+        stx(s === 'connected' ? SDL['in_a_call'] : s === 'failed' ? SDL['could_not_connect_a_relay'] : s === 'disconnected' ? SDL['the_connection_is_unstable'] : SDL['connecting']);
     };
     pc.onnegotiationneeded = function () {
         if (!CALL || !CALL.ready) { return; }
@@ -654,15 +656,15 @@ function callOpen(id, ice, t) {
         pc.setLocalDescription().then(function () { return callSend('offer', pc.localDescription.toJSON()); }).finally(function () { if (CALL) { CALL.making = false; } });
     };
     w.querySelector('.end').onclick = function () { callClose(true); };
-    w.querySelector('.mu').onclick = function () { if (!CALL || !CALL.mic) { return; } var tr = CALL.mic.getAudioTracks()[0]; tr.enabled = !tr.enabled; this.textContent = tr.enabled ? 'マイク' : 'マイク（切）'; };
+    w.querySelector('.mu').onclick = function () { if (!CALL || !CALL.mic) { return; } var tr = CALL.mic.getAudioTracks()[0]; tr.enabled = !tr.enabled; this.textContent = tr.enabled ? SDL['mic'] : SDL['mic_off']; };
     w.querySelector('.sh').onclick = function () {
         var btn = this;
         if (!CALL) { return; }
-        if (CALL.screen) { CALL.screen.stream.getTracks().forEach(function (x) { x.stop(); }); try { pc.removeTrack(CALL.screen.sender); } catch (e) { /* gone */ } CALL.screen = null; btn.textContent = '画面'; return; }
+        if (CALL.screen) { CALL.screen.stream.getTracks().forEach(function (x) { x.stop(); }); try { pc.removeTrack(CALL.screen.sender); } catch (e) { /* gone */ } CALL.screen = null; btn.textContent = SDL['screen']; return; }
         navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
             var track = stream.getVideoTracks()[0];
             CALL.screen = { stream: stream, sender: pc.addTrack(track, stream) };
-            btn.textContent = '画面（止める）';
+            btn.textContent = SDL['screen_stop'];
             track.onended = function () { if (CALL && CALL.screen) { btn.click(); } };
         }).catch(function () { /* said no */ });
     };
@@ -670,7 +672,7 @@ function callOpen(id, ice, t) {
         CALL.mic = stream;
         stream.getTracks().forEach(function (x) { pc.addTrack(x, stream); });
         callPoll();
-    }).catch(function () { toast('マイクを使えませんでした（ブラウザーの許可を見てください）。', true); callClose(true); });
+    }).catch(function () { toast(SDL['could_not_use_the_microphone'], true); callClose(true); });
 }
 function callPoll() {
     if (!CALL) { return; }
@@ -684,7 +686,7 @@ function callPoll() {
 }
 function callOn(s) {
     var pc = CALL.pc;
-    if (s.type === 'hangup') { toast('お客様が通話を終えました。'); callClose(true); return; }
+    if (s.type === 'hangup') { toast(SDL['the_customer_ended_the_call']); callClose(true); return; }
     if (s.type === 'join') {
         // the agent makes the first offer (the customer is the polite side)
         CALL.ready = true;
@@ -719,12 +721,12 @@ function bindTicket() {
     var cl = $('d-call-link');
     if (cl) {
         cl.onclick = function () {
-            if (CALL) { toast('もう通話中です。', true); return; }
+            if (CALL) { toast(SDL['already_in_a_call'], true); return; }
             cl.disabled = true;
             api(u('call_link', t.id), {}).then(function (r) {
                 cl.disabled = false;
-                if (!r || r.ok === false) { toast((r && r.message) || 'できませんでした', true); return; }
-                toast(r.mailed ? '通話のリンクを送りました。お客様が開くのを待っています。' : 'リンクはできましたが、メールを送れませんでした。', !r.mailed);
+                if (!r || r.ok === false) { toast((r && r.message) || SDL['could_not_do_it'], true); return; }
+                toast(r.mailed ? SDL['the_call_link_was_sent'] : SDL['the_link_was_made_but'], !r.mailed);
                 callOpen(r.call, r.ice || [], t);
             });
         };
@@ -733,7 +735,7 @@ function bindTicket() {
     if (qm) {
         qm.onclick = function () {
             qm.disabled = true;
-            api(u('quote', t.id), new FormData()).then(function (r) { toast(r.message || (r.ok === false ? 'できませんでした' : '見積を作りました'), r.ok === false); if (r.ok !== false && r.redirect) { window.open(r.redirect, '_blank'); } openTicket(t.id, true); });
+            api(u('quote', t.id), new FormData()).then(function (r) { toast(r.message || (r.ok === false ? SDL['could_not_do_it'] : SDL['quote_made']), r.ok === false); if (r.ok !== false && r.redirect) { window.open(r.redirect, '_blank'); } openTicket(t.id, true); });
         };
     }
     var pmSel = $('d-pm-project');
@@ -745,13 +747,13 @@ function bindTicket() {
         $('d-pm-make').onclick = function () {
             var b = this; b.disabled = true;
             var fd = new FormData(); fd.append('project', pmSel.value);
-            api(u('pm_issue', t.id), fd).then(function (r) { toast(r.message || (r.ok === false ? 'できませんでした' : '課題にしました'), r.ok === false); openTicket(t.id, true); });
+            api(u('pm_issue', t.id), fd).then(function (r) { toast(r.message || (r.ok === false ? SDL['could_not_do_it'] : SDL['issue_made']), r.ok === false); openTicket(t.id, true); });
         };
     }
     $('d-comp').querySelectorAll('.d-ctab').forEach(function (x) { x.onclick = function () { setKind(x.dataset.kind); $('d-body').focus(); }; });
     $('d-body').addEventListener('input', function () { hold(); this.style.height = 'auto'; this.style.height = Math.min(320, Math.max(92, this.scrollHeight)) + 'px'; });
     $('d-tpl').onchange = function () { var id = parseInt(this.value, 10), x = B.templates.filter(function (y) { return y.id === id; })[0]; this.value = ''; if (!x) { return; }
-        var text = x.body.split('{name}').join(t.requester_name || 'お客様').split('{ticket_no}').join(t.no).split('{subject}').join(t.subject).split('{link}').join('（返信のメールに自動で入ります）').split('{trial_key}').join(t.trial_key || '').split('{trial_until}').join(t.trial_until || '');
+        var text = x.body.split('{name}').join(t.requester_name || SDL['customers']).split('{ticket_no}').join(t.no).split('{subject}').join(t.subject).split('{link}').join(SDL['added_to_reply_mails_automatically']).split('{trial_key}').join(t.trial_key || '').split('{trial_until}').join(t.trial_until || '');
         insert(text); if (x.status) { $('d-after').value = x.status; } };
     $('d-files').onchange = function () { $('d-fcount').textContent = this.files.length ? ' ' + this.files.length : ''; };
     $('d-send').onclick = send;
@@ -765,27 +767,27 @@ function bindTicket() {
     var bindK = function () { kl.querySelectorAll('[data-k]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); api(B.url.ksearch + '?q=' + encodeURIComponent(a.firstChild.textContent)).then(function (d) { var k = (d.items || []).filter(function (x) { return String(x.id) === a.dataset.k; })[0]; if (k) { insert(k.url ? k.title + '\n' + k.url : k.body); } }); }; }); };
     bindK();
     var kt; $('d-ks').oninput = function () { var q = this.value; clearTimeout(kt); kt = setTimeout(function () { if (!q.trim()) { kl.innerHTML = knHtml(t.suggest); bindK(); return; } api(B.url.ksearch + '?q=' + encodeURIComponent(q)).then(function (d) { kl.innerHTML = knHtml(d.items); bindK(); }); }, 300); };
-    $('d-tok').onclick = function () { api(u('knowledge', t.id), {}).then(function (r) { if (r.redirect) { toast(r.message); window.open(r.redirect, '_blank'); } else { toast(r.message || 'できませんでした', true); } }); };
-    var lk = $('d-link'); if (lk) { lk.onclick = function () { api(u('share', t.id), { action: 'link' }).then(function (r) { if (!r.link) { toast(r.message || 'できませんでした', true); return; } var done = function () { toast('リンクをコピーしました'); }; if (navigator.clipboard) { navigator.clipboard.writeText(r.link).then(done, function () { window.prompt('リンク', r.link); }); } else { window.prompt('リンク', r.link); } openTicket(t.id, true); }); }; }
-    var rv = $('d-revoke'); if (rv) { rv.onclick = function () { if (!confirm('このチケットのリンクをすべて取り消します。お客様に送ったリンクは開けなくなります。')) { return; } api(u('share', t.id), { action: 'revoke' }).then(function (r) { toast(r.message); openTicket(t.id, true); }); }; }
+    $('d-tok').onclick = function () { api(u('knowledge', t.id), {}).then(function (r) { if (r.redirect) { toast(r.message); window.open(r.redirect, '_blank'); } else { toast(r.message || SDL['could_not_do_it'], true); } }); };
+    var lk = $('d-link'); if (lk) { lk.onclick = function () { api(u('share', t.id), { action: 'link' }).then(function (r) { if (!r.link) { toast(r.message || SDL['could_not_do_it'], true); return; } var done = function () { toast(SDL['link_copied']); }; if (navigator.clipboard) { navigator.clipboard.writeText(r.link).then(done, function () { window.prompt(SDL['link'], r.link); }); } else { window.prompt(SDL['link'], r.link); } openTicket(t.id, true); }); }; }
+    var rv = $('d-revoke'); if (rv) { rv.onclick = function () { if (!confirm(SDL['all_links_of_this_ticket'])) { return; } api(u('share', t.id), { action: 'revoke' }).then(function (r) { toast(r.message); openTicket(t.id, true); }); }; }
     var pl = $('d-plink'); if (pl) { pl.onclick = function () { var no = $('d-pno').value.trim(); if (!no) { return; } api(u('problem_link', t.id), { action: 'link', no: no }).then(function (r) { toast(r.message, r.ok === false); openTicket(t.id, true); }); }; }
-    var pn = $('d-pnew'); if (pn) { pn.onclick = function () { if (!confirm('このチケットから新しい問題を作って、つなぎます。')) { return; } api(u('problem_link', t.id), { action: 'new' }).then(function (r) { toast(r.message, r.ok === false); if (r.redirect && r.ok !== false) { window.location.href = r.redirect; } }); }; }
+    var pn = $('d-pnew'); if (pn) { pn.onclick = function () { if (!confirm(SDL['makes_a_new_problem_from'])) { return; } api(u('problem_link', t.id), { action: 'new' }).then(function (r) { toast(r.message, r.ok === false); if (r.redirect && r.ok !== false) { window.location.href = r.redirect; } }); }; }
     var pu = $('d-punlink'); if (pu) { pu.onclick = function () { api(u('problem_link', t.id), { action: 'unlink' }).then(function (r) { toast(r.message, r.ok === false); openTicket(t.id, true); }); }; }
-    $('d-merge').onclick = function () { var into = $('d-into').value.trim(); if (!into || !confirm('このチケットを ' + into + ' にまとめて、このチケットは完了にします。')) { return; } api(u('merge', t.id), { into: into }).then(function (r) { toast(r.message, r.ok === false); var m = /ticket\/(\d+)/.exec(r.redirect || ''); load(true); if (m && r.ok !== false) { openTicket(parseInt(m[1], 10)); } }); };
+    $('d-merge').onclick = function () { var into = $('d-into').value.trim(); if (!into || !confirm(SDL['merge_this_ticket_into'] + into + SDL['and_close_this_ticket'])) { return; } api(u('merge', t.id), { into: into }).then(function (r) { toast(r.message, r.ok === false); var m = /ticket\/(\d+)/.exec(r.redirect || ''); load(true); if (m && r.ok !== false) { openTicket(parseInt(m[1], 10)); } }); };
 }
 function send() {
     var body = $('d-body').value.trim(), files = $('d-files').files;
-    if (!body && !files.length) { toast('本文を書いてください', true); $('d-body').focus(); return; }
+    if (!body && !files.length) { toast(SDL['please_write_the_body'], true); $('d-body').focus(); return; }
     var fd = new FormData(); fd.append('body', body); fd.append('kind', S.kind); fd.append('status', $('d-after').value); fd.append('time_spent', $('d-min').value || '0');
     if ($('d-cc')) { fd.append('cc', $('d-cc').value); }
     for (var i = 0; i < files.length; i++) { fd.append('files[]', files[i]); }
-    var btn = $('d-send'); btn.disabled = true; btn.querySelector('span').textContent = '送っています…';
+    var btn = $('d-send'); btn.disabled = true; btn.querySelector('span').textContent = SDL['sending'];
     api(u('reply', S.sel), fd).then(function (r) {
         btn.disabled = false;
-        toast(r.message || (r.ok ? '送りました' : '送れませんでした'), r.ok === false);
+        toast(r.message || (r.ok ? SDL['sent'] : SDL['could_not_send']), r.ok === false);
         $('d-body').value = ''; try { localStorage.removeItem(draftKey(S.sel)); } catch (e) {}
         load(true); openTicket(S.sel, true);
-    }).catch(function () { btn.disabled = false; setKind(S.kind); toast('送れませんでした。通信を確かめてください', true); });
+    }).catch(function () { btn.disabled = false; setKind(S.kind); toast(SDL['could_not_send_check_your'], true); });
 }
 function toggleSide() { S.side = !S.side; try { localStorage.setItem('sd_side', S.side ? '1' : '0'); } catch (e) {} var b = $('d-bodybox'); if (b) { b.classList.toggle('noside', !S.side); } var sb = $('d-sidebtn'); if (sb) { sb.setAttribute('aria-pressed', S.side ? 'true' : 'false'); } }
 $('d-help').addEventListener('click', function (e) { if (e.target === this) { this.classList.remove('on'); } });
@@ -806,8 +808,8 @@ document.addEventListener('keydown', function (e) {
         case '/': e.preventDefault(); $('d-kw').focus(); break;
         case 'r': if (S.ticket) { e.preventDefault(); setKind('reply'); $('d-body').focus(); } break;
         case 'n': if (S.ticket) { e.preventDefault(); setKind('note'); $('d-body').focus(); } break;
-        case 'a': if (S.ticket) { e.preventDefault(); update({ assignee: B.me.id }, '自分を担当者にしました'); } break;
-        case 'e': if (S.ticket) { e.preventDefault(); update({ status: 'resolved' }, '解決にしました'); } break;
+        case 'a': if (S.ticket) { e.preventDefault(); update({ assignee: B.me.id }, SDL['assigned_to_you']); } break;
+        case 'e': if (S.ticket) { e.preventDefault(); update({ status: 'resolved' }, SDL['resolved']); } break;
         case '\\': if (S.ticket) { e.preventDefault(); toggleSide(); } break;
         case '?': e.preventDefault(); $('d-help').classList.add('on'); break;
     }

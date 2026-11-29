@@ -1,7 +1,8 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 @php($here = function ($path) { return request()->is(\App\Plugins\ExmentSupportDesk\PublicRoutes::PREFIX . '/' . $path) ? 'on' : ''; })
 <!doctype html>
-<html lang="ja">
+<html lang="{{ \App\Plugins\ExmentSupportDesk\PublicLocale::htmlLang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -186,6 +187,9 @@ input[type=file]::file-selector-button{font:inherit;font-size:13px;font-weight:6
 .prose{white-space:pre-wrap;word-break:break-word;line-height:1.9;font-size:15.5px}
 .hp{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 footer{width:100%;max-width:880px;margin:0 auto;padding:0 16px 28px;color:var(--faint);font-size:12px;display:flex;gap:6px;align-items:center;justify-content:center;text-align:center}
+.langs{width:100%;max-width:880px;margin:-18px auto 0;padding:0 16px 24px;font-size:12px;display:flex;gap:12px;justify-content:center}
+.langs a{color:var(--sub)}
+.langs a[aria-current]{color:var(--text);font-weight:600;text-decoration:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -213,18 +217,20 @@ footer{width:100%;max-width:880px;margin:0 auto;padding:0 16px 28px;color:var(--
     <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5z"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3z"/><path d="M14 3v4h4"/></symbol>
 </defs></svg>
-<a class="skip" href="#main">本文へ</a>
+<a class="skip" href="#main">{{ $T('v_public_layout.skip_to_content') }}</a>
 <header><div class="in">
     <a class="brand" href="{{ $Its::publicUrl() }}"><span class="logo" aria-hidden="true"><svg class="ic"><use href="#i-buoy"/></svg></span><span class="t">{{ $title }}</span></a>
-    <nav aria-label="メニュー">
-        <a href="{{ $Its::publicUrl('request') }}" class="{{ $here('request') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>依頼する</a>
-        <a href="{{ $Its::publicUrl('faq') }}" class="{{ $here('faq*') }}"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>よくある質問</a>
-        <a href="{{ $Its::publicUrl('mine') }}" class="{{ $here('mine*') }}"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>自分の依頼を見る</a>
+    <nav aria-label="{{ $T('v_public_layout.menu') }}">
+        <a href="{{ $Its::publicUrl('request') }}" class="{{ $here('request') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>{{ $T('v_public_layout.request') }}</a>
+        <a href="{{ $Its::publicUrl('faq') }}" class="{{ $here('faq*') }}"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>{{ $T('v_public_layout.faq') }}</a>
+        <a href="{{ $Its::publicUrl('mine') }}" class="{{ $here('mine*') }}"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>{{ $T('v_public_layout.my_requests') }}</a>
     </nav>
 </div></header>
 <main id="main" class="@yield('mainclass')">
 @yield('content')
 </main>
-<footer><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>このページはお客様専用です。リンクはほかの人に教えないでください。</span></footer>
+<footer><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>{{ $T('v_public_layout.this_page_is_for_the') }}</span></footer>
+{{-- the language of the page: each name in its own language, kept in a cookie (PublicLocale) --}}
+<nav class="langs" aria-label="Language">@foreach(\App\Plugins\ExmentSupportDesk\PublicLocale::links(request()) as $loc => $link)<a href="{{ $link[1] }}" lang="{{ $loc }}" hreflang="{{ $loc }}" rel="nofollow"@if($link[2]) aria-current="true"@endif>{{ $link[0] }}</a>@endforeach</nav>
 </body>
 </html>

@@ -85,6 +85,9 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 **1.1.0 から / Since 1.1.0**: The two entries in Feature management are also in Vietnamese, Simplified Chinese, Korean, German and Spanish (`resources/lang/vi`, `zh_CN`, `ko`, `de`, `es`), shown in the language of each user (Exment 7.2.5); another language reads English.
 機能の管理に出る 2 つの入口の名前と説明に、ベトナム語・中国語（簡体字）・韓国語・ドイツ語・スペイン語を足しました。ユーザーごとの言語で出ます（Exment 7.2.5）。ほかの言語では英語です。
 
+**Languages / 言語**: The agent screens and the customer portal are shown in each user's Exment language, in Japanese or English (other languages show English). The names the setup writes into the data (tables, columns, choices, box names, templates and examples) stay Japanese, and the mails to customers are still written in Japanese.
+担当者の画面とお客様の窓口は、ユーザーごとの Exment の言語で、日本語か英語で出ます（ほかの言語では英語です）。セットアップがデータに書く名前（テーブル・列・選択肢・受付箱の名前・定型文や例）と、お客様へのメールは、今までどおり日本語です。
+
 自動処理（メールの受信・SLA・返事待ち・完了・資産の期限）は 5 分ごとに動きます。Exment のスケジューラー（`php artisan schedule:run` を cron で毎分）が動いている必要があります。
 
 ### 機能の管理（機能の管理の入った Exment で）
@@ -222,7 +225,7 @@ Exment は、プラグインの `config.json` からはログインなしのペ�
 
 - 返信の承認（新人の返事を先輩が確認してから送る）
 - LINE・Teams・Slack からの受付と通知
-- 英語・ベトナム語の画面
+- ベトナム語の画面、英語のメール
 - AI（有料）: 分類・下書き・類似チケット・電話応対
 
 ---

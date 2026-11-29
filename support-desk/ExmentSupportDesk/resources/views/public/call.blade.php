@@ -1,11 +1,12 @@
+@php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 {{-- A call with the help desk by a link: GuestCallController@page. Voice and a shared screen, browser to browser. --}}
 <!doctype html>
-<html lang="ja">
+<html lang="{{ \App\Plugins\ExmentSupportDesk\PublicLocale::htmlLang() }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>サポートデスクとの通話</title>
+<title>{{ $T('v_public_call.call_with_the_support_desk') }}</title>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%;font:15px/1.6 -apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP",sans-serif;color:#1f2328;background:#f4f6f9}
@@ -25,23 +26,24 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <div class="box">
-  <h1>サポートデスクとの通話</h1>
+  <h1>{{ $T('v_public_call.call_with_the_support_desk') }}</h1>
   @if($gone)
-  <p class="st">このリンクは使えません。期限（30 分）が切れたか、通話が終わっています。担当者に、もう一度リンクを送ってもらってください。</p>
+  <p class="st">{{ $T('v_public_call.this_link_cannot_be_used') }}</p>
   @else
-  <p class="st" id="st">「通話をはじめる」を押すと、マイクの許可をたずねられます。</p>
+  <p class="st" id="st">{{ $T('v_public_call.when_you_press_start_the') }}</p>
   <video id="v" autoplay playsinline></video><audio id="a" autoplay></audio>
   <div class="bar">
-    <button type="button" id="go">通話をはじめる</button>
-    <button type="button" class="sub" id="mu" disabled>マイクを切る</button>
-    <button type="button" class="sub" id="sh" disabled>画面を共有</button>
-    <button type="button" class="end" id="end" disabled>切る</button>
+    <button type="button" id="go">{{ $T('v_public_call.start_the_call') }}</button>
+    <button type="button" class="sub" id="mu" disabled>{{ $T('v_public_call.mute') }}</button>
+    <button type="button" class="sub" id="sh" disabled>{{ $T('v_public_call.share_screen') }}</button>
+    <button type="button" class="end" id="end" disabled>{{ $T('v_public_call.hang_up') }}</button>
   </div>
-  <p class="note">声と画面は、あなたのブラウザーと担当者のブラウザーのあいだで直接つながります（暗号化され、録音はしません）。このリンクは、はじめに開いたブラウザーだけで使えます。</p>
+  <p class="note">{{ $T('v_public_call.voice_and_screen_go_directly') }}</p>
   @endif
 </div>
 @if(!$gone)
 <script nonce="{{ $nonce }}">
+var SDL = @json(\App\Plugins\ExmentSupportDesk\Lang::group('js_public_call'));
 (function () {
 'use strict';
 var B = @json($boot);
@@ -55,7 +57,7 @@ function api(url, body) {
     var o = { credentials: 'omit', headers: { 'Accept': 'application/json', 'X-Call-Token': TOKEN } };
     if (BIND) { o.headers['X-Call-Bind'] = BIND; }
     if (body) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
-    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: '応答を読めませんでした（' + r.status + '）' }; }); });
+    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: SDL['could_not_read_the_response'] + r.status + SDL['x'] }; }); });
 }
 function send(type, payload) { return api(B.signal, { type: type, payload_json: payload == null ? '' : JSON.stringify(payload) }); }
 function setup() {
@@ -71,7 +73,7 @@ function setup() {
     };
     pc.onconnectionstatechange = function () {
         var s = pc.connectionState;
-        st(s === 'connected' ? '通話中です。' : s === 'failed' ? 'つながりませんでした（ネットワークによっては、つながらないことがあります）。' : s === 'disconnected' ? '切れそうです…' : 'つないでいます…');
+        st(s === 'connected' ? SDL['in_a_call'] : s === 'failed' ? SDL['could_not_connect_some_networks'] : s === 'disconnected' ? SDL['the_connection_is_unstable'] : SDL['connecting']);
     };
     pc.onnegotiationneeded = function () {
         if (!C.ready) { return; }
@@ -81,7 +83,7 @@ function setup() {
 }
 function on(s) {
     var pc = C.pc;
-    if (s.type === 'hangup') { finish('担当者が通話を終えました。'); return; }
+    if (s.type === 'hangup') { finish(SDL['the_agent_ended_the_call']); return; }
     if (s.type === 'offer' || s.type === 'answer') {
         var clash = s.type === 'offer' && (C.making || pc.signalingState !== 'stable');
         // the guest is the polite side: the agent's offer wins
@@ -100,10 +102,10 @@ function poll() {
     if (C.done) { return; }
     api(B.signals + '?after=' + C.after).then(function (d) {
         if (C.done) { return; }
-        if (!d || !d.ok) { finish(d && d.message ? d.message : '通話が終わりました。'); return; }
+        if (!d || !d.ok) { finish(d && d.message ? d.message : SDL['the_call_has_ended']); return; }
         var chain = Promise.resolve();
         (d.signals || []).forEach(function (s) { C.after = Math.max(C.after, s.id); chain = chain.then(function () { return on(s); }).catch(function () { /* one bad signal */ }); });
-        chain.then(function () { if (d.ended) { finish('通話が終わりました。'); return; } C.timer = setTimeout(poll, 1000); });
+        chain.then(function () { if (d.ended) { finish(SDL['the_call_has_ended']); return; } C.timer = setTimeout(poll, 1000); });
     }).catch(function () { C.timer = setTimeout(poll, 2000); });
 }
 function finish(msg) {
@@ -116,10 +118,10 @@ function finish(msg) {
     ['mu', 'sh', 'end', 'go'].forEach(function (id) { $(id).disabled = true; });
 }
 $('go').onclick = function () {
-    if (!window.RTCPeerConnection || !navigator.mediaDevices) { st('このブラウザーでは通話できません。'); return; }
+    if (!window.RTCPeerConnection || !navigator.mediaDevices) { st(SDL['this_browser_cannot_make_calls']); return; }
     $('go').disabled = true;
     api(B.join, {}).then(function (d) {
-        if (!d || !d.ok) { st((d && d.message) || '参加できませんでした。'); return; }
+        if (!d || !d.ok) { st((d && d.message) || SDL['could_not_join']); return; }
         BIND = d.bind;
         try { sessionStorage.setItem('sd_call_' + TOKEN, BIND); } catch (e) { /* the page only */ }
         return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
@@ -127,16 +129,16 @@ $('go').onclick = function () {
             setup();
             stream.getTracks().forEach(function (t) { C.pc.addTrack(t, stream); });
             ['mu', 'sh', 'end'].forEach(function (id) { $(id).disabled = false; });
-            st('担当者を待っています…');
+            st(SDL['waiting_for_the_agent']);
             return send('join');
         }).then(poll);
-    }).catch(function () { $('go').disabled = false; st('マイクを使えませんでした（ブラウザーの許可を見てください）。'); });
+    }).catch(function () { $('go').disabled = false; st(SDL['could_not_use_the_microphone']); });
 };
 $('mu').onclick = function () {
     if (!C.mic) { return; }
     var t = C.mic.getAudioTracks()[0];
     t.enabled = !t.enabled;
-    this.textContent = t.enabled ? 'マイクを切る' : 'マイクを入れる';
+    this.textContent = t.enabled ? SDL['mute'] : SDL['unmute'];
     this.classList.toggle('on', !t.enabled);
 };
 $('sh').onclick = function () {
@@ -144,18 +146,18 @@ $('sh').onclick = function () {
     if (C.screen) {
         C.screen.stream.getTracks().forEach(function (t) { t.stop(); });
         try { C.pc.removeTrack(C.screen.sender); } catch (e) { /* gone */ }
-        C.screen = null; btn.classList.remove('on'); btn.textContent = '画面を共有';
+        C.screen = null; btn.classList.remove('on'); btn.textContent = SDL['share_screen'];
         return;
     }
-    if (!navigator.mediaDevices.getDisplayMedia) { st('このブラウザーは画面の共有ができません。'); return; }
+    if (!navigator.mediaDevices.getDisplayMedia) { st(SDL['this_browser_cannot_share_the']); return; }
     navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
         var track = stream.getVideoTracks()[0];
         C.screen = { stream: stream, sender: C.pc.addTrack(track, stream) };
-        btn.classList.add('on'); btn.textContent = '共有を止める';
+        btn.classList.add('on'); btn.textContent = SDL['stop_sharing'];
         track.onended = function () { if (C.screen) { btn.click(); } };
     }).catch(function () { /* said no */ });
 };
-$('end').onclick = function () { api(B.end, {}); finish('通話を終えました。'); };
+$('end').onclick = function () { api(B.end, {}); finish(SDL['you_ended_the_call']); };
 window.addEventListener('beforeunload', function () { if (!C.done && BIND) { api(B.end, {}); } });
 })();
 </script>

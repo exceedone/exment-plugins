@@ -404,6 +404,11 @@ jobs:
       - name: Support desk calls with customers (Support Desk)
         run: php support-desk/tools/test-guest-call.php
 
+      # the language of the pages without login (the link, its cookie, the browser, the site's)
+      # and the English words around values
+      - name: Support desk language of the customer pages (Support Desk)
+        run: php support-desk/tools/test-public-locale.php
+
       # The kintone REST API as the data sync reads it, with a fake kintone (ExmentKintone,
       # plain PHP)
       - name: kintone API check (ExmentKintone)
