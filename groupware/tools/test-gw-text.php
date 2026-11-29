@@ -6,7 +6,7 @@ $GLOBALS['gw_test_locale'] = 'ja';
 if (!function_exists('app')) {
     function app()
     {
-        return new class {
+        return new class () {
             public function getLocale()
             {
                 return $GLOBALS['gw_test_locale'];
