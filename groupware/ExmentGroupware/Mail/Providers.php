@@ -2,6 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
+
 /**
  * The mail services a user can pick when adding an account.
  *
@@ -31,7 +37,7 @@ class Providers
     {
         return [
             static::XSERVER => [
-                'label' => 'Xserver（エックスサーバー・Xserver ビジネス）',
+                'label' => GwText::get('mail_err.pv_xserver'),
                 'short' => 'Xserver',
                 'auth' => ['password'],
                 'imap_host' => '',
@@ -42,13 +48,13 @@ class Providers
                 'smtp_security' => 'ssl',
                 'smtp_same_host' => true,
                 'host_hint' => 'sv1234.xserver.jp',
-                'host_help' => 'サーバーパネルの「サーバー情報」の「ホスト名」、または設定完了のメールにある「メールサーバー」（例: sv1234.xserver.jp）。受信・送信とも同じです。',
-                'username_help' => 'メールアドレス全体（@ 以降も含む）。',
+                'host_help' => GwText::get('mail_err.pv_xserver_host'),
+                'username_help' => GwText::get('mail_err.pv_full_address'),
                 'username_is_email' => true,
                 'append_sent' => true,
             ],
             static::KAGOYA => [
-                'label' => 'KAGOYA（カゴヤ・ジャパン）',
+                'label' => GwText::get('mail_err.pv_kagoya'),
                 'short' => 'KAGOYA',
                 'auth' => ['password'],
                 'imap_host' => '',
@@ -59,8 +65,8 @@ class Providers
                 'smtp_security' => 'ssl',
                 'smtp_same_host' => false,
                 'host_hint' => 'm123.kagoya.net',
-                'host_help' => 'コントロールパネルの「メールサーバー情報」にある受信（IMAP）サーバー名（共用メールサーバーは m・mas で始まる名前、例: m123.kagoya.net）。送信は smtp.kagoya.net です。',
-                'username_help' => 'メールアカウント名（コントロールパネルの「メールアカウント」に出ている名前）。',
+                'host_help' => GwText::get('mail_err.pv_kagoya_host'),
+                'username_help' => GwText::get('mail_err.pv_kagoya_user'),
                 'username_is_email' => false,
                 'append_sent' => true,
             ],
@@ -77,7 +83,7 @@ class Providers
                 'smtp_same_host' => false,
                 'host_hint' => '',
                 'host_help' => '',
-                'username_help' => 'Microsoft 365 のメールアドレス。サインインは Microsoft の画面で行います（パスワードは Exment に保存しません）。',
+                'username_help' => GwText::get('mail_err.pv_ms_user'),
                 'username_is_email' => true,
                 'append_sent' => false,
             ],
@@ -94,12 +100,12 @@ class Providers
                 'smtp_same_host' => false,
                 'host_hint' => '',
                 'host_help' => '',
-                'username_help' => 'Gmail のアドレス。Google でサインインする（おすすめ）か、Google アカウントの「アプリ パスワード」（2 段階認証が必要）を使います。ふだんのパスワードでは入れません。',
+                'username_help' => GwText::get('mail_err.pv_gmail_user'),
                 'username_is_email' => true,
                 'append_sent' => false,
             ],
             static::OTHER => [
-                'label' => 'そのほかの IMAP・SMTP サーバー（さくら・ロリポップ・お名前.com・社内のサーバーなど）',
+                'label' => GwText::get('mail_err.pv_other'),
                 'short' => 'IMAP',
                 'auth' => ['password'],
                 'imap_host' => '',
@@ -110,8 +116,8 @@ class Providers
                 'smtp_security' => 'ssl',
                 'smtp_same_host' => false,
                 'host_hint' => 'mail.example.co.jp',
-                'host_help' => 'プロバイダーの案内にある受信（IMAP）・送信（SMTP）サーバー名。',
-                'username_help' => 'プロバイダーの案内にあるユーザー名（多くはメールアドレス）。',
+                'host_help' => GwText::get('mail_err.pv_other_host'),
+                'username_help' => GwText::get('mail_err.pv_other_user'),
                 'username_is_email' => false,
                 'append_sent' => true,
             ],

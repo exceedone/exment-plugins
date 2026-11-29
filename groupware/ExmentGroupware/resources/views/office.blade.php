@@ -1,3 +1,6 @@
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('office.' . $k, $a); };
+@endphp
 <!doctype html>
 <html lang="{{ $locale }}">
 <head>
@@ -32,17 +35,17 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 <body>
 <div class="gw-bar">
     @if (!empty($file))
-        <a class="gw-btn" href="{{ $file['download'] }}" data-gw="download">ダウンロード</a>
+        <a class="gw-btn" href="{{ $file['download'] }}" data-gw="download">{{ $t('download') }}</a>
         @if (!empty($edit_url))
-            <a class="gw-btn" href="{{ $edit_url }}" data-gw="edit">編集する</a>
+            <a class="gw-btn" href="{{ $edit_url }}" data-gw="edit">{{ $t('edit') }}</a>
         @endif
     @elseif ($view)
-        <a class="gw-btn" href="{{ $edit_url }}" target="_blank" rel="noopener" data-gw="edit">Office で開く（編集）</a>
+        <a class="gw-btn" href="{{ $edit_url }}" target="_blank" rel="noopener" data-gw="edit">{{ $t('open_edit') }}</a>
     @else
-        <a class="gw-btn" href="{{ $back_url }}" data-gw="back">← ファイルへ戻る</a>
+        <a class="gw-btn" href="{{ $back_url }}" data-gw="back">{{ $t('back') }}</a>
     @endif
     <span class="gw-name" data-gw="name"></span>
-    <span class="gw-state" data-gw="state">読み込み中…</span>
+    <span class="gw-state" data-gw="state">{{ $t('loading') }}</span>
     <span class="gw-spacer"></span>
     {{-- required by the trademark rules of ibisOffice (TRADEMARK.md) --}}
     <span class="gw-powered">Powered by <a href="{{ $project_url }}" target="_blank" rel="noopener">ibisOffice</a> {{ $version }} (AGPL-3.0)</span>
@@ -50,8 +53,8 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 
 @if (!$available)
     <div class="gw-message">
-        <p><strong>ibisOffice がまだ使えません。</strong></p>
-        <p>システム管理者が <a href="{{ $settings_url }}">Exment Plugin Groupware の画面</a> で ibisOffice をインストールすると、Word・Excel・PowerPoint をブラウザーで開けるようになります。</p>
+        <p><strong>{{ $t('not_ready') }}</strong></p>
+        <p>{{ $t('not_ready_1') }}<a href="{{ $settings_url }}">{{ $t('not_ready_link') }}</a>{{ $t('not_ready_2') }}</p>
     </div>
 @else
     <div class="gw-frame" data-gw="frame" hidden></div>
@@ -68,9 +71,13 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         'view' => $view,
         'file' => $file ?? null,
         'blankUrl' => $blank_url ?? null,
+        'lang' => \App\Plugins\ExmentGroupware\GwText::group('office'),
     ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!};
     const token = document.querySelector('meta[name="csrf-token"]').content;
     const $ = (k) => document.querySelector('[data-gw="' + k + '"]');
+    const L = cfg.lang && typeof cfg.lang === 'object' ? cfg.lang : {};
+    const t = (k) => (typeof L[k] === 'string' ? L[k] : k);
+    const tf = (k, a) => Object.keys(a).reduce((v, n) => v.split(':' + n).join(String(a[n])), t(k));
 
     function state(text, level) {
         const el = $('state');
@@ -78,7 +85,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         el.className = 'gw-state' + (level ? ' is-' + level : '');
     }
     function stop(html) {
-        state('開けません', 'error');
+        state(t('cannot_open'), 'error');
         const m = $('message');
         m.innerHTML = html;
         m.hidden = false;
@@ -133,7 +140,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 
     async function start() {
         if (!('gpu' in navigator)) {
-            stop('<p><strong>このブラウザーでは Office を開けません。</strong></p><p>ibisOffice は WebGPU を使います。Chrome・Edge、または Safari 26 以降で開いてください。ファイルは <a href="' + cfg.backUrl + '">' + (cfg.file ? 'ここ' : 'ファイルの画面') + '</a> からダウンロードできます。</p>');
+            stop('<p><strong>' + t('no_webgpu') + '</strong></p><p>' + t('no_webgpu_help') + '<a href="' + cfg.backUrl + '">' + (cfg.file ? t('here') : t('file_screen')) + '</a>' + t('no_webgpu_tail') + '</p>');
             return;
         }
 
@@ -143,7 +150,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         } else {
             const r = await call(cfg.infoUrl);
             if (!r.ok) {
-                stop('<p>' + (r.json.message || 'ファイルを開けません。') + '</p>');
+                stop('<p>' + (r.json.message || t('file_cannot_open')) + '</p>');
                 return;
             }
             info = r.json;
@@ -165,13 +172,13 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
             }
         }
         if (cfg.file) {
-            readOnlyMessage = cfg.file.edit ? '' : '表示だけです。';
+            readOnlyMessage = cfg.file.edit ? '' : t('view_only');
         } else if (cfg.view) {
-            readOnlyMessage = 'プレビューです。編集は「Office で開く（編集）」から。';
+            readOnlyMessage = t('preview');
         } else if (!info.can_edit) {
             readOnlyMessage = info.checked_out_by
-                ? info.checked_out_by + ' さんが編集中のため、読み取り専用で開いています。'
-                : '編集の権限がないため、読み取り専用で開いています。';
+                ? tf('checked_out', { name: info.checked_out_by })
+                : t('no_right');
         }
 
         const frameBox = $('frame');
@@ -188,7 +195,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         try {
             mod = await import(cfg.hostModule);
         } catch (e) {
-            stop('<p>ibisOffice を読み込めませんでした。システム管理者にインストールを確かめてもらってください。</p>');
+            stop(t('load_failed'));
             return;
         }
 
@@ -206,17 +213,17 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
                     const fd = new FormData();
                     fd.append('file', new Blob([bytes]), info.name);
                     fd.append('base_version', baseVersion || version);
-                    fd.append('comment', 'Office（ibisOffice）で編集');
-                    state('保存中…');
+                    fd.append('comment', t('edit_comment'));
+                    state(t('saving'));
                     const s = await call(info.urls.version, 'POST', fd);
                     if (s.ok) {
                         version = String(s.json.version);
-                        state(cfg.file ? '保存しました' : ('v' + s.json.version_no + ' を保存しました'));
+                        state(cfg.file ? t('saved') : tf('saved_version', { v: s.json.version_no }));
                         return { ok: true, version: version };
                     }
                     const reasons = { 409: 'conflict', 423: 'locked', 403: 'noPermission', 404: 'notFound', 413: 'tooLarge', 401: 'unauthorized', 419: 'unauthorized' };
-                    state('保存できませんでした', 'error');
-                    return { ok: false, reason: reasons[s.status] || 'other', message: s.json.message || '保存できませんでした。' };
+                    state(t('save_failed'), 'error');
+                    return { ok: false, reason: reasons[s.status] || 'other', message: s.json.message || t('save_failed_dot') };
                 },
                 async openUrl({ url }) {
                     if (/^(https?:|mailto:)/i.test(url)) { window.open(url, '_blank', 'noopener'); }
@@ -227,13 +234,13 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
                 if (event.type === 'dirty') {
                     dirty = !!event.dirty;
                     window.gwDirty = dirty; // the screen around an attachment asks before it closes this
-                    if (dirty) { state('保存していない変更があります', 'warn'); }
+                    if (dirty) { state(t('unsaved'), 'warn'); }
                 } else if (event.type === 'closeRequested') {
                     // an attachment shown inside another screen: that screen closes it;
                     // the preview of the file page has nothing to close
                     if (!cfg.file && !cfg.view) { closeEditor(); }
                 } else if (event.type === 'error') {
-                    state(event.message || 'エラー', 'error');
+                    state(event.message || t('error'), 'error');
                 }
             },
         };
@@ -243,13 +250,13 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         try {
             handle = await mod.attachIframe(iframe, attach);
         } catch (e) {
-            stop('<p>Office を開けませんでした（' + (e && e.reason ? e.reason : e) + '）。</p>');
+            stop('<p>' + tf('open_failed_why', { why: e && e.reason ? e.reason : e }) + '</p>');
             return;
         }
 
         const d = await fetch(info.urls.download, { credentials: 'same-origin' });
         if (!d.ok) {
-            stop('<p>ファイルを読み込めませんでした。</p>');
+            stop(t('file_load_failed'));
             return;
         }
         let bytes = await d.arrayBuffer();
@@ -284,9 +291,9 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
             readOnly: readOnly,
             readOnlyMessage: readOnlyMessage || undefined,
         });
-        state(readOnly ? '読み取り専用' : (cfg.file ? '編集中（保存すると添付の中身が新しくなります）' : ('v' + info.version_no + '・編集中（ほかの人は変更できません）')), readOnly ? 'warn' : '');
+        state(readOnly ? t('read_only') : (cfg.file ? t('editing_attach') : tf('editing_version', { v: info.version_no })), readOnly ? 'warn' : '');
         if (blank && !readOnly) {
-            handle.notify({ level: 'info', message: '空のファイルだったので、新しい文書として開きました。保存すると、この名前のファイルになります。', id: 'gw-blank' });
+            handle.notify({ level: 'info', message: t('blank_opened'), id: 'gw-blank' });
         }
 
         window.addEventListener('beforeunload', (e) => {
@@ -298,13 +305,13 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         window.addEventListener('pagehide', checkinOnLeave);
         if (!$('back')) { return; }
         $('back').addEventListener('click', (e) => {
-            if (dirty && !confirm('保存していない変更があります。閉じますか？')) { e.preventDefault(); return; }
+            if (dirty && !confirm(t('close_ask'))) { e.preventDefault(); return; }
             e.preventDefault();
             closeEditor();
         });
     }
 
-    start().catch((e) => stop('<p>Office を開けませんでした。</p><p>' + String(e && e.message ? e.message : e).replace(/[<>&]/g, '') + '</p>'));
+    start().catch((e) => stop(t('open_failed') + String(e && e.message ? e.message : e).replace(/[<>&]/g, '') + '</p>'));
     </script>
 @endif
 </body>

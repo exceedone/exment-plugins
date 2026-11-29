@@ -143,4 +143,9 @@ return [
     'feature_chat_help' => '그룹과 1:1 룸에서 이야기합니다. @멘션·읽은 사람 수·파일(Exment Plugin Groupware).',
     'feature_call' => '통화',
     'feature_call_help' => '채팅 룸에서 4명까지 음성·카메라·화면 공유로 통화합니다(브라우저끼리 직접 연결, 녹음하지 않음).',
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => '":name"을(를) Office(ibisOffice)에서 편집했습니다.',
+        'before' => '편집하기 전의 파일: :url',
+    ],
 ];

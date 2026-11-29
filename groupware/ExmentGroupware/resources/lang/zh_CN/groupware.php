@@ -143,4 +143,9 @@ return [
     'feature_chat_help' => '在群组和一对一的聊天室中交谈，支持 @提及、已读人数和文件（Exment Plugin Groupware）。',
     'feature_call' => '通话',
     'feature_call_help' => '从聊天室发起最多 4 人的语音、摄像头和屏幕共享通话（浏览器之间直接连接，不录音）。',
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => '已在 Office（ibisOffice）中编辑“:name”。',
+        'before' => '编辑前的文件：:url',
+    ],
 ];

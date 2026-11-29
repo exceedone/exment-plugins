@@ -2,7 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
 use Illuminate\Http\Request;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * The Web mail screens and their JSON API.
@@ -70,7 +75,7 @@ class WebMail
         } catch (\Throwable $e) {
             \Log::error('[ExmentGroupware] mail: ' . $e->getMessage(), ['exception' => $e]);
 
-            return response()->json(['ok' => false, 'message' => 'エラーが起きました。しばらくしてからやり直してください。'], 500);
+            return response()->json(['ok' => false, 'message' => GwText::get('mail_err.error')], 500);
         }
     }
 
@@ -80,14 +85,14 @@ class WebMail
     public function page()
     {
         if (!Accounts::ready()) {
-            return $this->screen('メール', view('exment_exment_groupware::mail_notready', ['plugin_url' => $this->plugin->getFullUrl()]));
+            return $this->screen(GwText::get('mail_err.title'), view('exment_exment_groupware::mail_notready', ['plugin_url' => $this->plugin->getFullUrl()]));
         }
         $accounts = array_map([Accounts::class, 'toPublic'], Accounts::forUser($this->userId()));
         if (empty($accounts)) {
             return redirect($this->url('accounts'));
         }
 
-        return $this->screen('メール', view('exment_exment_groupware::mail', $this->mailViewData($accounts)));
+        return $this->screen(GwText::get('mail_err.title'), view('exment_exment_groupware::mail', $this->mailViewData($accounts)));
     }
 
     /**
@@ -132,7 +137,7 @@ class WebMail
     public function accounts()
     {
         if (!Accounts::ready()) {
-            return $this->screen('メール', view('exment_exment_groupware::mail_notready', ['plugin_url' => $this->plugin->getFullUrl()]));
+            return $this->screen(GwText::get('mail_err.title'), view('exment_exment_groupware::mail_notready', ['plugin_url' => $this->plugin->getFullUrl()]));
         }
         $rows = Accounts::forUser($this->userId());
         $accounts = [];
@@ -157,7 +162,7 @@ class WebMail
         $user = \Exment::user();
         $userEmail = isset($user) && isset($user->base_user) ? strval(array_get($user->base_user->value, 'email')) : '';
 
-        return $this->screen('メール', view('exment_exment_groupware::mail_accounts', [
+        return $this->screen(GwText::get('mail_err.title'), view('exment_exment_groupware::mail_accounts', [
             'accounts' => $accounts,
             'providers' => $providers,
             'mail_url' => $this->url(),
@@ -213,7 +218,7 @@ class WebMail
             }
             $provider = strval($request->input('provider', $existing->provider ?? Providers::OTHER));
             if (!Providers::exists($provider)) {
-                throw new MailException('メールのサービスを選んでください。');
+                throw new MailException(GwText::get('mail_err.need_provider'));
             }
             $p = Providers::get($provider);
             $auth = strval($request->input('auth_type', $p['auth'][0]));
@@ -223,7 +228,7 @@ class WebMail
 
             $email = mb_strtolower(trim(strval($request->input('email'))));
             if ($auth !== 'oauth' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-                throw new MailException('メールアドレスを入れてください。');
+                throw new MailException(GwText::get('mail_err.need_email'));
             }
             $values = [
                 'name' => mb_substr(trim(strval($request->input('name'))) ?: ($email ?: strval($p['short'])), 0, 100),
@@ -244,14 +249,14 @@ class WebMail
             } else {
                 $imapHost = static::host(strval($request->input('imap_host')));
                 if ($imapHost === '') {
-                    throw new MailException('受信（IMAP）サーバーを入れてください。例: ' . $p['host_hint']);
+                    throw new MailException(GwText::get('mail_err.need_imap_eg', ['hint' => $p['host_hint']]));
                 }
                 $smtpHost = static::host(strval($request->input('smtp_host')));
                 if ($smtpHost === '') {
                     $smtpHost = $p['smtp_same_host'] ? $imapHost : strval($p['smtp_host']);
                 }
                 if ($smtpHost === '') {
-                    throw new MailException('送信（SMTP）サーバーを入れてください。');
+                    throw new MailException(GwText::get('mail_err.need_smtp'));
                 }
                 $values += [
                     'imap_host' => $imapHost,
@@ -276,7 +281,7 @@ class WebMail
                 $username = $p['username_is_email'] ? $email : '';
             }
             if ($username === '') {
-                throw new MailException('ユーザー名（' . $p['username_help'] . '）を入れてください。');
+                throw new MailException(GwText::get('mail_err.need_username_help', ['help' => $p['username_help']]));
             }
             $values['username'] = $username;
             $password = strval($request->input('password'));
@@ -285,7 +290,7 @@ class WebMail
                 $password = strval($secret['password'] ?? '');
             }
             if ($password === '') {
-                throw new MailException('パスワードを入れてください。');
+                throw new MailException(GwText::get('mail_err.need_password'));
             }
             $values['secret_enc'] = Accounts::encryptSecret(['password' => $password]);
             $values['token_expires_at'] = null;
@@ -303,7 +308,7 @@ class WebMail
                 $id = Accounts::create($userId, $values);
             }
 
-            return ['id' => $id, 'message' => 'つながりました。保存しました。', 'redirect' => $this->url() . '?account=' . $id];
+            return ['id' => $id, 'message' => GwText::get('mail_err.connected'), 'redirect' => $this->url() . '?account=' . $id];
         });
     }
 
@@ -315,7 +320,7 @@ class WebMail
             $box->imap();
             $box->folders(false);
         } catch (MailException $e) {
-            throw new MailException('受信（IMAP）: ' . $e->getMessage());
+            throw new MailException(GwText::get('mail_err.imap_prefix', ['error' => $e->getMessage()]));
         } finally {
             $box->close();
         }
@@ -328,7 +333,7 @@ class WebMail
             $a = $this->account($id);
             Accounts::delete(intval($a->id), $this->userId());
 
-            return ['message' => 'アカウントを外しました（サーバーのメールはそのまま残っています）。'];
+            return ['message' => GwText::get('mail_err.removed')];
         });
     }
 
@@ -351,7 +356,7 @@ class WebMail
         if ($request->filled('error')) {
             // Only fixed words: anyone can make this URL (error_description is not shown).
             $code = strval($request->input('error'));
-            static::toast($code === 'access_denied' ? 'サインインを取り消しました。' : 'サインインできませんでした' . (preg_match('/\A[a-z_]{1,40}\z/', $code) === 1 ? '（' . $code . '）' : '') . '。', 'error');
+            static::toast($code === 'access_denied' ? GwText::get('mail_err.signin_cancelled') : GwText::get('mail_err.signin_failed_code', ['code' => (preg_match('/\A[a-z_]{1,40}\z/', $code) === 1 ? GwText::get('mail_err.code_paren', ['code' => $code]) : '')]), 'error');
 
             return redirect($this->url('accounts'));
         }
@@ -398,10 +403,10 @@ class WebMail
                     static::tryAccount($account, $this->oauth);
                     Accounts::recordError($id, null);
                 }
-                static::toast('サインインしました: ' . $r['email']);
+                static::toast(GwText::get('mail_err.signed_in', ['email' => $r['email']]));
             } catch (MailException $e) {
                 Accounts::recordError($id, $e->getMessage());
-                static::toast('サインインはできましたが、メールのサーバーに入れませんでした: ' . $e->getMessage(), 'warning');
+                static::toast(GwText::get('mail_err.signed_in_no_server', ['error' => $e->getMessage()]), 'warning');
             }
 
             return redirect($this->url() . '?account=' . $id);
@@ -487,7 +492,7 @@ class WebMail
             return $u > 0;
         }));
         if (empty($uids)) {
-            throw new MailException('メールを選んでください。');
+            throw new MailException(GwText::get('mail_err.need_message'));
         }
 
         return array_slice($uids, 0, 500);
@@ -510,7 +515,7 @@ class WebMail
             if (in_array($target, ['@trash', '@junk', '@archive', '@inbox'], true)) {
                 $target = $box->folderFor(substr($target, 1), $target !== '@archive') ?? '';
                 if ($target === '') {
-                    throw new MailException('移動先のフォルダーがありません。');
+                    throw new MailException(GwText::get('mail_err.no_target'));
                 }
             }
             $box->move(strval($request->input('folder')), static::uids($request), $target);
@@ -557,13 +562,13 @@ class WebMail
         }
         foreach ((array) $request->file('files', []) as $file) {
             if (!$file instanceof \Illuminate\Http\UploadedFile || !$file->isValid()) {
-                throw new MailException('添付ファイルを受け取れませんでした（大きすぎる可能性があります）。');
+                throw new MailException(GwText::get('mail_err.upload_failed'));
             }
             $bytes += intval($file->getSize());
             $attachments[] = ['name' => $file->getClientOriginalName(), 'type' => strval($file->getMimeType() ?: 'application/octet-stream'), 'content' => strval(file_get_contents($file->getRealPath()))];
         }
         if ($bytes > static::MAX_ATTACH_BYTES) {
-            throw new MailException('添付ファイルは合わせて ' . intval(static::MAX_ATTACH_BYTES / 1024 / 1024) . ' MB までです。大きいファイルは、ファイル共有の共有リンクで送ってください。');
+            throw new MailException(GwText::get('mail_err.attach_total', ['mb' => intval(static::MAX_ATTACH_BYTES / 1024 / 1024)]));
         }
 
         return [
@@ -592,7 +597,7 @@ class WebMail
                 try {
                     $box->saveSent($raw);
                 } catch (MailException $e) {
-                    $notes[] = '送信はできましたが、送信済みフォルダーに保存できませんでした: ' . $e->getMessage();
+                    $notes[] = GwText::get('mail_err.sent_not_saved', ['error' => $e->getMessage()]);
                 }
             }
             if ($request->filled('reply_uid') && $request->filled('reply_folder')) {
@@ -606,7 +611,7 @@ class WebMail
                 }
             }
 
-            return ['message' => empty($notes) ? '送信しました。' : implode(' ', $notes)];
+            return ['message' => empty($notes) ? GwText::get('mail_err.sent') : implode(' ', $notes)];
         });
     }
 
@@ -628,7 +633,7 @@ class WebMail
                 }
             }
 
-            return ['message' => '下書きに保存しました。', 'draft_uid' => $uid, 'folder' => $folder];
+            return ['message' => GwText::get('mail_err.draft_saved'), 'draft_uid' => $uid, 'folder' => $folder];
         });
     }
 

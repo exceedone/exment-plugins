@@ -2,6 +2,12 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
+
 /**
  * An IMAP4rev1 client over a plain socket, for the Web mail.
  *
@@ -44,21 +50,21 @@ class ImapClient
         $errstr = '';
         $socket = @stream_socket_client($scheme . $host . ':' . $port, $errno, $errstr, $this->timeout, STREAM_CLIENT_CONNECT, $context);
         if (!is_resource($socket)) {
-            throw new MailException('IMAP サーバー（' . $host . ':' . $port . '）につながりません: ' . ($errstr ?: 'error ' . $errno));
+            throw new MailException(GwText::get('mail_err.imap_connect', ['server' => $host . ':' . $port, 'error' => ($errstr ?: 'error ' . $errno)]));
         }
         stream_set_timeout($socket, $this->timeout);
         $this->socket = $socket;
 
         $greeting = $this->readLine();
         if (stripos($greeting, '* OK') !== 0 && stripos($greeting, '* PREAUTH') !== 0) {
-            throw new MailException('IMAP サーバーの応答が想定と違います。');
+            throw new MailException(GwText::get('mail_err.imap_unexpected'));
         }
         $this->takeCapabilities($greeting);
 
         if ($security === 'tls') {
             $this->command('STARTTLS');
             if (!@stream_socket_enable_crypto($this->socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
-                throw new MailException('STARTTLS に失敗しました。');
+                throw new MailException(GwText::get('mail_err.starttls'));
             }
             $this->capabilities = [];
         }
@@ -70,9 +76,9 @@ class ImapClient
     public function login(string $user, string $password): void
     {
         if ($this->hasCapability('LOGINDISABLED')) {
-            throw new MailException('このサーバーは暗号化なしのログインを受け付けません。SSL/TLS を選んでください。');
+            throw new MailException(GwText::get('mail_err.need_tls'));
         }
-        $this->commandParts(['LOGIN ', ['literal' => $user], ' ', ['literal' => $password]], 'IMAP にログインできません。ユーザー名・パスワードを確かめてください。');
+        $this->commandParts(['LOGIN ', ['literal' => $user], ' ', ['literal' => $password]], GwText::get('mail_err.imap_login'));
         $this->capability();
     }
 
@@ -90,7 +96,7 @@ class ImapClient
             }
             if (strpos($line, $tag . ' ') === 0) {
                 if (!preg_match('/^' . preg_quote($tag, '/') . ' OK/i', $line)) {
-                    throw new MailException('OAuth でログインできません。もう一度「接続する」からサインインしてください。');
+                    throw new MailException(GwText::get('mail_err.oauth_login'));
                 }
                 $this->takeCapabilities($line);
                 break;
@@ -177,7 +183,7 @@ class ImapClient
     public function select(string $folder, bool $readOnly = false): array
     {
         $out = ['exists' => 0, 'uidvalidity' => '', 'uidnext' => 0];
-        $resps = $this->command(($readOnly ? 'EXAMINE ' : 'SELECT ') . $this->quote($folder), 'フォルダーを開けません: ' . static::decodeFolder($folder));
+        $resps = $this->command(($readOnly ? 'EXAMINE ' : 'SELECT ') . $this->quote($folder), GwText::get('mail_err.folder_open', ['name' => static::decodeFolder($folder)]));
         foreach ($resps as $resp) {
             if (isset($resp[2]) && static::word($resp[2] ?? null) === 'EXISTS') {
                 $out['exists'] = intval($resp[1]);
@@ -221,7 +227,7 @@ class ImapClient
             $parts[] = ' ' . $extra;
         }
         $uids = [];
-        foreach ($this->commandParts($parts, '検索できませんでした。') as $resp) {
+        foreach ($this->commandParts($parts, GwText::get('mail_err.search')) as $resp) {
             if (isset($resp[1]) && static::word($resp[1] ?? null) === 'SEARCH') {
                 foreach (array_slice($resp, 2) as $uid) {
                     if (is_string($uid) && ctype_digit($uid)) {
@@ -243,7 +249,7 @@ class ImapClient
     public function fetch(string $set, string $items, bool $byUid = true): array
     {
         $out = [];
-        foreach ($this->command(($byUid ? 'UID FETCH ' : 'FETCH ') . $set . ' (' . $items . ')', 'メールを読めません。') as $resp) {
+        foreach ($this->command(($byUid ? 'UID FETCH ' : 'FETCH ') . $set . ' (' . $items . ')', GwText::get('mail_err.fetch')) as $resp) {
             if (!isset($resp[2]) || static::word($resp[2] ?? null) !== 'FETCH' || !is_array($resp[3] ?? null)) {
                 continue;
             }
@@ -276,7 +282,7 @@ class ImapClient
         if (empty($uids)) {
             return;
         }
-        $this->command('UID STORE ' . static::uidSet($uids) . ' ' . ($add ? '+' : '-') . 'FLAGS.SILENT (' . implode(' ', $flags) . ')', 'フラグを変えられませんでした。');
+        $this->command('UID STORE ' . static::uidSet($uids) . ' ' . ($add ? '+' : '-') . 'FLAGS.SILENT (' . implode(' ', $flags) . ')', GwText::get('mail_err.flag'));
     }
 
     /** @param array<int, int> $uids */
@@ -286,11 +292,11 @@ class ImapClient
             return;
         }
         if ($this->hasCapability('MOVE')) {
-            $this->command('UID MOVE ' . static::uidSet($uids) . ' ' . $this->quote($folder), '移動できませんでした。');
+            $this->command('UID MOVE ' . static::uidSet($uids) . ' ' . $this->quote($folder), GwText::get('mail_err.move'));
 
             return;
         }
-        $this->command('UID COPY ' . static::uidSet($uids) . ' ' . $this->quote($folder), '移動できませんでした。');
+        $this->command('UID COPY ' . static::uidSet($uids) . ' ' . $this->quote($folder), GwText::get('mail_err.move'));
         $this->store($uids, true, ['\\Deleted']);
         $this->expunge($uids);
     }
@@ -321,12 +327,12 @@ class ImapClient
     public function append(string $folder, string $raw, array $flags = ['\\Seen']): void
     {
         $raw = preg_replace("/\r?\n/", "\r\n", $raw) ?? $raw;
-        $this->commandParts(['APPEND ' . $this->quote($folder) . ' (' . implode(' ', $flags) . ') ', ['literal' => $raw, 'binary' => true]], 'フォルダー「' . static::decodeFolder($folder) . '」に保存できませんでした。');
+        $this->commandParts(['APPEND ' . $this->quote($folder) . ' (' . implode(' ', $flags) . ') ', ['literal' => $raw, 'binary' => true]], GwText::get('mail_err.folder_append', ['name' => static::decodeFolder($folder)]));
     }
 
     public function create(string $folder): void
     {
-        $this->command('CREATE ' . $this->quote($folder), 'フォルダーを作れませんでした。');
+        $this->command('CREATE ' . $this->quote($folder), GwText::get('mail_err.create_folder'));
         try {
             $this->command('SUBSCRIBE ' . $this->quote($folder));
         } catch (\Throwable $e) {
@@ -427,7 +433,7 @@ class ImapClient
             if (!$nonSync) {
                 $cont = $this->readLine();
                 if (strpos($cont, '+') !== 0) {
-                    throw new MailException($error ?? 'IMAP のサーバーが受け付けませんでした。');
+                    throw new MailException($error ?? GwText::get('mail_err.imap_refused'));
                 }
             }
             $this->write($value);
@@ -448,7 +454,7 @@ class ImapClient
             if (strpos($raw, $tag . ' ') === 0) {
                 if (!preg_match('/^' . preg_quote($tag, '/') . ' OK/i', $raw)) {
                     $said = trim(preg_replace('/^' . preg_quote($tag, '/') . ' (NO|BAD)\s*/i', '', $raw) ?? '');
-                    throw new MailException(($error ?? ('IMAP のコマンドに失敗しました: ' . $name)) . ($said !== '' ? '（' . mb_substr($said, 0, 200) . '）' : ''));
+                    throw new MailException(($error ?? GwText::get('mail_err.imap_command', ['name' => $name])) . ($said !== '' ? GwText::get('mail_err.imap_said', ['said' => mb_substr($said, 0, 200)]) : ''));
                 }
                 $this->takeCapabilities($raw);
 
@@ -571,14 +577,14 @@ class ImapClient
     protected function write(string $data): void
     {
         if (!is_resource($this->socket)) {
-            throw new MailException('IMAP につながっていません。');
+            throw new MailException(GwText::get('mail_err.not_connected'));
         }
         $len = strlen($data);
         $done = 0;
         while ($done < $len) {
             $n = @fwrite($this->socket, substr($data, $done, 65536));
             if ($n === false || $n === 0) {
-                throw new MailException('IMAP に送れません。');
+                throw new MailException(GwText::get('mail_err.imap_write'));
             }
             $done += $n;
         }
@@ -587,7 +593,7 @@ class ImapClient
     protected function readLine(): string
     {
         if (!is_resource($this->socket)) {
-            throw new MailException('IMAP につながっていません。');
+            throw new MailException(GwText::get('mail_err.not_connected'));
         }
         $line = '';
         // A line can be longer than one fgets (a long LIST or SEARCH).
@@ -595,7 +601,7 @@ class ImapClient
             $part = @fgets($this->socket, 65536);
             if ($part === false) {
                 $meta = stream_get_meta_data($this->socket);
-                throw new MailException(!empty($meta['timed_out']) ? 'IMAP の応答が時間内にありません。' : 'IMAP の接続が切れました。');
+                throw new MailException(!empty($meta['timed_out']) ? GwText::get('mail_err.imap_timeout') : GwText::get('mail_err.imap_closed'));
             }
             $line .= $part;
             if (substr($line, -1) === "\n") {
@@ -612,7 +618,7 @@ class ImapClient
             if ($chunk === false || $chunk === '') {
                 $meta = stream_get_meta_data($this->socket);
                 if (!empty($meta['timed_out']) || feof($this->socket)) {
-                    throw new MailException('IMAP からメールを最後まで読めませんでした。');
+                    throw new MailException(GwText::get('mail_err.imap_short'));
                 }
                 continue;
             }
@@ -631,7 +637,7 @@ class ImapClient
     {
         // A line break would end the command and start another one.
         if (preg_match('/[\x00\r\n]/', $value) === 1) {
-            throw new MailException('使えない文字が入っています。');
+            throw new MailException(GwText::get('mail_err.bad_chars'));
         }
 
         return '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $value) . '"';

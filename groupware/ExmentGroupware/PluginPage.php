@@ -7,6 +7,10 @@ use App\Plugins\ExmentGroupware\Mail\WebMail;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Services\Plugin\PluginPageBase;
 
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/GwText.php';
+}
+
 /**
  * Exment Plugin Groupware.
  *
@@ -86,7 +90,7 @@ class PluginPage extends PluginPageBase
             'project_url' => IbisOffice::PROJECT_URL,
             'extensions' => IbisOffice::EXTENSIONS,
             'problems' => $office->isInstalled() ? [] : $office->problems(),
-            'elsewhere' => IbisOffice::ELSEWHERE,
+            'elsewhere' => GwText::get('office_err.elsewhere'),
         ]);
     }
 
@@ -103,10 +107,10 @@ class PluginPage extends PluginPageBase
         }
         try {
             (new IbisOffice($this->plugin))->install();
-            admin_toastr('ibisOffice ' . IbisOffice::VERSION . ' をインストールしました。');
+            admin_toastr(GwText::get('office_err.installed', ['version' => IbisOffice::VERSION]));
         } catch (\Throwable $e) {
             \Log::error('[ExmentGroupware] ibisOffice install: ' . $e->getMessage());
-            WebMail::toast('インストールできませんでした: ' . $e->getMessage(), 'error');
+            WebMail::toast(GwText::get('office_err.install_failed', ['error' => $e->getMessage()]), 'error');
         }
         return redirect($this->plugin->getFullUrl());
     }
@@ -161,7 +165,7 @@ class PluginPage extends PluginPageBase
             'version' => IbisOffice::VERSION,
             'installed' => $office->isAvailable(),
             'problems' => $office->problems(),
-            'elsewhere' => IbisOffice::ELSEWHERE,
+            'elsewhere' => GwText::get('office_err.elsewhere'),
             'install_url' => $this->plugin->getFullUrl(),
         ])->render())->header('X-Frame-Options', 'SAMEORIGIN');
     }
@@ -251,31 +255,31 @@ class PluginPage extends PluginPageBase
     {
         list($file, $record) = $this->attachment($uuid);
         if (!$this->mayEdit($record, $file)) {
-            return response()->json(['result' => false, 'message' => '編集の権限がありません。'], 403);
+            return response()->json(['result' => false, 'message' => GwText::get('office_err.no_right')], 403);
         }
         $upload = request()->file('file');
         if (!isset($upload) || !$upload->isValid()) {
-            return response()->json(['result' => false, 'message' => 'ファイルを受け取れませんでした。'], 422);
+            return response()->json(['result' => false, 'message' => GwText::get('office_err.upload_failed')], 422);
         }
         // every save keeps what was there, so the size is bounded
         if ($upload->getSize() > static::maxSaveBytes()) {
-            return response()->json(['result' => false, 'message' => 'ファイルが大きすぎます。'], 413);
+            return response()->json(['result' => false, 'message' => GwText::get('office_err.too_big')], 413);
         }
         $bytes = strval(file_get_contents($upload->getRealPath()));
         // .docx, .xlsx and .pptx are zip files
         if (strncmp($bytes, "PK\x03\x04", 4) !== 0) {
-            return response()->json(['result' => false, 'message' => 'Word・Excel・PowerPoint のファイルではありません。'], 422);
+            return response()->json(['result' => false, 'message' => GwText::get('office_err.not_office')], 422);
         }
         $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
 
         $lock = \Illuminate\Support\Facades\Cache::lock('exment_groupware_attachment_' . strval($file->uuid), 30);
         if (!$lock->get()) {
-            return response()->json(['result' => false, 'message' => 'ほかの人が保存しているところです。少し待ってからもう一度保存してください。'], 423);
+            return response()->json(['result' => false, 'message' => GwText::get('office_err.locked')], 423);
         }
         try {
             $current = strval($disk->get($file->path));
             if (!hash_equals(hash('sha256', $current), strval(request()->get('base_version')))) {
-                return response()->json(['result' => false, 'message' => '開いたあとに、ほかの人がこのファイルを保存しました。いったん閉じて開き直してください。'], 409);
+                return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
             }
             // what it was: kept on the same record, not listed as an attachment
             $previous = \Exceedone\Exment\Model\File::storeAs($file->file_type, $current, strval($file->local_dirname), strval($file->filename), [
@@ -420,8 +424,8 @@ class PluginPage extends PluginPageBase
             $comment = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::COMMENT)->getValueModel();
             $comment->parent_id = $record->id;
             $comment->parent_type = $record->custom_table->table_name;
-            $comment->setValue('comment_detail', '「' . strval($file->filename) . '」を Office（ibisOffice）で編集しました。'
-                . "\n" . '編集する前のファイル: ' . admin_url('files', [strval($previous->uuid)]));
+            $comment->setValue('comment_detail', GwText::get('office_comment.edited', ['name' => strval($file->filename)])
+                . "\n" . GwText::get('office_comment.before', ['url' => admin_url('files', [strval($previous->uuid)])]));
             $comment->save();
         } catch (\Throwable $e) {
             \Log::warning('[ExmentGroupware] could not comment on an edited attachment: ' . $e->getMessage());

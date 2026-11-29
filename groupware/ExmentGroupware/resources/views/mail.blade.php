@@ -1,4 +1,7 @@
 {{-- Exment Plugin Groupware: Web mail. Folders | list | reading pane, and the composer. Everything is read from the mail server through mail/api. --}}
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('mail.' . $k, $a); };
+@endphp
 <div class="gwm" id="gwm">
 <style>
 .gwm{--line:#e3e6ea;--line2:#eef0f3;--ink:#1f2328;--sub:#5b6470;--faint:#8b939e;--box:#fff;--box2:#f7f8fa;--hover:#f1f4f8;--sel:#e6effc;--acc:#2563c9;--acc-soft:#eaf1fd;--red:#d23c3c;--amber:#b7791f;color:var(--ink);font-size:13px}
@@ -161,105 +164,109 @@
 
 <div class="gwm-app" id="gwm-app">
     <aside class="gwm-side">
-        <div class="gwm-new"><button type="button" class="btnp" data-act="compose"><i class="fa fa-pencil" aria-hidden="true"></i> 新しいメール</button></div>
-        <nav class="gwm-tree" id="gwm-tree" aria-label="フォルダー"></nav>
+        <div class="gwm-new"><button type="button" class="btnp" data-act="compose"><i class="fa fa-pencil" aria-hidden="true"></i> {{ $t('new_mail') }}</button></div>
+        <nav class="gwm-tree" id="gwm-tree" aria-label="{{ $t('folders') }}"></nav>
         <div class="gwm-sidefoot">
-            <button type="button" data-act="new-folder"><i class="fa fa-folder-o" aria-hidden="true"></i> フォルダーを作る</button>
-            <a href="{{ $accounts_url }}"><i class="fa fa-cog" aria-hidden="true"></i> アカウントの設定</a>
+            <button type="button" data-act="new-folder"><i class="fa fa-folder-o" aria-hidden="true"></i> {{ $t('new_folder') }}</button>
+            <a href="{{ $accounts_url }}"><i class="fa fa-cog" aria-hidden="true"></i> {{ $t('account_settings') }}</a>
             {{-- the manual of the plugin, in the language of the user --}}
             <a href="{{ \App\Plugins\ExmentGroupware\ManualLink::url() }}" target="_blank" rel="noopener"><i class="fa fa-question-circle" aria-hidden="true"></i> {{ \App\Plugins\ExmentGroupware\ManualLink::label() }}</a>
         </div>
     </aside>
 
-    <section class="gwm-list" aria-label="メールの一覧">
+    <section class="gwm-list" aria-label="{{ $t('list') }}">
         <div class="gwm-lhead">
             <div class="gwm-search" id="gwm-search">
                 <i class="fa fa-search" aria-hidden="true"></i>
-                <input type="search" id="gwm-q" placeholder="件名・差出人・宛先・本文を検索" autocomplete="off" aria-label="検索">
-                <button type="button" class="ib sq x" data-act="clear-search" title="検索をやめる"><i class="fa fa-times" aria-hidden="true"></i></button>
+                <input type="search" id="gwm-q" placeholder="{{ $t('search_ph') }}" autocomplete="off" aria-label="{{ $t('search') }}">
+                <button type="button" class="ib sq x" data-act="clear-search" title="{{ $t('search_clear') }}"><i class="fa fa-times" aria-hidden="true"></i></button>
             </div>
             <div class="gwm-ltitle">
-                <button type="button" class="ib sq mob" data-act="show-side" title="フォルダー"><i class="fa fa-bars" aria-hidden="true"></i></button>
-                <b id="gwm-ftitle">受信トレイ</b>
-                <button type="button" class="ib sq" data-act="refresh" title="最新にする"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+                <button type="button" class="ib sq mob" data-act="show-side" title="{{ $t('folders') }}"><i class="fa fa-bars" aria-hidden="true"></i></button>
+                <b id="gwm-ftitle">{{ $t('inbox') }}</b>
+                <button type="button" class="ib sq" data-act="refresh" title="{{ $t('refresh') }}"><i class="fa fa-refresh" aria-hidden="true"></i></button>
             </div>
             <div class="gwm-tabs" role="tablist">
-                <button type="button" class="gwm-tab on" data-filter="all">すべて</button>
-                <button type="button" class="gwm-tab" data-filter="unread">未読</button>
-                <button type="button" class="gwm-tab" data-filter="flagged">フラグ付き</button>
+                <button type="button" class="gwm-tab on" data-filter="all">{{ $t('all') }}</button>
+                <button type="button" class="gwm-tab" data-filter="unread">{{ $t('unread') }}</button>
+                <button type="button" class="gwm-tab" data-filter="flagged">{{ $t('flagged') }}</button>
             </div>
         </div>
         <div class="gwm-bulk" id="gwm-bulk">
-            <input type="checkbox" id="gwm-all" title="すべて選ぶ" style="margin:0 6px">
+            <input type="checkbox" id="gwm-all" title="{{ $t('select_all') }}" style="margin:0 6px">
             <span class="n" id="gwm-bulkn"></span>
-            <button type="button" class="ib sq" data-act="bulk-read" title="既読にする"><i class="fa fa-envelope-open-o" aria-hidden="true"></i></button>
-            <button type="button" class="ib sq" data-act="bulk-unread" title="未読にする"><i class="fa fa-envelope-o" aria-hidden="true"></i></button>
-            <button type="button" class="ib sq" data-act="bulk-flag" title="フラグを付ける"><i class="fa fa-flag-o" aria-hidden="true"></i></button>
-            <button type="button" class="ib sq" data-act="bulk-junk" title="迷惑メールへ"><i class="fa fa-ban" aria-hidden="true"></i></button>
-            <button type="button" class="ib sq danger" data-act="bulk-delete" title="削除"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq" data-act="bulk-read" title="{{ $t('mark_read') }}"><i class="fa fa-envelope-open-o" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq" data-act="bulk-unread" title="{{ $t('mark_unread') }}"><i class="fa fa-envelope-o" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq" data-act="bulk-flag" title="{{ $t('flag_on') }}"><i class="fa fa-flag-o" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq" data-act="bulk-junk" title="{{ $t('to_junk') }}"><i class="fa fa-ban" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq danger" data-act="bulk-delete" title="{{ $t('delete') }}"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
             <span style="flex:1"></span>
-            <button type="button" class="ib sq" data-act="bulk-clear" title="選ぶのをやめる"><i class="fa fa-times" aria-hidden="true"></i></button>
+            <button type="button" class="ib sq" data-act="bulk-clear" title="{{ $t('select_clear') }}"><i class="fa fa-times" aria-hidden="true"></i></button>
         </div>
         <div class="gwm-items" id="gwm-items"><div class="gwm-load on"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i></div></div>
         <div class="gwm-lfoot">
             <span id="gwm-count"></span>
             <span>
-                <button type="button" class="ib sq" data-act="prev" title="前のページ"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
+                <button type="button" class="ib sq" data-act="prev" title="{{ $t('prev_page') }}"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
                 <span id="gwm-pageinfo"></span>
-                <button type="button" class="ib sq" data-act="next" title="次のページ"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+                <button type="button" class="ib sq" data-act="next" title="{{ $t('next_page') }}"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
             </span>
         </div>
     </section>
 
-    <section class="gwm-read" id="gwm-read" aria-label="メール">
-        <div class="gwm-empty"><div><i class="fa fa-envelope-o" aria-hidden="true"></i>メールを選ぶと、ここに表示されます。</div></div>
+    <section class="gwm-read" id="gwm-read" aria-label="{{ $t('mail') }}">
+        <div class="gwm-empty"><div><i class="fa fa-envelope-o" aria-hidden="true"></i>{{ $t('pick_mail') }}</div></div>
     </section>
 </div>
 
-<div class="gwm-comp" id="gwm-comp" role="dialog" aria-label="メールを書く">
+<div class="gwm-comp" id="gwm-comp" role="dialog" aria-label="{{ $t('compose') }}">
     <div class="gwm-chead" data-act="comp-min">
-        <b id="gwm-ctitle">新しいメール</b>
-        <button type="button" class="ib" data-act="comp-min" title="小さくする"><i class="fa fa-minus" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-act="comp-max" title="大きくする"><i class="fa fa-expand" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-act="comp-close" title="閉じる（下書きに保存）"><i class="fa fa-times" aria-hidden="true"></i></button>
+        <b id="gwm-ctitle">{{ $t('new_mail') }}</b>
+        <button type="button" class="ib" data-act="comp-min" title="{{ $t('minimize') }}"><i class="fa fa-minus" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-act="comp-max" title="{{ $t('maximize') }}"><i class="fa fa-expand" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-act="comp-close" title="{{ $t('close_save') }}"><i class="fa fa-times" aria-hidden="true"></i></button>
     </div>
-    <div class="gwm-cf"><label for="gwm-cfrom">差出人</label><select id="gwm-cfrom"></select></div>
-    <div class="gwm-cf"><label for="gwm-cto">宛先</label><input id="gwm-cto" type="text" autocomplete="off" list="gwm-addrs" placeholder="名前 <mail@example.com>、カンマ区切りで複数"><span class="lk" data-act="show-cc">Cc</span><span class="lk" data-act="show-bcc">Bcc</span></div>
+    <div class="gwm-cf"><label for="gwm-cfrom">{{ $t('from') }}</label><select id="gwm-cfrom"></select></div>
+    <div class="gwm-cf"><label for="gwm-cto">{{ $t('to') }}</label><input id="gwm-cto" type="text" autocomplete="off" list="gwm-addrs" placeholder="{{ $t('to_ph') }}"><span class="lk" data-act="show-cc">Cc</span><span class="lk" data-act="show-bcc">Bcc</span></div>
     <div class="gwm-cf" id="gwm-rcc" style="display:none"><label for="gwm-ccc">Cc</label><input id="gwm-ccc" type="text" autocomplete="off" list="gwm-addrs"></div>
     <div class="gwm-cf" id="gwm-rbcc" style="display:none"><label for="gwm-cbcc">Bcc</label><input id="gwm-cbcc" type="text" autocomplete="off" list="gwm-addrs"></div>
-    <div class="gwm-cf"><label for="gwm-csubj">件名</label><input id="gwm-csubj" type="text" autocomplete="off"></div>
+    <div class="gwm-cf"><label for="gwm-csubj">{{ $t('subject') }}</label><input id="gwm-csubj" type="text" autocomplete="off"></div>
     <div class="gwm-tools" id="gwm-tools">
-        <button type="button" class="ib" data-cmd="bold" title="太字（Ctrl+B）"><i class="fa fa-bold" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="italic" title="斜体（Ctrl+I）"><i class="fa fa-italic" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="underline" title="下線（Ctrl+U）"><i class="fa fa-underline" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="strikeThrough" title="取り消し線"><i class="fa fa-strikethrough" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="bold" title="{{ $t('bold') }}"><i class="fa fa-bold" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="italic" title="{{ $t('italic') }}"><i class="fa fa-italic" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="underline" title="{{ $t('underline') }}"><i class="fa fa-underline" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="strikeThrough" title="{{ $t('strike') }}"><i class="fa fa-strikethrough" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button type="button" class="ib" data-cmd="foreColor" data-val="#d23c3c" title="赤い文字"><i class="fa fa-font" style="color:#d23c3c" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="hiliteColor" data-val="#fff3a3" title="マーカー"><i class="fa fa-paint-brush" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="foreColor" data-val="#d23c3c" title="{{ $t('red_text') }}"><i class="fa fa-font" style="color:#d23c3c" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="hiliteColor" data-val="#fff3a3" title="{{ $t('highlight') }}"><i class="fa fa-paint-brush" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button type="button" class="ib" data-cmd="insertUnorderedList" title="箇条書き"><i class="fa fa-list-ul" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="insertOrderedList" title="番号付き"><i class="fa fa-list-ol" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="indent" title="字下げ"><i class="fa fa-indent" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="outdent" title="字下げを戻す"><i class="fa fa-outdent" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="insertUnorderedList" title="{{ $t('bullets') }}"><i class="fa fa-list-ul" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="insertOrderedList" title="{{ $t('numbers') }}"><i class="fa fa-list-ol" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="indent" title="{{ $t('indent') }}"><i class="fa fa-indent" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="outdent" title="{{ $t('outdent') }}"><i class="fa fa-outdent" aria-hidden="true"></i></button>
         <span class="sep"></span>
-        <button type="button" class="ib" data-cmd="createLink" title="リンク"><i class="fa fa-link" aria-hidden="true"></i></button>
-        <button type="button" class="ib" data-cmd="removeFormat" title="書式をなくす"><i class="fa fa-eraser" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="createLink" title="{{ $t('link') }}"><i class="fa fa-link" aria-hidden="true"></i></button>
+        <button type="button" class="ib" data-cmd="removeFormat" title="{{ $t('clear_format') }}"><i class="fa fa-eraser" aria-hidden="true"></i></button>
     </div>
-    <div class="gwm-ed" id="gwm-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="本文"></div>
+    <div class="gwm-ed" id="gwm-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{{ $t('body') }}"></div>
     <div class="gwm-catts" id="gwm-catts"></div>
     <div class="gwm-cfoot">
-        <button type="button" class="btnp" data-act="send" id="gwm-send"><i class="fa fa-paper-plane" aria-hidden="true"></i> 送信</button>
-        <label class="ib sq" title="ファイルを添付" style="margin:0"><i class="fa fa-paperclip" aria-hidden="true"></i><input type="file" id="gwm-file" multiple style="display:none"></label>
-        <button type="button" class="ib" data-act="save-draft" title="下書きに保存"><i class="fa fa-floppy-o" aria-hidden="true"></i> 下書き</button>
+        <button type="button" class="btnp" data-act="send" id="gwm-send"><i class="fa fa-paper-plane" aria-hidden="true"></i> {{ $t('send') }}</button>
+        <label class="ib sq" title="{{ $t('attach') }}" style="margin:0"><i class="fa fa-paperclip" aria-hidden="true"></i><input type="file" id="gwm-file" multiple style="display:none"></label>
+        <button type="button" class="ib" data-act="save-draft" title="{{ $t('save_draft') }}"><i class="fa fa-floppy-o" aria-hidden="true"></i> {{ $t('draft') }}</button>
         <span class="msg" id="gwm-cmsg"></span>
         <span class="sp"></span>
-        <button type="button" class="ib sq danger" data-act="discard" title="破棄"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
+        <button type="button" class="ib sq danger" data-act="discard" title="{{ $t('discard') }}"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
     </div>
 </div>
 <datalist id="gwm-addrs"></datalist>
 <div class="gwm-toast" id="gwm-toast" role="status"><span id="gwm-toastmsg"></span><button type="button" id="gwm-toastbtn" style="display:none"></button></div>
 </div>
 
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('mail.' . $k, $a); };
+    $cfg['lang'] = \App\Plugins\ExmentGroupware\GwText::group('mail');
+@endphp
 <script>
 var GWM_CFG = @json($cfg);
 </script>
@@ -269,6 +276,9 @@ var GWM_CFG = @json($cfg);
 'use strict';
 var C = window.GWM_CFG, root = document.getElementById('gwm');
 if (!root) { return; }
+var L = C.lang && typeof C.lang === 'object' ? C.lang : {};
+function t(k) { var v = L[k]; return typeof v === 'string' ? v : k; }
+function tf(k, a) { var v = t(k); Object.keys(a).forEach(function (n) { v = v.split(':' + n).join(String(a[n])); }); return v; }
 if (window.__gwmTimer) { clearInterval(window.__gwmTimer); }
 
 var S = {
@@ -291,8 +301,8 @@ function api(path, params, post) {
         url += '?' + Object.keys(params).filter(function (k) { return params[k] != null && params[k] !== ''; }).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
     }
     return fetch(url, o).then(function (r) {
-        return r.json().catch(function () { return { ok: false, message: r.status === 419 ? 'ページの有効期限が切れました。ページを読み込み直してください。' : 'サーバーの応答を読めませんでした（' + r.status + '）。' }; });
-    }).catch(function () { return { ok: false, message: 'サーバーにつながりません。' }; });
+        return r.json().catch(function () { return { ok: false, message: r.status === 419 ? t('expired') : tf('bad_response', { status: r.status }) }; });
+    }).catch(function () { return { ok: false, message: t('no_server') }; });
 }
 function aurl(path, params) {
     return C.base + '/api/' + path + '?' + Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
@@ -335,10 +345,10 @@ function when(iso, full) {
     if (isNaN(at.getTime())) { return ''; }
     var d = parts(at), n = parts(new Date()), p = function (x) { return (x < 10 ? '0' : '') + x; };
     var hm = p(d.h) + ':' + p(d.i);
-    var wd = '日月火水木金土'.charAt(d.w);
-    if (full) { return d.y + '/' + d.m + '/' + d.d + '（' + wd + '） ' + hm; }
+    var wd = t('wd' + d.w);
+    if (full) { return d.y + '/' + d.m + '/' + d.d + t('po') + wd + t('pcs') + hm; }
     if (d.y === n.y && d.m === n.m && d.d === n.d) { return hm; }
-    if (d.y === n.y) { return d.m + '/' + d.d + '（' + wd + '）'; }
+    if (d.y === n.y) { return d.m + '/' + d.d + t('po') + wd + t('pc'); }
     return d.y + '/' + d.m + '/' + d.d;
 }
 function size(n) { return n < 1024 ? n + ' B' : n < 1048576 ? Math.round(n / 1024) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
@@ -374,11 +384,11 @@ function renderTree() {
         var unread = 0; (S.folders[a.id] || []).forEach(function (f) { if (f.role === 'inbox') { unread = f.unread; } });
         if (a._unread != null) { unread = a._unread; }
         h += '<div class="gwm-acct" data-acct="' + a.id + '" title="' + esc(a.email) + '"><i class="fa fa-caret-' + (open ? 'down' : 'right') + '" aria-hidden="true"></i><span class="em">' + esc(a.name || a.email) + '</span>' +
-            (a.last_error || a.needs_signin ? '<i class="fa fa-exclamation-triangle warn" title="' + esc(a.needs_signin ? 'サインインが必要です' : a.last_error) + '"></i>' : '') +
+            (a.last_error || a.needs_signin ? '<i class="fa fa-exclamation-triangle warn" title="' + esc(a.needs_signin ? t('need_signin') : a.last_error) + '"></i>' : '') +
             (!open && unread ? '<span class="gwm-f"><span class="c">' + unread + '</span></span>' : '') + '<span class="pv">' + esc(a.provider_label) + '</span></div>';
         if (!open) { return; }
         var fs = S.folders[a.id];
-        if (!fs) { h += '<div class="gwm-f dis"><i class="fa fa-spinner fa-spin"></i><span class="nm">読み込み中…</span></div>'; return; }
+        if (!fs) { h += '<div class="gwm-f dis"><i class="fa fa-spinner fa-spin"></i><span class="nm">' + t('loading') + '</span></div>'; return; }
         fs.forEach(function (f) {
             h += '<div class="gwm-f' + (f.name === S.folder ? ' on' : '') + (f.selectable ? '' : ' dis') + '" data-folder="' + esc(f.name) + '" style="padding-left:' + (10 + f.depth * 14) + 'px" title="' + esc(f.label) + '">' +
                 '<i class="fa ' + roleIcon(f.role) + '" aria-hidden="true"></i><span class="nm">' + esc(f.label) + '</span>' +
@@ -387,7 +397,7 @@ function renderTree() {
     });
     $('gwm-tree').innerHTML = h;
     var f = folderOf(S.folder);
-    $('gwm-ftitle').textContent = S.q ? '「' + S.q + '」の検索結果' : (f ? f.label : S.folder);
+    $('gwm-ftitle').textContent = S.q ? tf('search_results', { q: S.q }) : (f ? f.label : S.folder);
     document.title = document.title.replace(/^\(\d+\) /, '');
     var inbox = (S.folders[S.acct] || []).filter(function (x) { return x.role === 'inbox'; })[0];
     if (inbox && inbox.unread) { document.title = '(' + inbox.unread + ') ' + document.title; }
@@ -406,13 +416,13 @@ function openAccount(id) {
     try { localStorage.setItem('gwm.acct', String(id)); } catch (e) {}
     renderTree();
     var a = acct();
-    if (a.needs_signin) { listError('このアカウントはサインインが必要です。<a data-nopjax href="' + esc(C.base + '/account/' + a.id + '/signin') + '">サインインする</a>', true); return; }
+    if (a.needs_signin) { listError(t('need_signin_account') + '<a data-nopjax href="' + esc(C.base + '/account/' + a.id + '/signin') + '">' + t('signin') + '</a>', true); return; }
     loadFolders().then(function () { var fs = S.folders[S.acct] || []; var inbox = fs.filter(function (f) { return f.role === 'inbox'; })[0]; S.folder = inbox ? inbox.name : 'INBOX'; renderTree(); });
     loadList();
 }
 
 // ---- list ---------------------------------------------------------------
-function listError(m, html) { $('gwm-items').innerHTML = '<div class="gwm-err">' + (html ? m : esc(m)) + (html ? '' : '<br><a href="' + esc(C.accountsUrl) + '">アカウントの設定を見る</a>') + '</div>'; $('gwm-count').textContent = ''; $('gwm-pageinfo').textContent = ''; }
+function listError(m, html) { $('gwm-items').innerHTML = '<div class="gwm-err">' + (html ? m : esc(m)) + (html ? '' : '<br><a href="' + esc(C.accountsUrl) + '">' + t('see_accounts') + '</a>') + '</div>'; $('gwm-count').textContent = ''; $('gwm-pageinfo').textContent = ''; }
 var listSeq = 0;
 function loadList(quiet) {
     var seq = ++listSeq, box = $('gwm-items');
@@ -429,32 +439,32 @@ function loadList(quiet) {
 function renderList(total) {
     var isSent = role() === 'sent' || role() === 'drafts';
     if (!S.items.length) {
-        $('gwm-items').innerHTML = '<div class="gwm-empty"><div><i class="fa ' + (S.q ? 'fa-search' : 'fa-inbox') + '"></i>' + (S.q ? '見つかりませんでした。' : S.filter === 'unread' ? '未読のメールはありません。' : S.filter === 'flagged' ? 'フラグ付きのメールはありません。' : 'このフォルダーにメールはありません。') + '</div></div>';
+        $('gwm-items').innerHTML = '<div class="gwm-empty"><div><i class="fa ' + (S.q ? 'fa-search' : 'fa-inbox') + '"></i>' + (S.q ? t('none_found') : S.filter === 'unread' ? t('none_unread') : S.filter === 'flagged' ? t('none_flagged') : t('none_folder')) + '</div></div>';
     } else {
         var h = '';
         S.items.forEach(function (m) {
-            var name = isSent ? (whoShort(m.to) || '（宛先なし）') : (m.from_name || m.from || '（差出人なし）');
+            var name = isSent ? (whoShort(m.to) || t('no_to')) : (m.from_name || m.from || t('no_from'));
             var mail = isSent ? ((m.to[0] || {}).email || '') : m.from;
             h += '<div class="gwm-it' + (m.seen ? '' : ' unread') + (S.cur === m.uid ? ' sel' : '') + '" data-uid="' + m.uid + '" draggable="true">' +
-                '<span class="ck"><input type="checkbox" data-ck="' + m.uid + '"' + (S.sel[m.uid] ? ' checked' : '') + ' aria-label="選ぶ"></span>' +
-                avatar(name, mail) + '<div class="gwm-im"><div class="gwm-r1"><span class="who" title="' + esc(mail) + '">' + (m.draft ? '<span style="color:var(--red)">［下書き］</span>' : '') + esc(name) + '</span><span class="t">' + esc(when(m.date)) + '</span></div>' +
-                '<div class="gwm-r2"><span class="subj">' + esc(m.subject || '（件名なし）') + '</span>' + (m.answered ? '<i class="fa fa-reply" title="返信済み"></i>' : '') + (m.attachment ? '<i class="fa fa-paperclip" title="添付あり"></i>' : '') + (m.flagged ? '<i class="fa fa-flag" title="フラグ"></i>' : '') + '</div></div>' +
-                '<span class="qa"><button type="button" class="ib" data-q="seen" title="' + (m.seen ? '未読にする' : '既読にする') + '"><i class="fa ' + (m.seen ? 'fa-envelope-o' : 'fa-envelope-open-o') + '"></i></button>' +
-                '<button type="button" class="ib" data-q="flag" title="フラグ"><i class="fa ' + (m.flagged ? 'fa-flag' : 'fa-flag-o') + '"></i></button>' +
-                '<button type="button" class="ib danger" data-q="delete" title="削除"><i class="fa fa-trash-o"></i></button></span></div>';
+                '<span class="ck"><input type="checkbox" data-ck="' + m.uid + '"' + (S.sel[m.uid] ? ' checked' : '') + ' aria-label="' + t('select') + '"></span>' +
+                avatar(name, mail) + '<div class="gwm-im"><div class="gwm-r1"><span class="who" title="' + esc(mail) + '">' + (m.draft ? '<span style="color:var(--red)">' + t('draft_tag') + '</span>' : '') + esc(name) + '</span><span class="t">' + esc(when(m.date)) + '</span></div>' +
+                '<div class="gwm-r2"><span class="subj">' + esc(m.subject || t('no_subject')) + '</span>' + (m.answered ? '<i class="fa fa-reply" title="' + t('answered') + '"></i>' : '') + (m.attachment ? '<i class="fa fa-paperclip" title="' + t('has_attach') + '"></i>' : '') + (m.flagged ? '<i class="fa fa-flag" title="' + t('flag') + '"></i>' : '') + '</div></div>' +
+                '<span class="qa"><button type="button" class="ib" data-q="seen" title="' + (m.seen ? t('mark_unread') : t('mark_read')) + '"><i class="fa ' + (m.seen ? 'fa-envelope-o' : 'fa-envelope-open-o') + '"></i></button>' +
+                '<button type="button" class="ib" data-q="flag" title="' + t('flag') + '"><i class="fa ' + (m.flagged ? 'fa-flag' : 'fa-flag-o') + '"></i></button>' +
+                '<button type="button" class="ib danger" data-q="delete" title="' + t('delete') + '"><i class="fa fa-trash-o"></i></button></span></div>';
         });
         $('gwm-items').innerHTML = h;
     }
     if (total != null) { S.total = total; }
     if (S.total != null) { S.total = Math.max(S.items.length, S.total); }
-    $('gwm-count').textContent = S.total != null ? S.total + ' 件' : '';
+    $('gwm-count').textContent = S.total != null ? tf('count_n', { n: S.total }) : '';
     $('gwm-pageinfo').textContent = S.pages > 1 ? S.page + ' / ' + S.pages : '';
     renderBulk();
 }
 function renderBulk() {
     var n = Object.keys(S.sel).length;
     $('gwm-bulk').classList.toggle('on', n > 0);
-    $('gwm-bulkn').textContent = n + ' 件を選択';
+    $('gwm-bulkn').textContent = tf('selected_n', { n: n });
     $('gwm-all').checked = n > 0 && n === S.items.length;
 }
 function itemOf(uid) { for (var i = 0; i < S.items.length; i++) { if (S.items[i].uid === uid) { return S.items[i]; } } return null; }
@@ -483,11 +493,11 @@ function removeFromList(uids) {
 function del(uids, forever) {
     if (!uids.length) { return; }
     var inTrash = role() === 'trash';
-    if ((forever || inTrash) && !confirm(uids.length + ' 件のメールを完全に削除します。元に戻せません。よろしいですか？')) { return; }
+    if ((forever || inTrash) && !confirm(tf('delete_forever_ask', { n: uids.length }))) { return; }
     removeFromList(uids);
     api(S.acct + '/delete', { folder: S.folder, uids: uids, forever: forever ? 1 : 0 }, true).then(function (r) {
         if (!r.ok) { toast(r.message, true); loadList(true); return; }
-        toast(r.result === 'trash' ? uids.length + ' 件をごみ箱に移動しました。' : uids.length + ' 件を削除しました。');
+        toast(r.result === 'trash' ? tf('trashed_n', { n: uids.length }) : tf('deleted_n', { n: uids.length }));
         loadFolders();
     });
 }
@@ -496,14 +506,14 @@ function move(uids, target, label) {
     removeFromList(uids);
     api(S.acct + '/move', { folder: S.folder, uids: uids, target: target }, true).then(function (r) {
         if (!r.ok) { toast(r.message, true); loadList(true); return; }
-        toast(uids.length + ' 件を「' + label + '」に移動しました。');
+        toast(tf('moved_n', { n: uids.length, folder: label }));
         loadFolders();
     });
 }
 function selected() { return Object.keys(S.sel).map(Number); }
 
 // ---- reading ------------------------------------------------------------
-function closeMessage() { S.cur = null; S.msg = null; $('gwm-read').innerHTML = '<div class="gwm-empty"><div><i class="fa fa-envelope-o"></i>メールを選ぶと、ここに表示されます。</div></div>'; if (root.classList.contains('v-read')) { view(null); } }
+function closeMessage() { S.cur = null; S.msg = null; $('gwm-read').innerHTML = '<div class="gwm-empty"><div><i class="fa fa-envelope-o"></i>' + t('pick_mail') + '</div></div>'; if (root.classList.contains('v-read')) { view(null); } }
 var msgSeq = 0;
 function openMessage(uid) {
     var seq = ++msgSeq; S.cur = uid; S.remote = false;
@@ -527,31 +537,31 @@ function renderMessage() {
     var m = S.msg; if (!m) { return; }
     var isDraft = m.draft || role() === 'drafts';
     var h = '<div class="gwm-rbar">' +
-        '<button type="button" class="ib sq mob" data-act="back" title="一覧に戻る"><i class="fa fa-arrow-left"></i></button>' +
-        (isDraft ? '<button type="button" class="ib on" data-act="edit-draft"><i class="fa fa-pencil"></i> 編集して送る</button>' :
-        '<button type="button" class="ib" data-act="reply"><i class="fa fa-reply"></i> 返信</button>' +
-        '<button type="button" class="ib" data-act="reply-all"><i class="fa fa-reply-all"></i> 全員に返信</button>' +
-        '<button type="button" class="ib" data-act="forward"><i class="fa fa-share"></i> 転送</button>') +
+        '<button type="button" class="ib sq mob" data-act="back" title="' + t('back') + '"><i class="fa fa-arrow-left"></i></button>' +
+        (isDraft ? '<button type="button" class="ib on" data-act="edit-draft"><i class="fa fa-pencil"></i> ' + t('edit_send') + '</button>' :
+        '<button type="button" class="ib" data-act="reply"><i class="fa fa-reply"></i> ' + t('reply') + '</button>' +
+        '<button type="button" class="ib" data-act="reply-all"><i class="fa fa-reply-all"></i> ' + t('reply_all') + '</button>' +
+        '<button type="button" class="ib" data-act="forward"><i class="fa fa-share"></i> ' + t('forward') + '</button>') +
         '<span class="sp"></span>' +
-        '<button type="button" class="ib sq danger" data-act="delete" title="削除（Delete）"><i class="fa fa-trash-o"></i></button>' +
-        (role() !== 'junk' ? '<button type="button" class="ib sq" data-act="junk" title="迷惑メールへ"><i class="fa fa-ban"></i></button>' : '<button type="button" class="ib sq" data-act="notjunk" title="迷惑メールではない（受信トレイへ）"><i class="fa fa-inbox"></i></button>') +
-        '<button type="button" class="ib sq" data-act="unread" title="未読にする"><i class="fa fa-envelope-o"></i></button>' +
-        '<button type="button" class="ib sq' + (m.flagged ? ' on' : '') + '" data-act="flag" title="フラグ"><i class="fa ' + (m.flagged ? 'fa-flag' : 'fa-flag-o') + '"></i></button>' +
-        '<select data-act="move" title="移動"><option value="">移動…</option>' + folderOptions(S.folder) + '</select>' +
-        '<a class="ib sq" data-nopjax download href="' + esc(aurl(S.acct + '/eml', { folder: S.folder, uid: m.uid })) + '" title="メールを保存（.eml）"><i class="fa fa-download"></i></a>' +
+        '<button type="button" class="ib sq danger" data-act="delete" title="' + t('delete_key') + '"><i class="fa fa-trash-o"></i></button>' +
+        (role() !== 'junk' ? '<button type="button" class="ib sq" data-act="junk" title="' + t('to_junk') + '"><i class="fa fa-ban"></i></button>' : '<button type="button" class="ib sq" data-act="notjunk" title="' + t('not_junk') + '"><i class="fa fa-inbox"></i></button>') +
+        '<button type="button" class="ib sq" data-act="unread" title="' + t('mark_unread') + '"><i class="fa fa-envelope-o"></i></button>' +
+        '<button type="button" class="ib sq' + (m.flagged ? ' on' : '') + '" data-act="flag" title="' + t('flag') + '"><i class="fa ' + (m.flagged ? 'fa-flag' : 'fa-flag-o') + '"></i></button>' +
+        '<select data-act="move" title="' + t('move') + '"><option value="">' + t('move_to') + '</option>' + folderOptions(S.folder) + '</select>' +
+        '<a class="ib sq" data-nopjax download href="' + esc(aurl(S.acct + '/eml', { folder: S.folder, uid: m.uid })) + '" title="' + t('save_eml') + '"><i class="fa fa-download"></i></a>' +
         '</div>' +
-        '<div class="gwm-rhead"><h2 class="gwm-subject">' + esc(m.subject || '（件名なし）') + '</h2>' +
+        '<div class="gwm-rhead"><h2 class="gwm-subject">' + esc(m.subject || t('no_subject')) + '</h2>' +
         '<div class="gwm-from">' + avatar(m.from_name, m.from, true) + '<div class="meta"><div><span class="nm">' + esc(m.from_name || m.from) + '</span> <span class="ad">&lt;' + esc(m.from) + '&gt;</span></div>' +
-        '<div class="rc">宛先: ' + esc(who(m.to) || '—') + (m.cc.length ? '<br>Cc: ' + esc(who(m.cc)) : '') + (m.bcc.length ? '<br>Bcc: ' + esc(who(m.bcc)) : '') + '</div></div>' +
+        '<div class="rc">' + t('to_colon') + esc(who(m.to) || '—') + (m.cc.length ? '<br>Cc: ' + esc(who(m.cc)) : '') + (m.bcc.length ? '<br>Bcc: ' + esc(who(m.bcc)) : '') + '</div></div>' +
         '<span class="dt">' + esc(when(m.date, true)) + '</span></div></div>';
-    if (m.remote_content && !S.remote) { h += '<div class="gwm-banner"><i class="fa fa-shield"></i><span>プライバシーのため、外部の画像を止めています。</span><button type="button" class="btns" data-act="show-remote" style="height:28px">画像を表示</button></div>'; }
+    if (m.remote_content && !S.remote) { h += '<div class="gwm-banner"><i class="fa fa-shield"></i><span>' + t('remote_blocked') + '</span><button type="button" class="btns" data-act="show-remote" style="height:28px">' + t('show_images') + '</button></div>'; }
     if (m.attachments.length) {
         h += '<div class="gwm-atts">' + m.attachments.map(function (a) {
             var icon = /^image\//.test(a.type) ? 'fa-file-image-o' : /pdf/.test(a.type) ? 'fa-file-pdf-o' : /word|document/.test(a.type) ? 'fa-file-word-o' : /sheet|excel/.test(a.type) ? 'fa-file-excel-o' : /presentation|powerpoint/.test(a.type) ? 'fa-file-powerpoint-o' : /zip|compressed/.test(a.type) ? 'fa-file-archive-o' : 'fa-file-o';
-            return '<a class="gwm-att" data-nopjax download href="' + esc(aurl(S.acct + '/attachment', { folder: S.folder, uid: m.uid, index: a.index })) + '" title="' + esc(a.name) + ' をダウンロード"><i class="fa ' + icon + '"></i><span class="n">' + esc(a.name) + '</span><span class="s">' + size(a.size) + '</span></a>';
+            return '<a class="gwm-att" data-nopjax download href="' + esc(aurl(S.acct + '/attachment', { folder: S.folder, uid: m.uid, index: a.index })) + '" title="' + esc(tf('download_name', { name: a.name })) + '"><i class="fa ' + icon + '"></i><span class="n">' + esc(a.name) + '</span><span class="s">' + size(a.size) + '</span></a>';
         }).join('') + '</div>';
     }
-    h += '<div class="gwm-body"><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="本文"></iframe></div>';
+    h += '<div class="gwm-body"><iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="' + t('body') + '"></iframe></div>';
     $('gwm-read').innerHTML = h;
     var remote = S.remote ? ' https: http:' : '';
     var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:' + remote + '; style-src \'unsafe-inline\'' + remote + '; font-src data:' + remote + '; media-src data:">' +
@@ -564,7 +574,7 @@ function fillAddrs() { var dl = $('gwm-addrs'); if (!dl) { return; } dl.innerHTM
 function sigHtml(a) { return a && a.signature ? '<div class="gwm-sig"><br>' + esc(a.signature).replace(/\n/g, '<br>') + '</div>' : ''; }
 function compose(o) {
     o = o || {};
-    if (S.comp && S.comp.dirty && !confirm('書きかけのメールがあります。破棄して新しく書きますか？')) { return; }
+    if (S.comp && S.comp.dirty && !confirm(t('discard_ask'))) { return; }
     var a = acct();
     S.comp = { mode: o.mode || 'new', reply_folder: o.reply_folder || '', reply_uid: o.reply_uid || '', in_reply_to: o.in_reply_to || '', references: o.references || '', draft_uid: o.draft_uid || '', source_folder: o.source_folder || '', source_uid: o.source_uid || '', keep: o.keep || [], files: [], dirty: false };
     $('gwm-cfrom').innerHTML = S.accounts.map(function (x) { return '<option value="' + x.id + '"' + (x.id === (o.account || a.id) ? ' selected' : '') + '>' + esc((x.from_name ? x.from_name + ' ' : '') + '<' + x.email + '>') + '</option>'; }).join('');
@@ -572,7 +582,7 @@ function compose(o) {
     $('gwm-rcc').style.display = o.cc ? '' : 'none'; $('gwm-rbcc').style.display = o.bcc ? '' : 'none';
     $('gwm-csubj').value = o.subject || '';
     $('gwm-ed').innerHTML = o.html != null ? o.html : '<div><br></div>' + sigHtml(a);
-    $('gwm-ctitle').textContent = o.title || '新しいメール';
+    $('gwm-ctitle').textContent = o.title || t('new_mail');
     $('gwm-cmsg').textContent = ''; $('gwm-cmsg').className = 'msg';
     renderChips();
     var c = $('gwm-comp'); c.classList.add('on'); c.classList.remove('min');
@@ -580,19 +590,19 @@ function compose(o) {
 }
 function renderChips() {
     var c = S.comp, h = '';
-    c.keep.forEach(function (k, i) { h += '<span class="gwm-chip"><i class="fa fa-paperclip"></i><span class="n">' + esc(k.name) + '</span><span class="s">' + size(k.size) + '</span><button type="button" data-unkeep="' + i + '" title="外す">×</button></span>'; });
-    c.files.forEach(function (f, i) { h += '<span class="gwm-chip"><i class="fa fa-paperclip"></i><span class="n">' + esc(f.name) + '</span><span class="s">' + size(f.size) + '</span><button type="button" data-unfile="' + i + '" title="外す">×</button></span>'; });
+    c.keep.forEach(function (k, i) { h += '<span class="gwm-chip"><i class="fa fa-paperclip"></i><span class="n">' + esc(k.name) + '</span><span class="s">' + size(k.size) + '</span><button type="button" data-unkeep="' + i + '" title="' + t('remove') + '">×</button></span>'; });
+    c.files.forEach(function (f, i) { h += '<span class="gwm-chip"><i class="fa fa-paperclip"></i><span class="n">' + esc(f.name) + '</span><span class="s">' + size(f.size) + '</span><button type="button" data-unfile="' + i + '" title="' + t('remove') + '">×</button></span>'; });
     $('gwm-catts').innerHTML = h;
 }
 function addFiles(list) {
     var total = S.comp.files.concat(S.comp.keep).reduce(function (s, f) { return s + f.size; }, 0);
     Array.prototype.forEach.call(list, function (f) {
-        if (total + f.size > C.maxAttach) { toast('添付は合わせて ' + Math.round(C.maxAttach / 1048576) + ' MB までです（' + f.name + '）。大きいファイルはファイル共有の共有リンクで送ってください。', true); return; }
+        if (total + f.size > C.maxAttach) { toast(tf('attach_limit', { mb: Math.round(C.maxAttach / 1048576), name: f.name }), true); return; }
         total += f.size; S.comp.files.push(f);
     });
     S.comp.dirty = true; renderChips();
 }
-function quoteHead(m) { return '<div class="gwm-qh">' + esc(when(m.date, true)) + '、' + esc(m.from_name ? m.from_name + ' <' + m.from + '>' : m.from) + ' のメール:</div>'; }
+function quoteHead(m) { return '<div class="gwm-qh">' + esc(when(m.date, true)) + t('qh_sep') + esc(m.from_name ? m.from_name + ' <' + m.from + '>' : m.from) + t('qh_wrote') + '</div>'; }
 function replyTo(all) {
     var m = S.msg, a = acct(), me = a.email.toLowerCase();
     var to = (m.reply_to.length ? m.reply_to : [{ email: m.from, name: m.from_name }]);
@@ -609,12 +619,12 @@ function replyTo(all) {
 function forward() {
     var m = S.msg, a = acct();
     var subj = /^(fwd?|転送)\s*[:：]/i.test(m.subject) ? m.subject : 'Fwd: ' + m.subject;
-    var head = '<div class="gwm-qh">---------- 転送するメール ----------<br>差出人: ' + esc(m.from_name ? m.from_name + ' <' + m.from + '>' : m.from) + '<br>日時: ' + esc(when(m.date, true)) + '<br>件名: ' + esc(m.subject) + '<br>宛先: ' + esc(who(m.to)) + (m.cc.length ? '<br>Cc: ' + esc(who(m.cc)) : '') + '</div>';
+    var head = '<div class="gwm-qh">' + t('fwd_head') + '<br>' + t('from_colon') + esc(m.from_name ? m.from_name + ' <' + m.from + '>' : m.from) + '<br>' + t('date_colon') + esc(when(m.date, true)) + '<br>' + t('subject_colon') + esc(m.subject) + '<br>' + t('to_colon') + esc(who(m.to)) + (m.cc.length ? '<br>Cc: ' + esc(who(m.cc)) : '') + '</div>';
     compose({ mode: 'forward', title: subj, subject: subj, source_folder: S.folder, source_uid: m.uid, keep: m.attachments.slice(), html: '<div><br></div>' + sigHtml(a) + head + '<br>' + m.quote_html });
 }
 function editDraft() {
     var m = S.msg;
-    compose({ mode: 'draft', title: m.subject || '下書き', to: who(m.to), cc: who(m.cc), bcc: who(m.bcc), subject: m.subject, draft_uid: m.uid, source_folder: S.folder, source_uid: m.uid, keep: m.attachments.slice(), html: m.quote_html,
+    compose({ mode: 'draft', title: m.subject || t('draft'), to: who(m.to), cc: who(m.cc), bcc: who(m.bcc), subject: m.subject, draft_uid: m.uid, source_folder: S.folder, source_uid: m.uid, keep: m.attachments.slice(), html: m.quote_html,
         in_reply_to: m.references.length ? m.references[m.references.length - 1] : '', references: m.references.join(' ') });
 }
 function compData() {
@@ -628,10 +638,10 @@ function compData() {
 }
 function compBusy(on, text) { $('gwm-send').disabled = on; $('gwm-cmsg').className = 'msg'; $('gwm-cmsg').textContent = text || ''; }
 function send() {
-    if (!$('gwm-cto').value.trim() && !$('gwm-ccc').value.trim() && !$('gwm-cbcc').value.trim()) { $('gwm-cmsg').className = 'msg err'; $('gwm-cmsg').textContent = '宛先を入れてください。'; $('gwm-cto').focus(); return; }
-    if (!$('gwm-csubj').value.trim() && !confirm('件名がありません。このまま送りますか？')) { return; }
+    if (!$('gwm-cto').value.trim() && !$('gwm-ccc').value.trim() && !$('gwm-cbcc').value.trim()) { $('gwm-cmsg').className = 'msg err'; $('gwm-cmsg').textContent = t('need_to'); $('gwm-cto').focus(); return; }
+    if (!$('gwm-csubj').value.trim() && !confirm(t('no_subject_ask'))) { return; }
     var id = Number($('gwm-cfrom').value);
-    compBusy(true, '送信しています…');
+    compBusy(true, t('sending'));
     api(id + '/send', compData(), true).then(function (r) {
         compBusy(false);
         if (!r.ok) { $('gwm-cmsg').className = 'msg err'; $('gwm-cmsg').textContent = r.message; $('gwm-cmsg').title = r.message; return; }
@@ -646,7 +656,7 @@ function send() {
 function saveDraft(close) {
     if (!S.comp) { return Promise.resolve(); }
     var id = Number($('gwm-cfrom').value);
-    compBusy(true, '下書きに保存しています…');
+    compBusy(true, t('saving_draft'));
     return api(id + '/draft', compData(), true).then(function (r) {
         compBusy(false);
         if (!r.ok) { $('gwm-cmsg').className = 'msg err'; $('gwm-cmsg').textContent = r.message; return; }
@@ -656,8 +666,8 @@ function saveDraft(close) {
             S.comp.source_folder = r.folder; S.comp.source_uid = r.draft_uid || '';
             var n = 0; S.comp.keep = S.comp.keep.concat(S.comp.files.map(function (f) { return { name: f.name, size: f.size }; })).map(function (k) { return { name: k.name, size: k.size, index: n++ }; }); S.comp.files = []; renderChips();
         }
-        $('gwm-cmsg').textContent = '下書きに保存しました（' + when(new Date().toISOString()) + '）';
-        if (close) { S.comp = null; $('gwm-comp').classList.remove('on'); toast('下書きに保存しました。'); }
+        $('gwm-cmsg').textContent = tf('draft_saved_at', { at: when(new Date().toISOString()) });
+        if (close) { S.comp = null; $('gwm-comp').classList.remove('on'); toast(t('draft_saved')); }
         if (id === S.acct && role() === 'drafts') { loadList(true); }
         if (id === S.acct) { loadFolders(); }
     });
@@ -676,7 +686,7 @@ root.addEventListener('click', function (e) {
     if (t.hasAttribute('data-unfile')) { S.comp.files.splice(Number(t.getAttribute('data-unfile')), 1); S.comp.dirty = true; renderChips(); return; }
     if (t.hasAttribute('data-cmd')) {
         e.preventDefault(); var cmd = t.getAttribute('data-cmd'), val = t.getAttribute('data-val');
-        if (cmd === 'createLink') { val = prompt('リンク先の URL', 'https://'); if (!val || !/^(https?:|mailto:)/i.test(val)) { return; } }
+        if (cmd === 'createLink') { val = prompt(t('link_url'), 'https://'); if (!val || !/^(https?:|mailto:)/i.test(val)) { return; } }
         document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val || null); $('gwm-ed').focus(); S.comp.dirty = true; return;
     }
     if (t.hasAttribute('data-q')) {
@@ -702,27 +712,27 @@ root.addEventListener('click', function (e) {
         case 'forward': forward(); break;
         case 'edit-draft': editDraft(); break;
         case 'delete': if (m2) { del([m2.uid]); } break;
-        case 'junk': if (m2) { move([m2.uid], '@junk', '迷惑メール'); } break;
-        case 'notjunk': if (m2) { move([m2.uid], '@inbox', '受信トレイ'); } break;
+        case 'junk': if (m2) { move([m2.uid], '@junk', t('junk')); } break;
+        case 'notjunk': if (m2) { move([m2.uid], '@inbox', t('inbox')); } break;
         case 'unread': if (m2) { setFlag([m2.uid], 'seen', false); closeMessage(); } break;
         case 'flag': if (m2) { setFlag([m2.uid], 'flagged', !m2.flagged); } break;
         case 'show-remote': S.remote = true; renderMessage(); break;
         case 'bulk-read': setFlag(selected(), 'seen', true); break;
         case 'bulk-unread': setFlag(selected(), 'seen', false); break;
         case 'bulk-flag': setFlag(selected(), 'flagged', true); break;
-        case 'bulk-junk': move(selected(), '@junk', '迷惑メール'); break;
+        case 'bulk-junk': move(selected(), '@junk', t('junk')); break;
         case 'bulk-delete': del(selected()); break;
         case 'bulk-clear': S.sel = {}; renderList(); break;
         case 'new-folder':
-            var name = prompt('新しいフォルダーの名前'); if (!name) { break; }
-            api(S.acct + '/folder', { name: name }, true).then(function (r) { if (!r.ok) { toast(r.message, true); return; } toast('フォルダー「' + name + '」を作りました。'); loadFolders(); });
+            var name = prompt(t('folder_name_ask')); if (!name) { break; }
+            api(S.acct + '/folder', { name: name }, true).then(function (r) { if (!r.ok) { toast(r.message, true); return; } toast(tf('folder_made', { name: name })); loadFolders(); });
             break;
         case 'show-cc': $('gwm-rcc').style.display = ''; $('gwm-ccc').focus(); break;
         case 'show-bcc': $('gwm-rbcc').style.display = ''; $('gwm-cbcc').focus(); break;
         case 'send': send(); break;
         case 'save-draft': saveDraft(false); break;
         case 'discard':
-            if (S.comp && (S.comp.dirty || S.comp.draft_uid) && !confirm('このメールを破棄しますか？')) { break; }
+            if (S.comp && (S.comp.dirty || S.comp.draft_uid) && !confirm(t('discard_this_ask'))) { break; }
             if (S.comp && S.comp.draft_uid) { api(Number($('gwm-cfrom').value) + '/delete', { folder: S.comp.source_folder, uids: [S.comp.draft_uid], forever: 1 }, true); }
             S.comp = null; $('gwm-comp').classList.remove('on'); break;
         case 'comp-min': $('gwm-comp').classList.toggle('min'); e.stopPropagation(); break;
@@ -793,7 +803,7 @@ function poll() {
                 a._unread = null;
                 var inbox = (S.folders[id] || []).filter(function (f) { return f.role === 'inbox'; })[0];
                 if (inbox) { inbox.unread = st.unread; }
-                if (before && st.uidnext > before && role() === 'inbox' && S.page === 1 && !S.q) { loadList(true); toast('新しいメールが届きました。'); }
+                if (before && st.uidnext > before && role() === 'inbox' && S.page === 1 && !S.q) { loadList(true); toast(t('new_arrived')); }
             }
         });
         renderTree();
