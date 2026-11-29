@@ -772,4 +772,9 @@ TEL 03-0000-0000',
         'cal_ms_help' => 'Azure portal の「アプリの登録」で Web アプリを登録し、リダイレクト URI に :uri を入れます。API のアクセス許可は Microsoft Graph の Calendars.Read（委任）と offline_access です（読むだけ）。空のときは「Microsoft と連携」は出ません。',
         'office_url_help' => '空にすると、このサイトにインストールした ibisOffice :version を使います。ほかの場所の ibisOffice を使うときだけ、index.html のあるフォルダーの URL を入れます（例: https://office.example.com/ibisoffice/0.8.9/）。このサイトにインストールした ibisOffice があるときは、ページの中で動く ibisoffice-host.js はそちらを使います。ほかの場所のものは https のときだけ使います。',
     ],
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => '「:name」を Office（ibisOffice）で編集しました。',
+        'before' => '編集する前のファイル: :url',
+    ],
 ];

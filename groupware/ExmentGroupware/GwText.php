@@ -55,7 +55,8 @@ class GwText
     {
         $locale = static::locale();
         $lines = [];
-        foreach (array_unique(['ja', 'en', $locale]) as $loc) {
+        // the user's language last, so it wins (array_unique would drop it when it is ja)
+        foreach (['ja', 'en', $locale] as $loc) {
             $words = static::file($loc)[$group] ?? [];
             if (is_array($words)) {
                 $lines = array_replace($lines, $words);

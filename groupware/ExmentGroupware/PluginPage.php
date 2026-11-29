@@ -424,8 +424,8 @@ class PluginPage extends PluginPageBase
             $comment = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::COMMENT)->getValueModel();
             $comment->parent_id = $record->id;
             $comment->parent_type = $record->custom_table->table_name;
-            $comment->setValue('comment_detail', '「' . strval($file->filename) . '」を Office（ibisOffice）で編集しました。'
-                . "\n" . '編集する前のファイル: ' . admin_url('files', [strval($previous->uuid)]));
+            $comment->setValue('comment_detail', GwText::get('office_comment.edited', ['name' => strval($file->filename)])
+                . "\n" . GwText::get('office_comment.before', ['url' => admin_url('files', [strval($previous->uuid)])]));
             $comment->save();
         } catch (\Throwable $e) {
             \Log::warning('[ExmentGroupware] could not comment on an edited attachment: ' . $e->getMessage());

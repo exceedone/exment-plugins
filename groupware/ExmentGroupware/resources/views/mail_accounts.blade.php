@@ -1,4 +1,7 @@
 {{-- Exment Plugin Groupware: the Web mail accounts of the signed-in user. --}}
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('mail_acc.' . $k, $a); };
+@endphp
 <div class="gwa" id="gwa">
 <style>
 .gwa{--line:#e3e6ea;--ink:#1f2328;--sub:#5b6470;--faint:#8b939e;--acc:#2563c9;--acc-soft:#eaf1fd;--red:#d23c3c;color:var(--ink);font-size:13px;max-width:980px}

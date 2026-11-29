@@ -362,6 +362,10 @@ jobs:
       - name: Groupware chat (ExmentGroupware)
         run: php groupware/tools/test-chat-text.php
 
+      # the words of the groupware's screens in the user's language, and $t defined before its use
+      - name: Groupware words (ExmentGroupware)
+        run: php groupware/tools/test-gw-text.php
+
       # the tasks and the search of the chat
       - name: Groupware chat tasks (ExmentGroupware)
         run: php groupware/tools/test-chat-tasks.php

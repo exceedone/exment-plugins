@@ -772,4 +772,9 @@ Tel +1 555 0100',
         'cal_ms_help' => 'Register a web app in "App registrations" of the Azure portal, with the redirect URI :uri. API permissions: Calendars.Read (delegated) of Microsoft Graph and offline_access (read only). When empty, "Link with Microsoft" is not shown.',
         'office_url_help' => 'When empty, the ibisOffice :version installed on this site is used. Enter the URL of the folder with index.html only to use ibisOffice from another place (e.g. https://office.example.com/ibisoffice/0.8.9/). When ibisOffice is installed on this site, the ibisoffice-host.js running in the page is taken from it. One from another place is used only over https.',
     ],
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => 'Edited ":name" in Office (ibisOffice).',
+        'before' => 'The file before the edit: :url',
+    ],
 ];

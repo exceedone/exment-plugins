@@ -143,4 +143,9 @@ return [
     'feature_chat_help' => 'Hable en salas de grupo y uno a uno, con @menciones, recuento de lecturas y archivos (Exment Plugin Groupware).',
     'feature_call' => 'Llamadas',
     'feature_call_help' => 'Llame desde una sala de chat, hasta 4 personas, con voz, cámara y pantalla compartida (directamente entre navegadores, sin grabación).',
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => 'Se editó «:name» en Office (ibisOffice).',
+        'before' => 'El archivo antes de la edición: :url',
+    ],
 ];

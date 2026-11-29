@@ -143,4 +143,9 @@ return [
     'feature_chat_help' => 'Trò chuyện trong phòng nhóm và phòng 1-1, có @nhắc tên, số người đã đọc và tệp (Exment Plugin Groupware).',
     'feature_call' => 'Cuộc gọi',
     'feature_call_help' => 'Gọi từ phòng trò chuyện, tối đa 4 người, bằng giọng nói, camera và chia sẻ màn hình (kết nối trực tiếp giữa các trình duyệt, không ghi âm).',
+    // the comment written on a record when an attachment was edited in Office (ibisOffice)
+    'office_comment' => [
+        'edited' => 'Đã sửa “:name” trong Office (ibisOffice).',
+        'before' => 'Tệp trước khi sửa: :url',
+    ],
 ];

@@ -1,4 +1,7 @@
 {{-- Exment Plugin Groupware: Web mail. Folders | list | reading pane, and the composer. Everything is read from the mail server through mail/api. --}}
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('mail.' . $k, $a); };
+@endphp
 <div class="gwm" id="gwm">
 <style>
 .gwm{--line:#e3e6ea;--line2:#eef0f3;--ink:#1f2328;--sub:#5b6470;--faint:#8b939e;--box:#fff;--box2:#f7f8fa;--hover:#f1f4f8;--sel:#e6effc;--acc:#2563c9;--acc-soft:#eaf1fd;--red:#d23c3c;--amber:#b7791f;color:var(--ink);font-size:13px}
