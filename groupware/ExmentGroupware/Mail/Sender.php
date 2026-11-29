@@ -2,11 +2,16 @@
 
 namespace App\Plugins\ExmentGroupware\Mail;
 
+use App\Plugins\ExmentGroupware\GwText;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * Writing and sending a mail from one account, over that account's own
@@ -80,12 +85,12 @@ class Sender
     public function send(Email $email): string
     {
         if (empty($email->getTo()) && empty($email->getCc()) && empty($email->getBcc())) {
-            throw new MailException('宛先を入れてください。');
+            throw new MailException(GwText::get('mail_err.need_to'));
         }
         try {
             $sent = $this->transport()->send($email);
         } catch (TransportExceptionInterface $e) {
-            throw new MailException('送信できませんでした: ' . static::explain($e->getMessage()));
+            throw new MailException(GwText::get('mail_err.send_failed', ['error' => static::explain($e->getMessage())]));
         }
         $raw = $sent !== null ? $sent->toString() : $email->toString();
 
@@ -100,7 +105,7 @@ class Sender
             $t->start();
             $t->stop();
         } catch (TransportExceptionInterface $e) {
-            throw new MailException('送信（SMTP）のサーバーに入れません: ' . static::explain($e->getMessage()));
+            throw new MailException(GwText::get('mail_err.smtp_login', ['error' => static::explain($e->getMessage())]));
         }
     }
 
@@ -169,7 +174,7 @@ class Sender
             }
             [$addr, $name] = MimeParser::address($one);
             if ($addr === '' || filter_var($addr, FILTER_VALIDATE_EMAIL) === false) {
-                throw new MailException('メールアドレスの形が正しくありません: ' . mb_substr($one, 0, 100));
+                throw new MailException(GwText::get('mail_err.bad_address', ['address' => mb_substr($one, 0, 100)]));
             }
             $out[] = new Address($addr, $name);
         }
@@ -187,10 +192,10 @@ class Sender
     protected static function explain(string $message): string
     {
         if (preg_match('/\b535\b|authentication|auth.*failed|credentials/i', $message)) {
-            return 'ユーザー名・パスワード（または サインイン）を確かめてください。（' . mb_substr($message, 0, 200) . '）';
+            return GwText::get('mail_err.check_login', ['error' => mb_substr($message, 0, 200)]);
         }
         if (preg_match('/Connection could not be established|timed out|getaddrinfo/i', $message)) {
-            return 'サーバー名・ポート番号・暗号化を確かめてください。（' . mb_substr($message, 0, 200) . '）';
+            return GwText::get('mail_err.check_server', ['error' => mb_substr($message, 0, 200)]);
         }
 
         return mb_substr($message, 0, 300);

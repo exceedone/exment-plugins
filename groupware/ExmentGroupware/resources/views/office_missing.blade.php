@@ -1,6 +1,9 @@
 {{-- Exment Plugin Groupware: in the preview of an Office file while ibisOffice is not installed (system administrators only). --}}
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('office.' . $k, $a); };
+@endphp
 <!doctype html>
-<html lang="ja">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,21 +22,21 @@
 <body>
 <div class="box">
     @if ($installed)
-        <h1>ibisOffice は入っています</h1>
-        <p>このページを開き直すと、ここでファイルを見られます。</p>
+        <h1>{{ $t('installed') }}</h1>
+        <p>{{ $t('reopen') }}</p>
     @else
-        <h1>ibisOffice を入れると、ここで見る・編集ができます</h1>
-        <p>Word・Excel・PowerPoint のファイルを、ブラウザーの Office（ibisOffice {{ $version }}）で開けるようになります。LibreOffice は要りません。入れられるのはシステム管理者だけで、ほかの人にはこの案内は出ません。</p>
-        <p>要るもの：PHP の zip の拡張と、サイトの public/ に約 125MB の空き。GitHub から取って、照合値を確かめてから入れます。</p>
+        <h1>{{ $t('missing_title') }}</h1>
+        <p>{{ $t('missing_lead', ['version' => $version]) }}</p>
+        <p>{{ $t('missing_needs') }}</p>
         @if (!empty($problems))
             <div class="warn">
-                <p><strong>このままでは入れられません。</strong></p>
+                <p><strong>{{ $t('cannot_install') }}</strong></p>
                 <ul>@foreach ($problems as $p)<li>{{ $p }}</li>@endforeach</ul>
                 <p style="margin:0">{{ $elsewhere }}</p>
             </div>
         @endif
-        <p><a class="btn" href="{{ $install_url }}" target="_top">ibisOffice を入れる画面へ</a></p>
-        <p class="muted">Exment Plugin Groupware ／ Powered by ibisOffice</p>
+        <p><a class="btn" href="{{ $install_url }}" target="_top">{{ $t('to_install') }}</a></p>
+        <p class="muted">{{ $t('powered') }}</p>
     @endif
 </div>
 </body>

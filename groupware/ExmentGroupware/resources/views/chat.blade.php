@@ -92,21 +92,25 @@
   .gwc-msg{max-width:92%}
 }
 </style>
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('chat.' . $k, $a); };
+    $boot['lang'] = \App\Plugins\ExmentGroupware\GwText::group('chat');
+@endphp
 <div class="gwc-app" id="gwc-app">
-  <aside class="gwc-side" aria-label="ルーム">
-    <div class="hd"><button type="button" class="b" id="gwc-new"><i class="fa fa-users"></i> グループ</button><button type="button" class="b" id="gwc-dm"><i class="fa fa-user"></i> 1 対 1</button></div>
-    <div class="gwc-search"><input type="search" id="gwc-q" placeholder="メッセージを探す" aria-label="メッセージを探す"></div>
+  <aside class="gwc-side" aria-label="{{ $t('rooms') }}">
+    <div class="hd"><button type="button" class="b" id="gwc-new"><i class="fa fa-users"></i> {{ $t('group') }}</button><button type="button" class="b" id="gwc-dm"><i class="fa fa-user"></i> {{ $t('direct') }}</button></div>
+    <div class="gwc-search"><input type="search" id="gwc-q" placeholder="{{ $t('search') }}" aria-label="{{ $t('search') }}"></div>
     <div class="gwc-rooms" id="gwc-rooms" role="list"></div>
   </aside>
   <section class="gwc-main">
-    <div class="gwc-top"><button type="button" class="b gwc-back" id="gwc-back" aria-label="ルームの一覧へ"><i class="fa fa-chevron-left"></i></button><span id="gwc-title"></span><span class="sp"></span><button type="button" class="b" id="gwc-call" hidden><i class="fa fa-phone"></i> 通話</button> <button type="button" class="b" id="gwc-mute" hidden></button> <button type="button" class="b" id="gwc-tasks"><i class="fa fa-check-square-o"></i> タスク</button> <button type="button" class="b" id="gwc-mem" hidden><i class="fa fa-user-plus"></i> メンバー</button></div>
-    <div class="gwc-list" id="gwc-list" aria-live="polite"><div class="gwc-empty">左のルームを選ぶか、新しいルームを作ってください。</div></div>
-    <div class="off" id="gwc-off" hidden>しばらく何もしていないので、新しいメッセージの確かめを止めています。ページを動かすとまた確かめます。</div>
-    <div class="gwc-replybar" id="gwc-replybar" hidden><i class="fa fa-reply"></i><span class="t" id="gwc-replyt"></span><button type="button" class="b" id="gwc-replyx" aria-label="返信をやめる"><i class="fa fa-times"></i></button></div>
+    <div class="gwc-top"><button type="button" class="b gwc-back" id="gwc-back" aria-label="{{ $t('to_rooms') }}"><i class="fa fa-chevron-left"></i></button><span id="gwc-title"></span><span class="sp"></span><button type="button" class="b" id="gwc-call" hidden><i class="fa fa-phone"></i> {{ $t('call') }}</button> <button type="button" class="b" id="gwc-mute" hidden></button> <button type="button" class="b" id="gwc-tasks"><i class="fa fa-check-square-o"></i> {{ $t('tasks') }}</button> <button type="button" class="b" id="gwc-mem" hidden><i class="fa fa-user-plus"></i> {{ $t('members') }}</button></div>
+    <div class="gwc-list" id="gwc-list" aria-live="polite"><div class="gwc-empty">{{ $t('pick_room') }}</div></div>
+    <div class="off" id="gwc-off" hidden>{{ $t('idle') }}</div>
+    <div class="gwc-replybar" id="gwc-replybar" hidden><i class="fa fa-reply"></i><span class="t" id="gwc-replyt"></span><button type="button" class="b" id="gwc-replyx" aria-label="{{ $t('reply_cancel') }}"><i class="fa fa-times"></i></button></div>
     <form class="gwc-comp" id="gwc-comp" hidden>
-      <textarea id="gwc-body" placeholder="メッセージ（Ctrl+Enter で送る、@名前 で知らせる）" aria-label="メッセージ"></textarea>
-      <div><label class="b" style="display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:5px 9px" title="ファイル"><i class="fa fa-paperclip"></i><input type="file" id="gwc-files" multiple hidden></label> <span class="fs" id="gwc-fs"></span></div>
-      <button type="submit" class="p" id="gwc-send">送る</button>
+      <textarea id="gwc-body" placeholder="{{ $t('body_ph') }}" aria-label="{{ $t('message') }}"></textarea>
+      <div><label class="b" style="display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:5px 9px" title="{{ $t('file') }}"><i class="fa fa-paperclip"></i><input type="file" id="gwc-files" multiple hidden></label> <span class="fs" id="gwc-fs"></span></div>
+      <button type="submit" class="p" id="gwc-send">{{ $t('send') }}</button>
     </form>
   </section>
 </div>
@@ -115,6 +119,9 @@
 (function () {
 'use strict';
 var B = @json($boot);
+var L = B.lang && typeof B.lang === 'object' ? B.lang : {};
+function tr(k) { var v = L[k]; return typeof v === 'string' ? v : k; }
+function trf(k, a) { var v = tr(k); Object.keys(a).forEach(function (n) { v = v.split(':' + n).join(String(a[n])); }); return v; }
 var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
 var S = { rooms: B.rooms || [], room: null, msgs: [], top: 0, busy: false, idleAt: Date.now(), timer: null, stopped: false };
 var $ = function (id) { return document.getElementById(id); };
@@ -126,7 +133,7 @@ function api(url, body) {
         o.method = 'POST';
         if (body instanceof FormData) { o.body = body; } else { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
     }
-    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: '応答を読めませんでした（' + r.status + '）' }; }); });
+    return fetch(url, o).then(function (r) { return r.json().catch(function () { return { ok: false, message: trf('bad_response', { status: r.status }) }; }); });
 }
 function name(id) { return (B.users || {})[id] || ''; }
 function fit() { var a = $('gwc-app'); var top = a.getBoundingClientRect().top; a.style.setProperty('--gwc-h', Math.max(420, window.innerHeight - top - 18) + 'px'); }
@@ -144,10 +151,10 @@ function textHtml(s) {
 function renderRooms() {
     var h = S.rooms.map(function (r) {
         return '<div class="gwc-room' + (S.room === r.id ? ' on' : '') + '" role="listitem" tabindex="0" data-id="' + r.id + '">' +
-            '<i class="fa ' + (r.kind === 'direct' ? 'fa-user' : 'fa-users') + '" aria-hidden="true"></i>' + (r.muted ? '<i class="fa fa-bell-slash-o" title="知らせを止めています" style="color:var(--faint)"></i>' : '') + '<span class="nm"><b>' + esc(r.name || '（名前なし）') + '</b><small>' + esc(r.last) + '</small></span>' +
-            (r.unread > 0 ? '<span class="un" aria-label="未読 ' + r.unread + '">' + (r.unread > 99 ? '99+' : r.unread) + '</span>' : '') + '</div>';
+            '<i class="fa ' + (r.kind === 'direct' ? 'fa-user' : 'fa-users') + '" aria-hidden="true"></i>' + (r.muted ? '<i class="fa fa-bell-slash-o" title="' + tr('muted') + '" style="color:var(--faint)"></i>' : '') + '<span class="nm"><b>' + esc(r.name || tr('no_name')) + '</b><small>' + esc(r.last) + '</small></span>' +
+            (r.unread > 0 ? '<span class="un" aria-label="' + trf('unread_n', { n: r.unread }) + '">' + (r.unread > 99 ? '99+' : r.unread) + '</span>' : '') + '</div>';
     }).join('');
-    $('gwc-rooms').innerHTML = h || '<div class="gwc-empty">ルームはまだありません。</div>';
+    $('gwc-rooms').innerHTML = h || '<div class="gwc-empty">' + tr('no_rooms') + '</div>';
 }
 function day(at) { return String(at || '').slice(0, 10); }
 function msgHtml(m, prevDay) {
@@ -163,20 +170,20 @@ function msgHtml(m, prevDay) {
     return (d !== prevDay ? '<div class="gwc-day">' + esc(d) + '</div>' : '') +
         '<div class="gwc-msg' + (mine ? ' me' : '') + (ment ? ' ment' : '') + (m.deleted ? ' del' : '') + '" data-id="' + m.id + '">' +
         (mine ? '' : '<span class="who">' + esc(m.name) + '</span>') +
-        (m.deleted ? '' : '<span class="acts"><button type="button" data-act="reply" title="返信">返信</button><button type="button" data-act="react" title="リアクション">☺</button>' +
-            '<button type="button" data-act="task" title="タスクにする">タスク</button>' + (B.pm ? '<button type="button" data-act="issue" title="ExmentPM の課題にする">課題</button>' : '') +
-            (mine ? '<button type="button" data-act="edit">編集</button><button type="button" data-act="delete">消す</button>' : '') + '</span>') +
-        (m.quote ? '<div class="q" data-goto="' + m.quote.id + '">' + esc(m.quote.name) + '：' + (m.quote.deleted ? '（消されました）' : esc(m.quote.text)) + '</div>' : '') +
-        '<div class="bub">' + (m.deleted ? 'このメッセージは消されました' : textHtml(m.body)) + (files ? '<div class="files">' + files + '</div>' : '') + callJoinHtml(m, mine) + '</div>' +
+        (m.deleted ? '' : '<span class="acts"><button type="button" data-act="reply" title="' + tr('reply') + '">' + tr('reply') + '</button><button type="button" data-act="react" title="' + tr('react') + '">☺</button>' +
+            '<button type="button" data-act="task" title="' + tr('to_task') + '">' + tr('tasks') + '</button>' + (B.pm ? '<button type="button" data-act="issue" title="' + tr('to_issue') + '">' + tr('issue') + '</button>' : '') +
+            (mine ? '<button type="button" data-act="edit">' + tr('edit') + '</button><button type="button" data-act="delete">' + tr('delete') + '</button>' : '') + '</span>') +
+        (m.quote ? '<div class="q" data-goto="' + m.quote.id + '">' + esc(m.quote.name) + tr('colon') + (m.quote.deleted ? tr('deleted_paren') : esc(m.quote.text)) + '</div>' : '') +
+        '<div class="bub">' + (m.deleted ? tr('deleted') : textHtml(m.body)) + (files ? '<div class="files">' + files + '</div>' : '') + callJoinHtml(m, mine) + '</div>' +
         rxHtml(m) + tkHtml(m) +
-        '<span class="meta">' + esc(String(m.at).slice(11, 16)) + (m.edited ? '（編集）' : '') + (mine && m.read > 0 ? ' · 既読 ' + m.read : '') + '</span></div>';
+        '<span class="meta">' + esc(String(m.at).slice(11, 16)) + (m.edited ? tr('edited') : '') + (mine && m.read > 0 ? trf('read_n', { n: m.read }) : '') + '</span></div>';
 }
 function rxHtml(m) {
     var keys = Object.keys(m.reactions || {});
     if (!keys.length) { return ''; }
     return '<div class="rx">' + keys.map(function (e) {
         var who = m.reactions[e] || [];
-        return '<button type="button" data-rx="' + esc(e) + '" class="' + (who.indexOf(B.me) >= 0 ? 'mine' : '') + '" title="' + esc(who.map(name).join('、')) + '">' + esc(e) + ' ' + who.length + '</button>';
+        return '<button type="button" data-rx="' + esc(e) + '" class="' + (who.indexOf(B.me) >= 0 ? 'mine' : '') + '" title="' + esc(who.map(name).join(tr('list_sep'))) + '">' + esc(e) + ' ' + who.length + '</button>';
     }).join('') + '</div>';
 }
 // what the list shows of the messages: drawn again only when it changes
@@ -185,8 +192,8 @@ function sig() {
 }
 function tkHtml(m) {
     return (m.tasks || []).map(function (t) {
-        if (t.pm_issue) { return '<div class="tk"><i class="fa fa-tasks"></i> ExmentPM の課題にしました</div>'; }
-        return '<div class="tk"><i class="fa ' + (t.done ? 'fa-check-square-o' : 'fa-square-o') + '"></i> タスク' + (t.assignee ? '：<b>' + esc(name(t.assignee)) + '</b>' : '') + (t.due ? '（' + esc(t.due) + ' まで）' : '') + (t.done ? ' 済み' : '') + '</div>';
+        if (t.pm_issue) { return '<div class="tk"><i class="fa fa-tasks"></i> ' + tr('issue_made') + '</div>'; }
+        return '<div class="tk"><i class="fa ' + (t.done ? 'fa-check-square-o' : 'fa-square-o') + '"></i> ' + tr('tasks') + (t.assignee ? tr('colon_b') + esc(name(t.assignee)) + '</b>' : '') + (t.due ? trf('due_paren', { due: esc(t.due) }) : '') + (t.done ? tr('done') : '') + '</div>';
     }).join('');
 }
 function replace(m) { for (var i = 0; i < S.msgs.length; i++) { if (S.msgs[i].id === m.id) { S.msgs[i] = m; return true; } } return false; }
@@ -194,7 +201,7 @@ function renderMsgs(keepScroll) {
     var list = $('gwc-list');
     var atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     var prev = '';
-    list.innerHTML = S.msgs.length ? S.msgs.map(function (m) { var h = msgHtml(m, prev); prev = day(m.at); return h; }).join('') : '<div class="gwc-empty">まだメッセージはありません。</div>';
+    list.innerHTML = S.msgs.length ? S.msgs.map(function (m) { var h = msgHtml(m, prev); prev = day(m.at); return h; }).join('') : '<div class="gwc-empty">' + tr('no_messages') + '</div>';
     if (!keepScroll || atEnd) { list.scrollTop = list.scrollHeight; }
 }
 function openRoom(id, then) {
@@ -203,7 +210,7 @@ function openRoom(id, then) {
     setReply(null);
     $('gwc-app').classList.add('open');
     var r = S.rooms.filter(function (x) { return x.id === id; })[0];
-    $('gwc-title').textContent = r ? (r.name || '（名前なし）') : '';
+    $('gwc-title').textContent = r ? (r.name || tr('no_name')) : '';
     $('gwc-mem').hidden = !(r && r.kind === 'group');
     showMute();
     $('gwc-call').hidden = !(B.call && r);
@@ -270,7 +277,7 @@ document.addEventListener('visibilitychange', function () { if (!document.hidden
 
 // send
 var pending = [];
-function showFiles() { $('gwc-fs').textContent = pending.length ? pending.length + ' 件' : ''; }
+function showFiles() { $('gwc-fs').textContent = pending.length ? trf('files_n', { n: pending.length }) : ''; }
 $('gwc-files').addEventListener('change', function () { pending = pending.concat(Array.prototype.slice.call(this.files)); this.value = ''; showFiles(); });
 $('gwc-body').addEventListener('paste', function (ev) {
     var items = (ev.clipboardData && ev.clipboardData.files) || [];
@@ -281,7 +288,7 @@ $('gwc-comp').addEventListener('submit', function (ev) { ev.preventDefault(); se
 function send() {
     var body = $('gwc-body').value;
     if (!S.room || (!body.trim() && !pending.length)) { return; }
-    if (pending.some(function (f) { return f.size > B.max_file; })) { alert('25 MB をこえるファイルは送れません。'); return; }
+    if (pending.some(function (f) { return f.size > B.max_file; })) { alert(tr('too_big')); return; }
     var fd = new FormData();
     fd.append('body', body);
     if (S.reply) { fd.append('reply_to', S.reply); }
@@ -289,13 +296,13 @@ function send() {
     $('gwc-send').disabled = true;
     api(u('post', S.room), fd).then(function (d) {
         $('gwc-send').disabled = false;
-        if (!d || d.ok === false) { alert((d && d.message) || '送れませんでした'); return; }
+        if (!d || d.ok === false) { alert((d && d.message) || tr('send_failed')); return; }
         $('gwc-body').value = '';
         pending = []; showFiles(); setReply(null);
         if (!S.msgs.some(function (x) { return x.id === d.message.id; })) { S.msgs.push(d.message); }
         S.top = Math.max(S.top, d.message.id);
         renderMsgs(false);
-    }).catch(function () { $('gwc-send').disabled = false; alert('送れませんでした'); });
+    }).catch(function () { $('gwc-send').disabled = false; alert(tr('send_failed')); });
 }
 
 // a message's actions: reply, react, edit, delete; the quote goes to the message it answers
@@ -303,7 +310,7 @@ function setReply(id) {
     S.reply = id;
     var m = id ? S.msgs.filter(function (x) { return x.id === id; })[0] : null;
     $('gwc-replybar').hidden = !m;
-    $('gwc-replyt').textContent = m ? m.name + '：' + String(m.body || '').replace(/\s+/g, ' ').slice(0, 80) : '';
+    $('gwc-replyt').textContent = m ? m.name + tr('colon') + String(m.body || '').replace(/\s+/g, ' ').slice(0, 80) : '';
     if (m) { $('gwc-body').focus(); }
 }
 $('gwc-replyx').addEventListener('click', function () { setReply(null); });
@@ -328,14 +335,14 @@ function react(id, e) {
 function startEdit(el, m) {
     S.editing = true;
     var bub = el.querySelector('.bub');
-    bub.innerHTML = '<div class="ed"><textarea></textarea><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button type="button" class="b x">やめる</button><button type="button" class="p ok">保存</button></div></div>';
+    bub.innerHTML = '<div class="ed"><textarea></textarea><div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button type="button" class="b x">' + tr('cancel') + '</button><button type="button" class="p ok">' + tr('save') + '</button></div></div>';
     var ta = bub.querySelector('textarea');
     ta.value = m.body;
     ta.focus();
     bub.querySelector('.x').onclick = function () { S.editing = false; renderMsgs(true); };
     bub.querySelector('.ok').onclick = function () {
         api(u('edit', m.id), { body: ta.value }).then(function (d) {
-            if (!d || d.ok === false) { alert((d && d.message) || '保存できませんでした'); return; }
+            if (!d || d.ok === false) { alert((d && d.message) || tr('save_failed')); return; }
             S.editing = false; replace(d.message); renderMsgs(true);
         });
     };
@@ -363,7 +370,7 @@ $('gwc-list').addEventListener('click', function (ev) {
     if (a === 'edit') { startEdit(el, m); }
     if (a === 'task') { makeTask(m); }
     if (a === 'issue') { makeIssue(m); }
-    if (a === 'delete' && window.confirm('このメッセージを消しますか？')) {
+    if (a === 'delete' && window.confirm(tr('delete_ask'))) {
         api(u('delete', id), {}).then(function (d) { if (d && d.message) { replace(d.message); renderMsgs(true); } });
     }
 });
@@ -374,10 +381,10 @@ function memberChecks(roomId, done) {
 }
 function makeTask(m) {
     memberChecks(m.room, function (members) {
-        var opts = '<option value="">（担当なし）</option>' + members.map(function (id) { return '<option value="' + id + '"' + (id === B.me ? ' selected' : '') + '>' + esc(name(id)) + '</option>'; }).join('');
-        var w = dialog('タスクにする', '<input type="text" class="tt" maxlength="200" style="width:100%"><p style="margin:8px 0 2px">担当</p><select class="as" style="width:100%">' + opts + '</select><p style="margin:8px 0 2px">期限</p><input type="date" class="du">', function (w, close) {
+        var opts = '<option value="">' + tr('no_assignee_paren') + '</option>' + members.map(function (id) { return '<option value="' + id + '"' + (id === B.me ? ' selected' : '') + '>' + esc(name(id)) + '</option>'; }).join('');
+        var w = dialog(tr('to_task'), '<input type="text" class="tt" maxlength="200" style="width:100%"><p style="margin:8px 0 2px">' + tr('assignee') + '</p><select class="as" style="width:100%">' + opts + '</select><p style="margin:8px 0 2px">' + tr('due') + '</p><input type="date" class="du">', function (w, close) {
             api(u('task', m.id), { title: w.querySelector('.tt').value, assignee: w.querySelector('.as').value, due: w.querySelector('.du').value }).then(function (d) {
-                if (!d || d.ok === false) { alert((d && d.message) || 'できませんでした'); return; }
+                if (!d || d.ok === false) { alert((d && d.message) || tr('failed')); return; }
                 close(); reloadOne(m.id);
             });
         });
@@ -388,10 +395,10 @@ function makeIssue(m) {
     api(B.url.projects).then(function (d) {
         var ps = d && d.projects ? d.projects : {};
         var keys = Object.keys(ps);
-        if (!keys.length) { alert('課題を作れるプロジェクトがありません。'); return; }
-        dialog('ExmentPM の課題にする', '<select class="pj" style="width:100%">' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(ps[k]) + '</option>'; }).join('') + '</select>', function (w, close) {
+        if (!keys.length) { alert(tr('no_projects')); return; }
+        dialog(tr('to_issue'), '<select class="pj" style="width:100%">' + keys.map(function (k) { return '<option value="' + esc(k) + '">' + esc(ps[k]) + '</option>'; }).join('') + '</select>', function (w, close) {
             api(u('issue', m.id), { project: w.querySelector('.pj').value }).then(function (r) {
-                if (!r || r.ok === false) { alert((r && r.message) || 'できませんでした'); return; }
+                if (!r || r.ok === false) { alert((r && r.message) || tr('failed')); return; }
                 close(); reloadOne(m.id);
                 if (r.url) { window.open(r.url, '_blank', 'noopener'); }
             });
@@ -427,10 +434,10 @@ function jump(roomId, messageId) {
 $('gwc-tasks').addEventListener('click', function () {
     api(B.url.tasks).then(function (d) {
         var list = (d && d.tasks) || [];
-        var p = panel('<b>自分のタスク</b>' + (list.length ? list.map(function (t) {
+        var p = panel('<b>' + tr('my_tasks') + '</b>' + (list.length ? list.map(function (t) {
             return '<div class="it' + (t.done ? ' done' : '') + '" data-room="' + t.room + '" data-msg="' + t.message + '"><label style="font-weight:400;margin:0"><input type="checkbox" data-done="' + t.id + '"' + (t.done ? ' checked' : '') + (t.pm_issue ? ' disabled' : '') + '> <span class="t">' + esc(t.title) + '</span></label><br><small>' +
-                (t.pm_issue ? 'ExmentPM の課題' : (t.assignee_name ? esc(t.assignee_name) : '担当なし') + (t.due ? ' · ' + esc(t.due) + ' まで' : '')) + '</small></div>';
-        }).join('') : '<p style="color:var(--faint)">タスクはありません。</p>'));
+                (t.pm_issue ? tr('pm_issue') : (t.assignee_name ? esc(t.assignee_name) : tr('no_assignee')) + (t.due ? trf('due_dot', { due: esc(t.due) }) : '')) + '</small></div>';
+        }).join('') : '<p style="color:var(--faint)">' + tr('no_tasks') + '</p>'));
         p.addEventListener('click', function (ev) {
             var c = ev.target.closest('[data-done]');
             if (c) { api(u('task_done', c.getAttribute('data-done')), { done: c.checked }).then(function () { c.closest('.it').classList.toggle('done', c.checked); }); return; }
@@ -448,9 +455,9 @@ $('gwc-q').addEventListener('input', function () {
         api(B.url.search + '?q=' + encodeURIComponent(q)).then(function (d) {
             var rs = (d && d.results) || [];
             var roomName = function (id) { var r = S.rooms.filter(function (x) { return x.id === id; })[0]; return r ? r.name : ''; };
-            var p = panel('<b>「' + esc(q) + '」</b>' + (rs.length ? rs.map(function (r) {
+            var p = panel('<b>' + trf('search_for', { q: esc(q) }) + '</b>' + (rs.length ? rs.map(function (r) {
                 return '<div class="it" data-room="' + r.room + '" data-msg="' + r.id + '">' + esc(r.text) + '<br><small>' + esc(roomName(r.room)) + ' · ' + esc(r.name) + ' · ' + esc(String(r.at).slice(0, 16)) + '</small></div>';
-            }).join('') : '<p style="color:var(--faint)">見つかりません。</p>'));
+            }).join('') : '<p style="color:var(--faint)">' + tr('not_found') + '</p>'));
             p.addEventListener('click', function (ev) { var it = ev.target.closest('.it'); if (it) { panel(null); jump(parseInt(it.getAttribute('data-room'), 10), parseInt(it.getAttribute('data-msg'), 10)); } });
         });
     }, 300);
@@ -461,7 +468,7 @@ function showMute() {
     var r = S.rooms.filter(function (x) { return x.id === S.room; })[0];
     var b = $('gwc-mute');
     b.hidden = !r;
-    if (r) { b.innerHTML = r.muted ? '<i class="fa fa-bell"></i> 知らせる' : '<i class="fa fa-bell-slash-o"></i> 知らせを止める'; }
+    if (r) { b.innerHTML = r.muted ? '<i class="fa fa-bell"></i> ' + tr('unmute') : '<i class="fa fa-bell-slash-o"></i> ' + tr('mute'); }
 }
 $('gwc-mute').addEventListener('click', function () {
     var r = S.rooms.filter(function (x) { return x.id === S.room; })[0];
@@ -478,16 +485,16 @@ function callJoinHtml(m, mine) {
     // a call that is over: no 「参加」
     var over = S.msgs.some(function (x) { return x.room === m.room && new RegExp('^📞 通話 #' + c[1] + ' (を終えました|はつながりませんでした)').test(String(x.body || '')); });
     if (over) { return ''; }
-    return '<div class="join"><button type="button" class="p" data-join="' + c[1] + '"><i class="fa fa-phone"></i> 参加</button></div>';
+    return '<div class="join"><button type="button" class="p" data-join="' + c[1] + '"><i class="fa fa-phone"></i> ' + tr('join') + '</button></div>';
 }
 function callBox() {
     var w = document.createElement('div');
     w.className = 'gwc-call';
     w.innerHTML = '<div class="tiles"></div><div class="bar"><span class="st"></span>' +
-        '<button type="button" class="mu" title="マイク"><i class="fa fa-microphone"></i></button>' +
-        '<button type="button" class="cam" title="カメラ"><i class="fa fa-video-camera"></i></button>' +
-        '<button type="button" class="sh" title="画面を共有"><i class="fa fa-desktop"></i> 画面</button>' +
-        '<button type="button" class="end"><i class="fa fa-phone"></i> 切る</button></div>';
+        '<button type="button" class="mu" title="' + tr('mic') + '"><i class="fa fa-microphone"></i></button>' +
+        '<button type="button" class="cam" title="' + tr('camera') + '"><i class="fa fa-video-camera"></i></button>' +
+        '<button type="button" class="sh" title="' + tr('share_screen') + '"><i class="fa fa-desktop"></i> ' + tr('screen') + '</button>' +
+        '<button type="button" class="end"><i class="fa fa-phone"></i> ' + tr('hang_up') + '</button></div>';
     document.body.appendChild(w);
     return w;
 }
@@ -495,7 +502,7 @@ function callStatus(t) { if (CALL) { CALL.box.querySelector('.st').textContent =
 function callShowStatus() {
     if (!CALL) { return; }
     var n = Object.keys(CALL.peers).filter(function (k) { return CALL.peers[k].pc.connectionState === 'connected'; }).length;
-    callStatus(n ? '通話中（' + (n + 1) + ' 人）' : (Object.keys(CALL.peers).length ? 'つないでいます…' : 'ほかの人が参加するのを待っています…'));
+    callStatus(n ? trf('in_call_n', { n: n + 1 }) : (Object.keys(CALL.peers).length ? tr('connecting') : tr('waiting')));
 }
 function callSend(to, type, payload) {
     if (!CALL) { return Promise.resolve(); }
@@ -539,7 +546,7 @@ function peer(uid, polite) {
         }
     };
     pc.onconnectionstatechange = function () {
-        if (pc.connectionState === 'failed') { callStatus(name(uid) + ' さんとつながりませんでした（ネットワークの中つぎが要るかもしれません）'); return; }
+        if (pc.connectionState === 'failed') { callStatus(trf('peer_failed', { name: name(uid) })); return; }
         callShowStatus();
     };
     pc.onnegotiationneeded = function () {
@@ -567,7 +574,7 @@ function removeFromAll(track) {
     });
 }
 function callSetup(id) {
-    if (CALL) { alert('もう通話中です。'); return null; }
+    if (CALL) { alert(tr('already_in_call')); return null; }
     CALL = { id: id, peers: {}, after: 0, box: callBox(), mic: null, cam: null, screen: null, timer: null };
     var box = CALL.box;
     box.querySelector('.end').onclick = function () { callEnd(true); };
@@ -587,18 +594,18 @@ function callSetup(id) {
             btn.classList.remove('on');
             return;
         }
-        if (CALL.screen) { alert('画面を共有しているあいだは、カメラは使えません。'); return; }
+        if (CALL.screen) { alert(tr('no_camera_sharing')); return; }
         navigator.mediaDevices.getUserMedia({ video: true }).then(function (stream) {
             CALL.cam = stream;
             stream.getVideoTracks().forEach(function (t) { addToAll(t, stream); });
             btn.classList.add('on');
-        }).catch(function () { alert('カメラを使えませんでした（ブラウザーの許可を見てください）。'); });
+        }).catch(function () { alert(tr('camera_failed')); });
     };
     box.querySelector('.sh').onclick = function () {
         var btn = this;
         if (!CALL) { return; }
         if (CALL.screen) { stopShare(); return; }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { alert('このブラウザーは画面の共有ができません。'); return; }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { alert(tr('no_share')); return; }
         if (CALL.cam) { box.querySelector('.cam').click(); }
         navigator.mediaDevices.getDisplayMedia({ video: true }).then(function (stream) {
             var track = stream.getVideoTracks()[0];
@@ -675,28 +682,28 @@ function callEnd(tell) {
     if (c.box.parentNode) { c.box.parentNode.removeChild(c.box); }
 }
 $('gwc-call').addEventListener('click', function () {
-    if (!S.room || !window.RTCPeerConnection) { alert('このブラウザーでは通話できません。'); return; }
+    if (!S.room || !window.RTCPeerConnection) { alert(tr('no_call')); return; }
     api(u('call_start', S.room), {}).then(function (d) {
-        if (!d || d.ok === false) { alert((d && d.message) || '通話を始められませんでした'); return; }
+        if (!d || d.ok === false) { alert((d && d.message) || tr('call_failed')); return; }
         if (!callSetup(d.call)) { return; }
         callShowStatus();
-        callMic().then(callPoll).catch(function () { alert('マイクを使えませんでした（ブラウザーの許可を見てください）。'); callEnd(true); });
+        callMic().then(callPoll).catch(function () { alert(tr('mic_failed')); callEnd(true); });
     });
 });
 $('gwc-list').addEventListener('click', function (ev) {
     var j = ev.target.closest('[data-join]');
     if (!j) { return; }
     ev.stopPropagation();
-    if (!window.RTCPeerConnection) { alert('このブラウザーでは通話できません。'); return; }
+    if (!window.RTCPeerConnection) { alert(tr('no_call')); return; }
     var id = parseInt(j.getAttribute('data-join'), 10);
-    if (CALL) { alert('もう通話中です。'); return; }
+    if (CALL) { alert(tr('already_in_call')); return; }
     api(u('call_join', id), {}).then(function (d) {
-        if (!d || d.ok === false) { alert((d && d.message) || '参加できませんでした'); return; }
+        if (!d || d.ok === false) { alert((d && d.message) || tr('join_failed')); return; }
         if (!callSetup(id)) { return; }
-        callStatus('つないでいます…');
+        callStatus(tr('connecting'));
         // the one who joins offers to each one already there (onnegotiationneeded, as the tracks go in)
         callMic().then(function () { (d.people || []).forEach(function (uid) { peer(uid, false); }); callShowStatus(); callPoll(); })
-            .catch(function () { alert('マイクを使えませんでした（ブラウザーの許可を見てください）。'); callEnd(true); });
+            .catch(function () { alert(tr('mic_failed')); callEnd(true); });
     });
 }, true);
 window.addEventListener('beforeunload', function () { if (CALL) { callEnd(true); } });
@@ -708,7 +715,7 @@ $('gwc-back').addEventListener('click', function () { $('gwc-app').classList.rem
 function dialog(title, html, onOk) {
     var w = document.createElement('div');
     w.className = 'gwc-dlg';
-    w.innerHTML = '<div class="box" role="dialog" aria-modal="true"><h4></h4>' + html + '<div class="row"><button type="button" class="b x">やめる</button><button type="button" class="p ok">OK</button></div></div>';
+    w.innerHTML = '<div class="box" role="dialog" aria-modal="true"><h4></h4>' + html + '<div class="row"><button type="button" class="b x">' + tr('cancel') + '</button><button type="button" class="p ok">OK</button></div></div>';
     w.querySelector('h4').textContent = title;
     $('gwc').appendChild(w);
     var close = function () { w.parentNode.removeChild(w); };
@@ -718,7 +725,7 @@ function dialog(title, html, onOk) {
     return w;
 }
 function userChecks(type, skip) {
-    return '<input type="search" class="flt" placeholder="名前で探す" style="width:100%">' + '<div class="users">' + Object.keys(B.users).filter(function (id) { return parseInt(id, 10) !== B.me && (skip || []).indexOf(parseInt(id, 10)) < 0; }).map(function (id) {
+    return '<input type="search" class="flt" placeholder="' + tr('find_name') + '" style="width:100%">' + '<div class="users">' + Object.keys(B.users).filter(function (id) { return parseInt(id, 10) !== B.me && (skip || []).indexOf(parseInt(id, 10)) < 0; }).map(function (id) {
         return '<label><input type="' + type + '" name="u" value="' + esc(id) + '"> ' + esc(B.users[id]) + '</label>';
     }).join('') + '</div>';
 }
@@ -727,10 +734,10 @@ function filterable(w) {
     if (f) { f.addEventListener('input', function () { var q = f.value.trim().toLowerCase(); w.querySelectorAll('.users label').forEach(function (l) { l.style.display = !q || l.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none'; }); }); }
 }
 $('gwc-new').addEventListener('click', function () {
-    var w = dialog('グループのルームを作る', '<input type="text" class="nm" placeholder="ルームの名前" maxlength="100" style="width:100%">' + userChecks('checkbox'), function (w, close) {
+    var w = dialog(tr('new_group'), '<input type="text" class="nm" placeholder="' + tr('room_name') + '" maxlength="100" style="width:100%">' + userChecks('checkbox'), function (w, close) {
         var ids = Array.prototype.map.call(w.querySelectorAll('input[name=u]:checked'), function (c) { return c.value; });
         api(B.url.rooms, { name: w.querySelector('.nm').value, members: ids }).then(function (d) {
-            if (!d || d.ok === false) { alert((d && d.message) || 'できませんでした'); return; }
+            if (!d || d.ok === false) { alert((d && d.message) || tr('failed')); return; }
             close(); S.rooms = d.rooms; openRoom(d.room);
         });
     });
@@ -738,11 +745,11 @@ $('gwc-new').addEventListener('click', function () {
     w.querySelector('.nm').focus();
 });
 $('gwc-dm').addEventListener('click', function () {
-    var w = dialog('1 対 1 で話す', userChecks('radio'), function (w, close) {
+    var w = dialog(tr('new_direct'), userChecks('radio'), function (w, close) {
         var c = w.querySelector('input[name=u]:checked');
         if (!c) { return; }
         api(u('direct', c.value), {}).then(function (d) {
-            if (!d || d.ok === false) { alert((d && d.message) || 'できませんでした'); return; }
+            if (!d || d.ok === false) { alert((d && d.message) || tr('failed')); return; }
             close(); S.rooms = d.rooms; openRoom(d.room);
         });
     });
@@ -754,19 +761,19 @@ $('gwc-mem').addEventListener('click', function () {
         if (!d || !d.room) { return; }
         var rm = d.room;
         var now = '<div class="users">' + rm.members.map(function (id) {
-            return '<label>' + esc(name(id)) + (rm.owner && id !== B.me ? ' <input type="checkbox" name="rm" value="' + id + '"> 外す' : '') + (id === B.me ? '（自分）' : '') + '</label>';
+            return '<label>' + esc(name(id)) + (rm.owner && id !== B.me ? ' <input type="checkbox" name="rm" value="' + id + '">' + tr('remove') : '') + (id === B.me ? tr('me') : '') + '</label>';
         }).join('') + '</div>';
-        var keep = rm.owner ? '<p style="margin:8px 0 2px"><b>メッセージを残す期間</b></p><select class="ret">' + B.retention.map(function (d) {
-            return '<option value="' + d + '"' + (d === (rm.retention_days || 0) ? ' selected' : '') + '>' + (d ? d + ' 日' : 'ずっと') + '</option>';
+        var keep = rm.owner ? '<p style="margin:8px 0 2px"><b>' + tr('retention') + '</b></p><select class="ret">' + B.retention.map(function (d) {
+            return '<option value="' + d + '"' + (d === (rm.retention_days || 0) ? ' selected' : '') + '>' + (d ? trf('days_n', { n: d }) : tr('forever')) + '</option>';
         }).join('') + '</select>' : '';
-        var w = dialog('メンバー', now + (rm.owner ? '<b>足す</b>' + userChecks('checkbox', rm.members) : '') + keep + '<label style="font-weight:400"><input type="checkbox" class="leave"> このルームから出る</label>', function (w, close) {
+        var w = dialog(tr('members'), now + (rm.owner ? '<b>' + tr('add') + '</b>' + userChecks('checkbox', rm.members) : '') + keep + '<label style="font-weight:400"><input type="checkbox" class="leave"> ' + tr('leave') + '</label>', function (w, close) {
             var add = Array.prototype.map.call(w.querySelectorAll('input[name=u]:checked'), function (c) { return c.value; });
             var remove = Array.prototype.map.call(w.querySelectorAll('input[name=rm]:checked'), function (c) { return c.value; });
             if (w.querySelector('.leave').checked) { remove.push(String(B.me)); }
             var ret = w.querySelector('.ret');
             if (ret && parseInt(ret.value, 10) !== (rm.retention_days || 0)) { api(u('settings', S.room), { retention_days: ret.value }); }
             api(u('members', S.room), { add: add, remove: remove }).then(function (r) {
-                if (!r || r.ok === false) { alert((r && r.message) || 'できませんでした'); return; }
+                if (!r || r.ok === false) { alert((r && r.message) || tr('failed')); return; }
                 close(); S.rooms = r.rooms;
                 if (remove.indexOf(String(B.me)) >= 0) { S.room = null; $('gwc-app').classList.remove('open'); $('gwc-comp').hidden = true; $('gwc-list').innerHTML = ''; }
                 renderRooms();

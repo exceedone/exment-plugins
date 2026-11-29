@@ -40,90 +40,94 @@
 
 <div class="card2">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-        <h3 style="flex:1;margin:0"><i class="fa fa-envelope-o" aria-hidden="true"></i> メールのアカウント</h3>
+        <h3 style="flex:1;margin:0"><i class="fa fa-envelope-o" aria-hidden="true"></i> {{ $t('title') }}</h3>
         @if (count($accounts))
-            <a href="{{ $mail_url }}" class="btn btn-default btn-sm"><i class="fa fa-inbox" aria-hidden="true"></i> メールを開く</a>
+            <a href="{{ $mail_url }}" class="btn btn-default btn-sm"><i class="fa fa-inbox" aria-hidden="true"></i> {{ $t('open_mail') }}</a>
         @endif
-        <button type="button" class="btn btn-primary btn-sm" data-act="add"><i class="fa fa-plus" aria-hidden="true"></i> アカウントを追加</button>
+        <button type="button" class="btn btn-primary btn-sm" data-act="add"><i class="fa fa-plus" aria-hidden="true"></i> {{ $t('add') }}</button>
     </div>
-    <p class="lead">今お使いのメールサーバーに、Outlook やスマホのメールと同じ方法（IMAP・SMTP）でつなぎます。メールはサーバーに残ったままなので、Outlook・スマホと並べて使えます。パスワード・サインインの情報は暗号化して保存します。</p>
+    <p class="lead">{{ $t('lead') }}</p>
     @forelse ($accounts as $a)
         <div class="gwa-acc">
             <span class="ic"><i class="fa {{ $a['provider'] === 'gmail' ? 'fa-google' : ($a['provider'] === 'microsoft365' ? 'fa-windows' : 'fa-server') }}" aria-hidden="true"></i></span>
             <div class="m">
                 <b>{{ $a['name'] }}</b>
-                <span>{{ $a['email'] }} ・ {{ $a['provider_label'] }} ・ {{ $a['auth_type'] === 'oauth' ? 'サインイン（OAuth）' : 'パスワード' }}@if ($a['auth_type'] !== 'oauth') ・ {{ $a['imap_host'] }}@endif</span>
+                <span>{{ $a['email'] }} ・ {{ $a['provider_label'] }} ・ {{ $a['auth_type'] === 'oauth' ? $t('auth_oauth') : $t('auth_password') }}@if ($a['auth_type'] !== 'oauth') ・ {{ $a['imap_host'] }}@endif</span>
                 @if ($a['needs_signin'])
-                    <div class="er"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> サインインが必要です。</div>
+                    <div class="er"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ $t('need_signin') }}</div>
                 @elseif ($a['last_error'])
                     <div class="er"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ $a['last_error'] }}</div>
                 @endif
             </div>
             @if ($a['auth_type'] === 'oauth')
-                <a href="{{ $base }}/account/{{ $a['id'] }}/signin" class="btn btn-default btn-sm" data-nopjax>サインインし直す</a>
+                <a href="{{ $base }}/account/{{ $a['id'] }}/signin" class="btn btn-default btn-sm" data-nopjax>{{ $t('signin_again') }}</a>
             @endif
-            <button type="button" class="btn btn-default btn-sm" data-edit="{{ $a['id'] }}">変更</button>
-            <button type="button" class="btn btn-default btn-sm" data-del="{{ $a['id'] }}" title="Exment から外す（サーバーのメールは消えません）"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
+            <button type="button" class="btn btn-default btn-sm" data-edit="{{ $a['id'] }}">{{ $t('edit') }}</button>
+            <button type="button" class="btn btn-default btn-sm" data-del="{{ $a['id'] }}" title="{{ $t('remove_tip') }}"><i class="fa fa-trash-o" aria-hidden="true"></i></button>
         </div>
     @empty
-        <p class="note" style="margin:0">まだアカウントがありません。「アカウントを追加」から、お使いのメールをつないでください。</p>
+        <p class="note" style="margin:0">{{ $t('none') }}</p>
     @endforelse
 </div>
 
 <form class="card2" id="gwa-form" style="display:{{ count($accounts) ? 'none' : 'block' }}" autocomplete="off" novalidate>
-    <h3 id="gwa-ftitle">アカウントを追加</h3>
+    <h3 id="gwa-ftitle">{{ $t('add') }}</h3>
     <input type="hidden" name="id" value="">
     <div class="gwa-pv" id="gwa-pv">
         @foreach ($providers as $key => $p)
-            <label data-pv="{{ $key }}"><input type="radio" name="provider" value="{{ $key }}"><div><b>{{ $p['short'] === 'IMAP' ? 'そのほか' : $p['short'] }}</b></div><small>{{ $p['label'] }}</small></label>
+            <label data-pv="{{ $key }}"><input type="radio" name="provider" value="{{ $key }}"><div><b>{{ $p['short'] === 'IMAP' ? $t('other') : $p['short'] }}</b></div><small>{{ $p['label'] }}</small></label>
         @endforeach
     </div>
 
     <div id="gwa-fields" style="display:none">
-        <div class="gwa-row" id="gwa-r-auth"><label>ログインの方法</label><div>
+        <div class="gwa-row" id="gwa-r-auth"><label>{{ $t('auth') }}</label><div>
             <select name="auth_type"></select>
             <div class="help" id="gwa-h-auth"></div>
         </div></div>
-        <div class="gwa-row"><label for="gwa-email">メールアドレス</label><div><input type="email" id="gwa-email" name="email" value="" placeholder="you@example.co.jp"></div></div>
-        <div class="gwa-row" id="gwa-r-user"><label for="gwa-user">ユーザー名</label><div><input type="text" id="gwa-user" name="username" value=""><div class="help" id="gwa-h-user"></div></div></div>
-        <div class="gwa-row" id="gwa-r-pass"><label for="gwa-pass">パスワード</label><div><input type="password" id="gwa-pass" name="password" value="" autocomplete="new-password"><div class="help" id="gwa-h-pass"></div></div></div>
-        <div class="gwa-row" id="gwa-r-host"><label for="gwa-host">メールサーバー</label><div><input type="text" id="gwa-host" name="imap_host" value=""><div class="help" id="gwa-h-host"></div></div></div>
-        <div class="gwa-row"><label for="gwa-name">表示名</label><div><input type="text" id="gwa-name" name="name" value="" placeholder="会社のメール"><div class="help">左の一覧に出る名前です。空ならメールアドレス。</div></div></div>
-        <div class="gwa-row"><label for="gwa-from">差出人の名前</label><div><input type="text" id="gwa-from" name="from_name" value="{{ $user_name }}"><div class="help">相手に見える名前です（例: 山田 太郎／株式会社エクシード・ワン）。</div></div></div>
-        <div class="gwa-row"><label for="gwa-sig">署名</label><div><textarea id="gwa-sig" name="signature" placeholder="――――――――&#10;株式会社〇〇　山田 太郎&#10;TEL 03-0000-0000"></textarea></div></div>
+        <div class="gwa-row"><label for="gwa-email">{{ $t('email') }}</label><div><input type="email" id="gwa-email" name="email" value="" placeholder="you@example.co.jp"></div></div>
+        <div class="gwa-row" id="gwa-r-user"><label for="gwa-user">{{ $t('username') }}</label><div><input type="text" id="gwa-user" name="username" value=""><div class="help" id="gwa-h-user"></div></div></div>
+        <div class="gwa-row" id="gwa-r-pass"><label for="gwa-pass">{{ $t('password') }}</label><div><input type="password" id="gwa-pass" name="password" value="" autocomplete="new-password"><div class="help" id="gwa-h-pass"></div></div></div>
+        <div class="gwa-row" id="gwa-r-host"><label for="gwa-host">{{ $t('server') }}</label><div><input type="text" id="gwa-host" name="imap_host" value=""><div class="help" id="gwa-h-host"></div></div></div>
+        <div class="gwa-row"><label for="gwa-name">{{ $t('name') }}</label><div><input type="text" id="gwa-name" name="name" value="" placeholder="{{ $t('name_ph') }}"><div class="help">{{ $t('name_help') }}</div></div></div>
+        <div class="gwa-row"><label for="gwa-from">{{ $t('from_name') }}</label><div><input type="text" id="gwa-from" name="from_name" value="{{ $user_name }}"><div class="help">{{ $t('from_name_help') }}</div></div></div>
+        <div class="gwa-row"><label for="gwa-sig">{{ $t('signature') }}</label><div><textarea id="gwa-sig" name="signature" placeholder="{{ $t('sig_ph') }}"></textarea></div></div>
 
         <div id="gwa-adv-wrap">
-            <div class="gwa-row"><label></label><div><a href="#" data-act="adv"><i class="fa fa-sliders" aria-hidden="true"></i> サーバーの詳しい設定</a></div></div>
+            <div class="gwa-row"><label></label><div><a href="#" data-act="adv"><i class="fa fa-sliders" aria-hidden="true"></i> {{ $t('advanced') }}</a></div></div>
             <div class="gwa-adv" id="gwa-adv" style="display:none">
-                <div class="gwa-row"><label>受信（IMAP）</label><div class="gwa-srv">
-                    <input type="text" name="imap_host_adv" placeholder="imap.example.co.jp" aria-label="受信サーバー">
-                    <input type="number" name="imap_port" min="1" max="65535" aria-label="ポート">
-                    <select name="imap_security" aria-label="暗号化"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">なし</option></select>
+                <div class="gwa-row"><label>{{ $t('imap') }}</label><div class="gwa-srv">
+                    <input type="text" name="imap_host_adv" placeholder="imap.example.co.jp" aria-label="{{ $t('imap_server') }}">
+                    <input type="number" name="imap_port" min="1" max="65535" aria-label="{{ $t('port') }}">
+                    <select name="imap_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">{{ $t('none_security') }}</option></select>
                 </div></div>
-                <div class="gwa-row"><label>送信（SMTP）</label><div><div class="gwa-srv">
-                    <input type="text" name="smtp_host" placeholder="smtp.example.co.jp" aria-label="送信サーバー">
-                    <input type="number" name="smtp_port" min="1" max="65535" aria-label="ポート">
-                    <select name="smtp_security" aria-label="暗号化"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">なし</option></select>
-                </div><div class="help">ユーザー名・パスワードは受信と同じものを使います（SMTP 認証）。</div></div></div>
-                <div class="gwa-row"><label>送信済み</label><div><label style="font-weight:400;margin:6px 0 0"><input type="checkbox" name="append_sent" value="1"> 送ったメールを、サーバーの「送信済み」フォルダーに保存する</label>
-                    <div class="help">Xserver・KAGOYA などはオン。Gmail・Microsoft 365 はサーバーが自分で保存するのでオフにします（オンだと 2 通になります）。</div></div></div>
+                <div class="gwa-row"><label>{{ $t('smtp') }}</label><div><div class="gwa-srv">
+                    <input type="text" name="smtp_host" placeholder="smtp.example.co.jp" aria-label="{{ $t('smtp_server') }}">
+                    <input type="number" name="smtp_port" min="1" max="65535" aria-label="{{ $t('port') }}">
+                    <select name="smtp_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">{{ $t('none_security') }}</option></select>
+                </div><div class="help">{{ $t('smtp_help') }}</div></div></div>
+                <div class="gwa-row"><label>{{ $t('sent') }}</label><div><label style="font-weight:400;margin:6px 0 0"><input type="checkbox" name="append_sent" value="1"> {{ $t('append_sent') }}</label>
+                    <div class="help">{{ $t('append_sent_help') }}</div></div></div>
             </div>
         </div>
 
         <div class="msg" id="gwa-msg" role="alert"></div>
         <div class="foot">
-            <button type="submit" class="btn btn-primary" id="gwa-save">つないで保存</button>
-            <button type="button" class="btn btn-default" data-act="cancel">やめる</button>
+            <button type="submit" class="btn btn-primary" id="gwa-save">{{ $t('save') }}</button>
+            <button type="button" class="btn btn-default" data-act="cancel">{{ $t('cancel') }}</button>
             <span class="note" id="gwa-snote"></span>
         </div>
     </div>
 </form>
 
 @if ($is_admin)
-    <p class="note"><i class="fa fa-info-circle" aria-hidden="true"></i> システム管理者の方へ: Microsoft 365・Google でのサインインには、<a href="{{ $settings_url }}">プラグインの設定</a>でアプリ（クライアント ID・シークレット）の登録が必要です。社内のネットワークのメールサーバーにつなぐときも、プラグインの設定で許可します。</p>
+    <p class="note"><i class="fa fa-info-circle" aria-hidden="true"></i> {{ $t('admin_note_1') }}<a href="{{ $settings_url }}">{{ $t('admin_note_link') }}</a>{{ $t('admin_note_2') }}</p>
 @endif
 </div>
 
+@php
+    $t = function ($k, $a = []) { return \App\Plugins\ExmentGroupware\GwText::get('mail_acc.' . $k, $a); };
+    $cfg['lang'] = \App\Plugins\ExmentGroupware\GwText::group('mail_acc');
+@endphp
 <script>
 var GWA_CFG = @json($cfg);
 </script>
@@ -132,6 +136,9 @@ var GWA_CFG = @json($cfg);
 (function () {
 'use strict';
 var C = window.GWA_CFG, root = document.getElementById('gwa'), form = document.getElementById('gwa-form');
+var L = C && C.lang && typeof C.lang === 'object' ? C.lang : {};
+function t(k) { var v = L[k]; return typeof v === 'string' ? v : k; }
+function tf(k, a) { var v = t(k); Object.keys(a).forEach(function (n) { v = v.split(':' + n).join(String(a[n])); }); return v; }
 if (!root || !form) { return; }
 var cur = null;
 function f(n) { return form.elements[n]; }
@@ -144,7 +151,7 @@ function pick(key, keep) {
     form.querySelectorAll('[data-pv]').forEach(function (l) { l.classList.toggle('on', l.getAttribute('data-pv') === key); l.querySelector('input').checked = l.getAttribute('data-pv') === key; });
     show('gwa-fields', true);
     var sel = f('auth_type'), prev = sel.value;
-    sel.innerHTML = p.auth.map(function (a) { return '<option value="' + a + '">' + (a === 'oauth' ? (key === 'gmail' ? 'Google でサインイン（おすすめ）' : 'Microsoft でサインイン') : (key === 'gmail' ? 'アプリ パスワード' : 'パスワード')) + '</option>'; }).join('');
+    sel.innerHTML = p.auth.map(function (a) { return '<option value="' + a + '">' + (a === 'oauth' ? (key === 'gmail' ? t('oauth_google') : t('oauth_ms')) : (key === 'gmail' ? t('app_password') : t('password'))) + '</option>'; }).join('');
     if (keep && p.auth.indexOf(prev) >= 0) { sel.value = prev; }
     show('gwa-r-auth', p.auth.length > 1 || p.auth[0] === 'oauth');
     if (!keep) {
@@ -156,7 +163,7 @@ function pick(key, keep) {
     }
     el('gwa-host').placeholder = p.host_hint || ''; el('gwa-h-host').textContent = p.host_help || '';
     el('gwa-h-user').textContent = p.username_help || '';
-    el('gwa-user').placeholder = p.username_is_email ? '空ならメールアドレス' : '';
+    el('gwa-user').placeholder = p.username_is_email ? t('user_ph') : '';
     refresh();
 }
 function refresh() {
@@ -166,16 +173,16 @@ function refresh() {
     show('gwa-r-pass', !oauth);
     show('gwa-r-host', !oauth && !fixed);
     show('gwa-adv-wrap', !fixed);
-    el('gwa-h-auth').textContent = oauth ? (p.oauth_ready ? '「サインインへ」を押すと ' + (key === 'gmail' ? 'Google' : 'Microsoft') + ' の画面が開きます。パスワードは Exment に保存しません。' : 'まだ使えません: システム管理者がプラグインの設定で ' + (key === 'gmail' ? 'Google' : 'Microsoft') + ' のアプリを登録すると使えます。') : (key === 'gmail' ? p.username_help : '');
-    el('gwa-h-pass').textContent = cur && !oauth ? '変えないときは空のまま。' : (key === 'gmail' ? 'Google アカウント →「セキュリティ」→「アプリ パスワード」で作った 16 文字。' : '');
-    el('gwa-save').textContent = oauth ? 'サインインへ' : 'つないで保存';
+    el('gwa-h-auth').textContent = oauth ? (p.oauth_ready ? tf('oauth_help', { name: key === 'gmail' ? 'Google' : 'Microsoft' }) : tf('oauth_not_ready', { name: key === 'gmail' ? 'Google' : 'Microsoft' })) : (key === 'gmail' ? p.username_help : '');
+    el('gwa-h-pass').textContent = cur && !oauth ? t('pass_keep') : (key === 'gmail' ? t('app_password_help') : '');
+    el('gwa-save').textContent = oauth ? t('to_signin') : t('save');
     el('gwa-save').disabled = oauth && !p.oauth_ready;
-    el('gwa-snote').textContent = oauth ? '' : '保存する前に、受信と送信のサーバーに入れるか確かめます。';
+    el('gwa-snote').textContent = oauth ? '' : t('save_note');
 }
 function open(account) {
     cur = account || null; form.reset(); msg('');
     form.style.display = 'block';
-    el('gwa-ftitle').textContent = cur ? 'アカウントを変更: ' + cur.email : 'アカウントを追加';
+    el('gwa-ftitle').textContent = cur ? tf('edit_title', { email: cur.email }) : t('add');
     f('id').value = cur ? cur.id : '';
     form.querySelectorAll('[data-pv]').forEach(function (l) { l.classList.remove('on'); l.style.display = cur && l.getAttribute('data-pv') !== cur.provider ? 'none' : ''; });
     show('gwa-fields', false);
@@ -202,7 +209,7 @@ root.addEventListener('click', function (e) {
     var t = e.target.closest('[data-act],[data-edit],[data-del]'); if (!t) { return; }
     if (t.hasAttribute('data-edit')) { var id = Number(t.getAttribute('data-edit')); open(C.accounts.filter(function (a) { return a.id === id; })[0]); return; }
     if (t.hasAttribute('data-del')) {
-        if (!confirm('このアカウントを Exment から外しますか？サーバーのメールは消えません。')) { return; }
+        if (!confirm(t('remove_ask'))) { return; }
         post(C.base + '/account/' + t.getAttribute('data-del') + '/delete', new FormData()).then(function (r) { if (r.ok) { location.reload(); } else { alert(r.message); } });
         return;
     }
@@ -214,8 +221,8 @@ root.addEventListener('click', function (e) {
 function post(url, fd) {
     fd.append('_token', C.csrf);
     return fetch(url, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-TOKEN': C.csrf } })
-        .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'サーバーの応答を読めませんでした（' + r.status + '）。' }; }); })
-        .catch(function () { return { ok: false, message: 'サーバーにつながりません。' }; });
+        .then(function (r) { return r.json().catch(function () { return { ok: false, message: tf('bad_response', { status: r.status }) }; }); })
+        .catch(function () { return { ok: false, message: t('no_server') }; });
 }
 form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -224,7 +231,7 @@ form.addEventListener('submit', function (e) {
     fd.delete('imap_host_adv');
     fd.set('append_sent', f('append_sent').checked ? '1' : '0');
     var btn = el('gwa-save'), label = btn.textContent;
-    btn.disabled = true; btn.textContent = f('auth_type').value === 'oauth' ? '移動しています…' : 'つないでいます…'; msg('');
+    btn.disabled = true; btn.textContent = f('auth_type').value === 'oauth' ? t('redirecting') : t('connecting'); msg('');
     post(C.save, fd).then(function (r) {
         btn.disabled = false; btn.textContent = label;
         if (!r.ok) { msg(r.message, 'err'); return; }

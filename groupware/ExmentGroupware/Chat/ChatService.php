@@ -2,8 +2,13 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\GwText;
 use Exceedone\Exment\Enums\SystemTableName;
 use Illuminate\Support\Facades\DB;
+
+if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
+    require_once __DIR__ . '/../GwText.php';
+}
 
 /**
  * The chat's rooms and messages. Every read and write checks that the person is a
@@ -113,7 +118,7 @@ class ChatService
     {
         $name = ChatText::cleanName($name);
         if ($name === '') {
-            throw new \InvalidArgumentException('ルームの名前を入れてください。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.need_room_name'));
         }
         $users = static::users();
         $ids = array_values(array_unique(array_filter(array_map('intval', $memberIds), function ($id) use ($users, $uid) {
@@ -181,14 +186,14 @@ class ChatService
         if ($retention !== null) {
             $raw = trim(strval($retention));
             if ($raw !== '' && (!ctype_digit($raw) || ($raw !== '0' && ChatRetention::clean($raw) === null))) {
-                throw new \InvalidArgumentException('残す期間は、えらぶ中から決めてください。');
+                throw new \InvalidArgumentException(GwText::get('chat_err.bad_retention'));
             }
             $values['retention_days'] = ChatRetention::clean($raw);
         }
         if ($name !== null) {
             $name = ChatText::cleanName($name);
             if ($name === '') {
-                throw new \InvalidArgumentException('ルームの名前を入れてください。');
+                throw new \InvalidArgumentException(GwText::get('chat_err.need_room_name'));
             }
             $values['name'] = $name;
         }
@@ -336,7 +341,7 @@ class ChatService
         }
         $body = ChatText::clean($body);
         if ($body === '' && $files === []) {
-            throw new \InvalidArgumentException('書くことかファイルを入れてください。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.need_body'));
         }
         $mentions = ChatText::mentions($body, static::memberNames($roomId), $room->kind === 'group');
         $now = now();
@@ -371,7 +376,7 @@ class ChatService
         $room = static::room($uid, intval($m->room_id));
         $body = ChatText::clean($body);
         if ($body === '' && (array) json_decode(strval($m->files ?? '[]'), true) === []) {
-            throw new \InvalidArgumentException('書くことを入れてください（消すときは「消す」）。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.need_body_edit'));
         }
         if ($body === strval($m->body)) {
             return static::shape(intval($m->room_id), DB::table('gw_chat_messages')->where('id', $messageId)->get())[0];
@@ -410,7 +415,7 @@ class ChatService
             abort(404);
         }
         if ($e === null) {
-            throw new \InvalidArgumentException('そのリアクションは使えません。');
+            throw new \InvalidArgumentException(GwText::get('chat_err.bad_reaction'));
         }
         $q = DB::table('gw_chat_reactions')->where('message_id', $messageId)->where('user_id', $uid)->where('emoji', $e);
         if ($q->exists()) {
