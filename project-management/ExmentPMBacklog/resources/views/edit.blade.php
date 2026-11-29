@@ -132,7 +132,7 @@
     </div>
 
     <hr>
-    {{-- take over from the internal tool --}}
+    {{-- take over from the earlier sync tool --}}
     <h4>{{ $L['import'] }}</h4>
     <p style="color:#666;">{{ $L['import_help'] }}</p>
     <form method="post" action="{{ $url($conn->id, 'import') }}" enctype="multipart/form-data" class="form-inline">
