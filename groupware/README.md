@@ -6,6 +6,10 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.1**
+
+- The menu item "Chat" is in the group "Groupware", just after "Mail". An item made at the top level by an earlier version moves there on update (an item you moved yourself stays where it is).
+
 **Changed in 0.6.0**
 
 - English screens: the mail, the mail accounts, the chat, Office, the plugin page, the settings and their messages are now in Japanese and English, in the language of each user (other languages show English until they are translated). See **Languages** below.
@@ -221,6 +225,10 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.1 で変わったこと**
+
+- 左メニューの「チャット」を、「グループウェア」のグループの中（「メール」のすぐ下）に出すようにしました。前の版でメニューのいちばん上にできていたものも、更新で移ります（自分で動かした項目は、そのままです）。
 
 **0.6.0 で変わったこと**
 
