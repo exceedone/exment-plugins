@@ -67,6 +67,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.1.2 から / Since 1.1.2**: 受付箱のチケットの「試用キー」の説明の文を見直しました。The wording of the note under 試用キー (trial key) on a ticket in the desk is revised.
 
+**1.2.0 から / Since 1.2.0**: 担当者の画面とお客様の窓口が、英語でも出るようになりました。ユーザーごとの Exment の言語で出ます（日本語か英語。ほかの言語では英語）。ログインのない窓口のページ（`/support`、チャットの窓、通話のページ）は、来た人の言語で出ます（ページの下の「日本語 / English」で選んだ言語、Exment のログイン画面の言語、ブラウザーの言語の順。どれもなければサイトの言語）。データに書く名前とメールは日本語のままです。設定の画面で、窓口のアドレスの例がコードのまま出ていたのをなおしました。The agent screens and the customer portal are now in English too: they follow each user's Exment language (Japanese or English; other languages show English). The pages without login (`/support`, the chat window, the call page) follow the visitor's language: the one chosen with 日本語 / English under the page, then the language of Exment's login page, then the browser's language, else the site's language. Names written into the data and the mails stay Japanese. The settings page no longer shows code in the example of the portal address.
+
 左のメニューは **サポートデスク** 1 つだけです（開くと受付箱）。チケット表・ナレッジ・お客様・連絡先・IT 資産・定型文は受付箱の上のメニューから、すべてのテーブル（チケットの種類・SLA も）は **設定** の「テーブル・権限」から開きます。1.0.6 までの「サポートデスク」のフォルダー（受付箱とテーブル 8 つ）は、1.0.7 に上げたあと、最初に受付箱を開いたとき（またはセットアップの「テーブルを更新」）に 1 つにまとまります。管理者が自分で足したメニューは残ります。
 
 1.0.9 からは、セットアップの前でも左のメニューに **サポートデスク** を出します（Exment 7.2.1 では機能の分類 `it_support` のグループの下）。見えるのはシステム管理者だけで、開くとセットアップの画面です。ほかの人には、セットアップが終わるまで出ません。セットアップのあとも同じメニュー 1 つです（`support-desk/tools/test-menu-before-setup.php` で試せます）。

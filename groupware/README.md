@@ -6,6 +6,10 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.0**
+
+- English screens: the mail, the mail accounts, the chat, Office, the plugin page, the settings and their messages are now in Japanese and English, in the language of each user (other languages show English until they are translated). See **Languages** below.
+
 **Changed in 0.5.2**
 
 - Web mail: the client secrets of the Microsoft 365 and Google apps in the plugin's settings are stored encrypted, not shown again: the settings show 「設定済み」 ("Set"), an empty field keeps the saved value, and 「値を消す」 removes it. The secrets saved before are encrypted on the update (`database/migrations`). See [Web mail](#web-mail).
@@ -217,6 +221,10 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.0 で変わったこと**
+
+- メール・メールのアカウント・チャット・Office・プラグインの画面と設定、そのメッセージが、日本語と英語に対応しました。ユーザーごとの言語で出ます（ほかの言語は、訳すまで英語で出ます）。下の **言語** を参照。
 
 **0.5.2 で変わったこと**
 

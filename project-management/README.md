@@ -15,6 +15,15 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
 
+**Changed in 1.12.0 / 1.12.0 で変わったこと**
+
+- English for the rest of the screens: the data migration messages, the recurring schedules and the calendars (weekdays, months, days), the "archived" tag of the all-issues list, and the tree view buttons and the "not closed" tab, which showed Japanese in every language.
+  データ移行のメッセージ、繰り返しの予定とカレンダー（曜日・月・日）、全プロジェクトの課題一覧の「アーカイブ」、ツリー表示のボタンと「完了以外」のタブも、英語などで出るようになりました（これまではどの言語でも日本語でした）。
+- The lists of the dashboard (kept in the cache) are kept for each language. A user who changed the language saw the lists in the language before (for example 「3 日超過」) until an issue changed; now they are in the new language at once.
+  ダッシュボードの一覧（キャッシュに入れるもの）を、言語ごとに分けて持つようにしました。言語を変えたユーザーには、課題が変わるまで前の言語の一覧（「3 日超過」など）が出ていましたが、すぐに新しい言語で出ます。
+- When a firewall or a proxy in front of the site refuses a save, the new project form, the settings tabs of a project and the settings page say that the save was blocked on its way (with Exment's notice of the block), not 「この操作を行う権限がありません。」.
+  サイトの前のファイアウォールやプロキシが保存を止めたとき、新しいプロジェクトの画面・プロジェクトの設定のタブ・設定の画面は、「この操作を行う権限がありません。」ではなく、とちゅうで止められたことを出します（Exment の通知といっしょに）。
+
 **Changed in 1.11.0 / 1.11.0 で変わったこと**
 
 **Quick add: repeats / クイック追加：くりかえし**
