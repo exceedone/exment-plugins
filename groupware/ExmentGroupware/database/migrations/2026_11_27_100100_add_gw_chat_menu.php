@@ -29,9 +29,21 @@ return new class extends Migration
         if ($exists) {
             return;
         }
-        $order = intval(DB::table($menuTable)->where('parent_id', 0)->max('order')) + 1;
+        // in the group "Groupware" (Exment 7.2.1 and later) after the mail, else at the top
+        // (2026_11_30_000000_put_gw_chat_menu_in_its_group moves the one made at the top before)
+        $parent = 0;
+        if (method_exists(\Exceedone\Exment\Model\Menu::class, 'groupParentId')) {
+            $parent = intval(\Exceedone\Exment\Model\Menu::groupParentId('groupware') ?? 0);
+        }
+        $order = intval(DB::table($menuTable)->where('parent_id', $parent)->max('order')) + 1;
+        $mail = $parent === 0 ? null : DB::table($menuTable)->where('parent_id', $parent)->where('menu_name', 'exment_groupware_mail')->first();
+        if (isset($mail)) {
+            // just after the mail: what comes after it goes one down
+            $order = intval($mail->order) + 1;
+            DB::table($menuTable)->where('parent_id', $parent)->where('order', '>=', $order)->increment('order');
+        }
         DB::table($menuTable)->insert([
-            'parent_id' => 0,
+            'parent_id' => $parent,
             'order' => $order,
             'title' => str_starts_with(strval(app()->getLocale()), 'ja') ? 'チャット' : 'Chat',
             'icon' => 'fa-comments',
