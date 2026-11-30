@@ -25,6 +25,8 @@ parameters:
             # TO DO: remove this line once .github/ci/composer.json installs Exment 7.3.2 or later
             # (checked by hand until then against the branch of Exment that has them)
             - ../../sales/ExmentSales
+            # its tests read Calc and Sales from that folder
+            - ../../sales/tools
             # its test reads KintoneApi from that folder
             - ../../kintone/tools
             # ExmentPM's test of the chat channels declares a stand-in PortalDefinition
