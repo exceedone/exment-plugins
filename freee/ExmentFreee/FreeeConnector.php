@@ -323,7 +323,7 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
             return new SyncExportResult(SyncExportResult::SKIPPED, null, null, [Lang::t('export_need_name')]);
         }
         $body = $values + ['company_id' => $company];
-        $summary = array_map(fn ($v) => is_array($v) ? implode(' ', $v) : (is_bool($v) ? ($v ? 'true' : 'false') : strval($v)), $values);
+        $summary = Mapper::summaryOf($values, [Lang::class, 't']);
         if (isset($link)) {
             if (!$dry) {
                 $api->put($token, 'api/1/' . $object . '/' . $link->remote_id, $body);

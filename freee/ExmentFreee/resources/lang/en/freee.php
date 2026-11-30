@@ -44,4 +44,11 @@ return [
     'sum_date' => 'Date',
     'sum_rows' => 'Lines',
     'sum_total' => 'Total (with the tax)',
+    'sum_name' => 'Name',
+    'sum_long_name' => 'Formal name',
+    'sum_title' => 'Honorific',
+    'sum_phone' => 'Phone',
+    'sum_email' => 'Mail address',
+    'sum_registration_number' => 'Registration number',
+    'sum_address' => 'Address',
 ];

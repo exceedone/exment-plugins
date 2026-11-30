@@ -130,6 +130,12 @@ $check('a customer as a partner (T added, 様, the address)', $p === ['name' => 
     'qualified_invoice_issuer' => true, 'address_attributes' => ['zipcode' => '150-0001', 'street_name1' => '渋谷区']], $p);
 $check('a registration number that is not one: left out', !isset(Mapper::toPartner(['customer_name' => 'X', 'registration_number' => '12-34'])['invoice_registration_number']));
 $check('an item: its name (30 characters)', Mapper::toItem(['item_name' => str_repeat('あ', 40)]) === ['name' => str_repeat('あ', 30)] && Mapper::item(['name' => '保守', 'code' => 'M1']) === ['item_name' => '保守', 'item_code' => 'M1']);
+$words = require dirname(__DIR__) . '/ExmentFreee/resources/lang/ja/freee.php';
+$t = fn (string $key, array $replace = []) => is_string($words[$key] ?? null) ? $words[$key] : $key;
+$summary = Mapper::summaryOf($p, $t);
+$check('the trial of a customer: readable names, no code of freee', ($summary['名前'] ?? null) === '山田 太郎' && ($summary['敬称'] ?? null) === '様'
+    && ($summary['登録番号'] ?? null) === 'T1234567890123' && str_contains($summary['住所'] ?? '', '渋谷区') && !array_key_exists('qualified_invoice_issuer', $summary)
+    && !array_key_exists('name', $summary), $summary);
 $check('a payment: settled, kept, or less due', Mapper::hasPayment(['status' => 'settled'])
     && Mapper::hasPayment(['status' => 'unsettled', 'payments' => [['amount' => 10]]])
     && Mapper::hasPayment(['status' => 'unsettled', 'amount' => 100, 'due_amount' => 60])

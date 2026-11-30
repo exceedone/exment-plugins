@@ -278,4 +278,36 @@ class Mapper
             'missing_tax' => $missing,
         ];
     }
+
+    /** The words of the fields sent (summaryOf): key of freee => key of the words. */
+    const SUMMARY_WORDS = [
+        'name' => 'sum_name', 'long_name' => 'sum_long_name', 'default_title' => 'sum_title', 'phone' => 'sum_phone',
+        'email' => 'sum_email', 'invoice_registration_number' => 'sum_registration_number',
+    ];
+
+    /**
+     * What is sent to freee for a customer or an item, for the person (the trial before sending):
+     * the fields with their names, the address in one line; not the codes of freee.
+     *
+     * @param array<string, mixed> $values the body sent
+     * @param callable(string, array<string, mixed>=): string $t the words
+     * @return array<string, string>
+     */
+    public static function summaryOf(array $values, callable $t): array
+    {
+        $out = [];
+        foreach (static::SUMMARY_WORDS as $key => $word) {
+            if (isset($values[$key]) && is_scalar($values[$key]) && strval($values[$key]) !== '') {
+                $out[$t($word)] = strval($values[$key]);
+            }
+        }
+        if (isset($values['address_attributes']) && is_array($values['address_attributes'])) {
+            $address = trim(implode(' ', array_filter(array_map('strval', array_filter($values['address_attributes'], 'is_scalar')))));
+            if ($address !== '') {
+                $out[$t('sum_address')] = $address;
+            }
+        }
+
+        return $out;
+    }
 }

@@ -44,4 +44,11 @@ return [
     'sum_date' => '発生日',
     'sum_rows' => '明細の行',
     'sum_total' => '合計（税込み）',
+    'sum_name' => '名前',
+    'sum_long_name' => '正式名称',
+    'sum_title' => '敬称',
+    'sum_phone' => '電話番号',
+    'sum_email' => 'メールアドレス',
+    'sum_registration_number' => '登録番号',
+    'sum_address' => '住所',
 ];
