@@ -311,31 +311,31 @@ class Schema
     {
         return [
             Its::T_SLA => [
-                ['name' => '標準', 'is_default' => '1', 'business_hours_only' => '1',
+                ['_seed' => 'standard', 'name' => '標準', 'is_default' => '1', 'business_hours_only' => '1',
                     'first_urgent' => 30, 'first_high' => 60, 'first_normal' => 240, 'first_low' => 480,
                     'resolve_urgent' => 4, 'resolve_high' => 8, 'resolve_normal' => 24, 'resolve_low' => 72],
-                ['name' => 'プレミアム（24 時間）', 'is_default' => '0', 'business_hours_only' => '0',
+                ['_seed' => 'premium', 'name' => 'プレミアム（24 時間）', 'is_default' => '0', 'business_hours_only' => '0',
                     'first_urgent' => 15, 'first_high' => 30, 'first_normal' => 120, 'first_low' => 240,
                     'resolve_urgent' => 2, 'resolve_high' => 4, 'resolve_normal' => 12, 'resolve_low' => 48],
             ],
             Its::T_CATEGORY => array_merge([
-                ['name' => 'PC・周辺機器', 'description' => 'パソコンのセットアップ・故障・プリンターなど', 'public' => '1', 'display_order' => 1, 'kind' => 'it_internal'],
-                ['name' => 'アカウント・パスワード', 'description' => 'ログインできない・ユーザーの追加や削除', 'public' => '1', 'display_order' => 2],
-                ['name' => 'メール・Microsoft 365・Google', 'description' => 'メールが届かない・Teams・共有ドライブなど', 'public' => '1', 'display_order' => 3],
-                ['name' => 'ネットワーク・Wi-Fi', 'description' => 'インターネットにつながらない・VPN', 'public' => '1', 'display_order' => 4],
-                ['name' => 'Web サイト', 'description' => 'サイトの修正・表示されない・ドメイン', 'public' => '1', 'display_order' => 5],
-                ['name' => 'システム・Exment', 'description' => '業務システムの不具合・使い方', 'public' => '1', 'display_order' => 6],
-                ['name' => 'その他', 'description' => 'どれにも当てはまらないもの', 'public' => '1', 'display_order' => 9],
+                ['_seed' => 'pc', 'name' => 'PC・周辺機器', 'description' => 'パソコンのセットアップ・故障・プリンターなど', 'public' => '1', 'display_order' => 1, 'kind' => 'it_internal'],
+                ['_seed' => 'account', 'name' => 'アカウント・パスワード', 'description' => 'ログインできない・ユーザーの追加や削除', 'public' => '1', 'display_order' => 2],
+                ['_seed' => 'mail', 'name' => 'メール・Microsoft 365・Google', 'description' => 'メールが届かない・Teams・共有ドライブなど', 'public' => '1', 'display_order' => 3],
+                ['_seed' => 'network', 'name' => 'ネットワーク・Wi-Fi', 'description' => 'インターネットにつながらない・VPN', 'public' => '1', 'display_order' => 4],
+                ['_seed' => 'web', 'name' => 'Web サイト', 'description' => 'サイトの修正・表示されない・ドメイン', 'public' => '1', 'display_order' => 5],
+                ['_seed' => 'system', 'name' => 'システム・Exment', 'description' => '業務システムの不具合・使い方', 'public' => '1', 'display_order' => 6],
+                ['_seed' => 'other', 'name' => 'その他', 'description' => 'どれにも当てはまらないもの', 'public' => '1', 'display_order' => 9],
             ], static::inquiryBoxes()),
             Its::T_TEMPLATE => [
-                ['name' => '受付しました', 'body' => "{name} 様\n\nお問い合わせありがとうございます。チケット {ticket_no} で受け付けました。\n担当者が確認し、あらためてご連絡いたします。\n\n進み具合はこちらからご覧いただけます。\n{link}", 'set_status' => 'open'],
-                ['name' => '詳しく教えてください', 'body' => "{name} 様\n\n確認のため、次のことを教えていただけますか。\n\n・いつから起きていますか\n・画面に出ているメッセージ（スクリーンショットがあれば添付してください）\n・お使いの PC・ブラウザ\n\nこのメールにそのまま返信してください。", 'set_status' => 'pending'],
-                ['name' => '対応しました（ご確認ください）', 'body' => "{name} 様\n\n{subject} の件、対応いたしました。\nお手数ですが、問題がなくなったかご確認ください。\n\nまだ問題があるときは、このメールに返信してください。チケットがもう一度開きます。", 'set_status' => 'resolved'],
+                ['_seed' => 'received', 'name' => '受付しました', 'body' => "{name} 様\n\nお問い合わせありがとうございます。チケット {ticket_no} で受け付けました。\n担当者が確認し、あらためてご連絡いたします。\n\n進み具合はこちらからご覧いただけます。\n{link}", 'set_status' => 'open'],
+                ['_seed' => 'details', 'name' => '詳しく教えてください', 'body' => "{name} 様\n\n確認のため、次のことを教えていただけますか。\n\n・いつから起きていますか\n・画面に出ているメッセージ（スクリーンショットがあれば添付してください）\n・お使いの PC・ブラウザ\n\nこのメールにそのまま返信してください。", 'set_status' => 'pending'],
+                ['_seed' => 'resolved', 'name' => '対応しました（ご確認ください）', 'body' => "{name} 様\n\n{subject} の件、対応いたしました。\nお手数ですが、問題がなくなったかご確認ください。\n\nまだ問題があるときは、このメールに返信してください。チケットがもう一度開きます。", 'set_status' => 'resolved'],
             ],
             Its::T_KNOWLEDGE => [
-                ['title' => 'パスワードを忘れたとき', 'body' => "1. ログイン画面の「パスワードを忘れた方」を押します。\n2. 登録のメールアドレスを入れます。\n3. 届いたメールのリンクから、新しいパスワードを決めます。\n\nメールが届かないときは、迷惑メールのフォルダも見てください。", 'keywords' => 'パスワード,ログイン,忘れた,リセット', 'public' => '1'],
-                ['title' => 'インターネットにつながらないとき', 'body' => "1. ほかの PC・スマホではつながるか確かめます。\n2. Wi-Fi を一度オフにして、オンに戻します。\n3. ルーターの電源を抜き、30 秒待ってから入れ直します。\n\nそれでもつながらないときは、受付フォームからご連絡ください。", 'keywords' => 'ネット,Wi-Fi,つながらない,インターネット', 'public' => '1'],
-                ['title' => 'プリンターで印刷できないとき', 'body' => "1. プリンターの電源と用紙・トナーを確かめます。\n2. PC の「設定 → プリンター」で、使うプリンターが「既定」になっているか見ます。\n3. 印刷の待ちを一度すべて消して、もう一度印刷します。", 'keywords' => 'プリンター,印刷,複合機', 'public' => '1'],
+                ['_seed' => 'password', 'title' => 'パスワードを忘れたとき', 'body' => "1. ログイン画面の「パスワードを忘れた方」を押します。\n2. 登録のメールアドレスを入れます。\n3. 届いたメールのリンクから、新しいパスワードを決めます。\n\nメールが届かないときは、迷惑メールのフォルダも見てください。", 'keywords' => 'パスワード,ログイン,忘れた,リセット', 'public' => '1'],
+                ['_seed' => 'network', 'title' => 'インターネットにつながらないとき', 'body' => "1. ほかの PC・スマホではつながるか確かめます。\n2. Wi-Fi を一度オフにして、オンに戻します。\n3. ルーターの電源を抜き、30 秒待ってから入れ直します。\n\nそれでもつながらないときは、受付フォームからご連絡ください。", 'keywords' => 'ネット,Wi-Fi,つながらない,インターネット', 'public' => '1'],
+                ['_seed' => 'printer', 'title' => 'プリンターで印刷できないとき', 'body' => "1. プリンターの電源と用紙・トナーを確かめます。\n2. PC の「設定 → プリンター」で、使うプリンターが「既定」になっているか見ます。\n3. 印刷の待ちを一度すべて消して、もう一度印刷します。", 'keywords' => 'プリンター,印刷,複合機', 'public' => '1'],
             ],
         ];
     }
@@ -349,11 +349,11 @@ class Schema
     public static function inquiryBoxes(): array
     {
         return [
-            ['name' => 'IT サポート（社外）', 'description' => 'お客様の会社の IT の困りごと', 'public' => '1', 'display_order' => 20, 'kind' => 'it_external'],
-            ['name' => '製品の問い合わせ', 'description' => '製品の機能・使い方・不具合のご質問', 'public' => '0', 'display_order' => 30, 'kind' => 'product'],
-            ['name' => '見積のご依頼', 'description' => '製品・サービスのお見積', 'public' => '0', 'display_order' => 31, 'kind' => 'quote'],
-            ['name' => '試用キーのお申し込み', 'description' => '製品をお試しいただくためのキー', 'public' => '0', 'display_order' => 32, 'kind' => 'trial'],
-            ['name' => '一般的なご質問', 'description' => 'そのほかのお問い合わせ', 'public' => '0', 'display_order' => 39, 'kind' => 'general'],
+            ['_seed' => 'it_external', 'name' => 'IT サポート（社外）', 'description' => 'お客様の会社の IT の困りごと', 'public' => '1', 'display_order' => 20, 'kind' => 'it_external'],
+            ['_seed' => 'product', 'name' => '製品の問い合わせ', 'description' => '製品の機能・使い方・不具合のご質問', 'public' => '0', 'display_order' => 30, 'kind' => 'product'],
+            ['_seed' => 'quote', 'name' => '見積のご依頼', 'description' => '製品・サービスのお見積', 'public' => '0', 'display_order' => 31, 'kind' => 'quote'],
+            ['_seed' => 'trial', 'name' => '試用キーのお申し込み', 'description' => '製品をお試しいただくためのキー', 'public' => '0', 'display_order' => 32, 'kind' => 'trial'],
+            ['_seed' => 'general', 'name' => '一般的なご質問', 'description' => 'そのほかのお問い合わせ', 'public' => '0', 'display_order' => 39, 'kind' => 'general'],
         ];
     }
 
@@ -369,6 +369,7 @@ class Schema
             if ($table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->kind', $row['kind'])->exists()) {
                 continue;
             }
+            $row = SdSeeds::row('box', $row);
             $model = $table->getValueModel();
             $model->setValue($row);
             $model->save();
@@ -1007,10 +1008,17 @@ class Schema
         return $created;
     }
 
+    /** the group of the lang files of the first data of each table (SdSeeds) */
+    public static function seedGroups(): array
+    {
+        return [Its::T_SLA => 'sla', Its::T_CATEGORY => 'box', Its::T_TEMPLATE => 'template', Its::T_KNOWLEDGE => 'knowledge'];
+    }
+
     protected static function seed(): int
     {
         $count = 0;
-        foreach (static::seeds() as $table_name => $rows) {
+        // in the language of the person who sets it up (Japanese, English, Vietnamese...)
+        foreach (SdSeeds::all(static::seeds(), static::seedGroups()) as $table_name => $rows) {
             $table = Its::table($table_name);
             if (!isset($table) || $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->exists()) {
                 continue;

@@ -1390,4 +1390,124 @@ return [
             'its0kanban0status001' => 'Board (by status)',
         ],
     ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => 'Standard',
+            ],
+            'premium' => [
+                'name' => 'Premium (24 hours)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PCs and devices',
+                'description' => 'Setting up or repairing a PC, printers and so on',
+            ],
+            'account' => [
+                'name' => 'Accounts and passwords',
+                'description' => 'Cannot sign in, adding or removing users',
+            ],
+            'mail' => [
+                'name' => 'Mail, Microsoft 365, Google',
+                'description' => 'Mail not arriving, Teams, shared drives and so on',
+            ],
+            'network' => [
+                'name' => 'Network and Wi-Fi',
+                'description' => 'Cannot connect to the internet, VPN',
+            ],
+            'web' => [
+                'name' => 'Web site',
+                'description' => 'Changes to the site, not shown, domains',
+            ],
+            'system' => [
+                'name' => 'Systems and Exment',
+                'description' => 'Problems with business systems, how to use them',
+            ],
+            'other' => [
+                'name' => 'Other',
+                'description' => 'Anything that fits none of the others',
+            ],
+            'it_external' => [
+                'name' => 'IT support (external)',
+                'description' => 'IT problems of a customer\'s company',
+            ],
+            'product' => [
+                'name' => 'Product questions',
+                'description' => 'Questions on the features, use and problems of a product',
+            ],
+            'quote' => [
+                'name' => 'Quote requests',
+                'description' => 'Quotes for products and services',
+            ],
+            'trial' => [
+                'name' => 'Trial key requests',
+                'description' => 'A key to try a product',
+            ],
+            'general' => [
+                'name' => 'General questions',
+                'description' => 'Any other questions',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => 'Received',
+                'body' => 'Dear {name},
+
+Thank you for contacting us. We have received it as ticket {ticket_no}.
+We will look into it and get back to you.
+
+You can follow its progress here:
+{link}',
+            ],
+            'details' => [
+                'name' => 'Please tell us more',
+                'body' => 'Dear {name},
+
+To look into it, could you tell us the following?
+
+- Since when does it happen?
+- The message on the screen (please attach a screenshot if you have one)
+- The PC and browser you use
+
+Just reply to this mail.',
+            ],
+            'resolved' => [
+                'name' => 'Done (please check)',
+                'body' => 'Dear {name},
+
+We have dealt with {subject}.
+Please check that the problem is gone.
+
+If it is still there, reply to this mail: the ticket opens again.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'When you forgot your password',
+                'body' => '1. Press "Forgot your password?" on the sign-in screen.
+2. Enter your registered mail address.
+3. Choose a new password from the link in the mail you receive.
+
+If no mail arrives, look in your spam folder too.',
+                'keywords' => 'password,sign in,forgot,reset',
+            ],
+            'network' => [
+                'title' => 'When you cannot connect to the internet',
+                'body' => '1. Check whether other PCs or phones can connect.
+2. Turn Wi-Fi off once and on again.
+3. Unplug the router, wait 30 seconds and plug it in again.
+
+If it still does not connect, contact us with the request form.',
+                'keywords' => 'internet,Wi-Fi,cannot connect,network',
+            ],
+            'printer' => [
+                'title' => 'When you cannot print',
+                'body' => '1. Check the power, the paper and the toner of the printer.
+2. In "Settings > Printers" of the PC, check that the printer you use is the default.
+3. Clear all waiting print jobs once and print again.',
+                'keywords' => 'printer,print,copier',
+            ],
+        ],
+    ],
 ];

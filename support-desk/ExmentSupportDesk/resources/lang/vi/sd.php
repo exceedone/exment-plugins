@@ -1390,4 +1390,124 @@ return [
             'its0kanban0status001' => 'Bảng (theo trạng thái)',
         ],
     ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => 'Tiêu chuẩn',
+            ],
+            'premium' => [
+                'name' => 'Cao cấp (24 giờ)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'Máy tính và thiết bị',
+                'description' => 'Cài đặt, sửa máy tính, máy in, v.v.',
+            ],
+            'account' => [
+                'name' => 'Tài khoản và mật khẩu',
+                'description' => 'Không đăng nhập được, thêm hoặc xóa người dùng',
+            ],
+            'mail' => [
+                'name' => 'Email, Microsoft 365, Google',
+                'description' => 'Không nhận được email, Teams, ổ đĩa dùng chung, v.v.',
+            ],
+            'network' => [
+                'name' => 'Mạng và Wi-Fi',
+                'description' => 'Không kết nối được Internet, VPN',
+            ],
+            'web' => [
+                'name' => 'Trang web',
+                'description' => 'Sửa trang, không hiển thị, tên miền',
+            ],
+            'system' => [
+                'name' => 'Hệ thống và Exment',
+                'description' => 'Lỗi hệ thống nghiệp vụ, cách sử dụng',
+            ],
+            'other' => [
+                'name' => 'Khác',
+                'description' => 'Những việc không thuộc mục nào',
+            ],
+            'it_external' => [
+                'name' => 'Hỗ trợ CNTT (bên ngoài)',
+                'description' => 'Vấn đề CNTT tại công ty của khách hàng',
+            ],
+            'product' => [
+                'name' => 'Hỏi về sản phẩm',
+                'description' => 'Câu hỏi về chức năng, cách dùng và lỗi của sản phẩm',
+            ],
+            'quote' => [
+                'name' => 'Yêu cầu báo giá',
+                'description' => 'Báo giá sản phẩm và dịch vụ',
+            ],
+            'trial' => [
+                'name' => 'Đăng ký khóa dùng thử',
+                'description' => 'Khóa để dùng thử sản phẩm',
+            ],
+            'general' => [
+                'name' => 'Câu hỏi chung',
+                'description' => 'Các câu hỏi khác',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => 'Đã tiếp nhận',
+                'body' => 'Kính gửi {name},
+
+Cảm ơn bạn đã liên hệ. Chúng tôi đã tiếp nhận với phiếu {ticket_no}.
+Người phụ trách sẽ kiểm tra và liên hệ lại với bạn.
+
+Bạn có thể xem tiến độ tại đây:
+{link}',
+            ],
+            'details' => [
+                'name' => 'Vui lòng cho biết thêm',
+                'body' => 'Kính gửi {name},
+
+Để kiểm tra, bạn vui lòng cho chúng tôi biết:
+
+- Sự việc xảy ra từ khi nào
+- Thông báo trên màn hình (vui lòng đính kèm ảnh chụp màn hình nếu có)
+- Máy tính và trình duyệt bạn đang dùng
+
+Bạn chỉ cần trả lời email này.',
+            ],
+            'resolved' => [
+                'name' => 'Đã xử lý (vui lòng kiểm tra)',
+                'body' => 'Kính gửi {name},
+
+Chúng tôi đã xử lý việc {subject}.
+Vui lòng kiểm tra xem vấn đề đã hết chưa.
+
+Nếu vẫn còn, hãy trả lời email này: phiếu sẽ được mở lại.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'Khi quên mật khẩu',
+                'body' => '1. Nhấn "Quên mật khẩu" trên màn hình đăng nhập.
+2. Nhập địa chỉ email đã đăng ký.
+3. Đặt mật khẩu mới từ liên kết trong email nhận được.
+
+Nếu không nhận được email, hãy xem cả thư mục thư rác.',
+                'keywords' => 'mật khẩu,đăng nhập,quên,đặt lại',
+            ],
+            'network' => [
+                'title' => 'Khi không kết nối được Internet',
+                'body' => '1. Kiểm tra xem máy tính hoặc điện thoại khác có kết nối được không.
+2. Tắt Wi-Fi rồi bật lại.
+3. Rút điện bộ định tuyến, chờ 30 giây rồi cắm lại.
+
+Nếu vẫn không kết nối được, hãy liên hệ qua biểu mẫu tiếp nhận.',
+                'keywords' => 'Internet,Wi-Fi,không kết nối,mạng',
+            ],
+            'printer' => [
+                'title' => 'Khi không in được',
+                'body' => '1. Kiểm tra nguồn điện, giấy và mực của máy in.
+2. Trong "Cài đặt > Máy in" của máy tính, kiểm tra máy in đang dùng có phải là mặc định không.
+3. Xóa hết các lệnh in đang chờ rồi in lại.',
+                'keywords' => 'máy in,in,máy photocopy',
+            ],
+        ],
+    ],
 ];
