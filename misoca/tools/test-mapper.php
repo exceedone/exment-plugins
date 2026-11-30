@@ -109,5 +109,25 @@ $check('an estimate without a contact: no contact_id', $est === ['estimate_numbe
 $slip = Mapper::toDocument('delivery_slips', ['delivery_no' => 'D-1', 'delivery_date' => '2026-11-20'], [], '9');
 $check('a delivery slip: the day of delivery as the date of issue too', ($slip['delivery_slip_number'] ?? null) === 'D-1' && ($slip['issue_date'] ?? null) === '2026-11-20' && ($slip['delivery_date'] ?? null) === '2026-11-20', $slip);
 
+// ---- the states of an invoice (1: submitted / paid)
+$check('Exment → state', Mapper::invoiceState('paid') === ['submitted' => true, 'paid' => true]
+    && Mapper::invoiceState('overdue') === ['submitted' => true, 'paid' => false] && Mapper::invoiceState('issued') === ['submitted' => false, 'paid' => false]
+    && Mapper::invoiceState('canceled') === null && Mapper::invoiceState(null) === null);
+$check('Misoca → state (none when not given)', Mapper::misocaState(['invoice_status' => 1, 'payment_status' => 0]) === ['submitted' => true, 'paid' => false]
+    && Mapper::misocaState(['id' => 1]) === null);
+$check('Misoca → status of Exment', Mapper::invoiceStatus(['invoice_status' => 1, 'payment_status' => 1]) === 'paid'
+    && Mapper::invoiceStatus(['invoice_status' => 1, 'payment_status' => 0]) === 'sent'
+    && Mapper::invoiceStatus(['invoice_status' => 0, 'payment_status' => 0, 'issued' => true]) === 'issued'
+    && Mapper::invoiceStatus(['invoice_status' => 0, 'payment_status' => 0]) === 'draft'
+    && Mapper::invoiceStatus(['subject' => 'x']) === null);
+$check('the status there kept when it means the same (overdue stays overdue)', Mapper::invoiceStatus(['invoice_status' => 1, 'payment_status' => 0], 'overdue') === 'overdue'
+    && Mapper::invoiceStatus(['invoice_status' => 1, 'payment_status' => 1], 'overdue') === 'paid');
+$calls = Mapper::stateCalls('12', ['submitted' => true, 'paid' => true], ['submitted' => false, 'paid' => false]);
+$check('to paid: submitted first, then paid', $calls === [['PUT', 'invoice/12/submitted'], ['PUT', 'invoice/12/paid']], $calls);
+$calls = Mapper::stateCalls('12', ['submitted' => false, 'paid' => false], ['submitted' => true, 'paid' => true]);
+$check('back to draft: paid off first', $calls === [['DELETE', 'invoice/12/paid'], ['DELETE', 'invoice/12/submitted']], $calls);
+$check('the same state: no call', Mapper::stateCalls('12', ['submitted' => true, 'paid' => false], ['submitted' => true, 'paid' => false]) === []);
+$check('not known: every state set', count(Mapper::stateCalls('12', ['submitted' => true, 'paid' => false], null)) === 2);
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);

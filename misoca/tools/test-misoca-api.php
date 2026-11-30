@@ -180,6 +180,20 @@ try {
     $check('post with an old token: unauthorized', $e->reason === 'unauthorized');
 }
 
+// ---- the states of an invoice: PUT / DELETE; PUT paid with a body (no date: the due date)
+$posted = [];
+$api2 = new MisocaApi($sendPost, FAKE);
+$api2->state(TOKEN, 'PUT', 'invoice/12/paid');
+$api2->state(TOKEN, 'DELETE', 'invoice/12/submitted');
+$check('states: PUT paid with {}, DELETE submitted without a body', $posted[0][0] === 'PUT' && $posted[0][1] === FAKE . '/api/v3/invoice/12/paid' && $posted[0][3] === '{}'
+    && $posted[1][0] === 'DELETE' && $posted[1][1] === FAKE . '/api/v3/invoice/12/submitted' && $posted[1][3] === null, $posted);
+try {
+    $api2->state(TOKEN, 'PUT', 'invoice/12/trashed');
+    $check('a state other than paid / submitted is refused', false);
+} catch (MisocaException $e) {
+    $check('a state other than paid / submitted is refused', $e->reason === 'forbidden' && count($posted) === 2);
+}
+
 // ---- never by post (costs money) nor by mail: refused before anything is sent
 $posted = [];
 foreach (['invoice/5/send_by_postal_mail', 'estimate/5/distribute', '/invoice/5/send_by_postal_mail', 'invoice/5', 'contact/5/trashed', 'oauth2/token'] as $path) {

@@ -60,15 +60,36 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
             usort($lines, fn ($a, $b) => $a['_sort'] <=> $b['_sort']);
         }
 
-        return Mapper::toDocument($object, $values, $lines, $this->contactIdOf($mapping, $values['customer'] ?? null));
+        $out = Mapper::toDocument($object, $values, $lines, $this->contactIdOf($mapping, $values['customer'] ?? null));
+        if ($object === 'invoices') {
+            // not sent in the body: set by the calls of the states (and hashed: a new state is sent)
+            $out[self::STATE_KEY] = Mapper::invoiceState(isset($values['status']) ? strval($values['status']) : null);
+        }
+
+        return $out;
     }
 
     public function export(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
     {
         $object = $mapping->remote_object;
+        $want = $values[self::STATE_KEY] ?? null;
+        unset($values[self::STATE_KEY]);
         $summary = static::summary($object, $values);
         if (isset($link)) {
-            // Misoca creates only: what is there is changed in Misoca
+            // Misoca creates only: the contents are changed in Misoca; the states of an invoice can be set
+            if ($object === 'invoices' && is_array($want)) {
+                $now = Mapper::misocaState($this->api()->get($this->token($mapping->connection), 'invoice/' . $link->remote_id));
+                $calls = Mapper::stateCalls(strval($link->remote_id), $want, $now);
+                if ($calls !== []) {
+                    $summary[Lang::t('export_states')] = static::describe($calls);
+                    if (!$dry) {
+                        $this->setStates($mapping, $calls);
+                    }
+
+                    return new SyncExportResult(SyncExportResult::UPDATED, $link->remote_id, $link->remote_url, [Lang::t('export_states_only')], $summary);
+                }
+            }
+
             return new SyncExportResult(SyncExportResult::SKIPPED, $link->remote_id, $link->remote_url, [Lang::t('export_no_update')], $summary);
         }
         $notes = [];
@@ -99,8 +120,39 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         if (!is_scalar($id) || strval($id) === '') {
             throw new MisocaException('json', $one);
         }
+        // a new invoice is unsubmitted and unpaid: its state as Exment has it
+        if ($object === 'invoices' && is_array($want)) {
+            $calls = Mapper::stateCalls(strval($id), $want, ['submitted' => false, 'paid' => false]);
+            if ($calls !== []) {
+                $this->setStates($mapping, $calls);
+            }
+        }
 
         return new SyncExportResult(SyncExportResult::CREATED, strval($id), null, $notes, $summary);
+    }
+
+    /** The key of the state of an invoice in the values (not sent in the body). */
+    const STATE_KEY = '_state';
+
+    /**
+     * @param array<int, array{0: string, 1: string}> $calls
+     */
+    protected function setStates(SyncMapping $mapping, array $calls): void
+    {
+        $token = $this->token($mapping->connection);
+        foreach ($calls as [$method, $path]) {
+            $this->api()->state($token, $method, $path);
+        }
+    }
+
+    /**
+     * The calls of the states, for the person: "入金済にする", "請求済をやめる".
+     *
+     * @param array<int, array{0: string, 1: string}> $calls
+     */
+    protected static function describe(array $calls): string
+    {
+        return implode(', ', array_map(fn ($c) => Lang::t('export_state_' . (substr($c[1], -4) === 'paid' ? 'paid' : 'submitted') . '_' . ($c[0] === 'PUT' ? 'on' : 'off')), $calls));
     }
 
     /** The path of one in the API of Misoca: contact, dealing_item, estimate, invoice, delivery_slip. */
@@ -141,6 +193,9 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         foreach ($values as $key => $value) {
             if ($key === 'items' && is_array($value)) {
                 $out[Lang::t('export_lines')] = strval(count($value));
+                continue;
+            }
+            if ($key === self::STATE_KEY) {
                 continue;
             }
             if ($key === 'body' && is_array($value)) {

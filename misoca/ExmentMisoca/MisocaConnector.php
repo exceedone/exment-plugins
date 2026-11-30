@@ -268,6 +268,13 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
         $header = $document['header'] + ['customer' => $customer->id];
 
         $linked = $this->linked($mapping, $item->id, $table);
+        if ($object === 'invoices') {
+            // the state of Misoca (submitted, paid); the one there kept when it means the same
+            $status = Mapper::invoiceStatus($item->values, isset($linked) ? strval($linked->getValue('status')) : null);
+            if ($status !== null) {
+                $header['status'] = $status;
+            }
+        }
         $kind = isset($linked) ? SyncWriteResult::UPDATED : SyncWriteResult::CREATED;
         $misocaTotal = Mapper::misocaTotal($item->values);
         $exmentTotal = Mapper::exmentTotal($document['lines']);

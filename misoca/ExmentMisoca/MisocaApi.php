@@ -171,6 +171,16 @@ class MisocaApi
     }
 
     /**
+     * Set or unset a state of an invoice: PUT (on) or DELETE (off) of invoice/{id}/paid or
+     * invoice/{id}/submitted. PUT paid takes a body (paid_on; empty: Misoca takes the due date).
+     */
+    public function state(string $token, string $method, string $path): void
+    {
+        $body = strtoupper($method) === 'PUT' && substr($path, -5) === '/paid' ? '{}' : null;
+        $this->call($token, $path, [], 'application/json', strtoupper($method), $body);
+    }
+
+    /**
      * Every item of a list, page by page (per_page 100, the next page while there is one).
      *
      * @param array<string, mixed> $query

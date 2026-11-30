@@ -188,6 +188,104 @@ class Mapper
         return ['header' => $header, 'lines' => $lines, 'unknown_tax' => array_values(array_unique($unknown))];
     }
 
+    /**
+     * The value of invoice_status / payment_status of Misoca that means submitted (請求済) / paid
+     * (入金済). The API spec gives only "enum [0, 1]"; its filter of the list orders them
+     * "unsubmitted, submitted" and "unpaid, paid", so 1 is taken as submitted / paid. To be checked
+     * with the real Misoca before a release (one place: here).
+     */
+    const MISOCA_STATE_ON = 1;
+
+    /**
+     * The state of an invoice of Exment (its "status") as Misoca has it: submitted, paid; null for
+     * one Misoca has no state for (canceled) or an empty one.
+     *
+     * @return array{submitted: bool, paid: bool}|null
+     */
+    public static function invoiceState(?string $status): ?array
+    {
+        switch ($status) {
+            case 'paid':
+                return ['submitted' => true, 'paid' => true];
+            case 'sent':
+            case 'overdue':
+            case 'partially_paid':
+                return ['submitted' => true, 'paid' => false];
+            case 'draft':
+            case 'issued':
+                return ['submitted' => false, 'paid' => false];
+        }
+
+        return null;
+    }
+
+    /**
+     * The state of an invoice of Misoca (invoice_status, payment_status), or null when it does not
+     * give them.
+     *
+     * @param array<string, mixed> $data
+     * @return array{submitted: bool, paid: bool}|null
+     */
+    public static function misocaState(array $data): ?array
+    {
+        if (!array_key_exists('invoice_status', $data) && !array_key_exists('payment_status', $data)) {
+            return null;
+        }
+
+        return [
+            'submitted' => is_numeric($data['invoice_status'] ?? null) && (int) $data['invoice_status'] === self::MISOCA_STATE_ON,
+            'paid' => is_numeric($data['payment_status'] ?? null) && (int) $data['payment_status'] === self::MISOCA_STATE_ON,
+        ];
+    }
+
+    /**
+     * The status of Exment for an invoice of Misoca: the one there when it means the same state
+     * (overdue stays overdue: Misoca has only submitted), otherwise paid, sent, issued or draft.
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function invoiceStatus(array $data, ?string $current = null): ?string
+    {
+        $state = static::misocaState($data);
+        if ($state === null) {
+            return null;
+        }
+        if ($current !== null && static::invoiceState($current) === $state) {
+            return $current;
+        }
+        if ($state['paid']) {
+            return 'paid';
+        }
+        if ($state['submitted']) {
+            return 'sent';
+        }
+
+        return ($data['issued'] ?? false) === true ? 'issued' : 'draft';
+    }
+
+    /**
+     * The calls that bring an invoice of Misoca to a state: [method, path] (PUT: on, DELETE: off).
+     * The states only: "paid" before "submitted" off would be refused by nobody, but the order
+     * keeps it plain: submitted first when on, paid first when off.
+     *
+     * @param array{submitted: bool, paid: bool} $want
+     * @param array{submitted: bool, paid: bool}|null $now null: not known, every state set
+     * @return array<int, array{0: string, 1: string}>
+     */
+    public static function stateCalls(string $id, array $want, ?array $now): array
+    {
+        $calls = [];
+        $order = $want['paid'] ? ['submitted', 'paid'] : ['paid', 'submitted'];
+        foreach ($order as $state) {
+            if ($now !== null && $now[$state] === $want[$state]) {
+                continue;
+            }
+            $calls[] = [$want[$state] ? 'PUT' : 'DELETE', 'invoice/' . $id . '/' . $state];
+        }
+
+        return $calls;
+    }
+
     /** a rate of Exment → the tax type of Misoca (8: the reduced rate, as most 8 % in Japan now) */
     const RATE_TAX_TYPES = ['10' => 'STANDARD_TAX_10', '8' => 'REDUCED_TAX_8', '5' => 'STANDARD_TAX_5', '0' => 'EXEMPTED_TAX'];
 
