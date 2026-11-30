@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.2 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.3 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,11 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.3 / 1.12.3 で変わったこと**
+
+- The menus, tables, columns, choices and views of the plugin have their names in English, German, Spanish, Korean, Vietnamese and Chinese (Exment 7.3.0 and later shows each user the name of their language). A site set up before gets them the first time a page of the plugin is opened; a name the site changed stays as it is.
+  プラグインのメニュー・表・列・選択肢・ビューに、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語の名前を付けました（Exment 7.3.0 から、ユーザーごとの言語で出ます）。前にセットアップしたサイトは、プラグインの画面を初めて開いたときに付きます。サイトが変えた名前はそのままです。
 
 **Changed in 1.12.2 / 1.12.2 で変わったこと**
 
