@@ -180,6 +180,40 @@ try {
     $check('post with an old token: unauthorized', $e->reason === 'unauthorized');
 }
 
+// ---- never by post (costs money) nor by mail: refused before anything is sent
+$posted = [];
+foreach (['invoice/5/send_by_postal_mail', 'estimate/5/distribute', '/invoice/5/send_by_postal_mail', 'invoice/5', 'contact/5/trashed', 'oauth2/token'] as $path) {
+    try {
+        (new MisocaApi($sendPost, FAKE))->post(TOKEN, $path, []);
+        $check('refused: POST ' . $path, false);
+    } catch (MisocaException $e) {
+        $check('refused: POST ' . $path, $e->reason === 'forbidden');
+    }
+}
+$check('nothing was sent for them', $posted === [], $posted);
+$allowed = true;
+foreach (['contact', 'contact_group', 'dealing_item', 'estimate', 'invoice', 'delivery_slip'] as $path) {
+    try {
+        MisocaApi::checkWrite('POST', $path);
+    } catch (MisocaException $e) {
+        $allowed = false;
+    }
+}
+foreach ([['PUT', 'invoice/12/paid'], ['DELETE', 'invoice/12/submitted']] as [$m, $path]) {
+    try {
+        MisocaApi::checkWrite($m, $path);
+    } catch (MisocaException $e) {
+        $allowed = false;
+    }
+}
+$check('allowed: the creates, and the states paid / submitted of an invoice', $allowed);
+// and nowhere in the code of the plugin
+$code = '';
+foreach (glob($dir . '/*.php') as $file) {
+    $code .= file_get_contents($file);
+}
+$check('the code never names send_by_postal_mail or distribute outside the rule', substr_count($code, 'send_by_postal_mail') === 1 && substr_count($code, '/distribute') === 1);
+
 // ---- the helpers
 $check('hasNext', MisocaApi::hasNext('<https://x/a?page=2>; rel="next", <https://x/a?page=9>; rel="last"') && !MisocaApi::hasNext('<https://x/a?page=1>; rel="prev"'));
 $check('listOf', MisocaApi::listOf([['id' => 1]]) === [['id' => 1]] && MisocaApi::listOf(['invoices' => [['id' => 2]], 'total' => 1]) === [['id' => 2]] && MisocaApi::listOf(['a' => 1]) === []);

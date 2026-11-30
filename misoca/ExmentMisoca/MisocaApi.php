@@ -131,6 +131,27 @@ class MisocaApi
     }
 
     /**
+     * The only calls that change Misoca: creating a contact, a contact group, a dealing item, an
+     * estimate, an invoice or a delivery slip, and the states of an invoice (paid, submitted).
+     * Never sending by post (POST invoice/{id}/send_by_postal_mail: it costs money) nor by mail
+     * (POST estimate/{id}/distribute): Exment never sends a document to a customer through Misoca.
+     */
+    const WRITES = [
+        'POST' => '#^(contact|contact_group|dealing_item|estimate|invoice|delivery_slip)$#',
+        'PUT' => '#^invoice/\d+/(paid|submitted)$#',
+        'DELETE' => '#^invoice/\d+/(paid|submitted)$#',
+    ];
+
+    /** A call that changes Misoca is one of WRITES, otherwise it is refused before it is sent. */
+    public static function checkWrite(string $method, string $path): void
+    {
+        $pattern = self::WRITES[strtoupper($method)] ?? null;
+        if ($pattern === null || preg_match($pattern, trim($path, '/')) !== 1) {
+            throw new MisocaException('forbidden', strtoupper($method) . ' ' . $path);
+        }
+    }
+
+    /**
      * Create one in Misoca (POST, the scope "write"): the JSON it answers (with the "id" of it).
      * Misoca has no update of contacts, items or documents: what was sent is changed there.
      *
@@ -139,6 +160,7 @@ class MisocaApi
      */
     public function post(string $token, string $path, array $values): array
     {
+        static::checkWrite('POST', $path);
         [, , $body] = $this->call($token, $path, [], 'application/json', 'POST', strval(json_encode($values, JSON_UNESCAPED_UNICODE)));
         $json = json_decode($body, true);
         if (!is_array($json)) {
@@ -199,6 +221,9 @@ class MisocaApi
     protected function call(string $token, string $path, array $query, string $accept = 'application/json', string $method = 'GET', ?string $send = null): array
     {
         $url = $this->base . '/api/v3/' . ltrim($path, '/') . ($query !== [] ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+        if (strtoupper($method) !== 'GET') {
+            static::checkWrite($method, $path);
+        }
         $headers = ['Authorization' => 'Bearer ' . $token, 'Accept' => $accept];
         if ($send !== null) {
             $headers['Content-Type'] = 'application/json';
