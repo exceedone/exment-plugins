@@ -86,5 +86,28 @@ $check('different names stay different', Mapper::normalizeName('サンプル商�
 // dates
 $check('dates', Mapper::date('2026/1/5') === '2026-01-05' && Mapper::date('2026-11-30T10:00:00+09:00') === '2026-11-30' && Mapper::date('') === null && Mapper::date('soon') === null);
 
+// ---- the other way: Exment → Misoca (the export)
+$check('tax types of the rates', Mapper::taxType('10') === 'STANDARD_TAX_10' && Mapper::taxType(8) === 'REDUCED_TAX_8' && Mapper::taxType('0') === 'EXEMPTED_TAX'
+    && Mapper::taxType('7') === null && Mapper::taxType(null) === null);
+$contact = Mapper::toContact(['customer_name' => 'テスト商事株式会社', 'document_name' => 'テスト商事 株式会社', 'honorific' => 'onchu', 'postal_code' => '150-0001', 'address' => '東京都渋谷区', 'tel' => '', 'email' => null]);
+$check('a customer as a contact (the name on documents, 御中, empty ones left out)', $contact === ['recipient_name' => 'テスト商事 株式会社', 'recipient_title' => '御中',
+    'zip_code' => '150-0001', 'address1' => '東京都渋谷区'], $contact);
+$check('様 for sama', Mapper::toContact(['customer_name' => '山田 太郎', 'honorific' => 'sama'])['recipient_title'] === '様');
+$item = Mapper::toItem(['item_name' => 'お弁当', 'unit' => '個', 'unit_price' => '1080', 'tax_rate' => '8']);
+$check('an item as a dealing item', $item === ['name' => 'お弁当', 'unit_name' => '個', 'unit_price' => 1080.0, 'tax_type' => 'REDUCED_TAX_8'], $item);
+$doc = Mapper::toDocument('invoices', ['invoice_no' => 'INV-1', 'invoice_date' => '2026-11-30', 'due_date' => '2026-12-31', 'subject' => '11 月分', 'note' => 'よろしく'], [
+    ['item_name' => 'ライセンス', 'quantity' => '2', 'unit' => '個', 'unit_price' => '15000', 'tax_rate' => '10', 'line_type' => 'normal'],
+    ['item_name' => '※ 年間契約', 'line_type' => 'text', 'quantity' => null, 'unit_price' => null],
+], '555');
+$check('an invoice: its number, dates, the contact, the notes, the lines', $doc === ['invoice_number' => 'INV-1', 'issue_date' => '2026-11-30', 'payment_due_on' => '2026-12-31',
+    'subject' => '11 月分', 'contact_id' => '555', 'body' => ['notes' => 'よろしく'], 'items' => [
+        ['name' => 'ライセンス', 'quantity' => 2.0, 'unit_name' => '個', 'unit_price' => 15000.0, 'tax_type' => 'STANDARD_TAX_10'],
+        ['name' => '※ 年間契約'],
+    ]], $doc);
+$est = Mapper::toDocument('estimates', ['quote_no' => 'Q-1', 'quote_date' => '2026-11-01', 'valid_until' => '2026-11-30', 'quote_title' => '見積'], [], null);
+$check('an estimate without a contact: no contact_id', $est === ['estimate_number' => 'Q-1', 'issue_date' => '2026-11-01', 'expire_date' => '2026-11-30', 'subject' => '見積', 'items' => []], $est);
+$slip = Mapper::toDocument('delivery_slips', ['delivery_no' => 'D-1', 'delivery_date' => '2026-11-20'], [], '9');
+$check('a delivery slip: the day of delivery as the date of issue too', ($slip['delivery_slip_number'] ?? null) === 'D-1' && ($slip['issue_date'] ?? null) === '2026-11-20' && ($slip['delivery_date'] ?? null) === '2026-11-20', $slip);
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);

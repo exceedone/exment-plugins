@@ -156,6 +156,30 @@ try {
     $check('not a PDF is refused', $e->reason === 'pdf');
 }
 
+// ---- create one (the export): POST with JSON, the token in the header
+$posted = [];
+$sendPost = function (string $method, string $url, array $headers, ?string $body) use (&$posted) {
+    if (strpos($url, FAKE . '/') !== 0) {
+        throw new \LogicException('the test called an address that is not the fake Misoca: ' . $url);
+    }
+    $posted[] = [$method, $url, $headers, $body];
+    if (($headers['Authorization'] ?? '') !== 'Bearer ' . TOKEN) {
+        return [401, [], '{}'];
+    }
+    return [201, [], json_encode(['id' => 777, 'invoice_number' => 'INV-1'])];
+};
+$made = (new MisocaApi($sendPost, FAKE))->post(TOKEN, 'invoice', ['invoice_number' => 'INV-1', 'subject' => '11 月分']);
+$check('post: the answer of Misoca', ($made['id'] ?? null) === 777, $made);
+$check('post: POST to /api/v3/invoice, JSON, the token in the header only', $posted[0][0] === 'POST' && $posted[0][1] === FAKE . '/api/v3/invoice'
+    && $posted[0][2]['Content-Type'] === 'application/json' && strpos($posted[0][1], TOKEN) === false && strpos((string) $posted[0][3], TOKEN) === false
+    && json_decode((string) $posted[0][3], true) === ['invoice_number' => 'INV-1', 'subject' => '11 月分'], $posted[0]);
+try {
+    (new MisocaApi($sendPost, FAKE))->post('old-token', 'invoice', []);
+    $check('post with an old token is refused', false);
+} catch (MisocaException $e) {
+    $check('post with an old token: unauthorized', $e->reason === 'unauthorized');
+}
+
 // ---- the helpers
 $check('hasNext', MisocaApi::hasNext('<https://x/a?page=2>; rel="next", <https://x/a?page=9>; rel="last"') && !MisocaApi::hasNext('<https://x/a?page=1>; rel="prev"'));
 $check('listOf', MisocaApi::listOf([['id' => 1]]) === [['id' => 1]] && MisocaApi::listOf(['invoices' => [['id' => 2]], 'total' => 1]) === [['id' => 2]] && MisocaApi::listOf(['a' => 1]) === []);

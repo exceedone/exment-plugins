@@ -131,6 +131,24 @@ class MisocaApi
     }
 
     /**
+     * Create one in Misoca (POST, the scope "write"): the JSON it answers (with the "id" of it).
+     * Misoca has no update of contacts, items or documents: what was sent is changed there.
+     *
+     * @param array<string, mixed> $values
+     * @return array<mixed>
+     */
+    public function post(string $token, string $path, array $values): array
+    {
+        [, , $body] = $this->call($token, $path, [], 'application/json', 'POST', strval(json_encode($values, JSON_UNESCAPED_UNICODE)));
+        $json = json_decode($body, true);
+        if (!is_array($json)) {
+            throw new MisocaException('json', $path);
+        }
+
+        return $json;
+    }
+
+    /**
      * Every item of a list, page by page (per_page 100, the next page while there is one).
      *
      * @param array<string, mixed> $query
@@ -178,14 +196,19 @@ class MisocaApi
      * @param array<string, mixed> $query
      * @return array{0: int, 1: array<string, string>, 2: string}
      */
-    protected function call(string $token, string $path, array $query, string $accept = 'application/json'): array
+    protected function call(string $token, string $path, array $query, string $accept = 'application/json', string $method = 'GET', ?string $send = null): array
     {
         $url = $this->base . '/api/v3/' . ltrim($path, '/') . ($query !== [] ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+        $headers = ['Authorization' => 'Bearer ' . $token, 'Accept' => $accept];
+        if ($send !== null) {
+            $headers['Content-Type'] = 'application/json';
+        }
         for ($try = 0; ; $try++) {
-            [$status, $headers, $body] = ($this->send)('GET', $url, ['Authorization' => 'Bearer ' . $token, 'Accept' => $accept], null);
+            [$status, $headers2, $body] = ($this->send)($method, $url, $headers, $send);
+            $headers2 = is_array($headers2) ? $headers2 : [];
             if ($status === 429 && $try < self::RETRIES) {
                 // too many calls: wait as Misoca says (Retry-After), else a little more each time
-                $wait = isset($headers['retry-after']) && ctype_digit(trim($headers['retry-after'])) ? (int) trim($headers['retry-after']) : 5 * ($try + 1);
+                $wait = isset($headers2['retry-after']) && ctype_digit(trim($headers2['retry-after'])) ? (int) trim($headers2['retry-after']) : 5 * ($try + 1);
                 ($this->sleep)(min(60, max(1, $wait)));
                 continue;
             }
@@ -196,7 +219,7 @@ class MisocaApi
                 throw new MisocaException('status', $status . ' ' . $path);
             }
 
-            return [$status, $headers, $body];
+            return [$status, $headers2, $body];
         }
     }
 

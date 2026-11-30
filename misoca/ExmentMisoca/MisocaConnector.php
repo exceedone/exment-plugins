@@ -418,12 +418,6 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
         return $this->linked($contacts, $contactId, $table);
     }
 
-    /**
-     * The customers there that might be the same one (the same name, or the same registration number).
-     *
-     * @param array<string, mixed> $values
-     * @return array<int, array{id: int, name: string}>
-     */
     /** Whether the data sync keeps the reviews itself (Exment 7.3.1: SyncWriteResult::review). */
     public static function coreReviews(): bool
     {
@@ -446,6 +440,12 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
         return State::decision((int) $mapping->sync_connection_id, $contactId);
     }
 
+    /**
+     * The customers there that might be the same one (the same name, or the same registration number).
+     *
+     * @param array<string, mixed> $values
+     * @return array<int, array{id: int, name: string}>
+     */
     protected function candidates(CustomTable $table, array $values): array
     {
         $name = Mapper::normalizeName(is_string($values['customer_name'] ?? null) ? $values['customer_name'] : null);

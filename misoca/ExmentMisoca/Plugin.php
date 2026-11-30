@@ -60,6 +60,12 @@ class Plugin extends PluginPageBase
         // the data sync of Exment 7.3.1 runs OAuth itself: the connector with SyncOAuth
         if (static::syncHasOAuth()) {
             require_once __DIR__ . '/MisocaOAuthConnector.php';
+            // and sends records to Misoca when the data sync has the export (SyncExporter)
+            if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncExporter')) {
+                require_once __DIR__ . '/MisocaExportConnector.php';
+                \Exceedone\Exment\Services\Sync\SyncConnectors::register(new MisocaExportConnector());
+                return;
+            }
             \Exceedone\Exment\Services\Sync\SyncConnectors::register(new MisocaOAuthConnector());
             return;
         }

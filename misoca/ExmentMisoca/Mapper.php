@@ -188,6 +188,101 @@ class Mapper
         return ['header' => $header, 'lines' => $lines, 'unknown_tax' => array_values(array_unique($unknown))];
     }
 
+    /** a rate of Exment → the tax type of Misoca (8: the reduced rate, as most 8 % in Japan now) */
+    const RATE_TAX_TYPES = ['10' => 'STANDARD_TAX_10', '8' => 'REDUCED_TAX_8', '5' => 'STANDARD_TAX_5', '0' => 'EXEMPTED_TAX'];
+
+    /** The tax type of Misoca for a rate (null: not known, told). */
+    public static function taxType($rate): ?string
+    {
+        if ($rate === null || $rate === '') {
+            return null;
+        }
+
+        return self::RATE_TAX_TYPES[strval((int) $rate)] ?? null;
+    }
+
+    /**
+     * A customer of Exment as a contact (送り先) of Misoca.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    public static function toContact(array $values): array
+    {
+        $name = static::pick($values, ['document_name', 'customer_name']);
+
+        return array_filter([
+            'recipient_name' => is_string($name) ? $name : null,
+            'recipient_title' => ($values['honorific'] ?? null) === 'sama' ? '様' : '御中',
+            'zip_code' => $values['postal_code'] ?? null,
+            'address1' => $values['address'] ?? null,
+            'tel' => $values['tel'] ?? null,
+            'email' => $values['email'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * An item of Exment as a dealing item of Misoca.
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    public static function toItem(array $values): array
+    {
+        return array_filter([
+            'name' => $values['item_name'] ?? null,
+            'unit_name' => $values['unit'] ?? null,
+            'unit_price' => isset($values['unit_price']) && $values['unit_price'] !== '' ? (float) $values['unit_price'] : null,
+            'tax_type' => static::taxType($values['tax_rate'] ?? null),
+        ], fn ($v) => $v !== null && $v !== '');
+    }
+
+    /**
+     * A document of Exment (its values and lines) as an estimate, an invoice or a delivery slip of
+     * Misoca, for the contact $contactId of Misoca.
+     *
+     * @param array<string, mixed> $header
+     * @param array<int, array<string, mixed>> $lines
+     * @return array<string, mixed>
+     */
+    public static function toDocument(string $object, array $header, array $lines, ?string $contactId): array
+    {
+        switch ($object) {
+            case 'estimates':
+                $out = ['estimate_number' => $header['quote_no'] ?? null, 'issue_date' => $header['quote_date'] ?? null,
+                    'expire_date' => $header['valid_until'] ?? null, 'subject' => $header['quote_title'] ?? null];
+                break;
+            case 'invoices':
+                $out = ['invoice_number' => $header['invoice_no'] ?? null, 'issue_date' => $header['invoice_date'] ?? null,
+                    'payment_due_on' => $header['due_date'] ?? null, 'subject' => $header['subject'] ?? null];
+                break;
+            case 'delivery_slips':
+                $out = ['delivery_slip_number' => $header['delivery_no'] ?? null, 'issue_date' => $header['delivery_date'] ?? null,
+                    'delivery_date' => $header['delivery_date'] ?? null, 'subject' => $header['subject'] ?? null];
+                break;
+            default:
+                throw new \InvalidArgumentException('not a document of Misoca: ' . $object);
+        }
+        $out['contact_id'] = $contactId;
+        if (($header['note'] ?? null) !== null && $header['note'] !== '') {
+            $out['body'] = ['notes' => $header['note']];
+        }
+        $items = [];
+        foreach ($lines as $line) {
+            $text = ($line['line_type'] ?? 'normal') === 'text';
+            $items[] = array_filter([
+                'name' => $line['item_name'] ?? null,
+                'quantity' => $text || !isset($line['quantity']) || $line['quantity'] === '' ? null : (float) $line['quantity'],
+                'unit_name' => $line['unit'] ?? null,
+                'unit_price' => $text || !isset($line['unit_price']) || $line['unit_price'] === '' ? null : (float) $line['unit_price'],
+                'tax_type' => $text ? null : static::taxType($line['tax_rate'] ?? null),
+            ], fn ($v) => $v !== null && $v !== '');
+        }
+        $out['items'] = $items;
+
+        return array_filter($out, fn ($v) => $v !== null && $v !== '');
+    }
+
     /**
      * The total with the tax Misoca shows for a document (null: not given).
      *
