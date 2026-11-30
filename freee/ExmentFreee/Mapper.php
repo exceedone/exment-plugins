@@ -128,6 +128,45 @@ class Mapper
     }
 
     /**
+     * Whether some of a deal of freee was paid (settled, a payment kept, or less due than the
+     * amount): such a deal is not changed from Exment (a PUT would replace its details).
+     *
+     * @param array<string, mixed> $deal
+     */
+    public static function hasPayment(array $deal): bool
+    {
+        if (($deal['status'] ?? null) === 'settled') {
+            return true;
+        }
+        if (isset($deal['payments']) && is_array($deal['payments']) && $deal['payments'] !== []) {
+            return true;
+        }
+        $amount = $deal['amount'] ?? null;
+        $due = $deal['due_amount'] ?? null;
+
+        return is_numeric($amount) && is_numeric($due) && (int) $due < (int) $amount;
+    }
+
+    /**
+     * Whether the company of a connection may be used: the links were made for one company
+     * (kept), and a link of another company is not used. A new company is kept when there is no
+     * link yet.
+     *
+     * @return string 'ok', 'keep' (keep this company) or 'changed' (refuse)
+     */
+    public static function companyUse(?string $kept, int $company, bool $hasLinks): string
+    {
+        if ($kept === strval($company)) {
+            return 'ok';
+        }
+        if ($kept === null || $kept === '' || !$hasLinks) {
+            return 'keep';
+        }
+
+        return 'changed';
+    }
+
+    /**
      * The status of Exment for a deal of freee: paid when settled, partially paid when some was
      * paid; null otherwise (the status there is kept: sent, overdue...).
      *

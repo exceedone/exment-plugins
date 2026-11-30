@@ -130,6 +130,14 @@ $check('a customer as a partner (T added, 様, the address)', $p === ['name' => 
     'qualified_invoice_issuer' => true, 'address_attributes' => ['zipcode' => '150-0001', 'street_name1' => '渋谷区']], $p);
 $check('a registration number that is not one: left out', !isset(Mapper::toPartner(['customer_name' => 'X', 'registration_number' => '12-34'])['invoice_registration_number']));
 $check('an item: its name (30 characters)', Mapper::toItem(['item_name' => str_repeat('あ', 40)]) === ['name' => str_repeat('あ', 30)] && Mapper::item(['name' => '保守', 'code' => 'M1']) === ['item_name' => '保守', 'item_code' => 'M1']);
+$check('a payment: settled, kept, or less due', Mapper::hasPayment(['status' => 'settled'])
+    && Mapper::hasPayment(['status' => 'unsettled', 'payments' => [['amount' => 10]]])
+    && Mapper::hasPayment(['status' => 'unsettled', 'amount' => 100, 'due_amount' => 60])
+    && !Mapper::hasPayment(['status' => 'unsettled', 'amount' => 100, 'due_amount' => 100, 'payments' => []]));
+$check('the company of the links', Mapper::companyUse('12', 12, true) === 'ok'
+    && Mapper::companyUse(null, 12, true) === 'keep'
+    && Mapper::companyUse('12', 13, false) === 'keep'
+    && Mapper::companyUse('12', 13, true) === 'changed');
 $check('the state of a deal', Mapper::invoiceStatus(['status' => 'settled', 'amount' => 100, 'due_amount' => 0]) === 'paid'
     && Mapper::invoiceStatus(['status' => 'unsettled', 'amount' => 100, 'due_amount' => 40]) === 'partially_paid'
     && Mapper::invoiceStatus(['status' => 'unsettled', 'amount' => 100, 'due_amount' => 100]) === null);

@@ -301,9 +301,9 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
                 Lang::t('sum_total') => number_format(array_sum(array_column($body['details'], 'amount'))),
             ];
             if (isset($link)) {
-                // a deal already paid is not changed from Exment
+                // a deal paid (even partly) is not changed from Exment: its details would be replaced
                 $deal = $api->get($token, 'api/1/deals/' . $link->remote_id, ['company_id' => $company])['deal'] ?? [];
-                if (($deal['status'] ?? null) === 'settled') {
+                if (Mapper::hasPayment(is_array($deal) ? $deal : [])) {
                     return new SyncExportResult(SyncExportResult::SKIPPED, $link->remote_id, $link->remote_url, [Lang::t('export_deal_settled')], $summary);
                 }
                 if (!$dry) {
@@ -475,10 +475,32 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
     protected function companyId(?SyncConnection $connection): int
     {
         $id = isset($connection) ? $connection->setting('company_id') : null;
-        if (!is_numeric($id) || (int) $id <= 0) {
+        if (!isset($connection) || !is_numeric($id) || (int) $id <= 0) {
             throw new FreeeException('no_company');
         }
-        return (int) $id;
+        $company = (int) $id;
+        // the ids of freee kept in the links belong to one company: another company is refused
+        // while there are links (kept with the connection, not shown)
+        $settings = (array) $connection->settings;
+        $kept = isset($settings['linked_company_id']) ? strval($settings['linked_company_id']) : null;
+        $use = Mapper::companyUse($kept, $company, $kept !== null && $kept !== strval($company) && static::hasLinks($connection));
+        if ($use === 'changed') {
+            throw new FreeeException('company_changed');
+        }
+        if ($use === 'keep') {
+            $settings['linked_company_id'] = strval($company);
+            $connection->settings = $settings;
+            $connection->save();
+        }
+        return $company;
+    }
+
+    /** Whether a connection has links (ids of freee kept for records). */
+    protected static function hasLinks(SyncConnection $connection): bool
+    {
+        return SyncLink::query()
+            ->whereIn('sync_mapping_id', SyncMapping::query()->where('sync_connection_id', $connection->id)->select('id'))
+            ->exists();
     }
 
     protected function table(SyncMapping $mapping): CustomTable
@@ -505,6 +527,9 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
         }
         if ($e instanceof FreeeException && $e->reason === 'no_company') {
             return Lang::t('no_company');
+        }
+        if ($e instanceof FreeeException && $e->reason === 'company_changed') {
+            return Lang::t('company_changed');
         }
         return $e instanceof FreeeException || $e instanceof SyncException ? $e->getMessage() : get_class($e);
     }
