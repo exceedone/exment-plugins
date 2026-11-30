@@ -26,6 +26,7 @@ return [
     'export_state_paid_off' => 'mark as unpaid',
     'export_state_submitted_on' => 'mark as submitted',
     'export_state_submitted_off' => 'mark as unsubmitted',
+    'note_state' => '(state check) :number: Misoca invoice_status=:invoice, payment_status=:payment, issued=:issued → status ":status" in Exment.',
     'step_connect' => '3. Press "Connect to Misoca" below and allow it on the page of Misoca.',
     'step_mappings' => '4. Press "Make the import mappings" (contacts to customers, dealing items to items, estimates, invoices and delivery slips to their tables).',
     'step_dry' => '5. On the page of "Data sync", first run a dry run to see how many would be created, updated or skipped, then import. Run the contacts, then the items, then the documents.',

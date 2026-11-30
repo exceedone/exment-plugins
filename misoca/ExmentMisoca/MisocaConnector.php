@@ -259,6 +259,17 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
             $notes[] = Lang::t('note_tax', ['type' => $taxType]);
         }
 
+        // a dry run tells the states of each invoice as Misoca gives them (to check what 0 / 1 mean)
+        if ($dry && $object === 'invoices' && Mapper::misocaState($item->values) !== null) {
+            $notes[] = Lang::t('note_state', [
+                'number' => strval(reset($document['header']) ?: $item->id),
+                'invoice' => json_encode($item->values['invoice_status'] ?? null),
+                'payment' => json_encode($item->values['payment_status'] ?? null),
+                'issued' => json_encode($item->values['issued'] ?? null),
+                'status' => strval(Mapper::invoiceStatus($item->values)),
+            ]);
+        }
+
         // the customer: the one linked to the contact of Misoca
         $contactId = Mapper::pick($item->values, ['contact_id', 'contact.id']);
         $customer = $contactId !== null ? $this->customerOf($mapping, strval($contactId)) : null;

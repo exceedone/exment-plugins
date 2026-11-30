@@ -26,6 +26,7 @@ return [
     'export_state_paid_off' => '未入金にもどす',
     'export_state_submitted_on' => '請求済にする',
     'export_state_submitted_off' => '未請求にもどす',
+    'note_state' => '（状態の確かめ）:number：Misoca の invoice_status=:invoice、payment_status=:payment、issued=:issued → Exment では「:status」にします。',
     'step_connect' => '3. 下の「Misoca とつなぐ」を押して、Misoca の画面で許可します。',
     'step_mappings' => '4. 「取りこみの対応を作る」を押します（取引先→顧客、品目→品目、見積書・請求書・納品書→それぞれの表）。',
     'step_dry' => '5. 「データ同期」の画面で、まず「試す（dry-run）」で、作る・直す・飛ばすの件数を見てから、取りこみます。取引先、品目、帳票の順に流してください。',
