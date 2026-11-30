@@ -260,6 +260,8 @@ class Actions
         if (!Editor::mayCreate(Sales::KINDS['invoice'])) {
             return 'denied.create';
         }
+        // the numbers in the order of the lines (by date)
+        $data = Merge::ordered($data);
         $numbers = array_filter(array_column($data, 'number'));
         $header = [
             'customer' => $data[0]['customer'],
@@ -295,7 +297,10 @@ class Actions
                 continue;
             }
             $index = $kinds[$to->table_name] ?? null;
-            $out[strval($copy->suuid)] = ['label' => strval($copy->getOption('label')), 'to' => $index !== null ? $keys[$index] : null];
+            $kindTo = $index !== null ? $keys[$index] : null;
+            // the words of the plugin in the language of the user (the name of the copy is in one language)
+            $label = $kindTo !== null ? Sales::trans('convert.to.' . $kindTo) : strval($copy->getOption('label'));
+            $out[strval($copy->suuid)] = ['label' => $label, 'to' => $kindTo];
         }
 
         return $out;

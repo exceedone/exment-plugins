@@ -12,7 +12,7 @@
     <div class="box-header with-border card-header">
         <h3 class="box-title card-title"><i class="fa fa-table" aria-hidden="true"></i> {{ $title }}</h3>
         <div class="box-tools pull-right float-end">
-            <a class="btn btn-sm btn-default btn-secondary" href="{{ $Sales::url() }}">{{ $Sales::trans('editor.back') }}</a>
+            <a class="btn btn-sm btn-default btn-secondary" href="{{ $Sales::url() }}"><i class="fa fa-home" aria-hidden="true"></i> {{ $Sales::trans('index.title') }}</a>
             @if($mayCreate)<a class="btn btn-sm btn-primary" href="{{ $Sales::url('new', $kind) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Sales::trans('index.new') }}</a>@endif
         </div>
     </div>

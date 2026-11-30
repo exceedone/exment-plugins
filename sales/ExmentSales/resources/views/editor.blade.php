@@ -46,10 +46,9 @@
             <small style="margin-left:8px">{{ $Sales::trans('editor.number') }}: <span id="sales-number">{{ $values['number'] ?? $Sales::trans('editor.number_auto') }}</span></small>
         </h3>
         <div class="box-tools pull-right float-end">
-            <a class="btn btn-sm btn-default btn-secondary" href="{{ $Sales::url() }}"><i class="fa fa-list" aria-hidden="true"></i> {{ $Sales::trans('editor.back') }}</a>
+            <a class="btn btn-sm btn-default btn-secondary" href="{{ $listUrl }}" id="sales-to-list"><i class="fa fa-list" aria-hidden="true"></i> {{ $Sales::trans('editor.back') }}</a>
             <button type="button" class="btn btn-sm btn-default btn-secondary" id="sales-toggle-more" aria-pressed="false">{{ $Sales::trans('editor.more') }}</button>
             @if($pdfUrl)<a class="btn btn-sm btn-default btn-secondary" href="{{ $pdfUrl }}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o" aria-hidden="true"></i> {{ $Sales::trans('editor.pdf') }}</a>@endif
-            <a class="btn btn-sm btn-default btn-secondary" href="{{ $listUrl }}" id="sales-to-list"><i class="fa fa-table" aria-hidden="true"></i> {{ $Sales::trans('list.title') }}</a>
             @if($sendUrl)<a class="btn btn-sm btn-default btn-secondary" href="{{ $sendUrl }}" id="sales-send"><i class="fa fa-envelope-o" aria-hidden="true"></i> {{ $Sales::trans('editor.send') }}</a>@endif
             @foreach($conversions as $suuid => $conversion)
                 <form method="post" action="{{ $Sales::url('convert', $kind, (string) $value->id, $suuid) }}" style="display:inline" data-sales-convert="{{ $suuid }}">
@@ -284,7 +283,9 @@
         td = cell(); td.appendChild(input(base + '[unit]', 'text', line.unit, { maxlength: 256 })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[unit_price]', 'number', line.unit_price, { step: '1', 'class': 'form-control input-sm form-control-sm sales-num' })); tr.appendChild(td);
         var rate = document.createElement('select'); rate.className = 'form-control form-select input-sm form-control-sm'; rate.name = base + '[tax_rate]';
-        Object.keys(data.rates).sort(function (a, b) { return b - a; }).forEach(function (r) { rate.appendChild(option(r, data.rates[r], String(line.tax_rate || '10') === String(r))); });
+        // a line of text has no tax rate: an empty choice, chosen for it
+        rate.appendChild(option('', '-', line.line_type === 'text' && !line.tax_rate));
+        Object.keys(data.rates).sort(function (a, b) { return b - a; }).forEach(function (r) { rate.appendChild(option(r, data.rates[r], line.line_type === 'text' ? String(line.tax_rate || '') === String(r) : String(line.tax_rate || '10') === String(r))); });
         td = cell(); td.appendChild(rate); tr.appendChild(td);
         td = cell('sales-num sales-amount'); tr.appendChild(td);
         var type = document.createElement('select'); type.className = 'form-control form-select input-sm form-control-sm'; type.name = base + '[line_type]';

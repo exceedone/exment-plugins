@@ -36,6 +36,21 @@ class Merge
     }
 
     /**
+     * The delivery notes in the order of the invoice: by their date, then their number.
+     *
+     * @param array<int, array<string, mixed>> $deliveries
+     * @return array<int, array<string, mixed>>
+     */
+    public static function ordered(array $deliveries): array
+    {
+        usort($deliveries, function ($a, $b) {
+            return [strval($a['date'] ?? ''), strval($a['number'] ?? '')] <=> [strval($b['date'] ?? ''), strval($b['number'] ?? '')];
+        });
+
+        return array_values($deliveries);
+    }
+
+    /**
      * The lines of the invoice: for each delivery note (by its date, then its number), a line of
      * text, then its lines.
      *
@@ -45,9 +60,7 @@ class Merge
      */
     public static function lines(array $deliveries, string $heading): array
     {
-        usort($deliveries, function ($a, $b) {
-            return [strval($a['date'] ?? ''), strval($a['number'] ?? '')] <=> [strval($b['date'] ?? ''), strval($b['number'] ?? '')];
-        });
+        $deliveries = static::ordered($deliveries);
         $lines = [];
         foreach ($deliveries as $delivery) {
             $date = isset($delivery['date']) && $delivery['date'] !== '' ? str_replace('-', '/', substr(strval($delivery['date']), 0, 10)) : '';
@@ -56,6 +69,8 @@ class Merge
                 'line_type' => 'text',
                 'quantity' => null,
                 'unit_price' => null,
+                // a line of text has no amount and no tax rate (none on the PDF)
+                'tax_rate' => null,
             ];
             foreach ($delivery['lines'] as $line) {
                 unset($line['id'], $line['sort_no']);

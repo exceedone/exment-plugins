@@ -2,6 +2,7 @@
 
 return [
     'title' => '帳票',
+    'plugin_name' => 'Exment Plugin Sales（帳票）',
 
     'index' => [
         'title' => '帳票',
@@ -107,6 +108,12 @@ return [
     'convert' => [
         'done' => '写しました。確かめて保存してください。',
         'failed' => '写せませんでした（権限がないか、写す設定がありません）。',
+        'to' => [
+            'order' => '受注にする',
+            'delivery' => '納品書にする',
+            'invoice' => '請求書にする',
+            'receipt' => '領収書にする',
+        ],
     ],
 
     'schedule' => [

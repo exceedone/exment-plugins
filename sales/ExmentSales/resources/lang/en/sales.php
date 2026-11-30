@@ -2,6 +2,7 @@
 
 return [
     'title' => 'Documents',
+    'plugin_name' => 'Exment Plugin Sales (documents)',
 
     'index' => [
         'title' => 'Documents',
@@ -107,6 +108,12 @@ return [
     'convert' => [
         'done' => 'Copied. Check it and save it.',
         'failed' => 'It could not be copied (no permission, or no copy set up).',
+        'to' => [
+            'order' => 'Make an order',
+            'delivery' => 'Make a delivery note',
+            'invoice' => 'Make an invoice',
+            'receipt' => 'Make a receipt',
+        ],
     ],
 
     'schedule' => [

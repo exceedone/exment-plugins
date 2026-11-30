@@ -15,9 +15,22 @@ use Exceedone\Exment\Services\Plugin\PluginPageBase;
  */
 class Plugin extends PluginPageBase
 {
+    /**
+     * The title of the page in the language of the user (the name kept is in one language), set on
+     * the plugin of this request and not saved. Called by the pages, once Exment has loaded the
+     * words of the plugin (not in the constructor: the words would be read too early).
+     */
+    protected function title(): void
+    {
+        if (isset($this->plugin) && is_object($this->plugin)) {
+            $this->plugin->plugin_view_name = Sales::trans('plugin_name');
+        }
+    }
+
     /** The documents: what the user may make, and the last ones of each kind. */
     public function index()
     {
+        $this->title();
         $kinds = [];
         foreach (Sales::KINDS as $key => $kind) {
             if (!Editor::ready($kind)) {
@@ -44,6 +57,7 @@ class Plugin extends PluginPageBase
      */
     public function create($kind)
     {
+        $this->title();
         $definition = Sales::kind(strval($kind));
         if ($definition === null || !Editor::ready($definition)) {
             return $this->denied(Sales::trans('denied.no_pack'), 404);
@@ -61,6 +75,7 @@ class Plugin extends PluginPageBase
      */
     public function edit($kind, $id)
     {
+        $this->title();
         $definition = Sales::kind(strval($kind));
         if ($definition === null || !Editor::ready($definition)) {
             return $this->denied(Sales::trans('denied.no_pack'), 404);
@@ -143,6 +158,7 @@ class Plugin extends PluginPageBase
      */
     public function list($kind)
     {
+        $this->title();
         $definition = Sales::kind(strval($kind));
         if ($definition === null || !Editor::ready($definition)) {
             return $this->denied(Sales::trans('denied.no_pack'), 404);

@@ -60,5 +60,25 @@ $check('by date, a line of text each', array_column($lines, 'item_name') === ['2
 $check('the text lines', $lines[0]['line_type'] === 'text' && $lines[0]['quantity'] === null && $lines[2]['line_type'] === 'text');
 $check('the ids of the lines not copied', !array_key_exists('id', $lines[1]) && !array_key_exists('id', $lines[3]) && !array_key_exists('sort_no', $lines[3]));
 
+$check('a text line has no tax rate', array_key_exists('tax_rate', $lines[0]) && $lines[0]['tax_rate'] === null);
+$ordered = Merge::ordered([$d1, $d2]);
+$check('the notes in the order of the lines', array_column($ordered, 'number') === ['D-202612-0001', 'D-202612-0002']);
+
+// the words of the plugin: the seven languages of Exment, with the keys of ja
+$flat = function (array $words, string $prefix = '') use (&$flat): array {
+    $keys = [];
+    foreach ($words as $key => $value) {
+        $keys = is_array($value) ? array_merge($keys, $flat($value, $prefix . $key . '.')) : array_merge($keys, [$prefix . $key]);
+    }
+    sort($keys);
+    return $keys;
+};
+$ja = $flat(require $dir . '/resources/lang/ja/sales.php');
+foreach (['en', 'vi', 'zh_CN', 'ko', 'de', 'es'] as $lang) {
+    $file = $dir . '/resources/lang/' . $lang . '/sales.php';
+    $keys = is_file($file) ? $flat(require $file) : [];
+    $check('the words in ' . $lang, $keys === $ja, ['missing' => array_values(array_diff($ja, $keys)), 'extra' => array_values(array_diff($keys, $ja))]);
+}
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);
