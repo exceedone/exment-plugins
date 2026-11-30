@@ -70,9 +70,9 @@ class Sales
     /**
      * @param array<string, mixed> $replace
      */
-    public static function trans(string $key, array $replace = []): string
+    public static function trans(string $key, array $replace = [], ?string $locale = null): string
     {
-        return strval(trans(self::LANG . $key, $replace));
+        return strval(trans(self::LANG . $key, $replace, $locale));
     }
 
     /**

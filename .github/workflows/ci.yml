@@ -309,6 +309,8 @@ jobs:
         run: php sales/tools/test-calc.php
       - name: Document editor (Sales)
         run: php sales/tools/test-editor.php
+      - name: Document list and merge (Sales)
+        run: php sales/tools/test-list.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.
