@@ -52,7 +52,7 @@ class Schema
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
      */
-    const VERSION = 14;
+    const VERSION = 15;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
@@ -481,6 +481,12 @@ class Schema
             if (static::arrangeMenu()) {
                 $steps[] = 'メニューを「サポートデスク」1 つにしました（テーブルは担当者の画面から開きます）。';
             }
+            // the names of the tables, columns, choices and menu in the other languages (what is
+            // still as the support desk made it)
+            $named = SdNames::backfill();
+            if ($named > 0) {
+                $steps[] = "テーブル・列・選択肢・メニューの {$named} か所に、ほかの言語の名前を付けました。";
+            }
 
             $before = intval(array_get(Its::state(), 'schema_version', 0));
             if (!$fresh && $before < 2) {
@@ -622,11 +628,12 @@ class Schema
             'child_custom_table_name' => Its::T_MESSAGE,
         ];
 
-        return [
+        // the names in the other languages, where Exment 7.3 shows them (SdNames)
+        return SdNames::localize([
             'custom_tables' => $tables,
             'custom_relations' => $relations,
             'custom_views' => [static::kanbanView()],
-        ];
+        ]);
     }
 
     /**
