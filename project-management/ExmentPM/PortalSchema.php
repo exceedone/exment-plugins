@@ -1296,12 +1296,12 @@ class PortalSchema
             'description' => null,
             'system_flg' => '0',
             'order' => strval($order),
-            'options' => PortalNames::add($options + [
+            'options' => static::choiceLocales(PortalNames::add($options + [
                 'select_import_table_name' => null,
                 'select_import_column_name' => null,
                 'select_export_table_name' => null,
                 'select_export_column_name' => null,
-            ], 'name_locale_', 'schema.column.' . $key),
+            ], 'name_locale_', 'schema.column.' . $key)),
         ];
     }
 
@@ -1345,6 +1345,24 @@ class PortalSchema
             $lines[] = $key . ',' . PortalDefinition::trans('schema.' . $prefix . $key);
         }
 
-        return implode("\n", $lines);
+        $text = implode("\n", $lines);
+        // column() gives these choices in the other languages from the same lines
+        self::$valtextPrefixes[$text] = $prefix;
+        return $text;
+    }
+
+    /** @var array<string, string> the choices valtext() made => the prefix of their lines */
+    protected static $valtextPrefixes = [];
+
+    /**
+     * The choices made by valtext() in the other languages (select_item_valtext_locale_<locale>).
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    protected static function choiceLocales(array $options): array
+    {
+        $prefix = self::$valtextPrefixes[strval($options['select_item_valtext'] ?? '')] ?? null;
+        return $prefix === null ? $options : PortalNames::choices($options, 'schema.' . rtrim($prefix, '.'));
     }
 }
