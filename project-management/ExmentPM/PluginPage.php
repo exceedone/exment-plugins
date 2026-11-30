@@ -65,6 +65,8 @@ class PluginPage extends PluginPageBase
         // before 初期セットアップ: the entry in the left menu that leads to it (7.2.1)
         try {
             PortalSetup::ensurePreSetupMenu();
+            // a site set up before 1.12.3: the names in the other languages, once
+            PortalNames::ensure();
         } catch (\Throwable $e) {
             \Log::error('ExmentPM could not add its menu before the setup: ' . $e->getMessage());
         }

@@ -161,6 +161,8 @@ class PmPortalController extends AdminControllerBase
         // admin's change of the plugin URI here, on the page its own menu
         // entry still reaches.
         PortalUpgrade::syncSettingsMenu();
+        // a site set up before 1.12.3: the names in the other languages, once
+        PortalNames::ensure();
 
         $pj = $this->def['project'];
 

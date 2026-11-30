@@ -1273,7 +1273,8 @@ class PortalSchema
             'system_flg' => '0',
             'showlist_flg' => '1',
             'order' => '0',
-            'options' => ['search_enabled' => '1', 'icon' => $icon],
+            // the names in the other languages (PortalNames)
+            'options' => PortalNames::add(PortalNames::add(['search_enabled' => '1', 'icon' => $icon], 'name_locale_', 'schema.table.' . $key), 'description_locale_', 'schema.table_description.' . $key),
             'custom_columns' => $columns,
         ];
     }
@@ -1295,12 +1296,12 @@ class PortalSchema
             'description' => null,
             'system_flg' => '0',
             'order' => strval($order),
-            'options' => $options + [
+            'options' => PortalNames::add($options + [
                 'select_import_table_name' => null,
                 'select_import_column_name' => null,
                 'select_export_table_name' => null,
                 'select_export_column_name' => null,
-            ],
+            ], 'name_locale_', 'schema.column.' . $key),
         ];
     }
 
@@ -1321,7 +1322,8 @@ class PortalSchema
             'title' => PortalDefinition::trans('schema.' . $key),
             'icon' => $icon,
             'uri' => null,
-            'options' => null,
+            // the name in the other languages
+            'options' => PortalNames::add(null, 'name_locale_', 'schema.' . $key) ?: null,
             'menu_type' => $type,
             'menu_name' => $name,
             'parent_name' => $parent,
