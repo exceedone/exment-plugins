@@ -769,10 +769,29 @@ class Schema
             return;
         }
         if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', 'sd_desk')->exists()) {
+            static::nameMenuOnce();
             return;
         }
         static::arrangeMenu();
+        static::nameMenuOnce(true);
         \Exceedone\Exment\Model\System::clearCache();
+    }
+
+    /**
+     * The menu "サポートデスク" in the other languages on a site not set up yet (the setup and
+     * its upgrades do it on a site that is): once, then a mark in the cache keeps it from asking
+     * again on every page.
+     */
+    protected static function nameMenuOnce(bool $force = false): void
+    {
+        $mark = 'sd_menu_names_' . static::VERSION;
+        if (!$force && \Illuminate\Support\Facades\Cache::has($mark)) {
+            return;
+        }
+        if (SdNames::menu() > 0) {
+            \Exceedone\Exment\Model\System::clearCache();
+        }
+        \Illuminate\Support\Facades\Cache::forever($mark, true);
     }
 
     protected static function arrangeMenu(): bool
