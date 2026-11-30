@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentMisoca",
+    "app_key_secrets": "none",
     "uuid": "1e79f19f-d47d-482f-8777-54bb93a8e64e",
     "plugin_view_name": "Exment Plugin Misoca 取りこみ",
     "description": "Misoca の取引先・品目・見積書・請求書・納品書を、Exment の営業パックの表に取りこみます（Exment 7.3.1 以降の「データ同期」のコネクタ）。Exment の取引先・品目・帳票を Misoca に送ることもできます（接続に write の権限が要ります）。",
