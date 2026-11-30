@@ -20,6 +20,9 @@ parameters:
             - ../../project-management/ExmentPMBacklog/SyncBridge.php
             # also ExmentKintone, for the same reason
             - ../../kintone/ExmentKintone
+            # ExmentSales uses the document layouts of Exment 7.3.1 and the sales pack of 7.3.2
+            # (DocumentIssuerCheck, DocumentLayouts), which the Exment installed here does not have yet
+            - ../../sales/ExmentSales
             # its test reads KintoneApi from that folder
             - ../../kintone/tools
             # ExmentPM's test of the chat channels declares a stand-in PortalDefinition

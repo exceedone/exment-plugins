@@ -303,6 +303,13 @@ jobs:
       - name: Quote and contract from a deal (CRM)
         run: php crm/tools/test-copies.php
 
+      # ExmentSales: the numbers of a document (the amount of a line, the tax once by rate, the due
+      # date), the same as Exment writes when it is saved; the kinds and what the form sends, cleaned
+      - name: Document numbers (Sales)
+        run: php sales/tools/test-calc.php
+      - name: Document editor (Sales)
+        run: php sales/tools/test-editor.php
+
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.
       - name: Lang keys check (warning only)

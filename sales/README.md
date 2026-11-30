@@ -1,0 +1,83 @@
+# Exment Plugin Sales（帳票）
+
+**[日本語](#japanese)** | **[English](#english)**
+
+---
+
+<a id="japanese"></a>
+
+## これは何か
+
+見積・注文請書・納品書・請求書・領収書を作る画面です。左に入力して、右にその場の A4 を見ながら作ります。データは、Exment の営業パックの表に保存されます。ふつうの一覧・API・検索・権限・ワークフローは、そのまま使えます。
+
+| フォルダ | プラグイン |
+|---|---|
+| [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales（帳票） — 内部名 `ExmentSales`・URL `/admin/plugins/exment_sales` |
+
+- 動く Exment：7.3.2 以上（営業パックの帳票の表と、帳票のレイアウト）
+- 開発中です。いまあるのは、作る・直す画面と、最近のものの一覧です。
+
+## 作る画面
+
+- **左に入力、右に A4**：入力するたびに、Exment の帳票のレイアウトで描いた A4 が右に出ます（保存はしません）。スマホでは「入力」「プレビュー」のタブで切りかえます。
+- **明細**：品名・数量・単位・単価・税率を入れると、金額（数量 × 単価、1 円未満は切り捨て）をその場で出します。「品目から」を選ぶと、品番・品名・単位・単価・税率が入ります（あとから直せます）。
+- **小計・消費税・合計**：税率ごとに 1 回だけ端数を切り捨てて、その場で出します。Exment が保存のときに書く数字と同じなので、保存の前と後で数字は変わりません。請求書の「税の計算」が税込なら、税込で計算します。
+- **かんたん／くわしく**：初めは「かんたん」です。「くわしく」にすると、品目・品番・行の種類・明細の備考・案件・状態などが出ます。どちらにしたかは、そのブラウザーに覚えておきます。
+- **番号とお支払期限**：番号は、保存のときに Exment が決めます（INV-202612-0001 など）。請求書のお支払期限は、空のまま保存すると、顧客の締め日とお支払いのきまり（なければ翌月末）から入ります。画面には「この顧客のきまりでは 2027-01-31 です」と出ます。
+- **自社の情報が足りないとき**：帳票の種類に要る自社の情報（請求書なら登録番号と振込先など）がないと、▲ を出します。管理者には、発行元の設定へのリンクも出ます。
+- **保存して請求書も作る**：見積・注文請書・納品書の画面から、同じ顧客・件名・備考・明細の請求書を作って、その画面を開きます。
+- **PDF**：保存したあとは、上の「PDF」でその帳票の PDF を開けます。発行して添付に残すのは、データの画面の「帳票」のボタンからです。
+
+## 権限
+
+- Exment の権限のままです。帳票を作れるのは、その表に作る権限のある人です。直せるのは、そのデータを直せる人です。
+- 選べる顧客と品目は、その人が見られるものだけです。
+- プレビューは、Exment の保存前のプレビュー（`data/{表}/document_preview/{レイアウト}`）を使います。返ってきた HTML は、どの値もエスケープされています。それを、スクリプトの動かない枠（`sandbox`）に出します。
+
+## 使いはじめ
+
+1. Exment を 7.3.2 以上にします。
+2. **管理者設定 → 機能の管理** で、「営業（CRM/SFA）」と「帳票のレイアウト」を「使う」にします。
+3. **帳票のレイアウト** の画面で「営業のパックの帳票を作る」を押し、中身を確かめてから「有効にする」を押します（プレビューに要ります）。
+4. **発行元の設定** で、会社の名前・住所・登録番号・振込先・印影を入れます。
+5. このプラグインを入れて、`/admin/plugins/exment_sales` を開きます。
+
+## テスト
+
+```
+php sales/tools/test-calc.php     # 金額・税率ごとの消費税・お支払期限（Exment と同じ数字）
+php sales/tools/test-editor.php   # 帳票の種類と、フォームから来た値の整え方
+```
+
+---
+
+<a id="english"></a>
+
+## What this is
+
+A screen to write quotes, order confirmations, delivery notes, invoices and receipts. You write on the left while the A4 page is drawn on the right. The data is kept in the tables of Exment's sales pack, so the usual lists, API, search, permissions and workflows work as they are.
+
+| Folder | Plugin |
+|---|---|
+| [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales — internal name `ExmentSales`, URL `/admin/plugins/exment_sales` |
+
+- Exment 7.3.2 or later (the tables of the documents of the sales pack, and the document layouts)
+- In development: the screen to write and change a document, and a list of the recent ones.
+
+## The screen
+
+- **Input on the left, A4 on the right.** As you type, the A4 page drawn with Exment's document layout shows on the right; nothing is saved. On a phone, the tabs "Input" and "Preview" switch between them.
+- **Lines.** Each line's amount is quantity × unit price, rounded toward zero. "From the items" fills the code, name, unit, price and rate, which you can still change.
+- **Subtotal, tax and total**, with the tax rounded once per rate. These are the same numbers Exment writes when the document is saved, so they do not change on save. An invoice with tax-included prices is computed with the tax included.
+- **Simple / More.** "More" shows the item, item code, line type, line note, deal, status and so on. The browser remembers the choice.
+- **Number and due date.** Exment gives the number when the document is saved. An invoice saved without a due date gets one from its customer's closing day and payment terms (else the end of the next month); the screen shows the date that will be used.
+- **What your company lacks.** A ▲ shows when the issuer lacks something this kind of document needs. Administrators also get a link to the issuer settings.
+- **Save and make the invoice.** From a quote, an order confirmation or a delivery note, this makes an invoice with the same customer, subject, note and lines, and opens it.
+- **PDF.** Once saved, "PDF" opens the PDF. Issuing it and keeping it as an attachment is done from the Documents button of the data page.
+
+## Tests
+
+```
+php sales/tools/test-calc.php
+php sales/tools/test-editor.php
+```
