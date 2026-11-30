@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * The Misoca connector of Exment's data sync (7.3): Misoca's contacts, dealing items, estimates,
- * invoices and delivery slips into the tables of the sales pack (7.3.2). Import only.
+ * invoices and delivery slips into the tables of the sales pack (7.3.1). Import only.
  *
  * It writes each item itself (SyncWriter): a document with its lines, and the PDF of Misoca kept
  * as an attachment. The data sync keeps the rest: the link of each item (so a run again makes

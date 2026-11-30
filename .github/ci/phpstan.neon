@@ -20,9 +20,9 @@ parameters:
             - ../../project-management/ExmentPMBacklog/SyncBridge.php
             # also ExmentKintone, for the same reason
             - ../../kintone/ExmentKintone
-            # ExmentMisoca: a connector of the data sync and the sales pack of Exment 7.3.2, which the
+            # ExmentMisoca: a connector of the data sync and the sales pack of Exment 7.3.1, which the
             # Exment installed here does not have yet. TO DO: remove these lines once
-            # .github/ci/composer.json installs Exment 7.3.2 or later
+            # .github/ci/composer.json installs Exment 7.3.1 or later
             - ../../misoca/ExmentMisoca
             - ../../misoca/tools
             # its test reads KintoneApi from that folder

@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentMisoca;
 
 /**
- * Misoca's data as the values of the tables of Exment's sales pack (7.3.2). Plain PHP: checked by
+ * Misoca's data as the values of the tables of Exment's sales pack (7.3.1). Plain PHP: checked by
  * tools/test-mapper.php with the JSON of the API as documented.
  *
  * Where the documentation does not give every name of a field (the contacts), several names are

@@ -14,7 +14,7 @@ Misoca の取引先・品目・見積書・請求書・納品書を、Exment の
 |---|---|
 | [`ExmentMisoca/`](ExmentMisoca/) | Exment Plugin Misoca 取りこみ — 内部名 `ExmentMisoca`・URL `/admin/plugins/exment_misoca` |
 
-- 動く Exment：7.3.2 以上（データ同期と、営業パックの帳票の表）
+- 動く Exment：7.3.1 以上（データ同期と、営業パックの帳票の表）
 - 開発中です。本物の Misoca での確かめは、まだこれからです（下の「確かめていないこと」）。
 
 ## 何をどこへ
@@ -81,7 +81,7 @@ php misoca/tools/test-mapper.php       # 取引先・品目・帳票と明細・
 
 It imports Misoca's contacts, dealing items, estimates, invoices and delivery slips into the tables of Exment's sales pack. With Exment 7.3.1 or later it can also send Exment's customers, items and documents to Misoca (the connection needs the scope `write`; Misoca's API only creates, so a record sent once is not sent again). It is a connector of Exment's data sync, which does the connecting, importing, dry run, schedule and records.
 
-- Exment 7.3.2 or later (the data sync and the tables of the documents of the sales pack).
+- Exment 7.3.1 or later (the data sync and the tables of the documents of the sales pack).
 - Contacts are matched by their link to Misoca only. A contact with a customer of the same name or registration number already there waits for an administrator on the page of the plugin. Nothing is merged by the name alone.
 - Misoca's numbers and dates are kept. The PDF of Misoca is kept as an attachment. A total of Misoca that differs from Exment's computation is reported, and the import goes on.
 - The callback is `{site}/plugins/exment_misoca/oauth/callback`. It is for logged-in system administrators only, and the state is checked. The secrets and tokens are kept encrypted and never written to a message or a log.

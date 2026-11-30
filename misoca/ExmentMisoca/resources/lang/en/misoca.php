@@ -3,8 +3,8 @@
 return [
     'title' => 'Import from Misoca',
     'help' => 'Imports the contacts, dealing items, estimates, invoices and delivery slips of Misoca into the tables of the sales pack. With Exment 7.3.1 or later, records of Exment can also be sent to Misoca (the connection needs the scope "write"). Connecting, importing, the dry run and the records use Exment\'s data sync. Receipts cannot be imported: Misoca has no API for them.',
-    'no_sync' => 'This Exment has no data sync. With Exment 7.3.2 or later, turn on "Data sync" in Feature management.',
-    'no_pack' => 'The tables of the documents of the sales pack are not there. Turn on "Sales (CRM/SFA)" in Feature management (Exment 7.3.2 or later).',
+    'no_sync' => 'This Exment has no data sync. With Exment 7.3.1 or later, turn on "Data sync" in Feature management.',
+    'no_pack' => 'The tables of the documents of the sales pack are not there. Turn on "Sales (CRM/SFA)" in Feature management (Exment 7.3.1 or later).',
     'admin_only' => 'For system administrators only.',
 
     'steps' => 'Getting started',
