@@ -86,7 +86,8 @@ class Plugin extends PluginPageBase
                     'model' => $connection,
                     'hasSecrets' => $connection->hasSecret('client_id') && $connection->hasSecret('client_secret'),
                     'connected' => $connection->hasSecret('access_token'),
-                    'connectedAt' => strval($connection->settings['connected_at'] ?? ''),
+                    // the plugin's own flow writes connected_at; Exment's (7.3.1 and later) oauth_connected_at
+                    'connectedAt' => strval($connection->settings['connected_at'] ?? $connection->settings['oauth_connected_at'] ?? ''),
                     'mappings' => SyncMapping::query()->where('sync_connection_id', $connection->id)->count(),
                     'pending' => $pending,
                 ];
