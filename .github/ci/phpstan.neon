@@ -21,7 +21,9 @@ parameters:
             # also ExmentKintone, for the same reason
             - ../../kintone/ExmentKintone
             # ExmentSales uses the document layouts of Exment 7.3.1 and the sales pack of 7.3.2
-            # (DocumentIssuerCheck, DocumentLayouts), which the Exment installed here does not have yet
+            # (DocumentIssuerCheck, DocumentLayouts), which the Exment installed here does not have yet.
+            # TO DO: remove this line once .github/ci/composer.json installs Exment 7.3.2 or later
+            # (checked by hand until then against the branch of Exment that has them)
             - ../../sales/ExmentSales
             # its test reads KintoneApi from that folder
             - ../../kintone/tools
