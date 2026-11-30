@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentFreee;
 
 /**
- * The words of the plugin (resources/lang/{ja,en}/freee.php).
+ * The words of the plugin (resources/lang/<language>/freee.php: ja, en, vi, zh_CN, ko, de, es).
  */
 class Lang
 {

@@ -173,5 +173,16 @@ $check('the rounding: the total as Exment has it, the difference on the largest 
 $d3 = Mapper::toDeal(['invoice_date' => '2026-11-30', 'price_mode' => 'inclusive'], [['item_name' => 'X', 'amount' => 1100, 'tax_rate' => '10'], ['item_name' => 'Y', 'amount' => 500, 'tax_rate' => '0']], 1, 801, $taxes);
 $check('with the tax: as it is; a rate freee has no tax for: told', $d3['deal']['details'][0]['amount'] === 1100 && $d3['missing_tax'] === ['Y'], $d3);
 
+// the words of the plugin: the seven languages of Exment, with the keys of ja
+$langDir = dirname(__DIR__) . '/ExmentFreee/resources/lang/';
+$jaKeys = array_keys(require $langDir . 'ja/freee.php');
+sort($jaKeys);
+foreach (['en', 'vi', 'zh_CN', 'ko', 'de', 'es'] as $lang) {
+    $file = $langDir . $lang . '/freee.php';
+    $keys = is_file($file) ? array_keys(require $file) : [];
+    sort($keys);
+    $check('the words in ' . $lang, $keys === $jaKeys, ['missing' => array_values(array_diff($jaKeys, $keys)), 'extra' => array_values(array_diff($keys, $jaKeys))]);
+}
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);
