@@ -1,0 +1,16 @@
+{
+    "plugin_name": "ExmentFreee",
+    "uuid": "41742ff8-ab8d-4b46-a550-e22b8cc5114b",
+    "plugin_view_name": "Exment Plugin freee",
+    "description": "freee 会計とデータ同期でつなぎます。取引先・品目を取りこみ・送り、請求書を売上の取引として送って、入金の状態を取りこみます（Exment 7.3.1 以降の「データ同期」のコネクタ）。",
+    "description_en": "Connects freee accounting with the data sync: imports and sends partners and items, sends invoices as deals of sales and imports their state of payment (a connector of the data sync of Exment 7.3.1 and later).",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_freee",
+    "icon": "fa-exchange",
+    "route": [
+        { "method": "get", "uri": "", "function": "index" },
+        { "method": "post", "uri": "mappings/{connection}", "function": "makeMappings" }
+    ]
+}
