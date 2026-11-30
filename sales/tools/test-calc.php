@@ -1,6 +1,6 @@
 <?php
 // ExmentSales: the numbers of a document (Calc), the same as Exment writes when it is saved
-// (7.3.2) and as the page computes while it is written. Plain PHP, no Exment needed (CI):
+// (7.3.1) and as the page computes while it is written. Plain PHP, no Exment needed (CI):
 //   php sales/tools/test-calc.php
 $dir = dirname(__DIR__) . '/ExmentSales';
 require $dir . '/Calc.php';

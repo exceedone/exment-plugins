@@ -22,7 +22,7 @@ $check('uri', $config['uri'] === 'exment_sales');
 $check('the name shown', strpos($config['plugin_view_name'], 'Exment Plugin Sales') === 0);
 $check('the words of the plugin', Sales::LANG === 'exment_exment_sales::sales.');
 
-// the kinds: the tables of the sales pack of Exment 7.3.2
+// the kinds: the tables of the sales pack of Exment 7.3.1
 $check('five kinds', array_keys(Sales::KINDS) === ['quote', 'order', 'delivery', 'invoice', 'receipt']);
 $check('the tables', array_column(Sales::KINDS, 'table') === ['sales_quote', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt']);
 $check('a receipt has no lines', Sales::KINDS['receipt']['lines'] === null);
