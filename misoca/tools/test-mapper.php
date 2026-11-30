@@ -1,0 +1,90 @@
+<?php
+// ExmentMisoca: Misoca's data as the values of Exment's sales pack (Mapper), with the JSON of the
+// API as documented (no real data here). Plain PHP (CI):
+//   php misoca/tools/test-mapper.php
+$dir = dirname(__DIR__) . '/ExmentMisoca';
+require $dir . '/Mapper.php';
+
+use App\Plugins\ExmentMisoca\Mapper;
+
+$bad = 0;
+$check = function (string $name, bool $ok, $extra = null) use (&$bad) {
+    echo ($ok ? 'OK  ' : 'NG  ') . $name . ($ok || $extra === null ? '' : '  ' . json_encode($extra, JSON_UNESCAPED_UNICODE)) . "\n";
+    if (!$ok) {
+        $bad++;
+    }
+};
+
+// the tax types
+$check('the tax types', Mapper::rate('STANDARD_TAX_10') === 10 && Mapper::rate('REDUCED_TAX_8') === 8 && Mapper::rate('STANDARD_TAX_8') === 8
+    && Mapper::rate('STANDARD_TAX_5') === 5 && Mapper::rate('EXEMPTED_TAX') === 0 && Mapper::rate('reduced_tax_8') === 8);
+$check('an unknown tax type: null', Mapper::rate('NEW_TAX_12') === null && Mapper::rate(null) === null);
+
+// the units, in the order the import reads them
+$check('the units', Mapper::ORDER === ['contacts', 'dealing_items', 'estimates', 'invoices', 'delivery_slips']
+    && array_keys(Mapper::OBJECTS) === Mapper::ORDER);
+$check('no receipt (Misoca has no API for them)', !array_key_exists('receipts', Mapper::OBJECTS));
+
+// a contact
+$c = Mapper::customer(['id' => 11, 'recipient_name' => 'サンプル商事 株式会社', 'recipient_title' => '御中', 'zip_code' => '100-0001',
+    'address1' => '東京都千代田区千代田1-1', 'address2' => 'サンプルビル 5F', 'tel' => '03-0000-0000', 'email' => 'billing@example.com']);
+$check('a contact as a customer', $c['customer_name'] === 'サンプル商事 株式会社' && $c['honorific'] === 'onchu' && $c['postal_code'] === '100-0001'
+    && $c['address'] === '東京都千代田区千代田1-1 サンプルビル 5F' && $c['email'] === 'billing@example.com' && $c['customer_type'] === 'customer', $c);
+$check('様: a person', Mapper::customer(['recipient_name' => '山田 太郎', 'recipient_title' => '様'])['honorific'] === 'sama');
+$check('another name of the field', Mapper::customer(['name' => 'B社'])['customer_name'] === 'B社');
+
+// an item
+$i = Mapper::item(['id' => 5, 'name' => '保守', 'unit_name' => '式', 'unit_price' => 50000, 'tax_type' => 'STANDARD_TAX_10', 'code' => 'M-1']);
+$check('an item', $i === ['item_code' => 'M-1', 'item_name' => '保守', 'unit' => '式', 'unit_price' => 50000, 'tax_rate' => '10', 'active' => 1], $i);
+
+// an invoice (the shape of the documentation; the numbers of a made-up one)
+$invoice = [
+    'id' => 7, 'invoice_number' => '202611-0002', 'issue_date' => '2026-10-31', 'payment_due_on' => '2026/11/30',
+    'subject' => 'ライセンス追加', 'notes' => 'いつもありがとうございます。', 'contact_id' => 11,
+    'items' => [
+        ['name' => 'ライセンス（3 年 3 台）', 'quantity' => 2, 'unit_name' => '個', 'unit_price' => 15000, 'tax_type' => 'STANDARD_TAX_10', 'transaction_date' => '2026-10-16'],
+        ['name' => '（送料は無料です）', 'quantity' => null, 'unit_price' => null, 'tax_type' => 'STANDARD_TAX_10'],
+    ],
+    'body' => ['total_amount' => 30000, 'tax' => 3000, 'total_amount_including_tax' => 33000],
+];
+$d = Mapper::document('invoices', $invoice);
+$check('the invoice: Misoca\'s number, the dates, the subject, the note', $d['header'] === ['invoice_no' => '202611-0002', 'invoice_date' => '2026-10-31',
+    'due_date' => '2026-11-30', 'subject' => 'ライセンス追加', 'note' => 'いつもありがとうございます。'], $d['header']);
+$check('the lines: the name, quantity, unit, price, rate, the day of the line', $d['lines'][0] === ['sort_no' => 1, 'item_name' => 'ライセンス（3 年 3 台）',
+    'quantity' => 2, 'unit' => '個', 'unit_price' => 15000, 'tax_rate' => '10', 'note' => '2026-10-16 納品分', 'line_type' => 'normal'], $d['lines'][0]);
+$check('a line without a quantity and a price: a line of text', $d['lines'][1]['line_type'] === 'text');
+$check('the totals agree: 33,000', Mapper::misocaTotal($invoice) === 33000 && Mapper::exmentTotal($d['lines']) === 33000);
+$check('no unknown tax type', $d['unknown_tax'] === []);
+
+// two rates; a total of Misoca that differs (another rounding) is seen
+$lines = [['quantity' => 1, 'unit_price' => 50000, 'tax_rate' => '10'], ['quantity' => 3, 'unit_price' => 1080, 'tax_rate' => '8']];
+$check('two rates: 50,000 + 3,240 + 5,000 + 259 = 58,499', Mapper::exmentTotal($lines) === 58499);
+$check('the tax included', Mapper::exmentTotal([['quantity' => 1, 'unit_price' => 11000, 'tax_rate' => '10']], true) === 11000);
+$check('a total of Misoca that differs', Mapper::misocaTotal(['body' => ['total_amount_including_tax' => 58500]]) !== Mapper::exmentTotal($lines));
+
+// an estimate and a delivery slip
+$e = Mapper::document('estimates', ['estimate_number' => 'E-1', 'issue_date' => '2026-11-01', 'expire_date' => '2026-11-30', 'subject' => '見積',
+    'items' => [['name' => 'x', 'quantity' => 1, 'unit_price' => 100, 'tax_type' => 'NEW_TAX_12']]]);
+$check('the estimate: number, dates, title', $e['header']['quote_no'] === 'E-1' && $e['header']['quote_date'] === '2026-11-01'
+    && $e['header']['valid_until'] === '2026-11-30' && $e['header']['quote_title'] === '見積');
+$check('an unknown tax type is told', $e['unknown_tax'] === ['NEW_TAX_12'] && $e['lines'][0]['tax_rate'] === null);
+$s = Mapper::document('delivery_slips', ['delivery_slip_number' => 'D-1', 'issue_date' => '2026-11-02', 'items' => []]);
+$check('the delivery slip', $s['header']['delivery_no'] === 'D-1' && $s['header']['delivery_date'] === '2026-11-02' && $s['lines'] === []);
+try {
+    Mapper::document('receipts', []);
+    $check('not a document', false);
+} catch (\InvalidArgumentException $ex) {
+    $check('not a document', true);
+}
+
+// the names a person compares (the candidates of a customer)
+$check('names: spaces, full-width, legal forms', Mapper::normalizeName('サンプル商事 株式会社') === Mapper::normalizeName('サンプル商事株式会社')
+    && Mapper::normalizeName('(株)サンプル') === Mapper::normalizeName('株式会社サンプル')
+    && Mapper::normalizeName('ＡＢＣ　商事') === Mapper::normalizeName('abc商事'));
+$check('different names stay different', Mapper::normalizeName('サンプル商事') !== Mapper::normalizeName('サンプル商会'));
+
+// dates
+$check('dates', Mapper::date('2026/1/5') === '2026-01-05' && Mapper::date('2026-11-30T10:00:00+09:00') === '2026-11-30' && Mapper::date('') === null && Mapper::date('soon') === null);
+
+echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
+exit($bad === 0 ? 0 : 1);

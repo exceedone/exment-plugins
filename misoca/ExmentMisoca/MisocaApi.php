@@ -1,0 +1,228 @@
+<?php
+
+namespace App\Plugins\ExmentMisoca;
+
+/**
+ * The API of Misoca (v3) as the import reads it: the OAuth 2.0 of the app (scope "read"), the
+ * lists page by page, one document, its PDF. Plain PHP (no Exment, no Laravel): the HTTP call is
+ * given to it ($send), so the tests give a fake Misoca and never reach the real one.
+ *
+ * No secret (the client secret, a token) is ever written in a message of an exception.
+ */
+class MisocaApi
+{
+    const BASE = 'https://app.misoca.jp';
+    const SCOPE = 'read';
+
+    /** the most items of a page Misoca gives */
+    const PER_PAGE = 100;
+
+    /** the most pages read of one list (100 × 200 = 20,000 documents) */
+    const MAX_PAGES = 200;
+
+    /** the times a call is tried again after 429 (too many calls) */
+    const RETRIES = 3;
+
+    /** @var callable(string, string, array<string, string>, ?string): array{0: int, 1: array<string, string>, 2: string} */
+    protected $send;
+
+    /** @var callable(int): void */
+    protected $sleep;
+
+    protected string $base;
+
+    /**
+     * @param callable(string, string, array<string, string>, ?string): array{0: int, 1: array<string, string>, 2: string} $send
+     *   the HTTP call: method, URL, headers, body → status, headers (names in small letters), body
+     * @param callable(int): void|null $sleep waits so many seconds (the tests give one that does not wait)
+     */
+    public function __construct(callable $send, string $base = self::BASE, ?callable $sleep = null)
+    {
+        $this->send = $send;
+        $this->base = rtrim($base, '/');
+        $this->sleep = $sleep ?? function (int $seconds): void {
+            sleep($seconds);
+        };
+    }
+
+    /**
+     * The page of Misoca where the user allows the app.
+     */
+    public static function authorizeUrl(string $clientId, string $redirectUri, string $state, string $base = self::BASE): string
+    {
+        return rtrim($base, '/') . '/oauth2/authorize?' . http_build_query([
+            'response_type' => 'code',
+            'client_id' => $clientId,
+            'redirect_uri' => $redirectUri,
+            'scope' => self::SCOPE,
+            'state' => $state,
+        ], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * The tokens for the code Misoca gave back to the callback.
+     *
+     * @return array{access_token: string, refresh_token: string|null, expires_at: int|null}
+     */
+    public function tokenFromCode(string $clientId, string $clientSecret, string $code, string $redirectUri, ?int $now = null): array
+    {
+        return $this->token([
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'redirect_uri' => $redirectUri,
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+        ], $now);
+    }
+
+    /**
+     * New tokens for the refresh token (the access token lasts one day).
+     *
+     * @return array{access_token: string, refresh_token: string|null, expires_at: int|null}
+     */
+    public function tokenFromRefresh(string $clientId, string $clientSecret, string $refreshToken, ?int $now = null): array
+    {
+        return $this->token([
+            'grant_type' => 'refresh_token',
+            'refresh_token' => $refreshToken,
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+        ], $now);
+    }
+
+    /**
+     * @param array<string, string> $form
+     * @return array{access_token: string, refresh_token: string|null, expires_at: int|null}
+     */
+    protected function token(array $form, ?int $now): array
+    {
+        [$status, , $body] = ($this->send)('POST', $this->base . '/oauth2/token',
+            ['Content-Type' => 'application/x-www-form-urlencoded', 'Accept' => 'application/json'], http_build_query($form));
+        $json = json_decode($body, true);
+        if ($status !== 200 || !is_array($json) || !is_string($json['access_token'] ?? null) || $json['access_token'] === '') {
+            // the error of Misoca (its code only: the body may repeat what was sent)
+            $error = is_array($json) && is_string($json['error'] ?? null) ? $json['error'] : 'status ' . $status;
+            throw new MisocaException('token', $error);
+        }
+        $expires = is_numeric($json['expires_in'] ?? null) ? (int) $json['expires_in'] : null;
+
+        return [
+            'access_token' => $json['access_token'],
+            'refresh_token' => is_string($json['refresh_token'] ?? null) && $json['refresh_token'] !== '' ? $json['refresh_token'] : null,
+            'expires_at' => $expires !== null ? ($now ?? time()) + $expires : null,
+        ];
+    }
+
+    /**
+     * One call of the API: the JSON it answers.
+     *
+     * @param array<string, mixed> $query
+     * @return array<mixed>
+     */
+    public function get(string $token, string $path, array $query = []): array
+    {
+        [, $headers, $body] = $this->call($token, $path, $query);
+        $json = json_decode($body, true);
+        if (!is_array($json)) {
+            throw new MisocaException('json', $path);
+        }
+
+        return $json;
+    }
+
+    /**
+     * Every item of a list, page by page (per_page 100, the next page while there is one).
+     *
+     * @param array<string, mixed> $query
+     * @return array<int, array<string, mixed>>
+     */
+    public function all(string $token, string $path, array $query = []): array
+    {
+        $items = [];
+        for ($page = 1; $page <= self::MAX_PAGES; $page++) {
+            [, $headers, $body] = $this->call($token, $path, $query + ['page' => $page, 'per_page' => self::PER_PAGE]);
+            $json = json_decode($body, true);
+            if (!is_array($json)) {
+                throw new MisocaException('json', $path);
+            }
+            $list = static::listOf($json);
+            foreach ($list as $item) {
+                if (is_array($item)) {
+                    $items[] = $item;
+                }
+            }
+            // the next page: as the Link header says; without one, while the pages are full
+            $link = strval($headers['link'] ?? '');
+            if (count($list) === 0 || ($link !== '' ? !static::hasNext($link) : count($list) < self::PER_PAGE)) {
+                break;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * The PDF of a document (its bytes).
+     */
+    public function pdf(string $token, string $path): string
+    {
+        [, , $body] = $this->call($token, $path, [], 'application/pdf');
+        if (strncmp($body, '%PDF', 4) !== 0) {
+            throw new MisocaException('pdf', $path);
+        }
+
+        return $body;
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     * @return array{0: int, 1: array<string, string>, 2: string}
+     */
+    protected function call(string $token, string $path, array $query, string $accept = 'application/json'): array
+    {
+        $url = $this->base . '/api/v3/' . ltrim($path, '/') . ($query !== [] ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+        for ($try = 0; ; $try++) {
+            [$status, $headers, $body] = ($this->send)('GET', $url, ['Authorization' => 'Bearer ' . $token, 'Accept' => $accept], null);
+            if ($status === 429 && $try < self::RETRIES) {
+                // too many calls: wait as Misoca says (Retry-After), else a little more each time
+                $wait = isset($headers['retry-after']) && ctype_digit(trim($headers['retry-after'])) ? (int) trim($headers['retry-after']) : 5 * ($try + 1);
+                ($this->sleep)(min(60, max(1, $wait)));
+                continue;
+            }
+            if ($status === 401) {
+                throw new MisocaException('unauthorized', $path);
+            }
+            if ($status < 200 || $status >= 300) {
+                throw new MisocaException('status', $status . ' ' . $path);
+            }
+
+            return [$status, $headers, $body];
+        }
+    }
+
+    /**
+     * The items of a list: an array of items, or an object with one list in it.
+     *
+     * @param array<mixed> $json
+     * @return array<int, mixed>
+     */
+    public static function listOf(array $json): array
+    {
+        if (array_is_list($json)) {
+            return $json;
+        }
+        foreach ($json as $value) {
+            if (is_array($value) && array_is_list($value)) {
+                return $value;
+            }
+        }
+
+        return [];
+    }
+
+    /** Whether a Link header has a next page. */
+    public static function hasNext(string $link): bool
+    {
+        return preg_match('/<[^>]+>\s*;\s*rel="?next"?/i', $link) === 1;
+    }
+}

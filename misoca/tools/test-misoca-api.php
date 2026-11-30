@@ -1,0 +1,160 @@
+<?php
+// ExmentMisoca: the API of Misoca as the import reads it (MisocaApi), with a fake Misoca at
+// https://misoca.invalid. Nothing here reaches the real Misoca: a call to any other address fails
+// the test. Plain PHP (CI):
+//   php misoca/tools/test-misoca-api.php
+$dir = dirname(__DIR__) . '/ExmentMisoca';
+require $dir . '/MisocaException.php';
+require $dir . '/MisocaApi.php';
+
+use App\Plugins\ExmentMisoca\MisocaApi;
+use App\Plugins\ExmentMisoca\MisocaException;
+
+$bad = 0;
+$check = function (string $name, bool $ok, $extra = null) use (&$bad) {
+    echo ($ok ? 'OK  ' : 'NG  ') . $name . ($ok || $extra === null ? '' : '  ' . json_encode($extra, JSON_UNESCAPED_UNICODE)) . "\n";
+    if (!$ok) {
+        $bad++;
+    }
+};
+
+const FAKE = 'https://misoca.invalid';
+const SECRET = 'the-client-secret-XYZ';
+const TOKEN = 'the-access-token-ABC';
+
+// ---- the fake Misoca: 250 invoices, 100 a page with a Link to the next one
+$calls = [];
+$fail429 = 0;
+$send = function (string $method, string $url, array $headers, ?string $body) use (&$calls, &$fail429) {
+    $calls[] = [$method, $url, $headers, $body];
+    if (strpos($url, FAKE . '/') !== 0) {
+        throw new \LogicException('the test called an address that is not the fake Misoca: ' . $url);
+    }
+    $path = substr($url, strlen(FAKE));
+    if ($method === 'POST' && $path === '/oauth2/token') {
+        parse_str((string) $body, $form);
+        if (($form['client_secret'] ?? '') !== SECRET) {
+            return [401, [], json_encode(['error' => 'invalid_client', 'error_description' => 'client secret ' . ($form['client_secret'] ?? '') . ' is wrong'])];
+        }
+        if (($form['grant_type'] ?? '') === 'authorization_code' && ($form['code'] ?? '') === 'good-code') {
+            return [200, [], json_encode(['access_token' => TOKEN, 'refresh_token' => 'the-refresh', 'expires_in' => 86400, 'token_type' => 'bearer'])];
+        }
+        if (($form['grant_type'] ?? '') === 'refresh_token' && ($form['refresh_token'] ?? '') === 'the-refresh') {
+            return [200, [], json_encode(['access_token' => 'new-token', 'expires_in' => 86400])];
+        }
+        return [400, [], json_encode(['error' => 'invalid_grant'])];
+    }
+    if (($headers['Authorization'] ?? '') !== 'Bearer ' . TOKEN) {
+        return [401, [], '{"error":"unauthorized"}'];
+    }
+    $parts = parse_url($url);
+    parse_str($parts['query'] ?? '', $query);
+    if ($parts['path'] === '/api/v3/invoices') {
+        if ($fail429 > 0) {
+            $fail429--;
+            return [429, ['retry-after' => '2'], ''];
+        }
+        $page = (int) ($query['page'] ?? 1);
+        $per = (int) ($query['per_page'] ?? 20);
+        $items = [];
+        for ($i = ($page - 1) * $per + 1; $i <= min(250, $page * $per); $i++) {
+            $items[] = ['id' => $i, 'invoice_number' => sprintf('202611-%04d', $i), 'type' => $query['type'] ?? null];
+        }
+        $link = $page * $per < 250 ? '<' . FAKE . '/api/v3/invoices?page=' . ($page + 1) . '>; rel="next"' : '';
+        return [200, $link !== '' ? ['link' => $link] : [], json_encode($items)];
+    }
+    if ($parts['path'] === '/api/v3/contacts') {
+        // no Link header: the pages end when one is not full
+        $page = (int) ($query['page'] ?? 1);
+        $items = $page === 1 ? array_map(fn ($i) => ['id' => $i], range(1, 100)) : ($page === 2 ? [['id' => 101]] : []);
+        return [200, [], json_encode(['contacts' => $items])];
+    }
+    if ($parts['path'] === '/api/v3/invoice/7/pdf') {
+        return [200, ['content-type' => 'application/pdf'], "%PDF-1.7\nfake"];
+    }
+    if ($parts['path'] === '/api/v3/invoice/8/pdf') {
+        return [200, [], '<html>not a pdf</html>'];
+    }
+    return [404, [], '{}'];
+};
+$slept = [];
+$api = new MisocaApi($send, FAKE, function (int $s) use (&$slept) { $slept[] = $s; });
+
+// ---- the page where the user allows the app
+$url = MisocaApi::authorizeUrl('client-1', 'https://ex.example.com/plugins/exment_misoca/oauth/callback', 'st-123', FAKE);
+parse_str(parse_url($url, PHP_URL_QUERY), $q);
+$check('authorize: the address of Misoca', strpos($url, FAKE . '/oauth2/authorize?') === 0);
+$check('authorize: code, the app, the callback, read only, the state', $q === ['response_type' => 'code', 'client_id' => 'client-1',
+    'redirect_uri' => 'https://ex.example.com/plugins/exment_misoca/oauth/callback', 'scope' => 'read', 'state' => 'st-123'], $q);
+$check('authorize: the real Misoca by default', strpos(MisocaApi::authorizeUrl('c', 'r', 's'), 'https://app.misoca.jp/oauth2/authorize?') === 0);
+
+// ---- the tokens
+$t = $api->tokenFromCode('client-1', SECRET, 'good-code', 'https://ex.example.com/cb', 1000);
+$check('token from the code', $t === ['access_token' => TOKEN, 'refresh_token' => 'the-refresh', 'expires_at' => 1000 + 86400], $t);
+$check('the token is asked by POST, the secret in the body (not in the address)', end($calls)[0] === 'POST' && strpos(end($calls)[1], SECRET) === false && strpos((string) end($calls)[3], SECRET) !== false);
+$t = $api->tokenFromRefresh('client-1', SECRET, 'the-refresh', 2000);
+$check('token from the refresh token (no new refresh token: null)', $t === ['access_token' => 'new-token', 'refresh_token' => null, 'expires_at' => 2000 + 86400], $t);
+try {
+    $api->tokenFromCode('client-1', 'wrong-secret-QQQ', 'good-code', 'https://ex.example.com/cb');
+    $check('a wrong secret is refused', false);
+} catch (MisocaException $e) {
+    $check('a wrong secret: the error of Misoca, no secret in the message', $e->reason === 'token' && strpos($e->getMessage(), 'invalid_client') !== false
+        && strpos($e->getMessage(), 'wrong-secret-QQQ') === false, $e->getMessage());
+}
+try {
+    $api->tokenFromCode('client-1', SECRET, 'bad-code', 'https://ex.example.com/cb');
+    $check('a bad code is refused', false);
+} catch (MisocaException $e) {
+    $check('a bad code: invalid_grant', strpos($e->getMessage(), 'invalid_grant') !== false);
+}
+
+// ---- a list, page by page
+$calls = [];
+$all = $api->all(TOKEN, 'invoices', ['type' => 'untrashed']);
+$check('250 invoices in 3 pages of 100', count($all) === 250 && count($calls) === 3, count($all));
+$check('the Link of the next page followed', $all[249]['invoice_number'] === '202611-0250');
+$check('type=untrashed and per_page=100 on every page', array_reduce($calls, fn ($ok, $c) => $ok && strpos($c[1], 'type=untrashed') !== false && strpos($c[1], 'per_page=100') !== false, true));
+$check('the token in the header, not in the address', array_reduce($calls, fn ($ok, $c) => $ok && strpos($c[1], TOKEN) === false && $c[2]['Authorization'] === 'Bearer ' . TOKEN, true));
+$calls = [];
+$contacts = $api->all(TOKEN, 'contacts');
+$check('no Link: the pages end when one is not full (an object with a list)', count($contacts) === 101 && count($calls) === 2, count($contacts));
+
+// ---- too many calls: wait and try again
+$fail429 = 2;
+$slept = [];
+$calls = [];
+$all = $api->all(TOKEN, 'invoices', ['type' => 'untrashed']);
+$check('429 twice: waited as Misoca said, then read everything', count($all) === 250 && $slept === [2, 2], $slept);
+$fail429 = 9;
+$slept = [];
+try {
+    $api->all(TOKEN, 'invoices');
+    $check('429 again and again: stops', false);
+} catch (MisocaException $e) {
+    $check('429 again and again: stops after 3 tries', $e->reason === 'status' && count($slept) === 3, $slept);
+}
+$fail429 = 0;
+
+// ---- errors
+try {
+    (new MisocaApi($send, FAKE))->get('expired-token', 'invoices');
+    $check('an old token is refused', false);
+} catch (MisocaException $e) {
+    $check('an old token: unauthorized (to connect again), not the token in the message', $e->reason === 'unauthorized' && strpos($e->getMessage(), 'expired-token') === false);
+}
+
+// ---- the PDF
+$check('the PDF of an invoice', $api->pdf(TOKEN, 'invoice/7/pdf') === "%PDF-1.7\nfake");
+try {
+    $api->pdf(TOKEN, 'invoice/8/pdf');
+    $check('not a PDF is refused', false);
+} catch (MisocaException $e) {
+    $check('not a PDF is refused', $e->reason === 'pdf');
+}
+
+// ---- the helpers
+$check('hasNext', MisocaApi::hasNext('<https://x/a?page=2>; rel="next", <https://x/a?page=9>; rel="last"') && !MisocaApi::hasNext('<https://x/a?page=1>; rel="prev"'));
+$check('listOf', MisocaApi::listOf([['id' => 1]]) === [['id' => 1]] && MisocaApi::listOf(['invoices' => [['id' => 2]], 'total' => 1]) === [['id' => 2]] && MisocaApi::listOf(['a' => 1]) === []);
+
+echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
+exit($bad === 0 ? 0 : 1);

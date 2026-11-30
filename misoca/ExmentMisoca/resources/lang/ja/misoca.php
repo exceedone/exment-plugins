@@ -1,0 +1,53 @@
+<?php
+
+return [
+    'title' => 'Misoca から取りこむ',
+    'help' => 'Misoca の取引先・品目・見積書・請求書・納品書を、営業パックの表に取りこみます（取りこむだけ）。つなぐ・取りこむ・dry-run・記録は、Exment の「データ同期」の仕組みを使います。領収書は、Misoca に API がないので取りこめません。',
+    'no_sync' => 'この Exment には「データ同期」がありません。Exment 7.3.2 以上で、機能の管理の「データ同期」を「使う」にしてください。',
+    'no_pack' => '営業パックの帳票の表がありません。機能の管理で「営業（CRM/SFA）」を「使う」にしてください（Exment 7.3.2 以上）。',
+    'admin_only' => 'システムの管理者だけが使えます。',
+
+    'steps' => 'はじめかた',
+    'step_app' => '1. Misoca の画面でアプリを登録します。コールバック URL は：',
+    'step_connection' => '2. Exment の「データ同期」で、つなぎ先「Misoca」の接続を作り、アプリケーション ID とシークレットを入れます（暗号にして保存され、あとで画面に出ません）。',
+    'step_connect' => '3. 下の「Misoca とつなぐ」を押して、Misoca の画面で許可します。',
+    'step_mappings' => '4. 「取りこみの対応を作る」を押します（取引先→顧客、品目→品目、見積書・請求書・納品書→それぞれの表）。',
+    'step_dry' => '5. 「データ同期」の画面で、まず「試す（dry-run）」で、作る・直す・飛ばすの件数を見てから、取りこみます。取引先、品目、帳票の順に流してください。',
+
+    'connections' => 'Misoca の接続',
+    'no_connections' => 'Misoca の接続がまだありません。「データ同期」の画面で作ってください。',
+    'open_sync' => 'データ同期を開く',
+    'connected' => 'つないでいます（:at）',
+    'not_connected' => 'まだつないでいません',
+    'connect' => 'Misoca とつなぐ',
+    'reconnect_button' => 'つなぎなおす',
+    'make_mappings' => '取りこみの対応を作る',
+    'mappings_made' => '取りこみの対応を :count 個作りました（予定では動かさない設定です）。「データ同期」の画面で dry-run をしてください。',
+    'mappings_there' => '取りこみの対応は、もうあります。',
+    'need_secrets' => '先に、この接続にアプリケーション ID とシークレットを入れてください（データ同期の接続の画面）。',
+
+    'connected_ok' => 'Misoca とつなぎました。',
+    'oauth_state' => 'つなぐ手続きの確かめ（state）が合いませんでした。もう一度「Misoca とつなぐ」からやりなおしてください。',
+    'oauth_denied' => 'Misoca で許可されませんでした（:error）。',
+    'oauth_failed' => 'Misoca とつなげませんでした：:message',
+
+    'pending' => '確かめてほしい取引先',
+    'pending_help' => 'Misoca の取引先と同じ名前（または登録番号）の顧客が、すでにあります。同じ相手なら、その顧客を選んでください（顧客の今の値はそのままで、空の欄だけ Misoca の値で埋めます）。ちがう相手なら「新しい顧客にする」を選んでください。名前だけで自動でまとめることはしません。',
+    'pending_none' => '確かめてほしい取引先はありません。',
+    'pending_misoca' => 'Misoca の取引先',
+    'pending_choose' => 'どうしますか',
+    'pending_new' => '新しい顧客にする',
+    'pending_later' => 'あとで決める',
+    'pending_save' => '決めたものを保存',
+    'pending_saved' => ':count 件を決めました。もう一度、取引先の取りこみを流してください。',
+
+    'secret_client_id' => 'アプリケーション ID',
+    'secret_client_secret' => 'シークレット',
+    'no_table' => '表 :table がありません。',
+    'reconnect' => 'Misoca との接続が切れています。プラグインの画面で「つなぎなおす」を押してください。',
+    'note_candidates' => '取引先「:name」は、同じ名前の顧客があるので、確かめ待ちにしました（プラグインの画面で選んでください）。',
+    'note_no_customer' => ':number：取引先がまだ取りこまれていないか、確かめ待ちなので、飛ばしました。',
+    'note_total' => ':number：合計が Misoca（:misoca）と Exment の計算（:exment）でちがいます。Exment の計算で保存しました。端数の扱いを確かめてください。',
+    'note_tax' => '知らない税区分「:type」がありました。その行の税率は空です。',
+    'note_pdf' => 'Misoca の PDF を添付にできませんでした：:message',
+];

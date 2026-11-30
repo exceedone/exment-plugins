@@ -303,6 +303,13 @@ jobs:
       - name: Quote and contract from a deal (CRM)
         run: php crm/tools/test-copies.php
 
+      # ExmentMisoca: the API of Misoca against a fake one (https://misoca.invalid: no real call),
+      # and Misoca's data as the values of the sales pack
+      - name: Misoca API (Misoca)
+        run: php misoca/tools/test-misoca-api.php
+      - name: Misoca data (Misoca)
+        run: php misoca/tools/test-mapper.php
+
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.
       - name: Lang keys check (warning only)

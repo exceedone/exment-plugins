@@ -1,0 +1,53 @@
+<?php
+
+return [
+    'title' => 'Import from Misoca',
+    'help' => 'Imports the contacts, dealing items, estimates, invoices and delivery slips of Misoca into the tables of the sales pack (import only). Connecting, importing, the dry run and the records use Exment\'s data sync. Receipts cannot be imported: Misoca has no API for them.',
+    'no_sync' => 'This Exment has no data sync. With Exment 7.3.2 or later, turn on "Data sync" in Feature management.',
+    'no_pack' => 'The tables of the documents of the sales pack are not there. Turn on "Sales (CRM/SFA)" in Feature management (Exment 7.3.2 or later).',
+    'admin_only' => 'For system administrators only.',
+
+    'steps' => 'Getting started',
+    'step_app' => '1. Register an app on the page of Misoca. The callback URL:',
+    'step_connection' => '2. In Exment\'s "Data sync", make a connection to "Misoca" and enter the application ID and the secret (kept encrypted, never shown again).',
+    'step_connect' => '3. Press "Connect to Misoca" below and allow it on the page of Misoca.',
+    'step_mappings' => '4. Press "Make the import mappings" (contacts to customers, dealing items to items, estimates, invoices and delivery slips to their tables).',
+    'step_dry' => '5. On the page of "Data sync", first run a dry run to see how many would be created, updated or skipped, then import. Run the contacts, then the items, then the documents.',
+
+    'connections' => 'Misoca connections',
+    'no_connections' => 'No Misoca connection yet. Make one on the page of "Data sync".',
+    'open_sync' => 'Open Data sync',
+    'connected' => 'Connected (:at)',
+    'not_connected' => 'Not connected yet',
+    'connect' => 'Connect to Misoca',
+    'reconnect_button' => 'Connect again',
+    'make_mappings' => 'Make the import mappings',
+    'mappings_made' => 'Made :count import mappings (not scheduled). Run a dry run on the page of "Data sync".',
+    'mappings_there' => 'The import mappings are there already.',
+    'need_secrets' => 'First enter the application ID and the secret of this connection (on the page of the connection in Data sync).',
+
+    'connected_ok' => 'Connected to Misoca.',
+    'oauth_state' => 'The check of the connection (state) did not match. Start again from "Connect to Misoca".',
+    'oauth_denied' => 'Misoca did not allow it (:error).',
+    'oauth_failed' => 'Could not connect to Misoca: :message',
+
+    'pending' => 'Contacts to check',
+    'pending_help' => 'A customer with the same name (or registration number) as a contact of Misoca is there already. If it is the same, choose that customer (its values stay; only its empty fields take Misoca\'s values). If not, choose "A new customer". Nothing is merged by the name alone.',
+    'pending_none' => 'No contact to check.',
+    'pending_misoca' => 'Contact of Misoca',
+    'pending_choose' => 'What to do',
+    'pending_new' => 'A new customer',
+    'pending_later' => 'Later',
+    'pending_save' => 'Save the choices',
+    'pending_saved' => ':count chosen. Run the import of the contacts again.',
+
+    'secret_client_id' => 'Application ID',
+    'secret_client_secret' => 'Secret',
+    'no_table' => 'The table :table is not there.',
+    'reconnect' => 'The connection to Misoca has ended. Press "Connect again" on the page of the plugin.',
+    'note_candidates' => 'The contact ":name" waits to be checked: a customer of the same name is there (choose on the page of the plugin).',
+    'note_no_customer' => ':number: skipped, as its contact is not imported yet or waits to be checked.',
+    'note_total' => ':number: the total differs between Misoca (:misoca) and Exment\'s computation (:exment). Saved as Exment computes it. Check the rounding.',
+    'note_tax' => 'An unknown tax type ":type": the rate of that line is empty.',
+    'note_pdf' => 'The PDF of Misoca could not be kept as an attachment: :message',
+];

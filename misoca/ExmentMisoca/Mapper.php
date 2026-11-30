@@ -1,0 +1,263 @@
+<?php
+
+namespace App\Plugins\ExmentMisoca;
+
+/**
+ * Misoca's data as the values of the tables of Exment's sales pack (7.3.2). Plain PHP: checked by
+ * tools/test-mapper.php with the JSON of the API as documented.
+ *
+ * Where the documentation does not give every name of a field (the contacts), several names are
+ * read in order; the first that has a value is taken.
+ */
+class Mapper
+{
+    /**
+     * The units of Misoca: the table of Exment, its lines, the path of one item, the column of its number.
+     *
+     * @var array<string, array{label: string, table: string, lines: string|null, one: string|null, number: string|null}>
+     */
+    const OBJECTS = [
+        'contacts' => ['label' => '取引先', 'table' => 'sales_customer', 'lines' => null, 'one' => null, 'number' => null],
+        'dealing_items' => ['label' => '品目', 'table' => 'sales_item', 'lines' => null, 'one' => null, 'number' => null],
+        'estimates' => ['label' => '見積書', 'table' => 'sales_quote', 'lines' => 'sales_quote_detail', 'one' => 'estimate', 'number' => 'quote_no'],
+        'invoices' => ['label' => '請求書', 'table' => 'sales_invoice', 'lines' => 'sales_invoice_detail', 'one' => 'invoice', 'number' => 'invoice_no'],
+        'delivery_slips' => ['label' => '納品書', 'table' => 'sales_delivery', 'lines' => 'sales_delivery_detail', 'one' => 'delivery_slip', 'number' => 'delivery_no'],
+    ];
+
+    /** the order the units are read in (the customers and the items before the documents) */
+    const ORDER = ['contacts', 'dealing_items', 'estimates', 'invoices', 'delivery_slips'];
+
+    /** the tax types of Misoca → the rate in percent */
+    const TAX_TYPES = [
+        'STANDARD_TAX_10' => 10,
+        'REDUCED_TAX_8' => 8,
+        'STANDARD_TAX_8' => 8,
+        'STANDARD_TAX_5' => 5,
+        'EXEMPTED_TAX' => 0,
+    ];
+
+    /**
+     * The rate of a tax type (an unknown one: null, told by the import).
+     *
+     * @param mixed $taxType
+     */
+    public static function rate($taxType): ?int
+    {
+        if (is_string($taxType) && array_key_exists(strtoupper($taxType), self::TAX_TYPES)) {
+            return self::TAX_TYPES[strtoupper($taxType)];
+        }
+        if (is_numeric($taxType)) {
+            return (int) $taxType;
+        }
+
+        return null;
+    }
+
+    /**
+     * The first value of the names that is not empty.
+     *
+     * @param array<string, mixed> $data
+     * @param array<int, string> $names (a name may be "a.b" for a value in an object)
+     * @return mixed
+     */
+    public static function pick(array $data, array $names)
+    {
+        foreach ($names as $name) {
+            $value = $data;
+            foreach (explode('.', $name) as $part) {
+                $value = is_array($value) && array_key_exists($part, $value) ? $value[$part] : null;
+            }
+            if ($value !== null && $value !== '' && !is_array($value)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A contact of Misoca as a customer.
+     *
+     * @param array<string, mixed> $contact
+     * @return array<string, mixed>
+     */
+    public static function customer(array $contact): array
+    {
+        $title = static::pick($contact, ['recipient_title', 'title', 'honorific']);
+        $address = trim(implode(' ', array_filter([
+            static::pick($contact, ['address1', 'address', 'recipient_address1']),
+            static::pick($contact, ['address2', 'recipient_address2']),
+        ], 'is_string')));
+
+        return [
+            'customer_name' => static::pick($contact, ['recipient_name', 'name', 'contact_group.name', 'company_name']),
+            'document_name' => static::pick($contact, ['recipient_name', 'name']),
+            'honorific' => is_string($title) ? (str_contains($title, '様') ? 'sama' : 'onchu') : null,
+            'postal_code' => static::pick($contact, ['zip_code', 'postal_code', 'recipient_zip_code']),
+            'address' => $address !== '' ? $address : null,
+            'tel' => static::pick($contact, ['tel', 'phone', 'recipient_tel']),
+            'email' => static::pick($contact, ['email', 'mail_address', 'recipient_email']),
+            'registration_number' => static::pick($contact, ['registration_number', 'invoice_registration_number']),
+            'customer_type' => 'customer',
+        ];
+    }
+
+    /**
+     * A dealing item of Misoca as an item.
+     *
+     * @param array<string, mixed> $item
+     * @return array<string, mixed>
+     */
+    public static function item(array $item): array
+    {
+        return [
+            'item_code' => static::pick($item, ['code', 'item_code']),
+            'item_name' => static::pick($item, ['name']),
+            'unit' => static::pick($item, ['unit_name', 'unit']),
+            'unit_price' => static::pick($item, ['unit_price', 'price']),
+            'tax_rate' => ($rate = static::rate(static::pick($item, ['tax_type']))) !== null ? strval($rate) : null,
+            'active' => 1,
+        ];
+    }
+
+    /**
+     * A document of Misoca (an estimate, an invoice, a delivery slip): the values of its document
+     * and its lines in the tables of the sales pack. The number is Misoca's (Exment numbers only
+     * a document saved without one).
+     *
+     * @param array<string, mixed> $data
+     * @return array{header: array<string, mixed>, lines: array<int, array<string, mixed>>, unknown_tax: array<int, string>}
+     */
+    public static function document(string $object, array $data): array
+    {
+        $note = static::pick($data, ['notes', 'note']);
+        switch ($object) {
+            case 'estimates':
+                $header = [
+                    'quote_no' => static::pick($data, ['estimate_number', 'number']),
+                    'quote_date' => static::date(static::pick($data, ['issue_date'])),
+                    'valid_until' => static::date(static::pick($data, ['expire_date', 'expiration_date'])),
+                    'quote_title' => static::pick($data, ['subject', 'title']),
+                ];
+                break;
+            case 'invoices':
+                $header = [
+                    'invoice_no' => static::pick($data, ['invoice_number', 'number']),
+                    'invoice_date' => static::date(static::pick($data, ['issue_date'])),
+                    'due_date' => static::date(static::pick($data, ['payment_due_on', 'due_date'])),
+                    'subject' => static::pick($data, ['subject', 'title']),
+                ];
+                break;
+            case 'delivery_slips':
+                $header = [
+                    'delivery_no' => static::pick($data, ['delivery_slip_number', 'delivery_number', 'number']),
+                    'delivery_date' => static::date(static::pick($data, ['delivery_date', 'issue_date'])),
+                    'subject' => static::pick($data, ['subject', 'title']),
+                ];
+                break;
+            default:
+                throw new \InvalidArgumentException('not a document of Misoca: ' . $object);
+        }
+        $header['note'] = $note;
+
+        $lines = [];
+        $unknown = [];
+        foreach (array_values(is_array($data['items'] ?? null) ? $data['items'] : []) as $index => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $taxType = static::pick($item, ['tax_type']);
+            $rate = static::rate($taxType);
+            if ($rate === null && $taxType !== null) {
+                $unknown[] = strval($taxType);
+            }
+            $date = static::date(static::pick($item, ['transaction_date']));
+            $lines[] = [
+                'sort_no' => $index + 1,
+                'item_name' => static::pick($item, ['name']),
+                'quantity' => static::pick($item, ['quantity']),
+                'unit' => static::pick($item, ['unit_name', 'unit']),
+                'unit_price' => static::pick($item, ['unit_price']),
+                'tax_rate' => $rate !== null ? strval($rate) : null,
+                // the day of the line (Misoca prints "[the day 納品分]" before the name)
+                'note' => $date !== null ? $date . ' 納品分' : null,
+                'line_type' => static::pick($item, ['quantity']) === null && static::pick($item, ['unit_price']) === null ? 'text' : 'normal',
+            ];
+        }
+
+        return ['header' => $header, 'lines' => $lines, 'unknown_tax' => array_values(array_unique($unknown))];
+    }
+
+    /**
+     * The total with the tax Misoca shows for a document (null: not given).
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function misocaTotal(array $data): ?int
+    {
+        $total = static::pick($data, ['body.total_amount_including_tax', 'total_amount_including_tax', 'total_price_including_tax', 'total']);
+
+        return is_numeric($total) ? (int) round((float) $total) : null;
+    }
+
+    /**
+     * The total with the tax as Exment computes it from the lines (as it does when the document is
+     * saved: the quantity × the unit price toward zero, the tax rounded down once for each rate).
+     *
+     * @param array<int, array<string, mixed>> $lines
+     */
+    public static function exmentTotal(array $lines, bool $taxIncluded = false): int
+    {
+        $sums = [];
+        foreach ($lines as $line) {
+            if (!is_numeric($line['quantity'] ?? null) || !is_numeric($line['unit_price'] ?? null)) {
+                continue;
+            }
+            $product = (int) round((float) $line['quantity'] * 100) * (int) round((float) $line['unit_price']);
+            $amount = ($product < 0 ? -1 : 1) * intdiv(abs($product), 100);
+            $rate = is_numeric($line['tax_rate'] ?? null) ? (int) $line['tax_rate'] : 0;
+            $sums[$rate] = ($sums[$rate] ?? 0) + $amount;
+        }
+        $total = 0;
+        foreach ($sums as $rate => $sum) {
+            $tax = ($sum * $rate < 0 ? -1 : 1) * intdiv(abs($sum * $rate), $taxIncluded ? 100 + $rate : 100);
+            $total += $taxIncluded ? $sum : $sum + $tax;
+        }
+
+        return $total;
+    }
+
+    /**
+     * A name compared with the customers there (the candidates a person checks): no spaces, the
+     * legal forms written one way.
+     */
+    public static function normalizeName(?string $name): string
+    {
+        $name = is_string($name) ? $name : '';
+        if (function_exists('mb_convert_kana')) {
+            $name = mb_convert_kana($name, 'asKV', 'UTF-8');
+        }
+        $name = str_replace(['（株）', '(株)', '㈱'], '株式会社', $name);
+        $name = str_replace(['（有）', '(有)', '㈲'], '有限会社', $name);
+        $name = preg_replace('/[\s\x{3000}・]+/u', '', $name) ?? $name;
+
+        return mb_strtolower($name, 'UTF-8');
+    }
+
+    /**
+     * A date as Y-m-d (Misoca writes 2026-11-30, 2026/11/30, or with the time).
+     *
+     * @param mixed $value
+     */
+    public static function date($value): ?string
+    {
+        if (!is_string($value) || $value === '') {
+            return null;
+        }
+        if (preg_match('/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/', $value, $m) !== 1) {
+            return null;
+        }
+
+        return sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]);
+    }
+}

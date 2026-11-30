@@ -1,0 +1,18 @@
+{
+    "plugin_name": "ExmentMisoca",
+    "uuid": "1e79f19f-d47d-482f-8777-54bb93a8e64e",
+    "plugin_view_name": "Exment Plugin Misoca 取りこみ",
+    "description": "Misoca の取引先・品目・見積書・請求書・納品書を、Exment の営業パックの表に取りこみます（Exment 7.3.2 以降の「データ同期」のコネクタ）。取りこむだけです。",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_misoca",
+    "icon": "fa-download",
+    "route": [
+        { "method": "get", "uri": "", "function": "index" },
+        { "method": "get", "uri": "oauth/start/{connection}", "function": "oauthStart" },
+        { "method": "get", "uri": "oauth/callback", "function": "oauthCallback" },
+        { "method": "post", "uri": "mappings/{connection}", "function": "makeMappings" },
+        { "method": "post", "uri": "pending/{connection}", "function": "decide" }
+    ]
+}
