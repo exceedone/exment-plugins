@@ -71,6 +71,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.3.0 から / Since 1.3.0**: ドイツ語・スペイン語・韓国語・ベトナム語・中国語でも、すべての画面とメッセージがその言語で出るようになりました。メニューの「サポートデスク」、テーブル・列の名前と説明、選択肢（状態・優先度など）、チケットのボード、受付箱の種類も、ユーザーごとの言語で出ます（Exment 7.3。前からのサイトは、更新のときに、サイトが名前を変えていないものにだけ付けます）。機能の管理のプラグインの説明も、言語に合わせて出します（Exment 7.3.0 から）。セットアップで入れる最初のデータ（受付箱・SLA・定型文・ナレッジ）と役割グループの名前は日本語のままです。Every screen and message is now also in German, Spanish, Korean, Vietnamese and Chinese. The menu "サポートデスク", the names and descriptions of the tables and columns, the choices (statuses, priorities and so on), the ticket board and the kinds of the boxes follow each user's language (Exment 7.3; a site set up before gets them on the update, except what the site renamed). The description in Feature management follows the language too (from Exment 7.3.0). The first data the setup puts in (boxes, SLA, templates, knowledge) and the names of the role groups stay Japanese.
 
+**1.3.1 から / Since 1.3.1**: まだセットアップしていないサイトでも、左のメニューの「サポートデスク」をユーザーごとの言語で出します（1.3.0 ではセットアップのあとだけでした）。On a site not set up yet, the menu entry "サポートデスク" also follows each user's language (in 1.3.0 only after the setup).
+
 左のメニューは **サポートデスク** 1 つだけです（開くと受付箱）。チケット表・ナレッジ・お客様・連絡先・IT 資産・定型文は受付箱の上のメニューから、すべてのテーブル（チケットの種類・SLA も）は **設定** の「テーブル・権限」から開きます。1.0.6 までの「サポートデスク」のフォルダー（受付箱とテーブル 8 つ）は、1.0.7 に上げたあと、最初に受付箱を開いたとき（またはセットアップの「テーブルを更新」）に 1 つにまとまります。管理者が自分で足したメニューは残ります。
 
 1.0.9 からは、セットアップの前でも左のメニューに **サポートデスク** を出します（Exment 7.2.1 では機能の分類 `it_support` のグループの下）。見えるのはシステム管理者だけで、開くとセットアップの画面です。ほかの人には、セットアップが終わるまで出ません。セットアップのあとも同じメニュー 1 つです（`support-desk/tools/test-menu-before-setup.php` で試せます）。
