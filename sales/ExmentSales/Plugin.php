@@ -136,6 +136,136 @@ class Plugin extends PluginPageBase
     }
 
     /**
+     * The list of the documents of a kind: narrowed by the state, the period and the customer,
+     * the totals, many at once (PDF, send), delivery notes into one invoice.
+     *
+     * @param string $kind
+     */
+    public function list($kind)
+    {
+        $definition = Sales::kind(strval($kind));
+        if ($definition === null || !Editor::ready($definition)) {
+            return $this->denied(Sales::trans('denied.no_pack'), 404);
+        }
+        $filters = Listing::filters(request()->query());
+        $result = Listing::narrow(Actions::rows(strval($kind), $definition, $filters), $filters['state']);
+
+        return view(Sales::view('list'), [
+            'kind' => strval($kind),
+            'definition' => $definition,
+            'title' => strval(Editor::table($definition['table'])->table_view_name),
+            'filters' => $filters,
+            'result' => $result,
+            'customers' => Editor::choices()['customers'],
+            'mayCreate' => Editor::mayCreate($definition),
+            'canSend' => Actions::deliveriesUsable(),
+            'canPdf' => Editor::layout($definition) !== null,
+            'canMerge' => $kind === 'delivery' && Editor::mayCreate(Sales::KINDS['invoice']),
+            'hasStatus' => in_array($kind, ['order', 'delivery', 'invoice'], true),
+        ]);
+    }
+
+    /**
+     * Many documents of the list at once: their PDFs in one zip, or sent by mail.
+     *
+     * @param string $kind
+     */
+    public function bulk($kind)
+    {
+        $definition = Sales::kind(strval($kind));
+        if ($definition === null || !Editor::ready($definition)) {
+            return $this->denied(Sales::trans('denied.no_pack'), 404);
+        }
+        $values = Actions::chosen($definition, request()->input('ids', []));
+        $back = Sales::url('list', strval($kind));
+        if (count($values) === 0) {
+            admin_toastr(Sales::trans('list.none_chosen'), 'error');
+            return redirect($back);
+        }
+        if (request()->input('action') === 'send') {
+            if (!Actions::deliveriesUsable()) {
+                return $this->denied(Sales::trans('denied.no_send'), 404);
+            }
+            $result = Actions::send($definition, $values);
+            admin_toastr(Sales::trans('list.sent', ['count' => $result['sent']]) . (count($result['skipped']) > 0
+                ? ' ' . Sales::trans('list.skipped', ['items' => implode('、', $result['skipped'])]) : ''), count($result['skipped']) > 0 ? 'warning' : 'success');
+            return redirect($back);
+        }
+        $zip = Actions::zip($definition, $values);
+        if (!isset($zip)) {
+            admin_toastr(Sales::trans('list.no_pdf'), 'error');
+            return redirect($back);
+        }
+
+        return response()->download($zip, $kind . '_' . date('Ymd_His') . '.zip', ['Content-Type' => 'application/zip'])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Delivery notes of one customer into one invoice (a draft, opened to check).
+     */
+    public function merge()
+    {
+        $values = Actions::chosen(Sales::KINDS['delivery'], request()->input('ids', []));
+        $result = Actions::merge($values);
+        if (!$result instanceof CustomValue) {
+            admin_toastr(Sales::trans(is_string($result) ? $result : 'merge.two', ['max' => Merge::MAX]), 'error');
+            return redirect(Sales::url('list', 'delivery'));
+        }
+        admin_toastr(Sales::trans('merge.done', ['count' => count($values)]));
+
+        return redirect(Sales::url('edit', 'invoice', strval($result->id)));
+    }
+
+    /**
+     * A document copied into the next one (a copy of the sales pack, Exment 7.3.1).
+     *
+     * @param string $kind
+     * @param mixed $id
+     * @param string $suuid
+     */
+    public function convert($kind, $id, $suuid)
+    {
+        $definition = Sales::kind(strval($kind));
+        $value = $definition !== null && Editor::ready($definition) ? Editor::find($definition, $id) : null;
+        if (!isset($value)) {
+            return $this->denied(Sales::trans('denied.edit'), 404);
+        }
+        $made = Actions::convert($value, strval($suuid));
+        if (!isset($made)) {
+            admin_toastr(Sales::trans('convert.failed'), 'error');
+            return redirect(Sales::url('edit', strval($kind), strval($value->id)));
+        }
+        $to = array_search($made->custom_table->table_name, array_column(Sales::KINDS, 'table', null), true);
+        $keys = array_keys(Sales::KINDS);
+        admin_toastr(Sales::trans('convert.done'));
+        if ($to === false) {
+            return redirect($made->getUrl());
+        }
+
+        return redirect(Sales::url('edit', $keys[$to], strval($made->id)));
+    }
+
+    /**
+     * A monthly schedule from an invoice (Exment 7.3.1), stopped until the person checks it.
+     *
+     * @param mixed $id
+     */
+    public function schedule($id)
+    {
+        $value = Editor::find(Sales::KINDS['invoice'], $id);
+        if (!isset($value) || !Actions::schedulesUsable()) {
+            return $this->denied(Sales::trans('denied.edit'), 404);
+        }
+        $schedule = Actions::scheduleFrom($value);
+        if (!isset($schedule)) {
+            return $this->denied(Sales::trans('denied.create'));
+        }
+        admin_toastr(Sales::trans('schedule.made'));
+
+        return redirect(admin_urls('data', 'sales_invoice_schedule', $schedule->id, 'edit'));
+    }
+
+    /**
      * @param array<string, mixed> $definition
      */
     protected function editor(string $kind, array $definition, ?CustomValue $value)
@@ -156,6 +286,11 @@ class Plugin extends PluginPageBase
             'previewUrl' => isset($layout) ? admin_urls('data', $definition['table'], 'document_preview', $layout->uuid) : null,
             'pdfUrl' => isset($layout, $value) ? admin_urls('data', $definition['table'], $value->id, 'document', $layout->uuid) : null,
             'saveUrl' => isset($value) ? Sales::url('save', $kind, strval($value->id)) : Sales::url('save', $kind),
+            'listUrl' => Sales::url('list', $kind),
+            // the next steps of a saved document (Exment 7.3.1): copy, send by mail, every month
+            'conversions' => isset($value) ? Actions::conversions($definition['table']) : [],
+            'sendUrl' => isset($value) && Actions::deliveriesUsable() ? admin_urls('data', $definition['table'], $value->id, 'document_delivery') : null,
+            'scheduleUrl' => isset($value) && $kind === 'invoice' && Actions::schedulesUsable() ? Sales::url('schedule', strval($value->id)) : null,
         ]);
     }
 

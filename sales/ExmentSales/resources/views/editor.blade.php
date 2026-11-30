@@ -49,6 +49,20 @@
             <a class="btn btn-sm btn-default btn-secondary" href="{{ $Sales::url() }}"><i class="fa fa-list" aria-hidden="true"></i> {{ $Sales::trans('editor.back') }}</a>
             <button type="button" class="btn btn-sm btn-default btn-secondary" id="sales-toggle-more" aria-pressed="false">{{ $Sales::trans('editor.more') }}</button>
             @if($pdfUrl)<a class="btn btn-sm btn-default btn-secondary" href="{{ $pdfUrl }}" target="_blank" rel="noopener"><i class="fa fa-file-pdf-o" aria-hidden="true"></i> {{ $Sales::trans('editor.pdf') }}</a>@endif
+            <a class="btn btn-sm btn-default btn-secondary" href="{{ $listUrl }}" id="sales-to-list"><i class="fa fa-table" aria-hidden="true"></i> {{ $Sales::trans('list.title') }}</a>
+            @if($sendUrl)<a class="btn btn-sm btn-default btn-secondary" href="{{ $sendUrl }}" id="sales-send"><i class="fa fa-envelope-o" aria-hidden="true"></i> {{ $Sales::trans('editor.send') }}</a>@endif
+            @foreach($conversions as $suuid => $conversion)
+                <form method="post" action="{{ $Sales::url('convert', $kind, (string) $value->id, $suuid) }}" style="display:inline" data-sales-convert="{{ $suuid }}">
+                    <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-default btn-secondary"><i class="fa fa-share" aria-hidden="true"></i> {{ $conversion['label'] }}</button>
+                </form>
+            @endforeach
+            @if($scheduleUrl)
+                <form method="post" action="{{ $scheduleUrl }}" style="display:inline" id="sales-schedule">
+                    <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-default btn-secondary"><i class="fa fa-calendar-check-o" aria-hidden="true"></i> {{ $Sales::trans('editor.schedule') }}</button>
+                </form>
+            @endif
         </div>
     </div>
     <div class="box-body card-body">
