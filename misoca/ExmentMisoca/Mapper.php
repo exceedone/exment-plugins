@@ -381,6 +381,50 @@ class Mapper
         return array_filter($out, fn ($v) => $v !== null && $v !== '');
     }
 
+    /** The words of the fields sent, for the person (summaryOf): key of the body => key of the words. */
+    const SUMMARY_WORDS = [
+        'recipient_name' => 'sum.name', 'recipient_title' => 'sum.title', 'zip_code' => 'sum.zip_code', 'address1' => 'sum.address',
+        'tel' => 'sum.tel', 'email' => 'sum.email', 'name' => 'sum.item_name', 'unit_name' => 'sum.unit', 'unit_price' => 'sum.unit_price',
+        'estimate_number' => 'sum.number', 'invoice_number' => 'sum.number', 'delivery_slip_number' => 'sum.number',
+        'issue_date' => 'sum.issue_date', 'expire_date' => 'sum.expire_date', 'payment_due_on' => 'sum.due_date',
+        'delivery_date' => 'sum.delivery_date', 'subject' => 'sum.subject',
+    ];
+
+    /**
+     * What is sent to Misoca, for the person (the trial before sending): the fields with their
+     * names, the customer by its name (not the id of Misoca), the number of the lines and the
+     * total; not the codes of Misoca (the id of the contact, the type of the tax).
+     *
+     * @param array<string, mixed> $values the body sent
+     * @param callable(string, array<string, mixed>=): string $t the words
+     * @return array<string, string>
+     */
+    public static function summaryOf(string $object, array $values, ?string $customer, ?int $total, callable $t): array
+    {
+        $out = [];
+        if ($customer !== null && isset($values['contact_id'])) {
+            $out[$t('sum.customer')] = $customer;
+        }
+        foreach (static::SUMMARY_WORDS as $key => $word) {
+            if (!isset($values[$key]) || !is_scalar($values[$key]) || strval($values[$key]) === '') {
+                continue;
+            }
+            $value = $values[$key];
+            $out[$t($word)] = $key === 'unit_price' && is_numeric($value) ? number_format((float) $value) : strval($value);
+        }
+        if (isset($values['body']['notes']) && is_scalar($values['body']['notes']) && strval($values['body']['notes']) !== '') {
+            $out[$t('sum.note')] = strval($values['body']['notes']);
+        }
+        if (isset($values['items']) && is_array($values['items'])) {
+            $out[$t('export_lines')] = strval(count($values['items']));
+        }
+        if ($total !== null && in_array($object, ['estimates', 'invoices', 'delivery_slips'], true)) {
+            $out[$t('sum.total')] = '¥' . number_format($total);
+        }
+
+        return $out;
+    }
+
     /**
      * The total with the tax Misoca shows for a document (null: not given).
      *

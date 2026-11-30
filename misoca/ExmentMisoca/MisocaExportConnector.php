@@ -74,7 +74,7 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         $object = $mapping->remote_object;
         $want = $values[self::STATE_KEY] ?? null;
         unset($values[self::STATE_KEY]);
-        $summary = static::summary($object, $values);
+        $summary = Mapper::summaryOf($object, $values, static::customerName($record), static::totalOf($record), [Lang::class, 't']);
         if (isset($link)) {
             // Misoca creates only: the contents are changed in Misoca; the states of an invoice can be set
             if ($object === 'invoices' && is_array($want)) {
@@ -181,29 +181,27 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         return is_scalar($id) ? strval($id) : null;
     }
 
-    /**
-     * What is sent, for the person.
-     *
-     * @param array<string, mixed> $values
-     * @return array<string, string>
-     */
-    protected static function summary(string $object, array $values): array
+    /** The name of the customer of a document of Exment (the contact in Misoca), for the person. */
+    protected static function customerName(CustomValue $record): ?string
     {
-        $out = [];
-        foreach ($values as $key => $value) {
-            if ($key === 'items' && is_array($value)) {
-                $out[Lang::t('export_lines')] = strval(count($value));
-                continue;
-            }
-            if ($key === self::STATE_KEY) {
-                continue;
-            }
-            if ($key === 'body' && is_array($value)) {
-                $value = $value['notes'] ?? '';
-            }
-            $out[strval($key)] = is_scalar($value) ? strval($value) : '';
+        try {
+            $customer = $record->getValue('customer');
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if ($customer instanceof CustomValue) {
+            $label = $customer->getLabel();
+            return is_string($label) && $label !== '' ? $label : null;
         }
 
-        return $out;
+        return null;
+    }
+
+    /** The total with the tax of a document of Exment (as Exment computed it when it was saved). */
+    protected static function totalOf(CustomValue $record): ?int
+    {
+        $total = $record->getValue('total');
+
+        return is_numeric($total) ? (int) round((float) $total) : null;
     }
 }

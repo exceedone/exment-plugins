@@ -129,5 +129,25 @@ $check('back to draft: paid off first', $calls === [['DELETE', 'invoice/12/paid'
 $check('the same state: no call', Mapper::stateCalls('12', ['submitted' => true, 'paid' => false], ['submitted' => true, 'paid' => false]) === []);
 $check('not known: every state set', count(Mapper::stateCalls('12', ['submitted' => true, 'paid' => false], null)) === 2);
 
+// the trial before sending: the names of the fields, the customer by name, the total; no code of Misoca
+$words = require dirname(__DIR__) . '/ExmentMisoca/resources/lang/ja/misoca.php';
+$t = function (string $key, array $replace = []) use ($words) {
+    $value = $words;
+    foreach (explode('.', $key) as $part) {
+        $value = is_array($value) ? ($value[$part] ?? $key) : $key;
+    }
+    return is_string($value) ? $value : $key;
+};
+$body = Mapper::toDocument('invoices', ['invoice_no' => 'INV-1', 'invoice_date' => '2026-12-05', 'due_date' => '2026-12-31', 'subject' => '保守', 'note' => 'よろしく'],
+    [['item_name' => '作業', 'quantity' => '1', 'unit_price' => '30000', 'tax_rate' => '10']], '9876');
+$summary = Mapper::summaryOf('invoices', $body, '株式会社お客様', 33000, $t);
+$check('the trial: readable names, the customer, the total', $summary === [
+    '取引先' => '株式会社お客様', '番号' => 'INV-1', '発行日' => '2026-12-05', 'お支払期限' => '2026-12-31', '件名' => '保守',
+    '備考' => 'よろしく', '明細の行' => '1', '合計（税込）' => '¥33,000',
+], $summary);
+$check('the trial: no code of Misoca', !in_array('9876', $summary, true) && !array_key_exists('contact_id', $summary) && !array_key_exists('invoice_number', $summary));
+$contact = Mapper::summaryOf('contacts', Mapper::toContact(['customer_name' => '株式会社お客様', 'postal_code' => '100-0001', 'tel' => '03']), null, null, $t);
+$check('the trial of a customer', $contact === ['名前' => '株式会社お客様', '敬称' => '御中', '郵便番号' => '100-0001', '電話番号' => '03'], $contact);
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);
