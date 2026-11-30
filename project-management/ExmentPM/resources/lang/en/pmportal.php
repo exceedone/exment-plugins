@@ -2515,4 +2515,113 @@ return [
         'help_upcoming' => 'Your open issues of the next 7 days, day by day (overdue ones on top).',
         'help_inbox' => 'Issues added with no project. Move them to a project later (only you can see them).',
     ],
+    'template' => [
+        'table' => [
+            'task_category' => 'Category',
+            'task_milestone' => 'Milestone',
+            'project' => 'Project',
+            'pm_wiki' => 'Wiki',
+            'pm_issue' => 'Issue',
+        ],
+        'column' => [
+            'task_category' => [
+                'name' => 'Category name',
+                'note' => 'Description',
+                'project' => 'Project',
+            ],
+            'task_milestone' => [
+                'name' => 'Milestone name',
+                'start_date' => 'Start date',
+                'due_date' => 'Due date',
+                'note' => 'Description',
+                'project' => 'Project',
+            ],
+            'project' => [
+                'name' => 'Project name',
+                'project_code' => 'Issue key prefix',
+                'note' => 'Description',
+                'parent_project' => 'Parent project',
+                'status' => 'Status',
+                'manager' => 'Project manager',
+                'members' => 'Members (edit)',
+                'viewers' => 'Viewers (read only)',
+                'start_date' => 'Start date',
+                'end_date' => 'Planned end date',
+            ],
+            'pm_wiki' => [
+                'title' => 'Title',
+                'content' => 'Content',
+                'parent_page' => 'Parent page',
+            ],
+            'pm_issue' => [
+                'issue_key' => 'Issue key',
+                'subject' => 'Subject',
+                'issue_type' => 'Issue type',
+                'status' => 'Status',
+                'priority' => 'Priority',
+                'assignees' => 'Assignees',
+                'parent_issue' => 'Parent issue',
+                'milestone' => 'Milestone',
+                'category' => 'Category',
+                'start_date' => 'Start date',
+                'due_date' => 'Due date',
+                'progress' => 'Progress (%)',
+                'estimate_h' => 'Estimated hours (h)',
+                'actual_h' => 'Actual hours (h)',
+                'description' => 'Details',
+            ],
+        ],
+        'help' => [
+            'project' => [
+                'project_code' => 'Capital letters and digits only. Example: PORTAL',
+                'parent_project' => 'The project above this one. The hierarchy can have any number of levels.',
+                'manager' => 'The person responsible for this project. Gets edit rights automatically.',
+                'members' => 'The users given here get edit rights to this project and its issues automatically.',
+                'viewers' => 'Users who may only view. They can also view the project\'s issues.',
+            ],
+            'pm_issue' => [
+                'assignees' => 'More than one person can be assigned. They are notified when the issue is added or updated.',
+                'parent_issue' => 'The issue above this one.',
+            ],
+        ],
+        'option' => [
+            'project' => [
+                'status' => [
+                    'planning' => 'Planning',
+                    'active' => 'Active',
+                    'onhold' => 'On hold',
+                    'closed' => 'Closed',
+                    'canceled' => 'Canceled',
+                ],
+            ],
+            'pm_issue' => [
+                'issue_type' => [
+                    'task' => 'Task',
+                    'bug' => 'Bug',
+                    'request' => 'Request',
+                    'improve' => 'Improvement',
+                    'other' => 'Other',
+                ],
+                'status' => [
+                    'todo' => 'Open',
+                    'doing' => 'In progress',
+                    'review' => 'In review',
+                    'resolved' => 'Resolved',
+                    'closed' => 'Closed',
+                ],
+                'priority' => [
+                    'urgent' => 'Urgent',
+                    'high' => 'High',
+                    'normal' => 'Normal',
+                    'low' => 'Low',
+                ],
+            ],
+        ],
+        'view' => [
+            'pm_issue' => [
+                '62cc3069056ead7d4eed' => 'Kanban (by status)',
+                '070e70fa0d0f803cc14a' => 'Gantt chart',
+            ],
+        ],
+    ],
 ];
