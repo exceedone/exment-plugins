@@ -213,7 +213,7 @@
             // (data-sum, see the stylesheet).
             '<div class="bl-dsum">' +
             '<span class="it" data-sum="st"><span class="k">' + esc(L.col_st) + '</span>' + stBtn(i, res) + '</span>' +
-            '<span class="it" data-sum="pr"><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
+            '<span class="it" data-sum="pr"' + (i.pr ? ' data-keep="1"' : '') + '><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
             '<span class="it" data-sum="as"><span class="k">' + esc(L.col_as) + '</span>' + asHtml(i, res, '') + '</span>' +
             qfSummary(i, res) +
             '<span class="it" data-sum="dd"><span class="k">' + esc(L.col_dd) + '</span>' + dueCell(i) + '</span>' +
@@ -266,7 +266,7 @@
         var shownProps = propsShown(props, i, res);
         document.getElementById('pp-d-props').innerHTML = shownProps.rows.map(function (p) {
             var qf = qfField(p[0], res);
-            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') +
+            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') + (simpleKeeps(p, i) ? ' data-keep="1"' : '') +
                 (qf ? ' data-qf="' + esc(qf) + '"' : '') + '><span class="k">' + esc(p[1]) + '</span>' +
                 '<span class="v' + (qf ? ' pp-qf-v' : '') + '"' + (qf ? ' role="button" tabindex="0" title="' + esc(L.qf_click) + '"' : '') + '>' + p[2] + '</span></div>';
         }).join('') + (shownProps.unset.length
@@ -1224,7 +1224,9 @@
         var out = '';
         QF_ROLES.forEach(function (r) {
             if (!xOn(r[1])) { return; }
-            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
+            // someone in the role: said in かんたん too (only the empty ones step aside)
+            var keep = (i[r[0]] || []).length ? ' data-keep="1"' : '';
+            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"' + keep + '><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
         });
         if (xOn('difficulty')) {
             out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="df"><span class="k">' + esc(L.lbl_difficulty) + '</span>' +
@@ -1252,6 +1254,14 @@
         });
     }
     // The same people, as rows of the info box (S1).
+    // The rows かんたん keeps besides the status, the assignees and the due date: the priority and
+    // the roles (sub-assignees, managers, reviewers) when they have a value. Who else is on the
+    // issue is not a detail one should have to open くわしく to find.
+    function simpleKeeps(p, i) {
+        if (p[0] === 'pr') { return !!i.pr; }
+        if (p[0] === 'sa' || p[0] === 'mg' || p[0] === 'rv') { return (i[p[0]] || []).length > 0; }
+        return false;
+    }
     function qfRoleProps(i) {
         var out = [];
         QF_ROLES.forEach(function (r) {
