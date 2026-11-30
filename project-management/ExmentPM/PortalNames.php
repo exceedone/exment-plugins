@@ -22,7 +22,7 @@ class PortalNames
     const LOCALES = ['en', 'de', 'es', 'ko', 'vi', 'zh_CN'];
 
     /** the version of the names given to a site set up before (in the setup state of the plugin) */
-    const VERSION = 1;
+    const VERSION = 2;     // 2: also the views of the template and the choices of the columns the portal adds
 
     /** key of that version in the setup state (PortalSetup::state()) */
     const STATE_KEY = 'portal_names_version';
@@ -86,6 +86,14 @@ class PortalNames
                 $options = static::add((array) ($column['options'] ?? []), 'name_locale_', "template.column.$name.$columnName");
                 $json['custom_tables'][$t]['custom_columns'][$c]['options'] = static::choices($options, "template.option.$name.$columnName");
             }
+        }
+        foreach ((array) ($json['custom_views'] ?? []) as $v => $view) {
+            $suuid = strval($view['suuid'] ?? '');
+            $table = strval($view['table_name'] ?? '');
+            if ($suuid === '' || $table === '') {
+                continue;
+            }
+            $json['custom_views'][$v]['options'] = static::add((array) ($view['options'] ?? []), 'name_locale_', "template.view.$table.$suuid");
         }
         return $json;
     }
@@ -163,6 +171,7 @@ class PortalNames
         if (is_array($template)) {
             $template = PortalSetup::applyPrefix(static::localizeTemplate($template), $prefix);
             $tables = array_merge($tables, (array) ($template['custom_tables'] ?? []));
+            $count += static::views((array) ($template['custom_views'] ?? []));
         }
         $tables = array_merge($tables, (array) (PortalSchema::template(PortalUpgrade::names(), $prefix)['custom_tables'] ?? []));
         foreach ($tables as $table) {
@@ -216,6 +225,34 @@ class PortalNames
             }
             if ($new !== $options) {
                 \DB::table('custom_columns')->where('id', $columnRow->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE)]);
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * The views of the template (by suuid), while their name is still the one the portal gave.
+     *
+     * @param array<int, mixed> $views
+     */
+    protected static function views(array $views): int
+    {
+        if (!hasTable('custom_views')) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($views as $view) {
+            $view = (array) $view;
+            $suuid = strval($view['suuid'] ?? '');
+            $row = $suuid === '' ? null : \DB::table('custom_views')->where('suuid', $suuid)->first();
+            if (!isset($row) || strval($row->view_view_name) !== strval($view['view_view_name'] ?? '')) {
+                continue;
+            }
+            $options = static::decode($row->options);
+            $new = static::copy($options, (array) ($view['options'] ?? []), 'name_locale_');
+            if ($new !== $options) {
+                \DB::table('custom_views')->where('id', $row->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE)]);
                 $count++;
             }
         }
