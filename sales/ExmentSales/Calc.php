@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSales;
 
 /**
- * The numbers of a document, as Exment computes them when it is saved (Exment 7.3.2: the
+ * The numbers of a document, as Exment computes them when it is saved (Exment 7.3.1: the
  * amount of a line and the totals of a document are written by the server). The screen shows the
  * same numbers while it is being written, so they do not change when it is saved.
  *

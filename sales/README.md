@@ -14,7 +14,7 @@
 |---|---|
 | [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales（帳票） — 内部名 `ExmentSales`・URL `/admin/plugins/exment_sales` |
 
-- 動く Exment：7.3.2 以上（営業パックの帳票の表と、帳票のレイアウト）
+- 動く Exment：7.3.1 以上（営業パックの帳票の表と、帳票のレイアウト）
 - 開発中です。いまあるのは、作る・直す画面と、最近のものの一覧です。
 
 ## 作る画面
@@ -36,7 +36,7 @@
 
 ## 使いはじめ
 
-1. Exment を 7.3.2 以上にします。
+1. Exment を 7.3.1 以上にします。
 2. **管理者設定 → 機能の管理** で、「営業（CRM/SFA）」と「帳票のレイアウト」を「使う」にします。
 3. **帳票のレイアウト** の画面で「営業のパックの帳票を作る」を押し、中身を確かめてから「有効にする」を押します（プレビューに要ります）。
 4. **発行元の設定** で、会社の名前・住所・登録番号・振込先・印影を入れます。
@@ -61,7 +61,7 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 |---|---|
 | [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales — internal name `ExmentSales`, URL `/admin/plugins/exment_sales` |
 
-- Exment 7.3.2 or later (the tables of the documents of the sales pack, and the document layouts)
+- Exment 7.3.1 or later (the tables of the documents of the sales pack, and the document layouts)
 - In development: the screen to write and change a document, and a list of the recent ones.
 
 ## The screen

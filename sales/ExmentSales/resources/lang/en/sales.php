@@ -10,7 +10,7 @@ return [
         'new' => 'New',
         'recent' => 'Recent',
         'none' => 'None yet.',
-        'no_pack' => 'The tables of the documents of the sales pack are not there. With Exment 7.3.2 or later, turn on "Sales (CRM/SFA)" in Feature management.',
+        'no_pack' => 'The tables of the documents of the sales pack are not there. With Exment 7.3.1 or later, turn on "Sales (CRM/SFA)" in Feature management.',
         'layouts' => 'Document layouts',
         'number_none' => '(no number)',
     ],

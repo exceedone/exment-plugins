@@ -15,7 +15,7 @@ use Exceedone\Exment\Services\Document\DocumentLayouts;
  *
  * Every read and write goes through the permissions of the login user (Exment's own): a user who
  * may not make or change the document is refused. The amounts and the totals are written by
- * Exment when it is saved (7.3.2); the number and the due date too, when they are empty.
+ * Exment when it is saved (7.3.1); the number and the due date too, when they are empty.
  */
 class Editor
 {
@@ -30,7 +30,7 @@ class Editor
     }
 
     /**
-     * Whether the tables of the kind are there (the sales pack of 7.3.2).
+     * Whether the tables of the kind are there (the sales pack of 7.3.1).
      *
      * @param array<string, mixed> $kind
      */
