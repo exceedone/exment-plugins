@@ -193,7 +193,7 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
             return $this->saveValues($linked, $values, $dry, SyncWriteResult::UPDATED, true);
         }
 
-        $decision = State::decision($connectionId, $item->id);
+        $decision = static::decisionOf($mapping, $item->id);
         if ($decision !== null && ctype_digit($decision)) {
             // the person chose a customer there: linked to it, its own values kept (the empty ones filled)
             $customer = $table->getValueModel()->query()->find((int) $decision);
@@ -210,11 +210,16 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
         if ($decision !== 'new') {
             $candidates = $this->candidates($table, $values);
             if ($candidates !== []) {
+                $name = strval($values['customer_name'] ?? '');
+                // Exment 7.3.1: the reviews of the data sync, on the screen of the mapping
+                if (static::coreReviews()) {
+                    return SyncWriteResult::review($name, array_map(fn ($c) => ['id' => $c['id'], 'label' => $c['name']], $candidates));
+                }
                 if (!$dry) {
-                    State::addPending($connectionId, $item->id, strval($values['customer_name'] ?? ''), $candidates);
+                    State::addPending($connectionId, $item->id, $name, $candidates);
                 }
 
-                return new SyncWriteResult(SyncWriteResult::SKIPPED, null, [Lang::t('note_candidates', ['name' => strval($values['customer_name'] ?? '')])]);
+                return new SyncWriteResult(SyncWriteResult::SKIPPED, null, [Lang::t('note_candidates', ['name' => $name])]);
             }
         }
         $result = $this->saveValues($table->getValueModel(), $values, $dry, SyncWriteResult::CREATED, true);
@@ -419,6 +424,28 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
      * @param array<string, mixed> $values
      * @return array<int, array{id: int, name: string}>
      */
+    /** Whether the data sync keeps the reviews itself (Exment 7.3.1: SyncWriteResult::review). */
+    public static function coreReviews(): bool
+    {
+        return class_exists('\\Exceedone\\Exment\\Model\\SyncReview') && method_exists(SyncWriteResult::class, 'review');
+    }
+
+    /**
+     * What a person decided for a contact: on the screen of the mapping (Exment 7.3.1), or on the
+     * page of the plugin (before, and the decisions made there before an update).
+     */
+    public static function decisionOf(SyncMapping $mapping, string $contactId): ?string
+    {
+        if (static::coreReviews()) {
+            $decision = \Exceedone\Exment\Model\SyncReview::decision((int) $mapping->id, $contactId);
+            if ($decision !== null) {
+                return $decision;
+            }
+        }
+
+        return State::decision((int) $mapping->sync_connection_id, $contactId);
+    }
+
     protected function candidates(CustomTable $table, array $values): array
     {
         $name = Mapper::normalizeName(is_string($values['customer_name'] ?? null) ? $values['customer_name'] : null);
