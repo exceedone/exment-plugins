@@ -1390,4 +1390,124 @@ return [
             'its0kanban0status001' => 'Board (nach Status)',
         ],
     ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => 'Standard',
+            ],
+            'premium' => [
+                'name' => 'Premium (24 Stunden)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PCs und Geräte',
+                'description' => 'PC einrichten oder reparieren, Drucker usw.',
+            ],
+            'account' => [
+                'name' => 'Konten und Passwörter',
+                'description' => 'Anmeldung nicht möglich, Benutzer hinzufügen oder entfernen',
+            ],
+            'mail' => [
+                'name' => 'E-Mail, Microsoft 365, Google',
+                'description' => 'E-Mails kommen nicht an, Teams, freigegebene Laufwerke usw.',
+            ],
+            'network' => [
+                'name' => 'Netzwerk und WLAN',
+                'description' => 'Keine Internetverbindung, VPN',
+            ],
+            'web' => [
+                'name' => 'Website',
+                'description' => 'Änderungen an der Website, wird nicht angezeigt, Domains',
+            ],
+            'system' => [
+                'name' => 'Systeme und Exment',
+                'description' => 'Probleme mit Geschäftssystemen, Bedienung',
+            ],
+            'other' => [
+                'name' => 'Sonstiges',
+                'description' => 'Alles, was nirgends sonst passt',
+            ],
+            'it_external' => [
+                'name' => 'IT-Service (extern)',
+                'description' => 'IT-Probleme im Unternehmen eines Kunden',
+            ],
+            'product' => [
+                'name' => 'Produktfragen',
+                'description' => 'Fragen zu Funktionen, Bedienung und Problemen eines Produkts',
+            ],
+            'quote' => [
+                'name' => 'Angebotsanfragen',
+                'description' => 'Angebote für Produkte und Dienstleistungen',
+            ],
+            'trial' => [
+                'name' => 'Testschlüssel anfordern',
+                'description' => 'Ein Schlüssel zum Testen eines Produkts',
+            ],
+            'general' => [
+                'name' => 'Allgemeine Fragen',
+                'description' => 'Alle anderen Anfragen',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => 'Eingegangen',
+                'body' => 'Hallo {name},
+
+vielen Dank für Ihre Anfrage. Wir haben sie als Ticket {ticket_no} aufgenommen.
+Wir sehen sie uns an und melden uns bei Ihnen.
+
+Den Stand sehen Sie hier:
+{link}',
+            ],
+            'details' => [
+                'name' => 'Bitte mehr Details',
+                'body' => 'Hallo {name},
+
+könnten Sie uns zur Prüfung Folgendes mitteilen?
+
+- Seit wann tritt es auf?
+- Die Meldung auf dem Bildschirm (bitte einen Screenshot anhängen, wenn vorhanden)
+- Der verwendete PC und Browser
+
+Antworten Sie einfach auf diese E-Mail.',
+            ],
+            'resolved' => [
+                'name' => 'Erledigt (bitte prüfen)',
+                'body' => 'Hallo {name},
+
+wir haben {subject} erledigt.
+Bitte prüfen Sie, ob das Problem behoben ist.
+
+Falls nicht, antworten Sie auf diese E-Mail: Das Ticket wird wieder geöffnet.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'Passwort vergessen',
+                'body' => '1. Klicken Sie auf der Anmeldeseite auf „Passwort vergessen“.
+2. Geben Sie Ihre registrierte E-Mail-Adresse ein.
+3. Legen Sie über den Link in der erhaltenen E-Mail ein neues Passwort fest.
+
+Wenn keine E-Mail ankommt, sehen Sie auch im Spam-Ordner nach.',
+                'keywords' => 'Passwort,Anmeldung,vergessen,zurücksetzen',
+            ],
+            'network' => [
+                'title' => 'Keine Internetverbindung',
+                'body' => '1. Prüfen Sie, ob andere PCs oder Handys eine Verbindung haben.
+2. Schalten Sie das WLAN einmal aus und wieder ein.
+3. Ziehen Sie den Stecker des Routers, warten Sie 30 Sekunden und stecken Sie ihn wieder ein.
+
+Wenn es weiterhin nicht geht, melden Sie sich über das Anfrageformular.',
+                'keywords' => 'Internet,WLAN,keine Verbindung,Netzwerk',
+            ],
+            'printer' => [
+                'title' => 'Drucken nicht möglich',
+                'body' => '1. Prüfen Sie Strom, Papier und Toner des Druckers.
+2. Prüfen Sie unter „Einstellungen > Drucker“ am PC, ob der verwendete Drucker der Standarddrucker ist.
+3. Löschen Sie alle wartenden Druckaufträge und drucken Sie erneut.',
+                'keywords' => 'Drucker,drucken,Kopierer',
+            ],
+        ],
+    ],
 ];

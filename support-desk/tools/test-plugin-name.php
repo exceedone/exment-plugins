@@ -31,7 +31,7 @@ $old = ['IT Support', 'IT support', 'IT-Support', 'ITサポート', 'IT サポ�
 // lang values that may keep an old word (as "lang key" => the word); none now
 $allow = [];
 // the names of the boxes after the work of IT support (not the plugin's name)
-$work = ['names.option.sd_category.kind.', 'names.queue_group.it', 'names.description.sd_category'];
+$work = ['names.option.sd_category.kind.', 'names.queue_group.it', 'names.description.sd_category', 'seed.box.'];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
     $o = [];
