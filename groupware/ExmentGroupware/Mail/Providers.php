@@ -71,7 +71,7 @@ class Providers
                 'append_sent' => true,
             ],
             static::MICROSOFT => [
-                'label' => 'Microsoft 365（Outlook・Exchange Online）',
+                'label' => GwText::get('mail_err.pv_m365'),
                 'short' => 'Microsoft 365',
                 'auth' => ['oauth'],
                 'imap_host' => 'outlook.office365.com',
@@ -88,7 +88,7 @@ class Providers
                 'append_sent' => false,
             ],
             static::GMAIL => [
-                'label' => 'Gmail・Google Workspace',
+                'label' => GwText::get('mail_err.pv_google'),
                 'short' => 'Gmail',
                 'auth' => ['oauth', 'password'],
                 'imap_host' => 'imap.gmail.com',
