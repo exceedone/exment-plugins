@@ -102,7 +102,7 @@ class LightApiController
         return response()->json([
             'table' => [
                 'name' => $table->table_name,
-                'label' => $table->table_view_name,
+                'label' => PortalI18n::table($table),
             ],
             'columns' => $this->describeColumns($table, $this->rowScope($table, $request->query('parent_id'))),
         ]);
@@ -271,7 +271,7 @@ class LightApiController
         $rows = $model->limit($limit)->get();
 
         $results = $rows->map(function ($r) {
-            return ['value' => $r->id, 'label' => (string) $r->getLabel()];
+            return ['value' => $r->id, 'label' => PortalI18n::rowLabel($r)];
         })->values();
 
         return response()->json(['results' => $results]);
@@ -474,7 +474,7 @@ class LightApiController
         }
 
         return response()->json([
-            'table' => ['name' => $table->table_name, 'label' => $table->table_view_name],
+            'table' => ['name' => $table->table_name, 'label' => PortalI18n::table($table)],
             'columns' => $columns,
             'row' => [
                 'id' => $row->id,
@@ -488,7 +488,7 @@ class LightApiController
                 'updated_at_shown' => PortalTime::format($row->updated_at, 'Y-m-d H:i:s') ?: null,
                 'created_by' => $creator,
                 'updated_by' => $updater,
-                'label' => (string) $row->getLabel(),
+                'label' => PortalI18n::rowLabel($row),
             ],
             'permissions' => [
                 'can_edit' => $canEdit === true,
@@ -542,7 +542,7 @@ class LightApiController
         // second click on the create button in the same tab skips the whole
         // Laravel bootstrap round-trip. NED also memoises client-side.
         return response()->json([
-            'table' => ['name' => $table->table_name, 'label' => $table->table_view_name],
+            'table' => ['name' => $table->table_name, 'label' => PortalI18n::table($table)],
             'columns' => $columns,
             'row' => [
                 'id' => null,
@@ -707,7 +707,7 @@ class LightApiController
             $named = [];
             $found = [];
             foreach ($target->getValueModel()->whereIn('id', $ids)->get() as $row) {
-                $found[strval($row->id)] = strval($row->getLabel());
+                $found[strval($row->id)] = PortalI18n::rowLabel($row);
             }
             foreach ($ids as $id) {
                 if (isset($found[$id])) {
@@ -2307,11 +2307,11 @@ class LightApiController
             $opts = $c->options ?? [];
             $entry = [
                 'name' => $c->column_name,
-                'label' => $c->column_view_name,
+                'label' => PortalI18n::column($c),
                 'type' => $this->mapType($c->column_type),
                 'raw_type' => $c->column_type,
                 'required' => !empty($opts['required']),
-                'help' => $opts['help'] ?? null,
+                'help' => PortalI18n::help($c),
                 'default' => $opts['default'] ?? null,
                 'multiple' => !empty($opts['multiple_enabled']),
                 'readonly' => in_array($c->column_type, $roTypes, true),
@@ -2453,7 +2453,7 @@ class LightApiController
             $parts = explode(',', $line, 2);
             $key = trim($parts[0]);
             $label = trim($parts[1] ?? $parts[0]);
-            $entry = ['key' => $key, 'label' => $label];
+            $entry = ['key' => $key, 'label' => PortalI18n::text($label)];
             if (isset($colors[$key])) { $entry['color'] = $colors[$key]; }
             $out[] = $entry;
         }
@@ -2465,7 +2465,7 @@ class LightApiController
         $out = [];
         foreach (preg_split('/\r?\n/', $raw) as $line) {
             $line = trim($line);
-            if ($line !== '') { $out[] = ['key' => $line, 'label' => $line]; }
+            if ($line !== '') { $out[] = ['key' => $line, 'label' => PortalI18n::text($line)]; }
         }
         return $out;
     }
@@ -2671,7 +2671,7 @@ class LightApiController
             if (!$target) { continue; }
             $found = $target->getValueModel()->whereIn('id', $ids)->get();
             $lookup = [];
-            foreach ($found as $t) { $lookup[$t->id] = (string) $t->getLabel(); }
+            foreach ($found as $t) { $lookup[$t->id] = PortalI18n::rowLabel($t); }
             foreach ($perRow as $i => $vals) {
                 foreach ($vals as $name => $v) {
                     $rowsArr[$i][$name . '_label'] = is_array($v)

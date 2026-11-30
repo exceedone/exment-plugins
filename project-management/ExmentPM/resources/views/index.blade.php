@@ -106,6 +106,9 @@
     // by the HTTP status (errText). Embedded once so no English transport
     // text ever reaches the screen.
     $lang['http'] = \App\Plugins\ExmentPM\PortalDefinition::httpErrors();
+    // The names ExmentPM gave the states, kinds and priorities, as stored => in the reader's
+    // language: Exment's own board and Gantt chart print them as stored (L.names, embeds.js).
+    $lang['names'] = (object) \App\Plugins\ExmentPM\PortalI18n::masterNames();
 @endphp
 @php
     // Backlog's per project switches decide which tabs exist at all. The

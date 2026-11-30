@@ -12845,6 +12845,7 @@ window.PmPortalBoot = function () {
                     host.innerHTML = html;
                     execEmbeddedScripts(host);
                     if (kind === 'board') { kbWatch(host); }
+                    ppNamesWatch(host);
                 }
                 slot.loaded = true;
                 slot.loading = false;
@@ -12975,6 +12976,39 @@ window.PmPortalBoot = function () {
         }, { passive: true });
         kbFit(scroll);
     }
+    // Exment's own board and Gantt chart print the names of the states, kinds and priorities
+    // as they are stored (in Japanese, as ExmentPM named them). L.names maps those names to the
+    // reader's language (PortalI18n::masterNames): a text that is exactly one of them is put in
+    // the reader's language, now and whenever the widget draws again. Names the site gave its
+    // own rows are not in the map and stay as they are.
+    function ppLocalizeNames(host) {
+        var names = L.names;
+        if (!host || !names || typeof names !== 'object' || Array.isArray(names) || !document.createTreeWalker) { return; }
+        var walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, null);
+        var node;
+        while ((node = walker.nextNode())) {
+            var text = node.nodeValue;
+            var key = text ? text.trim() : '';
+            if (key && Object.prototype.hasOwnProperty.call(names, key) && names[key] !== key) {
+                node.nodeValue = text.replace(key, names[key]);
+            }
+        }
+        Array.prototype.forEach.call(host.querySelectorAll('[title]'), function (el) {
+            var t = (el.getAttribute('title') || '').trim();
+            if (t && Object.prototype.hasOwnProperty.call(names, t)) { el.setAttribute('title', names[t]); }
+        });
+    }
+    function ppNamesWatch(host) {
+        ppLocalizeNames(host);
+        if (host._ppNamesMo || !window.MutationObserver || !L.names) { return; }
+        var timer = null;
+        host._ppNamesMo = new MutationObserver(function () {
+            if (!alive()) { host._ppNamesMo.disconnect(); return; }
+            clearTimeout(timer);
+            timer = setTimeout(function () { ppLocalizeNames(host); }, 30);
+        });
+        host._ppNamesMo.observe(host, { childList: true, subtree: true, characterData: true });
+    }
     function kbWatch(host) {
         kbAids(host);
         if (host._ppKbMo || !window.MutationObserver) { return; }
@@ -12998,7 +13032,9 @@ window.PmPortalBoot = function () {
     // A board drawn into the page itself (lazy widgets off) gets the same aids.
     (function () {
         var inline = document.getElementById('pp-board');
-        if (inline && !inline.querySelector('.pp-embed') && inline.querySelector('.kb-scroll')) { kbWatch(inline); }
+        if (inline && !inline.querySelector('.pp-embed') && inline.querySelector('.kb-scroll')) { kbWatch(inline); ppNamesWatch(inline); }
+        var gantt = document.getElementById('pp-gantt');
+        if (gantt && !gantt.querySelector('.pp-embed')) { ppNamesWatch(gantt); }
     }());
     /* ------------------------------------------------ routing ----------- */
     /* ------------------------------------------------ recently viewed --- */

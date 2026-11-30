@@ -3397,7 +3397,7 @@ class PmPortalController extends AdminControllerBase
             'record_links' => PortalRecordLinks::exists() ? [
                 'tables' => array_values(array_filter(array_map(function ($name) {
                     $t = \Exceedone\Exment\Model\CustomTable::getEloquent($name);
-                    return isset($t) ? ['name' => $name, 'label' => strval($t->table_view_name)] : null;
+                    return isset($t) ? ['name' => $name, 'label' => PortalI18n::table($t)] : null;
                 }, PortalRecordLinks::tablesOf(intval($project->id))))),
                 'settings' => $can['manage'] ? ['on' => true] : ['on' => false],
             ] : ['tables' => [], 'settings' => ['on' => false]],
@@ -4570,7 +4570,7 @@ class PmPortalController extends AdminControllerBase
         $index = 0;
         foreach ($custom_column->createSelectOptions() as $key => $label) {
             $color = array_get($picked, strval($key) . '.color') ?: $this->paletteColor($index);
-            $meta[strval($key)] = ['l' => strval($label), 'c' => $this->safeColor($color, $index), 'o' => $index];
+            $meta[strval($key)] = ['l' => PortalI18n::text(strval($label)), 'c' => $this->safeColor($color, $index), 'o' => $index];
             $order[] = strval($key);
             $index++;
         }
@@ -4627,6 +4627,8 @@ class PmPortalController extends AdminControllerBase
             if ($label === '') {
                 $label = strval($row->getLabel());
             }
+            // the names ExmentPM gave the states, kinds and priorities, in the reader's language
+            $label = PortalI18n::labelOf($target->table_name, $label);
 
             $color = isset($map['color']) ? strval(array_get($row->value, $map['color'], '')) : '';
             $entry = [
@@ -5157,7 +5159,7 @@ class PmPortalController extends AdminControllerBase
         $key = strval($target->id) . ':' . strval($value);
         if (!array_key_exists($key, $this->label_cache)) {
             $record = $target->getValueModel()->find($value);
-            $this->label_cache[$key] = isset($record) ? strval($record->getLabel()) : strval($value);
+            $this->label_cache[$key] = isset($record) ? PortalI18n::rowLabel($record) : strval($value);
         }
 
         return $this->label_cache[$key];
@@ -5276,7 +5278,7 @@ class PmPortalController extends AdminControllerBase
                 $to = $this->formatShort($custom_column, $after, $skip);
             }
             $changes[] = [
-                strval($custom_column->column_view_name),
+                PortalI18n::column($custom_column),
                 $from,
                 $to,
             ];
@@ -5355,7 +5357,7 @@ class PmPortalController extends AdminControllerBase
                 $record = $records->get($v);
                 // what is not found stays out, for labelOf to settle as before
                 if (isset($record)) {
-                    $this->label_cache[strval($target->id) . ':' . strval($v)] = strval($record->getLabel());
+                    $this->label_cache[strval($target->id) . ':' . strval($v)] = PortalI18n::rowLabel($record);
                 }
             }
         }
@@ -5494,8 +5496,11 @@ class PmPortalController extends AdminControllerBase
         // the board: the reader stays on the screen they were already on, and
         // the portal keeps its own lookups, its drafts and its comments
         $grid->setEditorHook('openNeditOverlay');
+        // the states, kinds and priorities ExmentPM named, in the reader's language (this
+        // request only: the board prints the choices as they are stored)
+        PortalI18n::localizeChoices($this->issue_table);
 
-        return $grid->grid()->render();
+        return PortalI18n::localizeHtml(strval($grid->grid()->render()));
     }
 
     /**
