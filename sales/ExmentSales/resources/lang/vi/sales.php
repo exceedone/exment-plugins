@@ -10,7 +10,7 @@ return [
         'new' => 'Tạo mới',
         'recent' => 'Gần đây',
         'none' => 'Chưa có.',
-        'no_pack' => 'Không có các bảng chứng từ của gói bán hàng. Với Exment 7.3.2 trở lên, hãy bật "Bán hàng (CRM/SFA)" trong Quản lý tính năng.',
+        'no_pack' => 'Không có các bảng chứng từ của gói bán hàng. Với Exment 7.3.1 trở lên, hãy bật "Bán hàng (CRM/SFA)" trong Quản lý tính năng.',
         'layouts' => 'Bố cục chứng từ',
         'number_none' => '(chưa có số)',
     ],

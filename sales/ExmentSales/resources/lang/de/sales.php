@@ -10,7 +10,7 @@ return [
         'new' => 'Neu',
         'recent' => 'Zuletzt',
         'none' => 'Noch keine.',
-        'no_pack' => 'Die Dokumenttabellen des Vertriebspakets fehlen. Aktivieren Sie ab Exment 7.3.2 „Vertrieb (CRM/SFA)“ in der Funktionsverwaltung.',
+        'no_pack' => 'Die Dokumenttabellen des Vertriebspakets fehlen. Aktivieren Sie ab Exment 7.3.1 „Vertrieb (CRM/SFA)“ in der Funktionsverwaltung.',
         'layouts' => 'Dokumentlayouts',
         'number_none' => '(keine Nummer)',
     ],

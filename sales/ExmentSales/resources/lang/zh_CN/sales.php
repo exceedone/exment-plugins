@@ -10,7 +10,7 @@ return [
         'new' => '新建',
         'recent' => '最近',
         'none' => '暂无。',
-        'no_pack' => '没有销售包的单据表。请在 Exment 7.3.2 及以上版本的功能管理中启用"销售（CRM/SFA）"。',
+        'no_pack' => '没有销售包的单据表。请在 Exment 7.3.1 及以上版本的功能管理中启用"销售（CRM/SFA）"。',
         'layouts' => '单据布局',
         'number_none' => '（无编号）',
     ],

@@ -10,7 +10,7 @@ return [
         'new' => 'Nuevo',
         'recent' => 'Recientes',
         'none' => 'Ninguno todavía.',
-        'no_pack' => 'No están las tablas de documentos del paquete de ventas. Con Exment 7.3.2 o posterior, active "Ventas (CRM/SFA)" en la gestión de funciones.',
+        'no_pack' => 'No están las tablas de documentos del paquete de ventas. Con Exment 7.3.1 o posterior, active "Ventas (CRM/SFA)" en la gestión de funciones.',
         'layouts' => 'Diseños de documentos',
         'number_none' => '(sin número)',
     ],
