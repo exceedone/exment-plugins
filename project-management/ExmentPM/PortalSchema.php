@@ -1273,7 +1273,7 @@ class PortalSchema
             'system_flg' => '0',
             'showlist_flg' => '1',
             'order' => '0',
-            // the names in the other languages (ISS03000, PortalNames)
+            // the names in the other languages (PortalNames)
             'options' => PortalNames::add(PortalNames::add(['search_enabled' => '1', 'icon' => $icon], 'name_locale_', 'schema.table.' . $key), 'description_locale_', 'schema.table_description.' . $key),
             'custom_columns' => $columns,
         ];
@@ -1322,7 +1322,7 @@ class PortalSchema
             'title' => PortalDefinition::trans('schema.' . $key),
             'icon' => $icon,
             'uri' => null,
-            // the name in the other languages (ISS03000)
+            // the name in the other languages
             'options' => PortalNames::add(null, 'name_locale_', 'schema.' . $key) ?: null,
             'menu_type' => $type,
             'menu_name' => $name,

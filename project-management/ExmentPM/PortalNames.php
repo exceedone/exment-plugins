@@ -4,7 +4,7 @@ namespace App\Plugins\ExmentPM;
 
 /**
  * The names the portal gives a site (its tables, their columns and choices, its menus) in the other
- * languages, where Exment shows them (ISS03000).
+ * languages, where Exment shows them.
  *
  * They are stored in Japanese ("schema." and the template's config.json): they are data, the same
  * for everyone. Exment 7.3 shows a name in the language of each user when it has one in its
