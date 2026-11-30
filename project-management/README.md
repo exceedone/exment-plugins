@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.1 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.2 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.2 / 1.12.2 で変わったこと**
+
+- In the simple display (かんたん) of an issue, the priority and the sub-assignees, managers and reviewers are shown when they are set (before, only the status, the assignees and the due date were). On a narrow screen they are in the strip under the title.
+  課題の画面の「かんたん」表示でも、値が入っている優先度・副担当者・管理者・レビュアーを出すようにしました（これまでは状態・担当者・期限だけでした）。狭い画面では、題の下の帯に出します。
+- The description and the name in Feature management are in the language of each user (Exment 7.3.0 and later).
+  機能の管理のプラグインの説明と名前を、ユーザーごとの言語で出します（Exment 7.3.0 から）。
 
 **Changed in 1.12.1 / 1.12.1 で変わったこと**
 
