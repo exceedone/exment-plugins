@@ -17,8 +17,8 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 **Changed in 1.12.3 / 1.12.3 で変わったこと**
 
-- The menus, tables, columns and choices of the plugin have their names in English, German, Spanish, Korean, Vietnamese and Chinese (Exment 7.3.0 and later shows each user the name of their language). A site set up before gets them the first time a page of the plugin is opened; a name the site changed stays as it is.
-  プラグインのメニュー・表・列・選択肢に、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語の名前を付けました（Exment 7.3.0 から、ユーザーごとの言語で出ます）。前にセットアップしたサイトは、プラグインの画面を初めて開いたときに付きます。サイトが変えた名前はそのままです。
+- The menus, tables, columns, choices and views of the plugin have their names in English, German, Spanish, Korean, Vietnamese and Chinese (Exment 7.3.0 and later shows each user the name of their language). A site set up before gets them the first time a page of the plugin is opened; a name the site changed stays as it is.
+  プラグインのメニュー・表・列・選択肢・ビューに、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語の名前を付けました（Exment 7.3.0 から、ユーザーごとの言語で出ます）。前にセットアップしたサイトは、プラグインの画面を初めて開いたときに付きます。サイトが変えた名前はそのままです。
 
 **Changed in 1.12.2 / 1.12.2 で変わったこと**
 
