@@ -45,6 +45,9 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
     /** the calls a minute (Misoca gives no limit: slowly) */
     const CALLS_PER_MINUTE = 30;
 
+    /** the seconds a page waits after 429 at most, in all (the schedule waits as Misoca says) */
+    const PAGE_WAIT = 10;
+
     /** a test gives the HTTP call of a fake Misoca, and its address */
     /** @var callable|null */
     public static $send = null;
@@ -501,7 +504,10 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
             return [$response->status(), $out, $response->body()];
         };
 
-        return new MisocaApi($send, static::$base);
+        $api = new MisocaApi($send, static::$base);
+        // on a page, a request does not wait minutes for Misoca (429): it says "later" instead;
+        // the schedule (the console, the queue) waits as Misoca says
+        return app()->runningInConsole() ? $api : $api->waitUpTo(static::PAGE_WAIT);
     }
 
     /**
@@ -550,6 +556,9 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
     {
         if ($e instanceof MisocaException && $e->reason === 'unauthorized') {
             return Lang::t('reconnect');
+        }
+        if ($e instanceof MisocaException && $e->reason === 'busy') {
+            return Lang::t('busy');
         }
 
         return $e instanceof MisocaException || $e instanceof SyncException ? $e->getMessage() : get_class($e);

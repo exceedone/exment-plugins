@@ -29,6 +29,11 @@ class MisocaApi
     /** @var callable(int): void */
     protected $sleep;
 
+    /** the seconds waited after 429 at most, for all the calls of this object (short on a page) */
+    protected int $waitLimit = PHP_INT_MAX;
+
+    protected int $waited = 0;
+
     protected string $base;
 
     /**
@@ -43,6 +48,17 @@ class MisocaApi
         $this->sleep = $sleep ?? function (int $seconds): void {
             sleep($seconds);
         };
+    }
+
+    /**
+     * Waits after 429 at most so many seconds in all; beyond, the call stops with the reason
+     * "busy" (try again later). A page gives a short one, so that a request does not hang.
+     */
+    public function waitUpTo(int $seconds): self
+    {
+        $this->waitLimit = max(0, $seconds);
+
+        return $this;
     }
 
     /**
@@ -244,7 +260,13 @@ class MisocaApi
             if ($status === 429 && $try < self::RETRIES) {
                 // too many calls: wait as Misoca says (Retry-After), else a little more each time
                 $wait = isset($headers2['retry-after']) && ctype_digit(trim($headers2['retry-after'])) ? (int) trim($headers2['retry-after']) : 5 * ($try + 1);
-                ($this->sleep)(min(60, max(1, $wait)));
+                $wait = min(60, max(1, $wait));
+                if ($this->waited + $wait > $this->waitLimit) {
+                    // not on this request: the person tries again later
+                    throw new MisocaException('busy', strval($wait));
+                }
+                $this->waited += $wait;
+                ($this->sleep)($wait);
                 continue;
             }
             if ($status === 401) {

@@ -139,6 +139,17 @@ try {
 }
 $fail429 = 0;
 
+// on a page: a short limit of the waiting, then "busy" (try again later)
+$fail429 = 9;
+$slept = [];
+try {
+    (new MisocaApi($send, FAKE, function (int $s) use (&$slept) { $slept[] = $s; }))->waitUpTo(3)->all(TOKEN, 'invoices');
+    $check('a page does not wait long', false);
+} catch (MisocaException $e) {
+    $check('a page does not wait long: busy after the limit', $e->reason === 'busy' && array_sum($slept) <= 3, $slept);
+}
+$fail429 = 0;
+
 // ---- errors
 try {
     (new MisocaApi($send, FAKE))->get('expired-token', 'invoices');

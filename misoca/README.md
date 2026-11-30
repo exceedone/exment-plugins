@@ -8,7 +8,7 @@
 
 ## これは何か
 
-Misoca の取引先・品目・見積書・請求書・納品書を、Exment の営業パックの表に取りこみます（取りこむだけです）。Exment の「データ同期」のコネクタです。つなぐ・取りこむ・dry-run・予定・記録は、データ同期の仕組みを使います。
+Misoca の取引先・品目・見積書・請求書・納品書を、Exment の営業パックの表に取りこみます。Exment 7.3.1 以降では、Exment の取引先・品目・帳票を Misoca に送ることもできます（接続に write の権限が要ります。Misoca の API は作るだけなので、一度送ったものは送りなおしません）。Exment の「データ同期」のコネクタです。つなぐ・取りこむ・dry-run・予定・記録は、データ同期の仕組みを使います。
 
 | フォルダ | プラグイン |
 |---|---|
@@ -54,7 +54,9 @@ Misoca の取引先・品目・見積書・請求書・納品書を、Exment の
 
 - コールバックは、ログインしているシステムの管理者だけが使えます。Misoca に送った state と、戻ってきた state が同じかを確かめます（10 分まで）。
 - アプリケーション ID・シークレット・トークンは、データ同期が暗号にして保存します。例外の文やログには出しません。
-- Misoca には、読むだけ（scope `read`）の許可を求めます。Misoca が 429（呼びすぎ）を返したら待ちます。1 分に 30 回までにしています。
+- Misoca には、読むだけ（scope `read`）の許可を求めます。Misoca に送る（Exment 7.3.1 以降）ときは、接続の画面で `read write` にします。
+- Misoca が 429（呼びすぎ）を返したら、Misoca の言う秒数だけ待ちます（1 回 60 秒まで、3 回まで）。1 分に 30 回までにしています。画面から動かしたときは、あわせて 10 秒までしか待たず、「混んでいます。少し待ってから」と出します（画面が何分も止まらないように）。予定（コマンド・キュー）では待ちます。
+- **つなぐ流れは 2 つあります。** Exment 7.3.1 以降は、データ同期の接続の画面の「つなぐ」（POST・PKCE あり）を使い、プラグインの画面のボタンもそこへ行きます。プラグイン自身の流れ（GET `oauth/start`・PKCE なし）は、データ同期に OAuth のない古い Exment のためだけのものです。こちらも、システムの管理者だけが使え、ランダムな state を 1 回だけ・10 分まで確かめます。PKCE がないので、7.3.1 以降に上げたら、Exment の流れでつなぎなおしてください。
 
 ## 確かめていないこと（本物の Misoca で 1 回）
 
@@ -77,10 +79,12 @@ php misoca/tools/test-mapper.php       # 取引先・品目・帳票と明細・
 
 ## What this is
 
-It imports Misoca's contacts, dealing items, estimates, invoices and delivery slips into the tables of Exment's sales pack. It only imports. It is a connector of Exment's data sync, which does the connecting, importing, dry run, schedule and records.
+It imports Misoca's contacts, dealing items, estimates, invoices and delivery slips into the tables of Exment's sales pack. With Exment 7.3.1 or later it can also send Exment's customers, items and documents to Misoca (the connection needs the scope `write`; Misoca's API only creates, so a record sent once is not sent again). It is a connector of Exment's data sync, which does the connecting, importing, dry run, schedule and records.
 
 - Exment 7.3.2 or later (the data sync and the tables of the documents of the sales pack).
 - Contacts are matched by their link to Misoca only. A contact with a customer of the same name or registration number already there waits for an administrator on the page of the plugin. Nothing is merged by the name alone.
 - Misoca's numbers and dates are kept. The PDF of Misoca is kept as an attachment. A total of Misoca that differs from Exment's computation is reported, and the import goes on.
 - The callback is `{site}/plugins/exment_misoca/oauth/callback`. It is for logged-in system administrators only, and the state is checked. The secrets and tokens are kept encrypted and never written to a message or a log.
+- After 429, it waits as Misoca says (60 s at most, 3 times). From a page it waits 10 s at most in all and then says "busy, try again later", so a request does not hang for minutes; the schedule (console, queue) waits.
+- Two ways to connect: with Exment 7.3.1 or later, the "Connect" of the data sync connection (POST, with PKCE), where the button of the plugin page also goes. The plugin's own flow (GET `oauth/start`, no PKCE) is only for older Exment without OAuth in the data sync; it is for system administrators only, with a random state used once within 10 minutes. After upgrading to 7.3.1, connect again through Exment's flow.
 - No test reaches the real Misoca: they use a fake at `https://misoca.invalid`.
