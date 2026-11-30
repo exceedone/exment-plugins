@@ -64,6 +64,9 @@ $check('a text line has no tax rate', array_key_exists('tax_rate', $lines[0]) &&
 $ordered = Merge::ordered([$d1, $d2]);
 $check('the notes in the order of the lines', array_column($ordered, 'number') === ['D-202612-0001', 'D-202612-0002']);
 
+$check('the language of the document: the layout, else the site', Merge::locale('en', 'ja') === 'en' && Merge::locale(null, 'vi') === 'vi'
+    && Merge::locale('fr', 'ko') === 'ko' && Merge::locale(null, 'xx') === 'ja');
+
 // the words of the plugin: the seven languages of Exment, with the keys of ja
 $flat = function (array $words, string $prefix = '') use (&$flat): array {
     $keys = [];

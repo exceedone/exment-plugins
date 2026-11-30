@@ -12,6 +12,25 @@ class Merge
     /** the delivery notes put into one invoice at most */
     const MAX = 50;
 
+    /** the languages of the words of the plugin */
+    const LOCALES = ['ja', 'en', 'vi', 'zh_CN', 'ko', 'de', 'es'];
+
+    /**
+     * The language the lines and the note of the invoice are written in: the language of the
+     * document (of its layout), else of the site; not the language of the person who merges
+     * (a Japanese invoice gets no Vietnamese line).
+     */
+    public static function locale(?string $layout, ?string $site): string
+    {
+        foreach ([$layout, $site] as $locale) {
+            if (is_string($locale) && in_array($locale, self::LOCALES, true)) {
+                return $locale;
+            }
+        }
+
+        return 'ja';
+    }
+
     /**
      * Why the delivery notes cannot be put together (a key of the words), or null.
      *

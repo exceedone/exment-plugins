@@ -260,6 +260,10 @@ class Actions
         if (!Editor::mayCreate(Sales::KINDS['invoice'])) {
             return 'denied.create';
         }
+        // the language of the invoice (its layout, else the site), not of the person who merges
+        $layout = Editor::layout(Sales::KINDS['invoice']);
+        $definition = isset($layout) ? $layout->definitionArray() : [];
+        $locale = Merge::locale(is_string($definition['locale'] ?? null) ? $definition['locale'] : null, strval(config('exment.locale') ?: config('app.fallback_locale')));
         // the numbers in the order of the lines (by date)
         $data = Merge::ordered($data);
         $numbers = array_filter(array_column($data, 'number'));
@@ -268,10 +272,10 @@ class Actions
             'subject' => $data[0]['subject'],
             'invoice_date' => date('Y-m-d'),
             'status' => 'draft',
-            'note' => Sales::trans('merge.note', ['numbers' => implode('、', $numbers)]),
+            'note' => Sales::trans('merge.note', ['numbers' => implode($locale === 'ja' ? '、' : ', ', $numbers)], $locale),
         ];
 
-        return Editor::save(Sales::KINDS['invoice'], null, ['header' => $header, 'lines' => Merge::lines($data, Sales::trans('merge.heading'))]);
+        return Editor::save(Sales::KINDS['invoice'], null, ['header' => $header, 'lines' => Merge::lines($data, Sales::trans('merge.heading', [], $locale))]);
     }
 
     // ---------------------------------------------------------------- the next document
