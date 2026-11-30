@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * "php artisan exment:app-key" (Exment 7.3.1 and later): counted by "status", written again with
  * the APP_KEY of now by "migrate", so that the keys APP_KEY had before can be forgotten.
  *
- * Exment gives each value to $convert, which says what it is ("current", "move", "unreadable") and
+ * Exment gives each value to $convert, which says what it is ("current", "move", "unreadable",
+ * "failed") and
  * the value to keep instead, in the same form (Crypt::encryptString). A value is saved only when it is still the
  * one read (a lock of its row): an edit made meanwhile is not overwritten.
  *
@@ -27,11 +28,11 @@ class AppKeySecrets
 
     /**
      * @param \Closure(string): array{state: string, new: ?string} $convert
-     * @return array{current: int, move: int, unreadable: int}
+     * @return array{current: int, move: int, unreadable: int, failed: int}
      */
     public static function appKeySecrets(\Closure $convert, bool $dryRun): array
     {
-        $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0];
+        $counts = ['current' => 0, 'move' => 0, 'unreadable' => 0, 'failed' => 0];
         foreach (static::COLUMNS as [$table, $column]) {
             if (!Schema::hasTable($table) || !Schema::hasColumn($table, $column)) {
                 continue;
@@ -46,7 +47,7 @@ class AppKeySecrets
                         continue;
                     }
                     $result = $convert($stored);
-                    $state = in_array($result['state'] ?? null, ['current', 'move', 'unreadable'], true) ? $result['state'] : 'unreadable';
+                    $state = in_array($result['state'] ?? null, ['current', 'move', 'unreadable', 'failed'], true) ? $result['state'] : 'failed';
                     $counts[$state]++;
                     if ($dryRun || $state !== 'move' || !is_string($result['new'] ?? null)) {
                         continue;
