@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentSales;
 
 /**
- * What the screens know of the sales pack of Exment (7.3.2): the kinds of documents, their tables
+ * What the screens know of the sales pack of Exment (7.3.1): the kinds of documents, their tables
  * and columns, and the words, the addresses and the views of the plugin.
  *
  * The kinds and their columns are plain data (no Exment), so that tools/ can check them.
