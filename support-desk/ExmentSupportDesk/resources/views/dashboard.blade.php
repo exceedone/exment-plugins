@@ -1,7 +1,7 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
 @php($R = \App\Plugins\ExmentSupportDesk\Report::class)
-@php($monthLabel = \Carbon\Carbon::createFromFormat('Y-m-d', $month . '-01')->format($T('v_dashboard.f_y')))
+@php($monthLabel = \Carbon\Carbon::createFromFormat('Y-m-d', $month . '-01')->translatedFormat($T('v_dashboard.f_y')))
 <div class="sd sd-page">
 @include($Its::view('_nav'), ['tab' => 'dashboard'])
 <div class="sd-head">

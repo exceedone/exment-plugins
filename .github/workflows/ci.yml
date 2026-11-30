@@ -283,6 +283,9 @@ jobs:
       # value with the old product name (IT サポート / サポート窓口 / Help desk).
       - name: Plugin names (Support Desk)
         run: php support-desk/tools/test-plugin-name.php
+      # the names it gives a site (tables, columns, choices, the board view, the boxes) in the other languages
+      - name: Names in the languages (Support Desk)
+        run: php support-desk/tools/test-names.php
 
       # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.

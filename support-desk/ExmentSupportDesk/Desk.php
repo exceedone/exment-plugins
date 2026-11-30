@@ -140,7 +140,7 @@ class Desk
                 'categories' => (object) Tickets::options(Its::T_CATEGORY),
                 // the 受付箱: kind, group and stages of each, and the groups
                 'boxes' => (object) Tickets::boxes(),
-                'groups' => Queue::GROUPS,
+                'groups' => Queue::groupNames(),
                 'group' => isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '',
                 'customers' => (object) Tickets::options(Its::T_CUSTOMER),
                 'templates' => $this->templates(),
@@ -995,8 +995,8 @@ class Desk
 
         return $this->view('boxes', [
             'boxes' => $boxes,
-            'groups' => Queue::GROUPS,
-            'kinds' => Queue::kindLabels(),
+            'groups' => Queue::groupNames(),
+            'kinds' => Queue::kindNames(),
             'formsOn' => $formsOn,
             'serviceOn' => WebForms::available(),
         ]);
@@ -1309,7 +1309,7 @@ class Desk
 
         $group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
 
-        return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::GROUPS, 'kinds' => Queue::kindLabels()]));
+        return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::groupNames(), 'kinds' => Queue::kindNames()]));
     }
 
     public function reportCsv(Request $request)

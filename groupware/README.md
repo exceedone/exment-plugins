@@ -6,6 +6,12 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.2**
+
+- German, Spanish, Korean, Vietnamese and Chinese: every screen and message (mail, calendar, chat, calls, settings) is in the language; before, most of them showed in English.
+- The menus "Mail", "Calendar" and "Chat" are shown in the language of each user (Exment 7.3), unless the site renamed them.
+- The names of Microsoft 365 and Google in the mail account settings follow the language too.
+
 **Changed in 0.6.1**
 
 - The menu item "Chat" is in the group "Groupware", just after "Mail". An item made at the top level by an earlier version moves there on update (an item you moved yourself stays where it is).
@@ -225,6 +231,12 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.2 で変わったこと**
+
+- ドイツ語・スペイン語・韓国語・ベトナム語・中国語で、すべての画面とメッセージ（メール・カレンダー・チャット・通話・設定）が、その言語で出るようになりました（これまでは多くが英語でした）。
+- メニューの「メール」「カレンダー」「チャット」を、ユーザーごとの言語で出します（Exment 7.3。サイトが名前を変えたものはそのまま）。
+- メールのアカウントの設定の Microsoft 365・Google の名前も、言語に合わせて出します。
 
 **0.6.1 で変わったこと**
 

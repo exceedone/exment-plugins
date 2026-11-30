@@ -50,6 +50,35 @@ class Queue
     }
 
     /** @return array<string, string> kind => label */
+    /**
+     * The kinds in the user's language (the screens). kindLabels() stays Japanese: the setup
+     * writes it as the choices of a column.
+     *
+     * @return array<string, string>
+     */
+    public static function kindNames(): array
+    {
+        $out = [];
+        foreach (static::KINDS as $key => $kind) {
+            $out[$key] = Lang::has("names.option.sd_category.kind.$key") ? Lang::t("names.option.sd_category.kind.$key") : $kind[0];
+        }
+        return $out;
+    }
+
+    /**
+     * The groups of the boxes in the user's language (the screens).
+     *
+     * @return array<string, string>
+     */
+    public static function groupNames(): array
+    {
+        $out = [];
+        foreach (static::GROUPS as $key => $label) {
+            $out[$key] = Lang::has("names.queue_group.$key") ? Lang::t("names.queue_group.$key") : $label;
+        }
+        return $out;
+    }
+
     public static function kindLabels(): array
     {
         return array_map(function ($k) {
