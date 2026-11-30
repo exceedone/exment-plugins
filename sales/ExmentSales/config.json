@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentSales",
+    "app_key_secrets": "none",
     "uuid": "e5264bd9-95d3-4f96-95fe-589b2513806f",
     "plugin_view_name": "Exment Plugin Sales（帳票）",
     "description": "見積・注文請書・納品書・請求書・領収書を作る画面。左に入力、右にその場の A4。明細の数量×単価と、税率ごとの消費税・合計をその場で計算します。データは Exment の営業パックの表のままです。一覧（状態・期間・取引先で絞る、合計、まとめて PDF・送付）、納品書の合算、次の帳票へ写す、毎月の自動作成の予約。",
