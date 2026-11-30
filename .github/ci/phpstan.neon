@@ -20,6 +20,11 @@ parameters:
             - ../../project-management/ExmentPMBacklog/SyncBridge.php
             # also ExmentKintone, for the same reason
             - ../../kintone/ExmentKintone
+            # ExmentFreee: a connector of the data sync of Exment 7.3.1 (OAuth, reviews, export), which the
+            # Exment installed here does not have yet. TO DO: remove these lines once
+            # .github/ci/composer.json installs Exment 7.3.1 or later
+            - ../../freee/ExmentFreee
+            - ../../freee/tools
             # its test reads KintoneApi from that folder
             - ../../kintone/tools
             # ExmentPM's test of the chat channels declares a stand-in PortalDefinition
