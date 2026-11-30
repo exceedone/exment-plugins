@@ -39,6 +39,12 @@ class Plugin extends PluginPageBase
             && class_exists('\Exceedone\Exment\Services\Sync\SyncConnectors');
     }
 
+    /** Whether the data sync connects with OAuth itself (Exment 7.3.1: SyncOAuth). */
+    public static function syncHasOAuth(): bool
+    {
+        return interface_exists('\Exceedone\Exment\Services\Sync\SyncOAuth');
+    }
+
     public static function registerConnector(): void
     {
         if (!static::hasSync()) {
@@ -51,6 +57,12 @@ class Plugin extends PluginPageBase
         require_once __DIR__ . '/MisocaApi.php';
         require_once __DIR__ . '/Mapper.php';
         require_once __DIR__ . '/MisocaConnector.php';
+        // the data sync of Exment 7.3.1 runs OAuth itself: the connector with SyncOAuth
+        if (static::syncHasOAuth()) {
+            require_once __DIR__ . '/MisocaOAuthConnector.php';
+            \Exceedone\Exment\Services\Sync\SyncConnectors::register(new MisocaOAuthConnector());
+            return;
+        }
         \Exceedone\Exment\Services\Sync\SyncConnectors::register(new MisocaConnector());
     }
 
@@ -80,7 +92,9 @@ class Plugin extends PluginPageBase
             'ready' => $ready,
             'packReady' => CustomTable::getEloquent('sales_invoice') !== null,
             'connections' => $connections,
-            'callbackUrl' => $this->url('oauth', 'callback'),
+            // Exment 7.3.1: the data sync connects it, and Misoca comes back to its callback
+            'callbackUrl' => static::syncHasOAuth() ? admin_urls('sync', 'oauth', 'callback', MisocaConnector::KEY) : $this->url('oauth', 'callback'),
+            'coreOAuth' => static::syncHasOAuth(),
             'syncUrl' => admin_url('sync'),
             'plugin' => $this,
             'ok' => session('misoca_ok'),
@@ -99,6 +113,9 @@ class Plugin extends PluginPageBase
             return $deny;
         }
         $model = $this->connection($connection);
+        if (isset($model) && static::syncHasOAuth()) {
+            return redirect(admin_urls('sync', 'connections', $model->id, 'edit'));
+        }
         $clientId = isset($model) ? $model->secret('client_id') : null;
         if (!isset($model) || !is_string($clientId) || $clientId === '' || !$model->hasSecret('client_secret')) {
             return redirect($this->url())->with('misoca_error', Lang::t('need_secrets'));

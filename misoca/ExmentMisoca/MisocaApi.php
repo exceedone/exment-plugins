@@ -48,13 +48,13 @@ class MisocaApi
     /**
      * The page of Misoca where the user allows the app.
      */
-    public static function authorizeUrl(string $clientId, string $redirectUri, string $state, string $base = self::BASE): string
+    public static function authorizeUrl(string $clientId, string $redirectUri, string $state, string $base = self::BASE, string $scope = self::SCOPE): string
     {
         return rtrim($base, '/') . '/oauth2/authorize?' . http_build_query([
             'response_type' => 'code',
             'client_id' => $clientId,
             'redirect_uri' => $redirectUri,
-            'scope' => self::SCOPE,
+            'scope' => $scope,
             'state' => $state,
         ], '', '&', PHP_QUERY_RFC3986);
     }

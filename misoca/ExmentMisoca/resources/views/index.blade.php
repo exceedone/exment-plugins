@@ -23,7 +23,7 @@
         <ol class="list-unstyled" id="misoca-steps">
             <li>{{ $L::t('step_app') }} <code id="misoca-callback">{{ $callbackUrl }}</code></li>
             <li>{{ $L::t('step_connection') }}</li>
-            <li>{{ $L::t('step_connect') }}</li>
+            <li>{{ $coreOAuth ? $L::t('step_connect_sync') : $L::t('step_connect') }}</li>
             <li>{{ $L::t('step_mappings') }}</li>
             <li>{{ $L::t('step_dry') }}</li>
         </ol>

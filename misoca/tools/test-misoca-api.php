@@ -87,6 +87,10 @@ $check('authorize: the address of Misoca', strpos($url, FAKE . '/oauth2/authoriz
 $check('authorize: code, the app, the callback, read only, the state', $q === ['response_type' => 'code', 'client_id' => 'client-1',
     'redirect_uri' => 'https://ex.example.com/plugins/exment_misoca/oauth/callback', 'scope' => 'read', 'state' => 'st-123'], $q);
 $check('authorize: the real Misoca by default', strpos(MisocaApi::authorizeUrl('c', 'r', 's'), 'https://app.misoca.jp/oauth2/authorize?') === 0);
+// read and write (the export, on the screen of the data sync of Exment 7.3.1)
+parse_str(parse_url(MisocaApi::authorizeUrl('c', 'https://ex.example.com/sync/oauth/callback/misoca', 's', FAKE, 'read write'), PHP_URL_QUERY), $q2);
+$check('authorize: the scopes given, the callback of the data sync', ($q2['scope'] ?? null) === 'read write'
+    && ($q2['redirect_uri'] ?? null) === 'https://ex.example.com/sync/oauth/callback/misoca', $q2);
 
 // ---- the tokens
 $t = $api->tokenFromCode('client-1', SECRET, 'good-code', 'https://ex.example.com/cb', 1000);
