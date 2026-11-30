@@ -3,7 +3,7 @@
 namespace App\Plugins\ExmentMisoca;
 
 /**
- * The words of the plugin (resources/lang/{ja,en}/misoca.php).
+ * The words of the plugin (resources/lang/<language>/misoca.php: ja, en, vi, zh_CN, ko, de, es).
  */
 class Lang
 {

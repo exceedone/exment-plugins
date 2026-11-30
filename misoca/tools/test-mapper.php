@@ -149,5 +149,22 @@ $check('the trial: no code of Misoca', !in_array('9876', $summary, true) && !arr
 $contact = Mapper::summaryOf('contacts', Mapper::toContact(['customer_name' => '株式会社お客様', 'postal_code' => '100-0001', 'tel' => '03']), null, null, $t);
 $check('the trial of a customer', $contact === ['名前' => '株式会社お客様', '敬称' => '御中', '郵便番号' => '100-0001', '電話番号' => '03'], $contact);
 
+// the words of the plugin: the seven languages of Exment, with the keys of ja
+$flat = function (array $words, string $prefix = '') use (&$flat): array {
+    $keys = [];
+    foreach ($words as $key => $value) {
+        $keys = is_array($value) ? array_merge($keys, $flat($value, $prefix . $key . '.')) : array_merge($keys, [$prefix . $key]);
+    }
+    sort($keys);
+    return $keys;
+};
+$langDir = dirname(__DIR__) . '/ExmentMisoca/resources/lang/';
+$jaKeys = $flat(require $langDir . 'ja/misoca.php');
+foreach (['en', 'vi', 'zh_CN', 'ko', 'de', 'es'] as $lang) {
+    $file = $langDir . $lang . '/misoca.php';
+    $keys = is_file($file) ? $flat(require $file) : [];
+    $check('the words in ' . $lang, $keys === $jaKeys, ['missing' => array_values(array_diff($jaKeys, $keys)), 'extra' => array_values(array_diff($keys, $jaKeys))]);
+}
+
 echo $bad === 0 ? "\nall OK\n" : "\n$bad NG\n";
 exit($bad === 0 ? 0 : 1);
