@@ -10,7 +10,7 @@ class Lang
 {
     const JA = [
         'title' => 'Backlog 連携',
-        'intro' => 'Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Exment のプロジェクトで Wiki を使っているときは、Backlog の Wiki のページも取り込みます。ファイルを使っていて、ファイル共有のワークスペースがあるときは、Backlog の共有ファイルも、ワークスペースの「Backlog」フォルダーに取り込みます。Backlog が正です（Exment で直した内容は、Backlog の内容で上書きされます）。取り込みでは通知を出しません。',
+        'intro' => 'Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Exment のプロジェクトで Wiki を使っているときは、Backlog の Wiki のページも取り込みます（Wiki も Backlog が正です。Exment で直したページは、Backlog でそのページが更新されると上書きされます）。ファイルを使っていて、ファイル共有のワークスペースがあるときは、Backlog の共有ファイルも、ワークスペースの「Backlog」フォルダーに取り込みます（Backlog で変わると、新しい版になります）。Backlog が正です（Exment で直した内容は、Backlog の内容で上書きされます）。取り込みでは通知を出しません。',
         'connections' => 'つながり',
         'add' => 'つながりを追加',
         'none' => 'まだつながりがありません。',

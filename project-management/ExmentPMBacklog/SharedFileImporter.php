@@ -118,14 +118,27 @@ class SharedFileImporter
                 try {
                     $this->one($entry, $dir, $link, $host, $key);
                     $written++;
+                } catch (BacklogException $e) {
+                    if ($e->getCode() !== Backlog::TOO_BIG) {
+                        $this->failed($e, $id, $dir, $name);
+                        continue;
+                    }
+                    // bigger than Backlog said (or it said nothing)
+                    ($this->problem)(Lang::t('problem_file_too_big', ['key' => 'Files /' . ltrim($dir . '/', '/'), 'name' => $name]));
                 } catch (\Throwable $e) {
-                    $this->counts['error']++;
-                    $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
-                    ($this->problem)('Files /' . ltrim($dir . '/' . $name, '/') . ': ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
-                    Log::warning('pm_backlog shared file ' . $id . ': ' . $error);
+                    $this->failed($e, $id, $dir, $name);
                 }
             }
         }
+    }
+
+    /** A file that failed: counted, said without a secret, tried again next run. */
+    protected function failed(\Throwable $e, int $id, string $dir, string $name): void
+    {
+        $this->counts['error']++;
+        $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+        ($this->problem)('Files /' . ltrim($dir . '/' . $name, '/') . ': ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+        Log::warning('pm_backlog shared file ' . $id . ': ' . $error);
     }
 
     /**
@@ -134,7 +147,7 @@ class SharedFileImporter
     protected function one(array $entry, string $dir, ?object $link, string $host, string $key): void
     {
         $id = intval($entry['id']);
-        $bytes = $this->bl->download('projects/' . $key . '/files/' . $id);
+        $bytes = $this->bl->download('projects/' . $key . '/files/' . $id, static::MAX_FILE_BYTES);
         $folder = $this->files->folder(static::folderPath($dir));
         $nodeId = $this->files->store($folder, strval($entry['name']), $bytes, static::comment($entry));
         Links::put(intval($this->conn->id), $host, 'file', $id, $nodeId, mb_substr(ltrim($dir . '/' . $entry['name'], '/'), 0, 64));

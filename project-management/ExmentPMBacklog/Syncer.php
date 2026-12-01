@@ -754,7 +754,16 @@ class Syncer
                 $this->problem(Lang::t('problem_file_too_big', ['key' => $issue['issueKey'], 'name' => $name]));
                 continue;
             }
-            $bytes = $this->bl->download('issues/' . intval($issue['id']) . '/attachments/' . $aid);
+            try {
+                $bytes = $this->bl->download('issues/' . intval($issue['id']) . '/attachments/' . $aid, static::MAX_FILE_BYTES);
+            } catch (BacklogException $e) {
+                if ($e->getCode() !== Backlog::TOO_BIG) {
+                    throw $e;
+                }
+                // bigger than Backlog said (or it said nothing)
+                $this->problem(Lang::t('problem_file_too_big', ['key' => $issue['issueKey'], 'name' => $name]));
+                continue;
+            }
             $file = \Exceedone\Exment\Model\File::storeAs(
                 \Exceedone\Exment\Enums\FileType::CUSTOM_VALUE_DOCUMENT, $bytes, $this->issueTable->table_name, $name
             )->saveCustomValue($row->id, null, $this->issueTable);
