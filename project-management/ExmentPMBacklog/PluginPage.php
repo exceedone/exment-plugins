@@ -205,6 +205,7 @@ class PluginPage extends PluginPageBase
         }
         $c = $r['counts'] + ['add' => 0, 'update' => 0, 'comment' => 0, 'error' => 0];
         $c['wiki'] = intval($c['wiki_add'] ?? 0) + intval($c['wiki_update'] ?? 0);
+        $c['files'] = intval($c['file_add'] ?? 0) + intval($c['file_update'] ?? 0);
 
         return redirect($this->url($id))->with('pmbl_ok', Lang::t('run_done', $c));
     }

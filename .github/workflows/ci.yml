@@ -359,6 +359,11 @@ jobs:
       - name: Download limit (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-download.php
 
+      # The Backlog project's shared files into the files of the Exment project (ExmentPMBacklog,
+      # plain PHP with a fake Backlog and a fake workspace)
+      - name: Shared files (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-files.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)
