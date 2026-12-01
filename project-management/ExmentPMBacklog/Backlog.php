@@ -41,6 +41,12 @@ class Backlog
         return strtolower(strval(parse_url($this->base, PHP_URL_HOST)));
     }
 
+    /** The space's address, e.g. https://example.backlog.com (no key in it). */
+    public function base(): string
+    {
+        return $this->base;
+    }
+
     public function issueUrl(string $issueKey): string
     {
         return $this->base . '/view/' . rawurlencode($issueKey);

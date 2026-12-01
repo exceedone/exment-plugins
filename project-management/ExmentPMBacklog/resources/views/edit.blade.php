@@ -112,6 +112,8 @@
 
     <p style="margin-top:10px;"><a class="btn btn-default btn-sm" href="{{ $url($conn->id, 'url-map') }}"><i class="fa fa-download"></i> {{ $L['url_map'] }}</a>
         <span style="color:#666;margin-left:8px;">{{ $L['url_map_help'] }}</span></p>
+    <p><a class="btn btn-default btn-sm" href="{{ $url($conn->id, 'git') }}"><i class="fa fa-code-fork"></i> {{ $L['git'] }}</a>
+        <span style="color:#666;margin-left:8px;">{{ $L['git_link_help'] }}</span></p>
 
     <h4 style="margin-top:20px;">{{ $L['runs'] }}</h4>
     <div style="overflow-x:auto;">

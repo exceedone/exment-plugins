@@ -368,6 +368,10 @@ jobs:
       - name: Old and new addresses (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-urlmap.php
 
+      # The Git repositories of the Backlog project and how to move them (ExmentPMBacklog, plain PHP)
+      - name: Git repositories (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-git.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)
