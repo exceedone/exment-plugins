@@ -76,7 +76,7 @@ class PmPortalController extends AdminControllerBase
     /** The mails of "mail this issue" a person sends in an hour at most. */
     private const MAIL_ISSUE_PER_HOUR = 30;
 
-    private const NOTIFY_PICK_LIMIT = 100;
+    private const NOTIFY_PICK_LIMIT = PmIssueService::NOTIFY_PICK_LIMIT;
 
     /**
      * Issues one "mark read / unread" request may name. The list marks up to
@@ -1281,176 +1281,32 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        $changed = $status_to !== '' && $status_to !== $status_old;
-        if ($comment === '' && !$changed) {
-            return $this->messageError(400, 'comment_empty');
-        }
-        if (mb_strlen($comment) > PortalDefinition::maxBody()) {
-            return $this->messageError(422, 'too_long', ['max' => number_format(PortalDefinition::maxBody())]);
-        }
-        $status_meta = [];
-        if ($changed) {
-            if (PortalDefinition::enableEdit($issue, true) !== true) {
-                return $this->messageError(403, 'no_permission');
-            }
-            list($status_meta) = $this->selectMeta($this->issue_table, $status_column, $issue->parent_id);
-            if (!array_key_exists($status_to, $status_meta)) {
-                return $this->messageError(400, 'invalid_params');
-            }
-        }
+        // the checks, the save and the notices (PmIssueService); the status' choices and their names
+        // are the portal's
+        $done = PmIssueService::comment(
+            $this,
+            $request,
+            $project,
+            $issue,
+            function () use ($status_column, $issue) {
+                list($status_meta) = $this->selectMeta($this->issue_table, $status_column, $issue->parent_id);
 
-        // Review request: with "review" ticked, the people picked to
-        // be told are also asked to confirm the comment. It hangs off the
-        // comment, so a status change alone asks nobody; and only people who
-        // can read the issue can be asked - anybody else could never open it
-        // to confirm, and would stand there as pending for ever.
-        $reviewers = [];
-        if ($comment !== '' && $this->wantsReview($request)) {
-            $reviewers = array_values(array_diff(
-                PortalMembership::filterReaders($issue, $this->pickedUsers($request)),
-                [intval(\Exment::getUserId())]
-            ));
-        }
-
-        // Every bell Exment rings for this write - the table's notify for the
-        // status change and for the comment, the @mention pipeline - is a row
-        // past this mark. The portal's own bell then skips whoever got one.
-        $bell_mark = intval(NotifyNavbar::withoutGlobalScopes()->max('id'));
-
-        if ($changed) {
-            try {
-                $issue->setValue([$status_column => $status_to])->save();
-            } catch (ValidationException $e) {
-                // PortalRules refused it (a sub-issue where sub-issues are
-                // off, say); its sentence says what to change.
-                return $this->validationError($e);
-            } catch (\Throwable $e) {
-                Log::error('pm_portal status change of issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-
-                return PortalDefinition::jsonError(500, 'save_failed');
-            }
-        }
-
-        // The address the bells, the mail and Teams link to: the comment
-        // itself once there is one (the screen scrolls to it), else the issue.
-        $notice_url = $this->issueUrl($project, $issue);
-        $comment_id = null;
-        if ($comment !== '') {
-            try {
-                $model = CustomTable::getEloquent(SystemTableName::COMMENT)->getValueModel();
-                $model->parent_id = $issue->id;
-                $model->parent_type = $issue_name;
-                $model->setValue(['comment_detail' => $comment]);
-                $model->save();
-            } catch (\Throwable $e) {
-                // A status changed just before stays changed; posting again
-                // finds it moved and answers "stale" with the fresh issue,
-                // rather than moving it twice.
-                Log::error('pm_portal comment on issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-
-                return PortalDefinition::jsonError(500, 'save_failed');
-            }
-
-            // Stars are kept by comment id, and an id comes round again after
-            // Exment's refreshdata empties the comment table. A comment this
-            // new cannot have been starred yet.
-            Star::purge('comment', $model->id);
-            $comment_id = $model->id;
-            $notice_url = static::commentUrl($notice_url, $model->id);
-
-            // Review request: the picked people are asked to
-            // confirm this comment. After the purge above, which would take
-            // these rows with it. A failure here costs the request, never the
-            // comment: it is saved, and an error answer would get it posted
-            // twice.
-            if (!empty($reviewers)) {
-                try {
-                    Star::askReview('comment', $model->id, $reviewers);
-                } catch (\Throwable $e) {
-                    $reviewers = [];
-                    Log::error('pm_portal review request on comment ' . $model->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-                }
-            }
-
-            // What Exment's own comment form does next (DefaultShow::addComment):
-            // the issue table's notifications for a comment - its assignees,
-            // notified users and creator - which a portal comment never rang.
-            $this->runTableNotifies($issue, NotifySavedType::COMMENT, ['comment' => $comment]);
-            // the project's chat channels that take comments, after the answer
-            PortalChannels::commented($issue, $comment);
-        }
-
-        // ---- the portal's own bell: picked people + watchers.
-        // @mentions are NOT handled here: saving the comment already runs the
-        // core mention pipeline (notifyMentionedUsersInComment), and the mark
-        // above keeps the people it told from being told twice.
-        $lines = [];
-        if ($changed) {
+                return $status_meta;
+            },
             // Labels, not the stored keys: a converted status column stores row
             // ids, and 「状態を 12 から 15 に変更しました」 tells nobody anything.
-            $status_custom_column = CustomColumn::getEloquent($status_column, $this->issue_table);
-            $label = function ($key) use ($status_meta, $status_custom_column) {
+            function (array $status_meta, $key) use ($status_column) {
                 if (isset($status_meta[$key]['l'])) {
                     return strval($status_meta[$key]['l']);
                 }
 
+                $status_custom_column = CustomColumn::getEloquent($status_column, $this->issue_table);
+
                 return isset($status_custom_column) ? $this->formatShort($status_custom_column, $key) : $key;
-            };
-            $lines[] = strval(PortalDefinition::trans('message.status_changed_body', [
-                'from' => $label($status_old),
-                'to' => $label($status_to),
-            ]));
-        }
-        if ($comment !== '') {
-            $lines[] = $comment;
-        }
-        if (!empty($reviewers)) {
-            // First, and with the names: the bell and the mail are where the
-            // asked person learns that this one is theirs to answer.
-            array_unshift($lines, strval(PortalDefinition::trans('message.review_request_body', [
-                'names' => implode('、', array_column($this->usersFor($reviewers), 'n')),
-            ])));
-        }
-        try {
-            $this->ringPortalBells($request, $project, $issue, $bell_mark, implode("\n", $lines), $notice_url);
-        } catch (\Throwable $e) {
-            // Saved is saved: an error answer now would only get the comment
-            // posted a second time.
-            Log::error('pm_portal bells for issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-        }
-
-        // The writer has seen what they wrote: their read receipt moves on.
-        Star::markRead($issue_name, $issue->id, \Exment::getUserId());
-
-        // The mail and Teams: everyone who got a bell for this write, as each of them
-        // chose (or the default of the site); "also by e-mail" mails all of them. After the
-        // answer has gone out.
-        PortalTeams::afterResponse(
-            $issue_name,
-            $issue,
-            $bell_mark,
-            \Exment::getUserId(),
-            'updated',
-            $this->issueKey($project, $issue->id),
-            strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')),
-            $lines,
-            $notice_url,
-            $this->wantsMail($request)
+            }
         );
-        // "also by Teams" - to the people of these bells who would not get it anyway.
-        if ($this->wantsTeams($request)) {
-            PortalNotifyTo::teamsAfterResponse(
-                $issue_name,
-                $issue,
-                $bell_mark,
-                \Exment::getUserId(),
-                'updated',
-                $this->issueKey($project, $issue->id),
-                strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')),
-                $lines,
-                $notice_url,
-                intval($project->id)
-            );
+        if ($done instanceof JsonResponse) {
+            return $done;
         }
 
         // Answer with the refreshed detail so the screen patches itself -
@@ -1458,43 +1314,9 @@ class PmPortalController extends AdminControllerBase
         // with who got a mail and who a Teams message, which the
         // writer is told (「メールで知らせた: 山田」).
         return response()->json(array_merge(
-            ['ok' => true, 'notice_to' => $this->noticeTo($issue_name, $issue, $bell_mark, $request, intval($project->id), $comment_id)],
+            ['ok' => true, 'notice_to' => $done['notice_to']],
             $this->issueDetailBody($project, $issue->id)
         ));
-    }
-
-    /**
-     * Who of the people the bells of this write went to gets it by mail and
-     * who by Teams, by name. Empty lists when nobody does, or when it cannot
-     * be told (the write is saved either way).
-     *
-     * @param \Exceedone\Exment\Model\CustomValue $issue
-     * @return array{mail: array<int, string>, teams: array<int, string>}
-     */
-    protected function noticeTo(string $issue_name, $issue, int $bell_mark, Request $request, int $project_id, $comment_id = null): array
-    {
-        try {
-            $targets = PortalMail::bellTargets($issue_name, intval($issue->id), $bell_mark, \Exment::getUserId());
-            $plan = PortalNotifyTo::plan($targets, $this->wantsMail($request), $this->wantsTeams($request), $project_id);
-            // kept under the comment (「メールで知らせた: 山田」), read back with the
-            // detail drawn after this. A post with no comment has no line to keep it on.
-            if (!is_null($comment_id) && (!empty($plan['mail']) || !empty($plan['teams']))) {
-                Star::noticeLog('comment', $comment_id, $plan['mail'], $plan['teams']);
-            }
-            $names = $this->usersFor(array_merge($plan['mail'], $plan['teams']));
-            $name = function ($id) use ($names) {
-                return strval(array_get($names, strval($id) . '.n', ''));
-            };
-
-            return [
-                'mail' => array_values(array_filter(array_map($name, $plan['mail']))),
-                'teams' => array_values(array_filter(array_map($name, $plan['teams']))),
-            ];
-        } catch (\Throwable $e) {
-            Log::warning('pm_portal notice list for issue ' . $issue->id . ' failed: ' . $e->getMessage());
-
-            return ['mail' => [], 'teams' => []];
-        }
     }
 
     /**
@@ -1986,16 +1808,6 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Whether the writer ticked "also send by e-mail".
-     */
-    public function wantsMail(Request $request): bool
-    {
-        $flag = $request->input('notify_mail');
-
-        return is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
      * The people of a project the comment dock offers to tell: the manager,
      * the members and viewers the columns name, and whoever the organization
      * columns bring (PortalMembership::roles).
@@ -2034,49 +1846,6 @@ class PmPortalController extends AdminControllerBase
             'notify_by' => (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id)),
             'notify_teams' => PortalTeams::teamsAvailable(),
         ]);
-    }
-
-    /**
-     * Whether the writer ticked "also send by Teams".
-     */
-    public function wantsTeams(Request $request): bool
-    {
-        $flag = $request->input('notify_teams');
-
-        return PortalTeams::teamsAvailable() && is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
-     * Whether the writer ticked "ask them to confirm".
-     */
-    public function wantsReview(Request $request): bool
-    {
-        $flag = $request->input('review');
-
-        return is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
-     * The people the writer picked in the dock (notify_users), as user ids:
-     * who the bell rings for, and who a review request asks. Capped, see
-     * NOTIFY_PICK_LIMIT; whether each may read the issue is the caller's to
-     * check (filterReaders).
-     *
-     * @return array<int, int>
-     */
-    protected function pickedUsers(Request $request): array
-    {
-        return collect((array) $request->get('notify_users', []))
-            ->filter(function ($v) {
-                return is_numeric($v) && intval($v) > 0;
-            })
-            ->map(function ($v) {
-                return intval($v);
-            })
-            ->unique()
-            ->take(self::NOTIFY_PICK_LIMIT)
-            ->values()
-            ->all();
     }
 
     /**
@@ -2126,75 +1895,6 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * The portal's own bell for one update: whoever the poster picked, plus
-     * everyone watching the issue - but only people who can read the issue.
-     *
-     * A bell carries the issue's title and the comment, and Exment's
-     * notification page shows both without asking whether the reader may open
-     * the issue. A watcher taken off the project, or any user id typed into
-     * the request, would otherwise go on reading. Whoever Exment already rang
-     * for this same write (rows past $bell_mark) is skipped as well: one
-     * comment is one event, and one bell.
-     *
-     * Each bell is its own insert in its own try. The comment is saved by now,
-     * and a failed bell must cost neither the other bells nor the answer - an
-     * error here would only invite posting the same comment again.
-     *
-     * @param \Exceedone\Exment\Model\CustomValue $project
-     * @param \Exceedone\Exment\Model\CustomValue $issue
-     */
-    protected function ringPortalBells(Request $request, $project, $issue, int $bell_mark, string $body, ?string $url = null): void
-    {
-        $me = intval(\Exment::getUserId());
-        $issue_name = $this->issue_table->table_name;
-
-        $watchers = Star::userIds(Star::TYPE_WATCH, $issue_name, $issue->id);
-        $candidates = collect($this->pickedUsers($request))->merge($watchers)->unique()->values()->all();
-        if (empty($candidates)) {
-            return;
-        }
-
-        $rung = NotifyNavbar::withoutGlobalScopes()
-            ->where('id', '>', $bell_mark)
-            ->where('parent_type', $issue_name)
-            ->where('parent_id', $issue->id)
-            ->where('trigger_user_id', $me)
-            ->pluck('target_user_id')
-            ->map(function ($v) {
-                return intval($v);
-            })
-            ->all();
-
-        $targets = array_diff(PortalMembership::filterReaders($issue, $candidates), [$me], $rung);
-        if (empty($targets)) {
-            return;
-        }
-
-        $subject = PortalDefinition::notifySubject('[' . $this->issueKey($project, $issue->id) . '] '
-            . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')));
-        // the issue's address under the text: on the notification's own page
-        // it is the way to the issue
-        $body = PortalDefinition::notifyBodyWithLink($body, $url ?? $this->issueUrl($project, $issue));
-        foreach ($targets as $target_user_id) {
-            try {
-                $notify = new NotifyNavbar();
-                $notify->fill([
-                    'notify_id' => 0,
-                    'parent_id' => $issue->id,
-                    'parent_type' => $issue_name,
-                    'target_user_id' => $target_user_id,
-                    'notify_subject' => $subject,
-                    'notify_body' => $body,
-                    'trigger_user_id' => $me,
-                ]);
-                $notify->save();
-            } catch (\Throwable $e) {
-                Log::warning('pm_portal bell to user ' . $target_user_id . ' on issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-            }
-        }
-    }
-
-    /**
      * What Exment's detail screen does after it stores a comment or a file
      * (DefaultShow::addComment, fileupload): every notification of the issue
      * table that listens for this kind of save gets to run. Without it the
@@ -2209,13 +1909,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function runTableNotifies($issue, string $saved_type, array $options): void
     {
-        foreach ($this->issue_table->notifies as $notify) {
-            try {
-                $notify->notifyCreateUpdateUser($issue, $saved_type, $options);
-            } catch (\Throwable $e) {
-                Log::error('pm_portal ' . $saved_type . ' notify ' . $notify->id . ' failed for issue ' . $issue->id . ': ' . $e->getMessage(), ['exception' => $e]);
-            }
-        }
+        PmIssueService::runTableNotifies($issue, $saved_type, $options);
     }
 
     /**
@@ -2636,10 +2330,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function messageError(int $status, string $key, array $replace = []): JsonResponse
     {
-        $text = PortalDefinition::trans('message.' . $key, $replace);
-        $extra = PortalDefinition::isUnresolved($text) ? [] : ['message' => strval($text)];
-
-        return PortalDefinition::jsonError($status, $key, $extra, $replace);
+        return PmIssueService::messageError($status, $key, $replace);
     }
 
     /**
@@ -2649,9 +2340,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function validationError(ValidationException $e): JsonResponse
     {
-        $text = $this->validationText($e);
-
-        return PortalDefinition::jsonError(422, 'validation', $text !== null ? ['message' => $text] : []);
+        return PmIssueService::validationError($e);
     }
 
     /**
@@ -2659,15 +2348,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function validationText(ValidationException $e): ?string
     {
-        foreach ($e->errors() as $messages) {
-            foreach ((array) $messages as $message) {
-                if (is_string($message) && trim($message) !== '' && !PortalDefinition::isUnresolved($message)) {
-                    return $message;
-                }
-            }
-        }
-
-        return null;
+        return PmIssueService::validationText($e);
     }
 
     /**
@@ -4526,7 +4207,7 @@ class PmPortalController extends AdminControllerBase
      * @param mixed $issue_id
      * @return string
      */
-    protected function issueKey($project, $issue_id)
+    public function issueKey($project, $issue_id)
     {
         $key = strtoupper(strval(array_get($project->value, array_get($this->def['project'], 'key'), '')));
 
@@ -4929,7 +4610,7 @@ class PmPortalController extends AdminControllerBase
      * @param array<int, mixed> $ids
      * @return array<string, array<string, string>>
      */
-    protected function usersFor(array $ids)
+    public function usersFor(array $ids)
     {
         $ids = array_values(array_filter(array_unique(array_map('intval', $ids))));
         if (empty($ids)) {
