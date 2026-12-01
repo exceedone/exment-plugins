@@ -10,7 +10,7 @@ class Lang
 {
     const JA = [
         'title' => 'Backlog 連携',
-        'intro' => 'Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Backlog が正です（Exment で直した内容は、Backlog の内容で上書きされます）。取り込みでは通知を出しません。',
+        'intro' => 'Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Exment のプロジェクトで Wiki を使っているときは、Backlog の Wiki のページも取り込みます。Backlog が正です（Exment で直した内容は、Backlog の内容で上書きされます）。取り込みでは通知を出しません。',
         'connections' => 'つながり',
         'add' => 'つながりを追加',
         'none' => 'まだつながりがありません。',
@@ -54,7 +54,7 @@ class Lang
         'users_save' => 'ユーザーの割り付けを保存',
         'run' => '今すぐ同期',
         'run_help' => '1 回に :n 件まで取り込みます。残りは次の回に続きます。',
-        'run_done' => '同期しました: 追加 :add・更新 :update・コメント :comment・エラー :error',
+        'run_done' => '同期しました: 追加 :add・更新 :update・コメント :comment・Wiki :wiki・エラー :error',
         'run_locked' => 'ほかの同期が動いているので、今回は動かしませんでした。',
         'sync_label' => 'Backlog（Exment PM）',
         'sync_space_url' => 'スペースの URL（https://xxxx.backlog.com）',

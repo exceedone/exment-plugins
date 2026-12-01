@@ -294,6 +294,40 @@ class Syncer
         // run that took everything, so a half-done first import is not
         // mistaken for deletions.
         $this->dailyCheck(!$failed && count($todo) < $limit);
+
+        $this->wiki();
+    }
+
+    /**
+     * The Backlog project's Wiki pages, while the Exment project uses the Wiki. A failure here is
+     * a problem of the run, never the run: the issues are written.
+     */
+    protected function wiki(): void
+    {
+        try {
+            if (!WikiImporter::wanted($this->conn)) {
+                return;
+            }
+            $importer = new WikiImporter(
+                $this->conn,
+                $this->bl,
+                function (string $line) {
+                    $this->problem($line);
+                },
+                function (...$args) {
+                    $this->stamp(...$args);
+                }
+            );
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Wiki: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog wiki of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
     }
 
     /**

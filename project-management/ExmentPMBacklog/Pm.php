@@ -20,6 +20,7 @@ class Pm
         'issue_type_table' => 'pm_issue_type',
         'priority_table' => 'pm_priority',
         'resolution_table' => 'pm_resolution',
+        'wiki_table' => 'pm_wiki',
     ];
 
     /** @var array<string, string>|null */
