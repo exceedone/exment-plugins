@@ -55,6 +55,9 @@ class WikiImporter
     /** @var array<string, int> Backlog page name => Exment row id, of this run */
     protected $byName = [];
 
+    /** @var array<int, object> the files stored for the page being written (removed if it rolls back) */
+    protected $storedFiles = [];
+
     /** @var array<string, int> */
     public $counts = ['wiki_add' => 0, 'wiki_update' => 0, 'wiki_file' => 0, 'error' => 0];
 
@@ -103,6 +106,11 @@ class WikiImporter
             return strcmp(strval($a['name'] ?? ''), strval($b['name'] ?? ''));
         });
 
+        $listed = [];
+        foreach ($pages as $page) {
+            $listed[strval($page['name'] ?? '')] = true;
+        }
+
         $written = 0;
         foreach ($pages as $page) {
             $id = intval($page['id'] ?? 0);
@@ -119,18 +127,58 @@ class WikiImporter
                 // the next run goes on; a parent written later is found by its name then
                 continue;
             }
+            // its parent in Backlog not written yet (it failed, or waits for the next run): the page
+            // waits too, so it is never written without its parent
+            $up = static::listedParent($name, $listed);
+            if ($up !== null && !isset($this->byName[$up])) {
+                continue;
+            }
+            $this->storedFiles = [];
             try {
                 DB::transaction(function () use ($page, $link, $host) {
                     $this->one($page, $link, $host);
                 });
                 $written++;
             } catch (\Throwable $e) {
+                $this->removeStoredFiles();
                 $this->counts['error']++;
                 $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
                 ($this->problem)('Wiki ' . $name . ': ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
                 Log::warning('pm_backlog wiki ' . $id . ': ' . $error);
             }
         }
+    }
+
+    /**
+     * The nearest page above a page that Backlog has, by name.
+     *
+     * @param array<string, bool> $listed the names of the pages of the list
+     */
+    public static function listedParent(string $name, array $listed): ?string
+    {
+        $parts = explode('/', $name);
+        while (count($parts) > 1) {
+            array_pop($parts);
+            $up = implode('/', $parts);
+            if (isset($listed[$up])) {
+                return $up;
+            }
+        }
+
+        return null;
+    }
+
+    /** The files stored for a page whose rows rolled back: not left behind. */
+    protected function removeStoredFiles(): void
+    {
+        foreach ($this->storedFiles as $file) {
+            try {
+                \Exceedone\Exment\Model\File::deleteFileInfo($file);
+            } catch (\Throwable $e) {
+                Log::warning('pm_backlog wiki: a stored file could not be removed: ' . $e->getMessage());
+            }
+        }
+        $this->storedFiles = [];
     }
 
     /**
@@ -265,10 +313,21 @@ class WikiImporter
                 ($this->problem)(Lang::t('problem_file_too_big', ['key' => 'Wiki ' . strval($wiki['name'] ?? ''), 'name' => $name]));
                 continue;
             }
-            $bytes = $this->bl->download('wikis/' . intval($wiki['id']) . '/attachments/' . $aid);
+            try {
+                $bytes = $this->bl->download('wikis/' . intval($wiki['id']) . '/attachments/' . $aid, static::MAX_FILE_BYTES);
+            } catch (BacklogException $e) {
+                if ($e->getCode() !== Backlog::TOO_BIG) {
+                    throw $e;
+                }
+                // bigger than Backlog said (or it said nothing)
+                ($this->problem)(Lang::t('problem_file_too_big', ['key' => 'Wiki ' . strval($wiki['name'] ?? ''), 'name' => $name]));
+                continue;
+            }
             $file = \Exceedone\Exment\Model\File::storeAs(
                 \Exceedone\Exment\Enums\FileType::CUSTOM_VALUE_DOCUMENT, $bytes, $this->table->table_name, $name
-            )->saveCustomValue($rowId, null, $this->table);
+            );
+            $this->storedFiles[] = $file;
+            $file->saveCustomValue($rowId, null, $this->table);
             $doc = $docTable->getValueModel();
             $doc->saved_notify(false);
             $doc->parent_id = $rowId;

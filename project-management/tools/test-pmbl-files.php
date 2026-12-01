@@ -48,7 +48,9 @@ class Links {
 class Connections { public static function apiKey($conn) { return "SECRETKEY"; } }
 class Lang { public static function t($k, $r = []) { return $k . ($r ? " " . json_encode($r, JSON_UNESCAPED_UNICODE) : ""); } }
 class Secrets { public static function scrub($m, $s) { return str_replace($s, "***", $m); } }
-class ProjectFiles { public static function forProject($id) { return null; } }');
+class ProjectFiles { public static function forProject($id) { return null; } }
+class BacklogException extends \RuntimeException {}
+class Backlog { const TOO_BIG = 413; }');
 require __DIR__ . '/../ExmentPMBacklog/SharedFileImporter.php';
 use App\Plugins\ExmentPMBacklog\SharedFileImporter;
 
@@ -88,9 +90,13 @@ class FilesFakeBacklog
         $dir = rawurldecode(substr($path, strlen($prefix)));
         return $this->tree[$dir] ?? [];
     }
-    public function download($path)
+    public $tooBig = [];
+    public function download($path, $max = 0)
     {
         $this->calls[] = 'download ' . $path;
+        if (in_array($path, $this->tooBig, true)) {
+            throw new \App\Plugins\ExmentPMBacklog\BacklogException('bigger than ' . $max, 413);
+        }
         $id = intval(substr($path, strlen('projects/PRJ/files/')));
         if ($this->failOn === $id) {
             throw new \RuntimeException('Backlog 500 ' . $path . ' apiKey=SECRETKEY');
@@ -197,6 +203,21 @@ ok($w->counts['file_add'] === SharedFileImporter::MAX_FILES, 'a run writes at mo
 $w = files_importer($conn, $bl, $ws);
 $w->run();
 ok($w->counts['file_add'] === 3, 'the next run writes the rest');
+
+// --- A15's reading: a file that says no size, but is bigger than the limit --------------------------------
+$GLOBALS['fileLinks'] = [];
+$problems = [];
+$bl = new FilesFakeBacklog();
+$noSize = file_entry(81, '', 'no-size.bin', 'U1');
+unset($noSize['size']);
+$bl->tree = ['' => [$noSize, file_entry(82, '', 'ok.txt', 'U1')]];
+$bl->tooBig = ['projects/PRJ/files/81'];
+$ws = new FilesFakeWorkspace();
+$w = files_importer($conn, $bl, $ws);
+$w->run();
+ok(!isset($ws->files['Backlog/no-size.bin']) && isset($ws->files['Backlog/ok.txt']) && $w->counts['error'] === 0, 'no size said, too big while downloading: not stored, not an error', json_encode($w->counts));
+ok((bool) array_filter($problems, function ($p) { return strpos($p, 'problem_file_too_big') === 0 && strpos($p, 'no-size.bin') !== false; }), 'and the run names it');
+ok(!isset($GLOBALS['fileLinks']['file:81']), 'no link: it is looked at again next run');
 
 echo "\n" . ($fail === 0 ? "all $pass ok" : "$fail FAILED ($pass ok)") . "\n";
 exit($fail === 0 ? 0 : 1);

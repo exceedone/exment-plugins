@@ -37,6 +37,7 @@ class File {
     public $uuid;
     public static function storeAs($type, $bytes, $table, $name) { $f = new self(); $f->uuid = "u-" . $name; $GLOBALS["stored"][] = [$name, $bytes]; return $f; }
     public function saveCustomValue($id, $col, $table) { return $this; }
+    public static function deleteFileInfo($file) { $GLOBALS["deletedFiles"][] = $file->uuid; }
 }');
 $GLOBALS['wikiLinks'] = [];
 eval('namespace App\Plugins\ExmentPMBacklog;
@@ -68,7 +69,9 @@ class ImageLinks {
     public $id;
     public function replace($text) { return str_replace("![image][a.png]", "![image](/files/u-a.png)", $text); }
 }
-class Syncer { public static function newIssueSaver() { return null; } }');
+class Syncer { public static function newIssueSaver() { return null; } }
+class BacklogException extends \RuntimeException {}
+class Backlog { const TOO_BIG = 413; }');
 require __DIR__ . '/../ExmentPMBacklog/WikiImporter.php';
 use App\Plugins\ExmentPMBacklog\WikiImporter;
 
@@ -118,7 +121,15 @@ class WikiFakeBacklog
         }
         return $this->pages[$id];
     }
-    public function download($path) { $this->calls[] = 'download ' . $path; return 'bytes of ' . $path; }
+    public $tooBig = [];
+    public function download($path, $max = 0)
+    {
+        $this->calls[] = 'download ' . $path;
+        if (in_array($path, $this->tooBig, true)) {
+            throw new \App\Plugins\ExmentPMBacklog\BacklogException('bigger than ' . $max, 413);
+        }
+        return 'bytes of ' . $path;
+    }
 }
 
 $wikiCols = ['title', 'content', 'parent_page', 'tags', 'source_url', 'source_created_by', 'source_created_at'];
@@ -246,6 +257,50 @@ ok($w->counts['wiki_add'] === WikiImporter::MAX_PAGES, 'a run writes at most ' .
 $w = importer($conn, $bl);
 $w->run();
 ok($w->counts['wiki_add'] === 5, 'the next run writes the rest');
+
+// --- A15's reading: a file bigger than Backlog says, a parent that failed, a page that rolled back ---------
+setup(true);
+$problems = [];
+$GLOBALS['deletedFiles'] = [];
+$bl = new WikiFakeBacklog();
+$bl->pages = [
+    41 => page(41, 'Lies', 'u1', ['attachments' => [['id' => 601, 'name' => 'says-small.bin', 'size' => 10], ['id' => 602, 'name' => 'no-size.bin']]]),
+];
+$bl->tooBig = ['wikis/41/attachments/601', 'wikis/41/attachments/602'];
+$w = importer($conn, $bl);
+$w->run();
+ok($w->counts['wiki_add'] === 1 && $w->counts['wiki_file'] === 0, 'files bigger than they said are not taken; the page is', json_encode($w->counts));
+ok(count(array_filter($problems, function ($p) { return strpos($p, 'problem_file_too_big') === 0; })) === 2, 'and the run names both', json_encode($problems));
+
+// the parent fails: its child waits (not written without its parent), and is written with it next run
+setup(true);
+$problems = [];
+$bl = new WikiFakeBacklog();
+$bl->pages = [51 => page(51, 'Top', 'u1'), 52 => page(52, 'Top/Child', 'u1')];
+$bl->failOn = 51;
+$w = importer($conn, $bl);
+$w->run();
+ok($w->counts['wiki_add'] === 0 && !isset($GLOBALS['wikiLinks']['wiki:52']), 'the parent failed: the child waits', json_encode($w->counts));
+$bl->failOn = null;
+$w = importer($conn, $bl);
+$w->run();
+$top = null;
+$child = null;
+foreach ($GLOBALS['tables']['pm_wiki']->rows as $r) {
+    if ($r->value['title'] === 'Top') { $top = $r; }
+    if ($r->value['title'] === 'Child') { $child = $r; }
+}
+ok($top && $child && $child->value['parent_page'] === $top->id, 'next run: the child under its parent');
+
+// a page that rolls back after its file was stored: the file is removed
+setup(true);
+$problems = [];
+$GLOBALS['deletedFiles'] = [];
+$bl = new WikiFakeBacklog();
+$bl->pages = [61 => page(61, 'Broken', 'u1', ['attachments' => [['id' => 701, 'name' => 'kept.png', 'size' => 10]]])];
+$w = new WikiImporter($conn, $bl, function ($l) use (&$problems) { $problems[] = $l; }, function () { throw new \RuntimeException('the stamp failed'); });
+$w->run();
+ok($w->counts['error'] === 1 && $GLOBALS['deletedFiles'] === ['u-kept.png'], 'the stored file of a page that failed is removed', json_encode($GLOBALS['deletedFiles']));
 
 echo "\n" . ($fail === 0 ? "all $pass ok" : "$fail FAILED ($pass ok)") . "\n";
 exit($fail === 0 ? 0 : 1);
