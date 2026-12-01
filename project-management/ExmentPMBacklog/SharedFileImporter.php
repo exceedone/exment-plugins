@@ -137,7 +137,8 @@ class SharedFileImporter
         $bytes = $this->bl->download('projects/' . $key . '/files/' . $id);
         $folder = $this->files->folder(static::folderPath($dir));
         $nodeId = $this->files->store($folder, strval($entry['name']), $bytes, static::comment($entry));
-        Links::put(intval($this->conn->id), $host, 'file', $id, $nodeId, mb_substr(ltrim($dir . '/' . $entry['name'], '/'), 0, 64));
+        $path = ltrim($dir . '/' . $entry['name'], '/');
+        Links::put(intval($this->conn->id), $host, 'file', $id, $nodeId, mb_substr($path, 0, 64), null, $path);
         $link2 = Links::find($host, 'file', $id);
         if ($link2) {
             Links::touch(intval($link2->id), static::version($entry), null);

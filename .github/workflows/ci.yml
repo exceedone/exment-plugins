@@ -360,6 +360,10 @@ jobs:
       - name: Shared files (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-files.php
 
+      # The table of the old and new addresses, Backlog -> Exment (ExmentPMBacklog, plain PHP)
+      - name: Old and new addresses (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-urlmap.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)

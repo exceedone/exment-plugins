@@ -52,6 +52,12 @@ class ProjectFiles
         return new self(new $libraryClass(new $accessClass(null, true)), $workspace);
     }
 
+    /** The id of the workspace (its pages in the file server). */
+    public function workspaceId(): int
+    {
+        return intval($this->workspace->id);
+    }
+
     /**
      * The folder of a path ("Backlog/Docs/2026"), made when it is not there.
      *

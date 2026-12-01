@@ -186,6 +186,32 @@ class PluginPage extends PluginPageBase
         }
     }
 
+    /**
+     * The table of the old and new addresses of the connection, as CSV (UrlMap).
+     */
+    public function getUrlMap($id)
+    {
+        if ($deny = $this->deny()) {
+            return $deny;
+        }
+        $conn = Connections::find($id);
+        if (!$conn) {
+            return redirect($this->url());
+        }
+        Syncer::ensureExmentPM();
+        $files = ProjectFiles::forProject(intval($conn->exment_project_id));
+        $workspaceId = $files ? $files->workspaceId() : null;
+        $rows = UrlMap::rows($conn, function (string $kind, int $exmentId) use ($workspaceId) {
+            return UrlMap::exmentUrl($kind, $exmentId, $workspaceId);
+        });
+        $name = 'backlog-urls-' . preg_replace('/[^A-Za-z0-9_-]/', '', strval($conn->backlog_project_key)) . '.csv';
+
+        return response(UrlMap::csv($rows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
+    }
+
     public function postRun($id)
     {
         if ($deny = $this->deny()) {
@@ -301,7 +327,7 @@ class PluginPage extends PluginPageBase
      */
     public static function ensureTables(): void
     {
-        if (Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id')) {
+        if (Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id') && Schema::hasColumn('pmbl_links', 'backlog_path')) {
             return;
         }
         // Each migration looks before it creates, so running them all again is safe.

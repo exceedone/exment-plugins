@@ -115,6 +115,8 @@ class Lang
         'problem_error' => 'エラー',
         'problem_full_check' => '消えた課題の確認ができなかった: :message',
         'problem_moved_in' => ':key: Backlog でこのプロジェクトに移されたので、Exment の課題（id :id）もこのプロジェクトへ移した',
+        'url_map' => '旧 URL と新 URL の対応表（CSV）',
+        'url_map_help' => '取り込んだ課題・Wiki・共有ファイルの、Backlog のアドレスと Exment のアドレスの一覧です。移行のあと、古いリンクを直すのに使います。',
         'problem_no_workspace' => 'ファイル: Exment のプロジェクトにファイル共有のワークスペースがないので、共有ファイルは取り込まなかった',
         'problem_file_too_big' => ':key: 添付「:name」が 20MB より大きいので、取り込まなかった',
         'comment_deleted' => '【Backlog 連携】Backlog で :key が見つかりません（:date の確認、削除されたようです）。Exment の課題は消さずに残しています。',
