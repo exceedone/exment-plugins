@@ -113,9 +113,10 @@ class UrlMap
         fwrite($out, "\xEF\xBB\xBF");
         fputcsv($out, ['kind', 'backlog_url', 'exment_url', 'backlog_key_or_path'], ',', '"', '');
         foreach ($rows as $row) {
-            // a cell that a spreadsheet would read as a formula is written as text
+            // a cell that a spreadsheet would read as a formula is written as text (also after a tab
+            // or a carriage return, which a spreadsheet may skip)
             $row = array_map(function ($cell) {
-                return preg_match('/^[=+\-@]/', $cell) ? "'" . $cell : $cell;
+                return preg_match('/^[=+\-@\t\r]/', $cell) ? "'" . $cell : $cell;
             }, $row);
             fputcsv($out, $row, ',', '"', '');
         }

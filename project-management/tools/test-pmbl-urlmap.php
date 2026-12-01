@@ -86,6 +86,8 @@ ok(substr($csv, 0, 3) === "\xEF\xBB\xBF", 'UTF-8 with its mark (a spreadsheet re
 $lines = explode("\n", trim(substr($csv, 3)));
 ok($lines[0] === 'kind,backlog_url,exment_url,backlog_key_or_path', 'the header');
 ok(count($lines) === 3 && strpos($lines[2], "'=HYPERLINK") !== false, 'a cell that would be a formula is written as text', $lines[2] ?? '');
+$csv = UrlMap::csv([['wiki', "\t=1+1", "\r=2", 'plain']]);
+ok(strpos($csv, "'\t=1+1") !== false && strpos($csv, "'\r=2") !== false && strpos($csv, "'plain") === false, 'also a cell starting with a tab or a carriage return');
 
 echo "\n" . ($fail === 0 ? "all $pass ok" : "$fail FAILED ($pass ok)") . "\n";
 exit($fail === 0 ? 0 : 1);
