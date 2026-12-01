@@ -38,6 +38,7 @@ class File {
     public static function storeAs($type, $bytes, $table, $name) { $f = new self(); $f->uuid = "u-" . $name; $GLOBALS["stored"][] = [$name, $bytes]; return $f; }
     public function saveCustomValue($id, $col, $table) { return $this; }
 }');
+$GLOBALS['wikiLinks'] = [];
 eval('namespace App\Plugins\ExmentPMBacklog;
 class Pm {
     public static function table($role) { return $GLOBALS["tables"][$role === "wiki_table" ? "pm_wiki" : $role] ?? null; }
@@ -45,14 +46,14 @@ class Pm {
     public static function localTime($t) { return $t === null ? null : "L:" . $t; }
 }
 class Links {
-    public static $rows = [];
-    public static function find($host, $kind, $id) { $r = self::$rows[$kind . ":" . $id] ?? null; return $r ? (object) $r : null; }
+    
+    public static function find($host, $kind, $id) { $r = $GLOBALS["wikiLinks"][$kind . ":" . $id] ?? null; return $r ? (object) $r : null; }
     public static function put($conn, $host, $kind, $bid, $eid, $key = null, $parent = null) {
         $k = $kind . ":" . $bid;
-        self::$rows[$k] = ["id" => self::$rows[$k]["id"] ?? count(self::$rows) + 1, "exment_id" => $eid, "backlog_updated" => self::$rows[$k]["backlog_updated"] ?? null];
+        $GLOBALS["wikiLinks"][$k] = ["id" => $GLOBALS["wikiLinks"][$k]["id"] ?? count($GLOBALS["wikiLinks"]) + 1, "exment_id" => $eid, "backlog_updated" => $GLOBALS["wikiLinks"][$k]["backlog_updated"] ?? null];
     }
     public static function touch($id, $updated, $last) {
-        foreach (self::$rows as $k => $r) { if ($r["id"] === $id) { self::$rows[$k]["backlog_updated"] = $updated; } }
+        foreach ($GLOBALS["wikiLinks"] as $k => $r) { if ($r["id"] === $id) { $GLOBALS["wikiLinks"][$k]["backlog_updated"] = $updated; } }
     }
 }
 class Connections {
@@ -68,11 +69,10 @@ class ImageLinks {
 }
 class Syncer { public static function newIssueSaver() { return null; } }');
 require __DIR__ . '/../ExmentPMBacklog/WikiImporter.php';
-use App\Plugins\ExmentPMBacklog\Links;
 use App\Plugins\ExmentPMBacklog\WikiImporter;
 
 /** A row of a table: it keeps its value and how it was saved. */
-class FakeRow
+class WikiFakeRow
 {
     public static $next = 100;
     public $id;
@@ -86,20 +86,20 @@ class FakeRow
     public function setValue(array $v) { $this->value = $v + $this->value; return $this; }
     public function save() { if (!$this->id) { $this->id = self::$next++; } $this->table->rows[$this->id] = $this; return true; }
 }
-class FakeTable
+class WikiFakeTable
 {
     public $rows = [];
     public $table_name;
     public $custom_columns;
     public function __construct($name, array $cols) { $this->table_name = $name; $this->custom_columns = array_map(function ($c) { return (object) ['column_name' => $c]; }, $cols); }
-    public function getValueModel() { return new FakeValueModel($this); }
+    public function getValueModel() { return new WikiFakeValueModel($this); }
 }
-class FakeValueModel extends FakeRow
+class WikiFakeValueModel extends WikiFakeRow
 {
     public function find($id) { return $this->table->rows[$id] ?? null; }
 }
 /** Backlog: the pages of a project, and the calls made. */
-class FakeBacklog
+class WikiFakeBacklog
 {
     public $pages = [];
     public $calls = [];
@@ -124,15 +124,15 @@ $wikiCols = ['title', 'content', 'parent_page', 'tags', 'source_url', 'source_cr
 function setup(bool $useWiki = true)
 {
     global $wikiCols;
-    Links::$rows = [];
+    $GLOBALS['wikiLinks'] = [];
     $GLOBALS['stored'] = [];
     $GLOBALS['logged'] = [];
-    $project = new FakeTable('project', ['use_wiki']);
+    $project = new WikiFakeTable('project', ['use_wiki']);
     $p = $project->getValueModel();
     $p->id = 5;
     $p->value = ['use_wiki' => $useWiki ? '1' : '0'];
     $project->rows[5] = $p;
-    $GLOBALS['tables'] = ['project_table' => $project, 'pm_wiki' => new FakeTable('pm_wiki', $wikiCols), 'document' => new FakeTable('document', ['file_uuid', 'document_name'])];
+    $GLOBALS['tables'] = ['project_table' => $project, 'pm_wiki' => new WikiFakeTable('pm_wiki', $wikiCols), 'document' => new WikiFakeTable('document', ['file_uuid', 'document_name'])];
 }
 function page(int $id, string $name, string $updated, array $extra = [])
 {
@@ -169,7 +169,7 @@ setup(true);
 ok(WikiImporter::wanted($conn), 'the Exment project uses the Wiki: wanted');
 
 // --- a first run: parents before children, files, images, stamps, links ------------------------------
-$bl = new FakeBacklog();
+$bl = new WikiFakeBacklog();
 $bl->pages = [
     12 => page(12, 'Manual/Setup', 'u1', ['content' => 'See ![image][a.png]', 'attachments' => [['id' => 501, 'name' => 'a.png', 'size' => 10, 'created' => 'c'], ['id' => 502, 'name' => 'big.zip', 'size' => 30 * 1024 * 1024]]]),
     11 => page(11, 'Manual', 'u1'),
@@ -191,7 +191,7 @@ ok(count($GLOBALS['stored']) === 1 && $GLOBALS['stored'][0][0] === 'a.png' && $w
 ok(in_array('download wikis/12/attachments/501', $bl->calls, true) && !in_array('download wikis/12/attachments/502', $bl->calls, true), 'the big one is not downloaded');
 ok((bool) array_filter($problems, function ($p) { return strpos($p, 'big.zip') !== false; }), 'and the run says so');
 ok(count($stamps) === 4, "Backlog's times on the pages and the file", strval(count($stamps)));
-ok(isset(Links::$rows['wiki:12']) && Links::$rows['wiki:12']['backlog_updated'] === 'u1', 'the link keeps the time of the page');
+ok(isset($GLOBALS['wikiLinks']['wiki:12']) && $GLOBALS['wikiLinks']['wiki:12']['backlog_updated'] === 'u1', 'the link keeps the time of the page');
 
 // --- the next run: nothing changed, nothing read ---------------------------------------------------------
 $bl->calls = [];
@@ -223,18 +223,18 @@ ok($faq && $faq->value['parent_page'] === $byTitle['Manual']->id, 'a new page un
 // --- a page that fails: counted, the others go on, no secret in the problem --------------------------
 setup(true);
 $problems = [];
-$bl = new FakeBacklog();
+$bl = new WikiFakeBacklog();
 $bl->pages = [21 => page(21, 'A', 'u1'), 22 => page(22, 'B', 'u1')];
 $bl->failOn = 21;
 $w = importer($conn, $bl);
 $w->run();
 ok($w->counts['error'] === 1 && $w->counts['wiki_add'] === 1, 'one fails, the other is written', json_encode($w->counts));
-ok(!isset(Links::$rows['wiki:21']), 'the failed page has no link, so the next run takes it again');
+ok(!isset($GLOBALS['wikiLinks']['wiki:21']), 'the failed page has no link, so the next run takes it again');
 ok(count($problems) === 1 && strpos($problems[0], 'SECRETKEY') === false && strpos($problems[0], '***') !== false, 'the problem has no secret', $problems[0] ?? '');
 
 // --- at most MAX_PAGES a run ----------------------------------------------------------------------------
 setup(true);
-$bl = new FakeBacklog();
+$bl = new WikiFakeBacklog();
 for ($i = 1; $i <= WikiImporter::MAX_PAGES + 5; $i++) {
     $bl->pages[1000 + $i] = page(1000 + $i, sprintf('P%03d', $i), 'u1');
 }
