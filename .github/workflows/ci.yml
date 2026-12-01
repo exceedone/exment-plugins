@@ -355,6 +355,10 @@ jobs:
       - name: Wiki pages (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-wiki.php
 
+      # The limit of a download counted while reading (ExmentPMBacklog, plain PHP)
+      - name: Download limit (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-download.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)
