@@ -218,7 +218,7 @@ class WikiImporter
         $save !== null ? $save($row) : $row->save();
 
         $rowId = intval($row->id);
-        Links::put(intval($this->conn->id), $host, 'wiki', $id, $rowId, mb_substr($name, 0, 64));
+        Links::put(intval($this->conn->id), $host, 'wiki', $id, $rowId, mb_substr($name, 0, 64), null, $name);
         $this->byName[$name] = $rowId;
 
         // files first, so the images the text points at have somewhere to point

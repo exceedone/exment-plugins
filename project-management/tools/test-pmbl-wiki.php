@@ -49,8 +49,9 @@ class Pm {
 class Links {
     
     public static function find($host, $kind, $id) { $r = $GLOBALS["wikiLinks"][$kind . ":" . $id] ?? null; return $r ? (object) $r : null; }
-    public static function put($conn, $host, $kind, $bid, $eid, $key = null, $parent = null) {
+    public static function put($conn, $host, $kind, $bid, $eid, $key = null, $parent = null, $path = null) {
         $k = $kind . ":" . $bid;
+        $GLOBALS["wikiLinksPaths"][$k] = $path;
         $GLOBALS["wikiLinks"][$k] = ["id" => $GLOBALS["wikiLinks"][$k]["id"] ?? count($GLOBALS["wikiLinks"]) + 1, "exment_id" => $eid, "backlog_updated" => $GLOBALS["wikiLinks"][$k]["backlog_updated"] ?? null];
     }
     public static function touch($id, $updated, $last) {
@@ -202,6 +203,7 @@ ok(count($GLOBALS['stored']) === 1 && $GLOBALS['stored'][0][0] === 'a.png' && $w
 ok(in_array('download wikis/12/attachments/501', $bl->calls, true) && !in_array('download wikis/12/attachments/502', $bl->calls, true), 'the big one is not downloaded');
 ok((bool) array_filter($problems, function ($p) { return strpos($p, 'big.zip') !== false; }), 'and the run says so');
 ok(count($stamps) === 4, "Backlog's times on the pages and the file", strval(count($stamps)));
+ok(($GLOBALS['wikiLinksPaths']['wiki:12'] ?? null) === 'Manual/Setup', 'the link keeps the whole name (the table of the addresses)');
 ok(isset($GLOBALS['wikiLinks']['wiki:12']) && $GLOBALS['wikiLinks']['wiki:12']['backlog_updated'] === 'u1', 'the link keeps the time of the page');
 
 // --- the next run: nothing changed, nothing read ---------------------------------------------------------
