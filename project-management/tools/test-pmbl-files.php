@@ -108,7 +108,7 @@ function dir_entry(string $name)
 }
 $conn = (object) ['id' => 1, 'exment_project_id' => 5, 'backlog_project_key' => 'PRJ'];
 $problems = [];
-function importer($conn, $bl, $ws)
+function files_importer($conn, $bl, $ws)
 {
     global $problems;
     return new SharedFileImporter($conn, $bl, function ($l) use (&$problems) { $problems[] = $l; }, $ws);
@@ -145,7 +145,7 @@ $bl->tree = [
     'Docs/2026' => [file_entry(4, 'Docs/2026', 'plan.xlsx', 'U1')],
 ];
 $ws = new FilesFakeWorkspace();
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok(array_keys($ws->files) === ['Backlog/readme.txt', 'Backlog/Docs/spec.pdf', 'Backlog/Docs/2026/plan.xlsx'], 'the files in their folders under Backlog', json_encode(array_keys($ws->files)));
 ok($w->counts['file_add'] === 3, 'three files added', json_encode($w->counts));
@@ -156,7 +156,7 @@ ok(in_array('projects/PRJ/files/metadata/Docs/2026', $bl->calls, true), 'the fol
 
 // --- the next run: nothing changed, nothing downloaded --------------------------------------------------
 $bl->calls = [];
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok(!array_filter($bl->calls, function ($c) { return strpos($c, 'download') === 0; }), 'nothing changed: nothing downloaded', json_encode($bl->calls));
 ok($w->counts['file_add'] === 0 && $w->counts['file_update'] === 0, 'nothing written');
@@ -164,7 +164,7 @@ ok($w->counts['file_add'] === 0 && $w->counts['file_update'] === 0, 'nothing wri
 // --- a file changed in Backlog: a new version of the same file ------------------------------------------
 $bl->calls = [];
 $bl->tree['Docs'][0] = file_entry(2, 'Docs', 'spec.pdf', 'U2', 120);
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok($w->counts['file_update'] === 1 && $ws->versions['Backlog/Docs/spec.pdf'] === 2, 'the changed file is a new version');
 ok(array_values(array_filter($bl->calls, function ($c) { return strpos($c, 'download') === 0; })) === ['download projects/PRJ/files/2'], 'only it is downloaded');
@@ -176,7 +176,7 @@ $bl = new FilesFakeBacklog();
 $bl->tree = ['' => [file_entry(11, '', 'a.txt', 'U1'), file_entry(12, '', 'b.txt', 'U1')]];
 $bl->failOn = 11;
 $ws = new FilesFakeWorkspace();
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok($w->counts['error'] === 1 && $w->counts['file_add'] === 1, 'one fails, the other is written', json_encode($w->counts));
 ok(!isset($GLOBALS['fileLinks']['file:11']), 'the failed file has no link, so the next run takes it again');
@@ -189,10 +189,10 @@ for ($i = 1; $i <= SharedFileImporter::MAX_FILES + 3; $i++) {
     $bl->tree[''][] = file_entry(100 + $i, '', sprintf('f%03d.txt', $i), 'U1');
 }
 $ws = new FilesFakeWorkspace();
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok($w->counts['file_add'] === SharedFileImporter::MAX_FILES, 'a run writes at most ' . SharedFileImporter::MAX_FILES);
-$w = importer($conn, $bl, $ws);
+$w = files_importer($conn, $bl, $ws);
 $w->run();
 ok($w->counts['file_add'] === 3, 'the next run writes the rest');
 
