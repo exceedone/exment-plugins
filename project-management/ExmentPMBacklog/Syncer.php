@@ -296,6 +296,43 @@ class Syncer
         $this->dailyCheck(!$failed && count($todo) < $limit);
 
         $this->wiki();
+        $this->sharedFiles();
+    }
+
+    /**
+     * The Backlog project's shared files, while the Exment project uses Files. A failure here is a
+     * problem of the run, never the run.
+     */
+    protected function sharedFiles(): void
+    {
+        try {
+            if (!SharedFileImporter::wanted($this->conn)) {
+                return;
+            }
+            // the workspace of the project is ExmentPM's (PortalFiles)
+            static::ensureExmentPM();
+            $importer = new SharedFileImporter($this->conn, $this->bl, function (string $line) {
+                $this->problem($line);
+            });
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Files: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog shared files of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
+    }
+
+    /** ExmentPM's classes, loaded once when Exment has not loaded them yet. */
+    public static function ensureExmentPM(): void
+    {
+        if (!static::$pmLoadTried && !class_exists('App\Plugins\ExmentPM\PortalDefinition')) {
+            static::$pmLoadTried = true;
+            static::loadExmentPM();
+        }
     }
 
     /**
