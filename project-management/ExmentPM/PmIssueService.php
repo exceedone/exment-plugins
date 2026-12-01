@@ -27,7 +27,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class PmIssueService
 {
     /**
-     * A new issue in a project.
+     * A new issue in a project. The columns not given get the values the form of a new issue starts
+     * with (the first status and type of the project, the other defaults of its settings), so a
+     * subject alone makes an issue, as on the screen; a value given is kept.
      *
      * @param array<string, mixed> $value the columns of the issue (subject, description, status, ...)
      * @param array{notify_mail?: bool, via?: string|null} $options
@@ -36,6 +38,16 @@ class PmIssueService
     public static function createIssue(int $projectId, array $value, array $options = []): array
     {
         $def = PortalDefinition::config();
+        // the values the form of a new issue starts with (the first status and type of the project and
+        // the other defaults of its settings), under the values given: a subject alone makes an issue,
+        // as on the screen
+        $form = static::run('GET', ['parent_id' => $projectId], [], function (Request $request) use ($def) {
+            return app(LightApiController::class)->createForm($request, strval($def['issue_table']));
+        });
+        $defaults = $form['ok'] ? array_get($form['data'], 'row.value', []) : [];
+        if (is_array($defaults)) {
+            $value = array_merge($defaults, $value);
+        }
         $input = [
             'value' => $value,
             'parent_id' => $projectId,

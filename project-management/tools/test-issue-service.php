@@ -62,12 +62,26 @@ try {
 
     // ---- a member makes an issue
     actAs($MEMBER);
+    // a subject alone: the status, the type and the other defaults are those of the form of a new issue
     $made = PmIssueService::createIssue(intval($project->id), [$subjectColumn => 'made by the service'], ['via' => 'ai']);
     ok($made['ok'] && $made['status'] === 200 && !empty($made['data']['id']), 'a member makes an issue', json_encode($made));
     $issueId = intval($made['data']['id'] ?? 0);
     $issue = fresh($def['issue_table'], $issueId);
     ok($issue && strval(array_get($issue->value, $subjectColumn)) === 'made by the service', 'the issue is in the project', $issue ? json_encode($issue->value) : 'none');
     ok($issue && intval($issue->parent_id) === intval($project->id), 'under the project');
+    ok($issue && !is_nullorempty(array_get($issue->value, $statusColumn)), 'with the first status of the project (made from a subject alone)', $issue ? json_encode($issue->value) : 'none');
+    $typeColumn = strval(array_get($def['issue'], 'type', ''));
+    if ($typeColumn !== '') {
+        ok($issue && !is_nullorempty(array_get($issue->value, $typeColumn)), 'with a type of the project', $issue ? json_encode($issue->value) : 'none');
+    }
+    // a value given wins over the default
+    $statusTable = CustomTable::getEloquent('pm_status');
+    $statuses = $statusTable ? $statusTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->orderBy('id')->pluck('id')->all() : [];
+    if (count($statuses) > 1) {
+        $given = PmIssueService::createIssue(intval($project->id), [$subjectColumn => 'with a status given', $statusColumn => strval(end($statuses))]);
+        $row = fresh($def['issue_table'], intval($given['data']['id'] ?? 0));
+        ok($given['ok'] && $row && strval(array_get($row->value, $statusColumn)) === strval(end($statuses)), 'a status given is kept', json_encode($given));
+    }
 
     // ---- the same member changes it; a stale version is refused
     $changed = PmIssueService::updateIssue($issueId, [$subjectColumn => 'changed by the service']);
