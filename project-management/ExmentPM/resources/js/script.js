@@ -7036,7 +7036,9 @@ window.PmPortalBoot = function () {
         var PV_BUF = {};
         function pvLoad(href) {
             if (PV_BUF[href]) { return PV_BUF[href]; }
-            PV_BUF[href] = fetch(href, { credentials: 'same-origin' }).then(function (r) {
+            // ?stream=1: a file of a cloud storage (S3) is sent through the server; the storage
+            // does not let this page read it (CORS), so the redirect to it failed (an older Exment ignores the parameter)
+            PV_BUF[href] = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin' }).then(function (r) {
                 if (!r.ok) { throw new Error(String(r.status)); }
                 var len = parseInt(r.headers.get('Content-Length') || '0', 10);
                 if (len > PV_MAX) { throw new Error('big'); }
