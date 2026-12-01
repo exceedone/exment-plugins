@@ -21,9 +21,10 @@ class GitRepos
     /**
      * The repositories of a Backlog project, read from Backlog.
      *
-     * @return array<int, array{name: string, description: string, web_url: string, http_url: string, ssh_url: string, pushed_at: string}>
+     * @param Backlog|object $bl the client: get(), base()
+     * @return array<int, array{id: int, name: string, description: string, web_url: string, http_url: string, ssh_url: string, pushed_at: string, updated: string}>
      */
-    public static function list(Backlog $bl, string $projectKey): array
+    public static function list($bl, string $projectKey): array
     {
         $out = [];
         foreach ((array) $bl->get('projects/' . rawurlencode($projectKey) . '/git/repositories') as $r) {
@@ -33,12 +34,14 @@ class GitRepos
                 continue;
             }
             $out[] = [
+                'id' => intval($r['id'] ?? 0),
                 'name' => $name,
                 'description' => strval($r['description'] ?? ''),
                 'web_url' => $bl->base() . '/git/' . rawurlencode($projectKey) . '/' . rawurlencode($name),
                 'http_url' => strval($r['httpUrl'] ?? ''),
                 'ssh_url' => strval($r['sshUrl'] ?? ''),
                 'pushed_at' => strval($r['pushedAt'] ?? ''),
+                'updated' => strval($r['updated'] ?? ''),
             ];
         }
         usort($out, function ($a, $b) {
