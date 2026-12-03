@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.3 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.4 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,15 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.4 / 1.12.4 で変わったこと**
+
+- A comment is not posted twice: when a post got no answer (a slow notice, a lost connection) and was sent again, or the button was pressed twice, the same text by the same person on the same issue within 120 seconds makes no second comment.
+  コメントが 2 件にならないようにしました。送ったのに返事が来なかった（通知が遅い・通信が切れた）ときにもう一度送ったり、ボタンを 2 回押したりしても、同じ人の同じ課題への同じ本文は 120 秒以内なら 2 件目を作りません。
+- "…" → "Delete" on your own comment works again: the menu stays open for the second click ("Click again to delete").
+  自分のコメントの「…」→「削除」で消せるようにしました。2 回目のクリック（「もう一度で削除」）のあいだ、メニューが開いたままになります。
+- The preview of an attachment works for files kept in S3 (with an Exment that supports `?stream=1`).
+  S3 に置いた添付ファイルも、プレビューで見られるようにしました（`?stream=1` に対応した Exment で）。
 
 **Changed in 1.12.3 / 1.12.3 で変わったこと**
 
