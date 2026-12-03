@@ -120,15 +120,25 @@ try {
     ok(isset($relKid['parent']['k']) && strpos($relKid['parent']['k'], '-' . $pa) !== false, 'the child shows its parent of A', json_encode($relKid));
 
     // a user who may open B but not A: the parent is only said to be there, and cannot be picked
-    $c = $makeProject('cross parent C (user 2 only)', ['manager' => 2, 'members' => [2]]);
-    [$pc] = $make('parent in C', $c->id);
-    $b->setValue(['members' => [1, 2]])->save();
-    $loginAs(2);
-    $canA = PortalRules::projectReadable($def, $a->id);
-    if ($canA) {
-        echo "skip the user 2 checks: user 2 may open A here (a group that sees every project)\n";
+    // a user of the test data who sees only the projects they are on (not a group that sees all)
+    $limited = null;
+    foreach (range(2, 10) as $uid) {
+        if (!LoginUser::where('base_user_id', $uid)->exists()) {
+            continue;
+        }
+        $b->setValue(['members' => [1, $uid]])->save();
+        $loginAs($uid);
+        if (PortalRules::projectReadable($def, $b->id) && !PortalRules::projectReadable($def, $a->id)) {
+            $limited = $uid;
+            break;
+        }
+        $loginAs(1);
+    }
+    if ($limited === null) {
+        echo "skip the checks of a user who may not open A: no such user in this test data\n";
     } else {
-        [$none, $err] = $make('child of B by user 2 under A', $b->id, $pa);
+        echo "user $limited: may open B, not A\n";
+        [$none, $err] = $make('child of B by a user who may not open A', $b->id, $pa);
         ok($none === null && $err === PortalDefinition::trans('rules.parent_no_access'), 'a parent in a project the user may not open is refused', strval($err));
         $relKid = (function ($project, $issue) {
             return $this->crossProjectRelatives($project, $issue);
