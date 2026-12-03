@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.4 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.5 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.5 / 1.12.5 で変わったこと**
+
+- An issue is found by its issue key, in the keyword box of a project's list and in the bar's search; the issue asked for by its key comes first, so Enter opens it.
+  課題キーでも課題が見つかるようにしました（プロジェクトの一覧のキーワードと、上の「課題を検索」）。キーがぴったり合う課題がいちばん上に出るので、Enter で開けます。
+- The search box of a project also tells of the matches in the other projects you may open ("N in other projects"; a press shows them in the bar's search).
+  プロジェクトの検索欄に、見る権限のあるほかのプロジェクトで合う課題の数を出します（「ほかのプロジェクトで N 件」。押すと上の検索に出ます）。
 
 **Changed in 1.12.4 / 1.12.4 で変わったこと**
 
