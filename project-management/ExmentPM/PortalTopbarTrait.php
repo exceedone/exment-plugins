@@ -369,7 +369,10 @@ trait PortalTopbarTrait
         // the search box of a project asks for the other projects only (?exclude=<project id>)
         $exclude = $request->query('exclude');
         if (is_scalar($exclude) && ctype_digit(strval($exclude))) {
-            unset($cards[strval(intval($exclude))]);
+            $skip = intval($exclude);
+            $cards = array_filter($cards, function ($key) use ($skip) {
+                return intval($key) !== $skip;
+            }, ARRAY_FILTER_USE_KEY);
             if (empty($cards)) {
                 return response()->json(['items' => [], 'more' => false]);
             }

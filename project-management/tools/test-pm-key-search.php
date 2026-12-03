@@ -1,5 +1,5 @@
 <?php
-// ExmentPM: an issue is found by its issue key ("ISS03016"), by PROJECTKEY-id and by its number,
+// ExmentPM: an issue is found by its issue key ("ABC01234"), by PROJECTKEY-id and by its number,
 // in the list of a project and in the bar's search; the search box of a project also tells of the
 // matches in the other projects the user may open. Plain PHP, no database.
 //
@@ -19,7 +19,7 @@ $fn = substr($top, strpos($top, 'public function searchIssues('));
 ok(strpos($fn, "\$key_word = preg_match('/^[A-Za-z0-9_\-]{2,64}\$/', \$q) ? strtoupper(\$q) : null;") !== false, 'a word shaped like a key is read as one');
 ok(strpos($fn, "\$query->orWhere(\$key_query, \$key_word);") !== false, 'the issue key column is matched exactly');
 ok(strpos($fn, "preg_match('/-(\d+)\$/', \$q, \$m) || preg_match('/^(\d+)\$/', \$q, \$m)") !== false, 'PROJECTKEY-id and the bare number still match the id');
-ok(strpos($fn, "unset(\$cards[strval(intval(\$exclude))]);") !== false, '?exclude= takes the asking project out');
+ok(strpos($fn, 'return intval($key) !== $skip;') !== false, '?exclude= takes the asking project out');
 $cards = strpos($fn, '$cards = $this->topbarCards() + $this->ownInboxCards();');
 $where = strpos($fn, "->whereIn('parent_id', array_map('intval', array_keys(\$cards)))");
 ok($cards !== false && $where !== false && $cards < $where, 'only the projects the user may open (topbarCards), in the query');
