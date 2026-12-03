@@ -2027,6 +2027,8 @@ return [
     'kh_then' => 'luego',
     'empty_issues' => 'Aún no hay incidencias. Para empezar:',
     'empty_filtered' => 'No hay incidencias con estas condiciones.',
+    'xpj_other' => ':n en otros proyectos',
+    'xpj_exact' => 'Incidencia de otro proyecto:',
     'empty_wiki' => 'Cree la primera página.',
     'first_steps' => 'Los 3 primeros pasos',
     'fs_add_issue' => 'Añadir una incidencia',

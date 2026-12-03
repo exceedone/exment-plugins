@@ -361,6 +361,19 @@ trait PortalTopbarTrait
         if (preg_match('/-(\d+)$/', $q, $m) || preg_match('/^(\d+)$/', $q, $m)) {
             $id_hit = intval($m[1]);
         }
+        // the issue key itself ("ISS03016"), either case: the key column, exactly
+        $key_column = strval(array_get($is, 'key', 'issue_key'));
+        $key_word = preg_match('/^[A-Za-z0-9_\-]{2,64}$/', $q) ? strtoupper($q) : null;
+        $key_query = ($key_word !== null && CustomColumn::getEloquent($key_column, $this->issue_table) !== null)
+            ? $this->dashboardQueryKey($key_column) : null;
+        // the search box of a project asks for the other projects only (?exclude=<project id>)
+        $exclude = $request->query('exclude');
+        if (is_scalar($exclude) && ctype_digit(strval($exclude))) {
+            unset($cards[strval(intval($exclude))]);
+            if (empty($cards)) {
+                return response()->json(['items' => [], 'more' => false]);
+            }
+        }
 
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
         $limit = intval(static::$topbar_search_limit);
@@ -376,8 +389,11 @@ trait PortalTopbarTrait
         $rows = $this->dashboardLean($this->issue_table->getValueModel()->query())
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('parent_id', array_map('intval', array_keys($cards)))
-            ->where(function ($query) use ($subject_key, $like, $id_hit, $q) {
+            ->where(function ($query) use ($subject_key, $like, $id_hit, $q, $key_query, $key_word) {
                 $query->where($subject_key, 'LIKE', $like);
+                if ($key_query !== null) {
+                    $query->orWhere($key_query, $key_word);
+                }
                 // schema 19: the second subject line is searched too
                 if (CustomColumn::getEloquent('subject_sub', $this->issue_table) !== null) {
                     $query->orWhere($this->dashboardQueryKey('subject_sub'), 'LIKE', $like);
@@ -408,12 +424,21 @@ trait PortalTopbarTrait
             // Same key and URL shape as the dashboard feed, which the SPA
             // router is already proven to answer.
             $key = ($card['key'] !== '' ? $card['key'] : '#') . '-' . $issue->id;
-            $items[] = [
+            $ik = array_get($issue->value, $key_column);
+            $ik = is_scalar($ik) ? strval($ik) : '';
+            $item = [
                 'k' => $key,
                 's' => strval(array_get($issue->value, array_get($is, 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
             ];
+            // the very issue that was asked for: by its issue key or PROJECTKEY-id, first
+            if ($key_word !== null && (strtoupper($ik) === $key_word || strtoupper($key) === $key_word)) {
+                $item['x'] = 1;
+                array_unshift($items, $item);
+            } else {
+                $items[] = $item;
+            }
         }
 
         return response()->json([

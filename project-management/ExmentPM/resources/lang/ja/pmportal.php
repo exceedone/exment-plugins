@@ -1891,6 +1891,8 @@ return [
     'kh_then' => 'のあとに',
     'empty_issues' => 'まだ課題がありません。はじめに：',
     'empty_filtered' => 'この条件の課題はありません。',
+    'xpj_other' => 'ほかのプロジェクトで :n 件',
+    'xpj_exact' => 'ほかのプロジェクトの課題：',
     'empty_wiki' => 'はじめのページを作りましょう。',
     'first_steps' => 'はじめの 3 つ',
     'fs_add_issue' => '課題を追加',

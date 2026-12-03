@@ -2027,6 +2027,8 @@ return [
     'kh_then' => 'dann',
     'empty_issues' => 'Noch keine Vorgänge. Zum Start:',
     'empty_filtered' => 'Keine Vorgänge mit diesen Bedingungen.',
+    'xpj_other' => ':n in anderen Projekten',
+    'xpj_exact' => 'Vorgang eines anderen Projekts:',
     'empty_wiki' => 'Erstellen Sie die erste Seite.',
     'first_steps' => 'Die ersten 3 Schritte',
     'fs_add_issue' => 'Vorgang hinzufügen',
