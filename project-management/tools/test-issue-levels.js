@@ -99,11 +99,15 @@ test('the roll-up is shown, never written into the issue', () => {
         functionSource(errors, 'rollupMap') + '; return rollupMap;')({ issues: copy }, (st) => st === 'done');
     rollupMap();
     assert.deepStrictEqual(copy, issues);
-    const badge = new Function('L', 'esc', 'fmt',
-        functionSource(errors, 'rollupBadge') + '; return rollupBadge;')(
-        { rollup: '子の進捗', rollup_tip: '%s' }, (s) => String(s), (t, n) => t.replace('%s', n));
+    const D = { xkids: { 7: [{ id: 9, k: 'B-9', s: 'child', p: 'B' }, { hidden: 1 }] } };
+    const badge = new Function('L', 'esc', 'fmt', 'D',
+        functionSource(errors, 'rollupBadge') + functionSource(errors, 'xkidsBadge') + '; return rollupBadge;')(
+        { rollup: '子の進捗', rollup_tip: '%s', xkids_n: 'ほかのプロジェクトの子 :n', xrel_hidden: 'hidden' }, (s) => String(s), (t, n) => t.replace('%s', n), D);
     assert.ok(badge({ i1: { pg: 50, n: 3 } }, 1).indexOf('子の進捗 50%') >= 0);
     assert.strictEqual(badge({}, 5), '');
+    // the children in other projects: the mark with how many, the hidden one only as there
+    const mark = badge({}, 7);
+    assert.ok(mark.indexOf('ほかのプロジェクトの子 2') >= 0 && mark.indexOf('B-9 child (B)') >= 0 && mark.indexOf('hidden') >= 0);
 });
 
 test('no "add a child" on the last level', () => {
