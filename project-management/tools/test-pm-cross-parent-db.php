@@ -1,0 +1,132 @@
+<?php
+// ExmentPM: a parent issue in another project, through the real saves.
+//
+// Run inside a test Exment that has ExmentPM set up (docker-exment):
+//   cd /path/to/exment && php /path/to/project-management/tools/test-pm-cross-parent-db.php
+// A child in project B under a parent in project A is saved (the switch cross_parent is on by
+// default and when empty), refused when B turns it off, refused when the user may not open A, a
+// loop across the projects is still refused; the issue screen of the parent lists the child of the
+// other project with its key, and hides it from a user who may not open B. Everything is made
+// inside a transaction and rolled back.
+require getcwd() . '/vendor/autoload.php';
+$app = require getcwd() . '/bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+\Exceedone\Exment\Middleware\Morph::defineMorphMap();
+use App\Plugins\ExmentPM\PortalDefinition;
+use App\Plugins\ExmentPM\PortalRules;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Illuminate\Validation\ValidationException;
+
+$fail = 0;
+function ok($cond, $label, $detail = '')
+{
+    global $fail;
+    echo ($cond ? 'ok   ' : 'FAIL ') . $label . ($cond ? '' : '  -> ' . $detail) . "\n";
+    if (!$cond) {
+        $fail++;
+    }
+}
+function trySave($model): ?string
+{
+    try {
+        $model->save();
+        return null;
+    } catch (ValidationException $e) {
+        return implode(' / ', \Illuminate\Support\Arr::flatten($e->errors()));
+    }
+}
+$loginAs = function (int $userId) {
+    \Auth::guard('admin')->login(LoginUser::where('base_user_id', $userId)->first());
+    System::clearRequestSession();
+};
+$loginAs(1);
+$def = PortalDefinition::config();
+$issueTable = strval(array_get($def, 'issue_table'));
+$parentCol = strval(array_get($def, 'issue.parent', 'parent_issue'));
+$projectTable = CustomTable::getEloquent('project');
+$hasSwitch = \Exceedone\Exment\Model\CustomColumn::getEloquent('cross_parent', $projectTable) !== null;
+ok($hasSwitch, 'schema 32: the project has the switch cross_parent');
+
+\DB::beginTransaction();
+try {
+    $makeProject = function (string $name, array $more = []) use ($projectTable) {
+        $p = $projectTable->getValueModel();
+        $p->setValue(array_merge(['name' => $name, 'project_code' => 'XP' . strtoupper(substr(md5($name . microtime()), 0, 5)), 'manager' => 1, 'members' => [1], 'archived' => 0, 'subtasking' => 1], $more));
+        $p->save();
+        return $p;
+    };
+    $own = function (string $table, $projectId) {
+        $t = CustomTable::getEloquent($table);
+        $row = $t ? $t->getValueModel()->newQueryWithoutScopes()->where('parent_type', 'project')->where('parent_id', $projectId)->orderBy('id')->first() : null;
+        return $row ? strval($row->id) : null;
+    };
+    $make = function (string $subject, $projectId, ?int $parent = null) use ($own, $issueTable, $parentCol) {
+        $issue = CustomTable::getEloquent($issueTable)->getValueModel();
+        $issue->parent_type = 'project';
+        $issue->parent_id = $projectId;
+        $issue->setValue(array_merge(array_filter(['status' => $own('pm_status', $projectId), 'issue_type' => $own('pm_issue_type', $projectId)]), ['subject' => $subject], $parent ? [$parentCol => $parent] : []));
+        $error = trySave($issue);
+        return [$error === null ? intval($issue->id) : null, $error];
+    };
+    $a = $makeProject('cross parent A');
+    $b = $makeProject('cross parent B');
+    [$pa] = $make('parent in A', $a->id);
+    ok($pa !== null, 'the parent is saved in A');
+
+    [$kb, $err] = $make('child in B', $b->id, $pa);
+    ok($kb !== null, 'a child in B under the parent in A is saved (on by default)', strval($err));
+
+    // empty is on too
+    $b->setValue('cross_parent', '')->save();
+    [$kb2, $err] = $make('child 2 in B', $b->id, $pa);
+    ok($kb2 !== null, 'empty is on', strval($err));
+
+    // B turns it off
+    $b->setValue('cross_parent', '0')->save();
+    [$none, $err] = $make('child 3 in B', $b->id, $pa);
+    ok($none === null && $err === PortalDefinition::trans('rules.parent_other_project'), 'off: refused, saying so', strval($err));
+    $b->setValue('cross_parent', '1')->save();
+
+    // a loop across the projects
+    $parentInA = CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($pa);
+    $parentInA->setValue($parentCol, $kb);
+    $err = trySave($parentInA);
+    ok($err === PortalDefinition::trans('rules.parent_loop'), 'a loop across the projects is refused', strval($err));
+
+    // the issue screen of the parent: the child of B, with its key
+    $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
+    $rel = (function ($project, $issue) {
+        return $this->crossProjectRelatives($project, $issue);
+    })->call($controller, $a, CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($pa));
+    $keys = array_column($rel['children'], 'k');
+    ok(count($rel['children']) === 2 && empty(array_filter($rel['children'], fn ($c) => !empty($c['hidden']))), 'the parent lists its two children of B', json_encode($rel));
+    ok(!empty($keys) && strpos(strval($keys[0]), '-' . $kb) !== false, 'with the key of B', json_encode($keys));
+    $relKid = (function ($project, $issue) {
+        return $this->crossProjectRelatives($project, $issue);
+    })->call($controller, $b, CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($kb));
+    ok(isset($relKid['parent']['k']) && strpos($relKid['parent']['k'], '-' . $pa) !== false, 'the child shows its parent of A', json_encode($relKid));
+
+    // a user who may open B but not A: the parent is only said to be there, and cannot be picked
+    $c = $makeProject('cross parent C (user 2 only)', ['manager' => 2, 'members' => [2]]);
+    [$pc] = $make('parent in C', $c->id);
+    $b->setValue(['members' => [1, 2]])->save();
+    $loginAs(2);
+    $canA = PortalRules::projectReadable($def, $a->id);
+    if ($canA) {
+        echo "skip the user 2 checks: user 2 may open A here (a group that sees every project)\n";
+    } else {
+        [$none, $err] = $make('child of B by user 2 under A', $b->id, $pa);
+        ok($none === null && $err === PortalDefinition::trans('rules.parent_no_access'), 'a parent in a project the user may not open is refused', strval($err));
+        $relKid = (function ($project, $issue) {
+            return $this->crossProjectRelatives($project, $issue);
+        })->call($controller, $b, CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($kb));
+        ok(($relKid['parent']['hidden'] ?? false) === true && !isset($relKid['parent']['s']), 'its parent in A: no key, no title', json_encode($relKid));
+    }
+    $loginAs(1);
+} finally {
+    \DB::rollBack();
+}
+echo $fail === 0 ? "all ok\n" : "$fail failed\n";
+exit($fail === 0 ? 0 : 1);

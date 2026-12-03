@@ -47,7 +47,7 @@
         'cmt_edit', 'cmt_copy', 'cmt_copied', 'cmt_save', 'cmt_cancel', 'cmt_saved',
         'cmt_link', 'cmt_link_tip', 'cmt_not_found', 'proj_settings', 'qf_edit', 'qf_save', 'qf_stale',
         'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu',
-        'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact',
+        'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact', 'xrel_hidden',
         'chg_hide', 'chg_hide_ask', 'chg_hidden', 'chg_hide_fail',
         'wiki_pages', 'wiki_add', 'wiki_edit', 'wiki_hist', 'wiki_files', 'wiki_meta', 'wiki_none', 'wiki_empty',
         'board_none', 'gantt_none',

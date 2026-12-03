@@ -2264,10 +2264,64 @@ class PmPortalController extends AdminControllerBase
         // the user's own favorite
         $detail['issue']['my_fav'] = !empty(Star::mine(Star::TYPE_FAV, $issue_name, [$issue->id], $me));
         $detail['issue']['al'] = PortalIssueAliases::names([$issue->id])[intval($issue->id)] ?? '';
+        $detail['xrel'] = $this->crossProjectRelatives($project, $issue);
 
         return array_merge($detail, [
             'users' => $this->usersFor($this->detailUserIds($detail)),
         ]);
+    }
+
+    /**
+     * The parent and the children of an issue that are in other projects (the page carries only
+     * its own project's issues). One the user may not open is only said to be there: no key, no
+     * title, no address.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param \Exceedone\Exment\Model\CustomValue $issue
+     * @return array{parent: array<string, mixed>|null, children: array<int, array<string, mixed>>}
+     */
+    protected function crossProjectRelatives($project, $issue): array
+    {
+        $out = ['parent' => null, 'children' => []];
+        $parentColumn = strval(array_get($this->def['issue'], 'parent', 'parent_issue'));
+        if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
+            return $out;
+        }
+        $cards = null;
+        $describe = function ($row) use (&$cards) {
+            if ($cards === null) {
+                $cards = $this->topbarCards();
+            }
+            $card = array_get($cards, strval(intval($row->parent_id)));
+            if (!isset($card)) {
+                return ['hidden' => true];
+            }
+            return [
+                'id' => intval($row->id),
+                'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $row->id,
+                's' => strval(array_get($row->value, array_get($this->def['issue'], 'subject'), '')),
+                'p' => strval($card['name']),
+                'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row)),
+            ];
+        };
+        $parentId = intval(array_get($issue->value, $parentColumn));
+        if ($parentId > 0) {
+            $parent = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()->find($parentId);
+            if ($parent && strval($parent->parent_id) !== strval($project->id)) {
+                $out['parent'] = $describe($parent);
+            }
+        }
+        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('parent_type', $this->project_table->table_name)
+            ->where('parent_id', '<>', $project->id)
+            ->where($this->dashboardQueryKey($parentColumn), $issue->id)
+            ->orderBy('id')->limit(100)->get();
+        foreach ($kids as $kid) {
+            $out['children'][] = $describe($kid);
+        }
+
+        return $out;
     }
 
     /**
