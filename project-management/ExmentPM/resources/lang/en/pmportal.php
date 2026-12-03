@@ -2057,6 +2057,7 @@ return [
     'empty_issues' => 'No issues yet. To start:',
     'empty_filtered' => 'No issues match these conditions.',
     'xrel_hidden' => 'An issue of a project you may not open',
+    'xkids_n' => ':n children in other projects',
     'xpj_other' => ':n in other projects',
     'xpj_exact' => 'Issue of another project:',
     'empty_wiki' => 'Make the first page.',

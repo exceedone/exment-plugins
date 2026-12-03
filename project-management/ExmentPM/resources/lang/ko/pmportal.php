@@ -2031,6 +2031,7 @@ return [
     'empty_issues' => '아직 과제가 없습니다. 시작하기:',
     'empty_filtered' => '이 조건의 과제가 없습니다.',
     'xrel_hidden' => '볼 권한이 없는 프로젝트의 이슈',
+    'xkids_n' => '다른 프로젝트의 하위 :n',
     'xpj_other' => '다른 프로젝트에서 :n건',
     'xpj_exact' => '다른 프로젝트의 과제:',
     'empty_wiki' => '첫 페이지를 만들어 봅시다.',

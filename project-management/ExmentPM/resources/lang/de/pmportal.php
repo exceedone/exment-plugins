@@ -2031,6 +2031,7 @@ return [
     'empty_issues' => 'Noch keine Vorgänge. Zum Start:',
     'empty_filtered' => 'Keine Vorgänge mit diesen Bedingungen.',
     'xrel_hidden' => 'Ein Ticket eines Projekts, das Sie nicht öffnen dürfen',
+    'xkids_n' => ':n Untertickets in anderen Projekten',
     'xpj_other' => ':n in anderen Projekten',
     'xpj_exact' => 'Vorgang eines anderen Projekts:',
     'empty_wiki' => 'Erstellen Sie die erste Seite.',

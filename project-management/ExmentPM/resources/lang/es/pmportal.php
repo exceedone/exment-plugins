@@ -2031,6 +2031,7 @@ return [
     'empty_issues' => 'Aún no hay incidencias. Para empezar:',
     'empty_filtered' => 'No hay incidencias con estas condiciones.',
     'xrel_hidden' => 'Una incidencia de un proyecto que no puede abrir',
+    'xkids_n' => ':n hijas en otros proyectos',
     'xpj_other' => ':n en otros proyectos',
     'xpj_exact' => 'Incidencia de otro proyecto:',
     'empty_wiki' => 'Cree la primera página.',

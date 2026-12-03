@@ -2280,6 +2280,62 @@ class PmPortalController extends AdminControllerBase
      * @param \Exceedone\Exment\Model\CustomValue $issue
      * @return array{parent: array<string, mixed>|null, children: array<int, array<string, mixed>>}
      */
+    /**
+     * The children in other projects of this project's issues, by the id of the parent: for the
+     * roll-up of the progress and the mark in the list. A child in a project the user may not
+     * open counts as there ('hidden') and nothing else - it is left out of the roll-up.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    protected function crossProjectChildren($project): array
+    {
+        $is = $this->def['issue'];
+        $parentColumn = strval(array_get($is, 'parent', 'parent_issue'));
+        if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
+            return [];
+        }
+        $db = getDBTableName($this->issue_table);
+        $projectName = $this->project_table->table_name;
+        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('parent_type', $projectName)
+            ->where('parent_id', '<>', $project->id)
+            ->whereIn($this->dashboardQueryKey($parentColumn), function ($q) use ($db, $projectName, $project) {
+                $q->select('id')->from($db)->whereNull('deleted_at')
+                    ->where('parent_type', $projectName)->where('parent_id', $project->id);
+            })
+            ->orderBy('id')->limit(2000)->get();
+        if ($kids->isEmpty()) {
+            return [];
+        }
+        $cards = $this->topbarCards();
+        $done = PortalReminder::doneStatusIds($this->def);
+        $statusColumn = strval(array_get($is, 'status'));
+        $progressColumn = strval(array_get($is, 'progress'));
+        $out = [];
+        foreach ($kids as $kid) {
+            $pid = strval(intval(array_get($kid->value, $parentColumn)));
+            $card = array_get($cards, strval(intval($kid->parent_id)));
+            if (!isset($card)) {
+                $out[$pid][] = ['hidden' => 1];
+                continue;
+            }
+            $pg = array_get($kid->value, $progressColumn);
+            $out[$pid][] = [
+                'id' => intval($kid->id),
+                'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $kid->id,
+                's' => strval(array_get($kid->value, array_get($is, 'subject'), '')),
+                'p' => strval($card['name']),
+                'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($kid)),
+                'done' => in_array(strval(array_get($kid->value, $statusColumn)), $done, true) ? 1 : 0,
+                'pg' => is_numeric($pg) ? floatval($pg) : null,
+            ];
+        }
+
+        return $out;
+    }
+
     protected function crossProjectRelatives($project, $issue): array
     {
         $out = ['parent' => null, 'children' => []];
@@ -3538,6 +3594,8 @@ class PmPortalController extends AdminControllerBase
             // the script before anything reads the rows. A project of 2,400
             // open issues sent 1.6MB of rows; this is under half of that.
             'issues' => $this->packRows($rows),
+            // the children of this project's issues that are in other projects (cross_parent)
+            'xkids' => (object) $this->crossProjectChildren($project),
             'row_pack' => [
                 'defaults' => (object) self::ROW_DEFAULTS,
                 'url' => admin_url('data', [$issue_name]),

@@ -103,6 +103,11 @@ try {
     $keys = array_column($rel['children'], 'k');
     ok(count($rel['children']) === 2 && empty(array_filter($rel['children'], fn ($c) => !empty($c['hidden']))), 'the parent lists its two children of B', json_encode($rel));
     ok(!empty($keys) && strpos(strval($keys[0]), '-' . $kb) !== false, 'with the key of B', json_encode($keys));
+    // the page of A: its issue's children in B, for the roll-up
+    $xk = (function ($project) {
+        return $this->crossProjectChildren($project);
+    })->call($controller, $a);
+    ok(count($xk[strval($pa)] ?? []) === 2 && isset($xk[strval($pa)][0]['done'], $xk[strval($pa)][0]['k']), 'the page of A carries the two children of B with done and key', json_encode($xk));
     $relKid = (function ($project, $issue) {
         return $this->crossProjectRelatives($project, $issue);
     })->call($controller, $b, CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($kb));

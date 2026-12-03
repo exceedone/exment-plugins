@@ -2031,6 +2031,7 @@ return [
     'empty_issues' => '还没有问题。开始：',
     'empty_filtered' => '没有符合此条件的问题。',
     'xrel_hidden' => '您无权查看的项目中的任务',
+    'xkids_n' => '其他项目的子任务 :n',
     'xpj_other' => '其他项目中 :n 个',
     'xpj_exact' => '其他项目的问题：',
     'empty_wiki' => '来创建第一个页面吧。',

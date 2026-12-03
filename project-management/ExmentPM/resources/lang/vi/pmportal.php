@@ -2031,6 +2031,7 @@ return [
     'empty_issues' => 'Chưa có vấn đề nào. Bắt đầu:',
     'empty_filtered' => 'Không có vấn đề nào theo điều kiện này.',
     'xrel_hidden' => 'Vấn đề của dự án bạn không có quyền xem',
+    'xkids_n' => ':n con ở dự án khác',
     'xpj_other' => ':n trong dự án khác',
     'xpj_exact' => 'Vấn đề của dự án khác:',
     'empty_wiki' => 'Hãy tạo trang đầu tiên.',

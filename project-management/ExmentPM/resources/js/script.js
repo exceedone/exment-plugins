@@ -463,7 +463,18 @@ window.PmPortalBoot = function () {
             var p = (i.parent === null || i.parent === undefined) ? '' : String(i.parent);
             if (p !== '' && p !== String(i.id) && has.call(byId, 'i' + p)) { (kids['i' + p] = kids['i' + p] || []).push(i); }
         });
+        // the children in other projects (D.xkids, by the parent's id): leaves of their own; one
+        // in a project the user may not open is left out
+        var xk = D.xkids || {};
+        Object.keys(xk).forEach(function (pid) {
+            if (!has.call(byId, 'i' + pid)) { return; }
+            (xk[pid] || []).forEach(function (x) {
+                if (x.hidden) { return; }
+                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });
+            });
+        });
         var leafPg = function (i) {
+            if (i.xdone) { return 100; }
             if (isDone(i.st)) { return 100; }
             var n = Number(i.pg);
             return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
@@ -506,9 +517,16 @@ window.PmPortalBoot = function () {
     }
     function rollupBadge(ru, id) {
         var r = ru && ru['i' + id];
-        if (!r) { return ''; }
-        return '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
-            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>';
+        return (r ? '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
+            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>' : '') + xkidsBadge(id);
+    }
+    // The children of an issue that are in other projects: how many, their keys on the mark.
+    function xkidsBadge(id) {
+        var list = (D.xkids || {})[String(id)];
+        if (!list || !list.length) { return ''; }
+        var tip = list.map(function (x) { return x.hidden ? L.xrel_hidden : x.k + ' ' + x.s + ' (' + x.p + ')'; }).join('\n');
+        return '<div class="pp-xkids" title="' + esc(tip) + '"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+            esc(String(L.xkids_n || '').replace(':n', String(list.length))) + '</small></div>';
     }
     function starBtn(type, targetType, targetId, count, on, extraCls) {
         return '<span class="bl-star pp-star' + (on ? ' on' : '') + (extraCls ? ' ' + extraCls : '') +
