@@ -436,7 +436,9 @@ trait PortalTopbarTrait
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
             ];
             // the very issue that was asked for: by its issue key or PROJECTKEY-id, first
-            if ($key_word !== null && (strtoupper($ik) === $key_word || strtoupper($key) === $key_word)) {
+            // the bare number is the issue's own id, which is one issue in the whole site
+            $bare = $id_hit !== null && ctype_digit($q) && intval($issue->id) === $id_hit;
+            if ($bare || ($key_word !== null && (strtoupper($ik) === $key_word || strtoupper($key) === $key_word))) {
                 $item['x'] = 1;
                 array_unshift($items, $item);
             } else {

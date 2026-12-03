@@ -23,6 +23,7 @@ ok(strpos($fn, 'return intval($key) !== $skip;') !== false, '?exclude= takes the
 $cards = strpos($fn, '$cards = $this->topbarCards() + $this->ownInboxCards();');
 $where = strpos($fn, "->whereIn('parent_id', array_map('intval', array_keys(\$cards)))");
 ok($cards !== false && $where !== false && $cards < $where, 'only the projects the user may open (topbarCards), in the query');
+ok(strpos($fn, '$bare = $id_hit !== null && ctype_digit($q) && intval($issue->id) === $id_hit;') !== false, 'the bare number is the issue asked for too');
 ok(strpos($fn, "\$item['x'] = 1;\n                array_unshift(\$items, \$item);") !== false, 'the exact issue comes first, marked');
 $list = file_get_contents($dir . 'resources/js/src/list.js');
 ok(strpos($list, "(i.key + ' ' + (i.ik || '') + ' ' + i.subject") !== false, 'the keyword of the list also matches the issue key');
