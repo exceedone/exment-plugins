@@ -696,4 +696,14 @@
 <link rel="stylesheet" href="{{ \App\Plugins\ExmentPM\PortalDefinition::assetUrl('style') }}">
 <script src="{{ \App\Plugins\ExmentPM\PortalDefinition::assetUrl('script') }}"></script>
 {{-- pjax keeps an already loaded script file from running again: start it here. --}}
-<script>window.PmPortalBoot && window.PmPortalBoot();</script>
+{{-- The script this page asks for (its address carries a hash of its content). A tab kept open
+     through pjax since before an update still has the older copy loaded: then this page's own
+     one is read and booted, instead of the old one (which a hard reload alone used to fix). --}}
+<script>(function (u) {
+    var want = new URL(u, location.href).href;
+    if (window.PmPortalScriptSrc === want) { if (window.PmPortalBoot) { window.PmPortalBoot(); } return; }
+    var s = document.createElement('script');
+    s.src = want;
+    s.onload = function () { if (window.PmPortalBoot) { window.PmPortalBoot(); } };
+    document.head.appendChild(s);
+})(@json(\App\Plugins\ExmentPM\PortalDefinition::assetUrl('script')));</script>

@@ -5,6 +5,11 @@
 // project opened from another project's page would otherwise get no script
 // at all (empty issue list until F5). The ppBound check makes a second call
 // for the same page a no-op.
+//
+// The address this copy was read from: a page opened through pjax after an update asks for a
+// newer address, and its inline call then reads that one instead of running an older copy
+// still in the tab (index.blade.php).
+window.PmPortalScriptSrc = (document.currentScript && document.currentScript.src) || window.PmPortalScriptSrc || '';
 window.PmPortalBoot = function () {
     'use strict';
     // A link to a stored file never goes through the admin's page loading (pjax): pjax would read
