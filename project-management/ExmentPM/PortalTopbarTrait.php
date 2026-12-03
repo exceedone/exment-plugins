@@ -361,7 +361,7 @@ trait PortalTopbarTrait
         if (preg_match('/-(\d+)$/', $q, $m) || preg_match('/^(\d+)$/', $q, $m)) {
             $id_hit = intval($m[1]);
         }
-        // the issue key itself ("ISS03016"), either case: the key column, exactly
+        // the issue key itself (e.g. "ABC01234"), either case: the key column, exactly
         $key_column = strval(array_get($is, 'key', 'issue_key'));
         $key_word = preg_match('/^[A-Za-z0-9_\-]{2,64}$/', $q) ? strtoupper($q) : null;
         $key_query = ($key_word !== null && CustomColumn::getEloquent($key_column, $this->issue_table) !== null)
