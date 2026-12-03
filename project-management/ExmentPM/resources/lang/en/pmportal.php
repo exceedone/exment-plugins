@@ -2053,6 +2053,8 @@ return [
     'kh_then' => 'then',
     'empty_issues' => 'No issues yet. To start:',
     'empty_filtered' => 'No issues match these conditions.',
+    'xpj_other' => ':n in other projects',
+    'xpj_exact' => 'Issue of another project:',
     'empty_wiki' => 'Make the first page.',
     'first_steps' => 'First 3 steps',
     'fs_add_issue' => 'Add an issue',

@@ -2027,6 +2027,8 @@ return [
     'kh_then' => 'rồi',
     'empty_issues' => 'Chưa có vấn đề nào. Bắt đầu:',
     'empty_filtered' => 'Không có vấn đề nào theo điều kiện này.',
+    'xpj_other' => ':n trong dự án khác',
+    'xpj_exact' => 'Vấn đề của dự án khác:',
     'empty_wiki' => 'Hãy tạo trang đầu tiên.',
     'first_steps' => '3 bước đầu tiên',
     'fs_add_issue' => 'Thêm vấn đề',

@@ -2027,6 +2027,8 @@ return [
     'kh_then' => '然后',
     'empty_issues' => '还没有问题。开始：',
     'empty_filtered' => '没有符合此条件的问题。',
+    'xpj_other' => '其他项目中 :n 个',
+    'xpj_exact' => '其他项目的问题：',
     'empty_wiki' => '来创建第一个页面吧。',
     'first_steps' => '最初的 3 步',
     'fs_add_issue' => '添加问题',
