@@ -1299,7 +1299,7 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // The same comment again (ISS03016): a post whose answer did not come back (a slow mail or
+        // The same comment again: a post whose answer did not come back (a slow mail or
         // Teams notice, a lost connection) keeps its text in the box, and the person sends it once
         // more - or the button is pressed twice. The same author, the same issue and the same text
         // within DUPLICATE_SECONDS make no second comment: the issue is answered as it stands.
@@ -2415,7 +2415,7 @@ class PmPortalController extends AdminControllerBase
         return $this->issueDetailResponse($project, $comment->parent_id);
     }
 
-    /** A comment repeated within these seconds is the same post (ISS03016). */
+    /** A comment repeated within these seconds is the same post. */
     public const DUPLICATE_SECONDS = 120;
 
     /**

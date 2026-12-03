@@ -1,6 +1,6 @@
 <?php
 // ExmentPM: a comment sent twice is one comment, and the delete of a comment can be asked twice
-// in its menu (ISS03016). Plain PHP, no database.
+// in its menu. Plain PHP, no database.
 //
 //   php project-management/tools/test-pm-comment-twice.php
 $fail = 0;

@@ -166,7 +166,7 @@
                 failed(xhrErr(xhr, L.post_fail));
                 // No answer, or the server stopped half way: the comment may be in all the same (a
                 // slow notice). The issue is read again so that it shows, rather than being sent
-                // twice (ISS03016; the server also takes the same text again as the same post).
+                // twice (the server also takes the same text again as the same post).
                 if (!xhr || xhr.status === 0 || xhr.status >= 500) { reloadIssue(issueId, epoch, false); }
             });
         };
