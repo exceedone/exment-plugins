@@ -122,7 +122,28 @@ try {
     // a user who may open B but not A: the parent is only said to be there, and cannot be picked
     // a user of the test data who sees only the projects they are on (not a group that sees all)
     $limited = null;
-    foreach (range(2, 10) as $uid) {
+    // made here when the test data has none: a user in the plugin's member group only, who
+    // sees the projects they are on (the member group's grant is on the shared rows)
+    $memberGroup = \Exceedone\Exment\Model\RoleGroup::where('role_group_name', \App\Plugins\ExmentPM\PortalSchema::ROLE_GROUP_MEMBER)->first();
+    $candidates = range(2, 10);
+    if ($memberGroup) {
+        $u = CustomTable::getEloquent('user')->getValueModel();
+        $u->setValue(['user_code' => 'xp' . substr(md5(microtime()), 0, 6), 'user_name' => 'cross parent tester', 'email' => 'xp' . substr(md5(microtime()), 0, 6) . '@example.com']);
+        $u->save();
+        $lu = new LoginUser();
+        $lu->base_user_id = $u->id;
+        $lu->password = bcrypt('x' . microtime());
+        $lu->save();
+        $rg = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $rg->role_group_id = $memberGroup->id;
+        $rg->role_group_user_org_type = 'user';
+        $rg->role_group_target_id = $u->id;
+        $rg->save();
+        System::clearRequestSession();
+        System::clearCache();
+        array_unshift($candidates, intval($u->id));
+    }
+    foreach ($candidates as $uid) {
         if (!LoginUser::where('base_user_id', $uid)->exists()) {
             continue;
         }
