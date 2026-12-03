@@ -373,6 +373,10 @@
         // without a second listener watching the whole document.
         var cmenuBtn = ev.target.closest('.pp-cmenu');
         var wanted = cmenuBtn ? cmenuBtn.parentNode.querySelector('.m') : null;
+        // The delete entry asks a second time in place ("click again"): its first click must leave
+        // its menu open for the question to be read and clicked (ISS03016), as the issue's menu does.
+        var cdelInMenu = ev.target.closest('#pp-d-timeline .cmenu .pp-cdel');
+        if (cdelInMenu) { wanted = cdelInMenu.closest('.m'); }
         document.querySelectorAll('#pp-d-timeline .cmenu .m').forEach(function (m) {
             if (m !== wanted) { m.hidden = true; }
         });
