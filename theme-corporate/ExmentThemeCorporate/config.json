@@ -1,0 +1,17 @@
+{
+    "plugin_name": "ExmentThemeCorporate",
+    "uuid": "23ec38c8-220d-4cb9-ac82-db778b30ef8c",
+    "plugin_view_name": "Exment Plugin Theme Corporate（企業）",
+    "plugin_view_name_en": "Exment Plugin Theme Corporate",
+    "plugin_view_name_de": "Exment Plugin Theme Corporate (Unternehmen)",
+    "plugin_view_name_es": "Exment Plugin Theme Corporate (Empresa)",
+    "plugin_view_name_ko": "Exment Plugin Theme Corporate (기업)",
+    "plugin_view_name_vi": "Exment Plugin Theme Corporate (Doanh nghiệp)",
+    "plugin_view_name_zh_CN": "Exment Plugin Theme Corporate（企业）",
+    "description": "会社のサイト・社内ポータル向けの外観のテーマ。濃い青の色、紺の左のメニュー、白いヘッダー、会社のフッター、2 列のログインの画面。「外観」で選びます。",
+    "description_en": "A theme of the look for a company site or an internal portal: deep blue colors, a navy side menu, a white header, a company footer and a login page in two columns. Chosen in Appearance.",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "theme",
+    "uri": "exment_theme_corporate"
+}
