@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.6 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.7 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.7 / 1.12.7 で変わったこと**
+
+- After an update, a page opened from another page without a reload (Exment moves between pages without reloading) runs the new version; before, a tab kept open could run the older script until a hard reload.
+  更新のあと、再読み込みをせずにほかの画面から開いた画面でも、新しい版が動くようにしました（前は、開いたままのタブで強い再読み込みをするまで古いまま動くことがありました）。
+- The bare number of an issue finds it first in the search, as its issue key does.
+  課題の番号だけで検索しても、課題キーと同じように、その課題がいちばん上に出ます。
 
 **Changed in 1.12.6 / 1.12.6 で変わったこと**
 
