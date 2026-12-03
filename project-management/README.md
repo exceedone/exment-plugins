@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.5 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.6 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.6 / 1.12.6 で変わったこと**
+
+- A parent issue may be an issue of another project you may open, where the project allows it (project setting "Parent issues of other projects", on by default; the data structure is updated to schema 32 the first time a page of the plugin is opened). The parent picker offers them; the issue screen shows a parent and children of other projects as `PROJECTKEY-id`; one of a project you may not open is only said to be there.
+  ほかのプロジェクトの課題を親にできるようにしました（見る権限のあるプロジェクトの課題だけ。プロジェクトの設定「ほかのプロジェクトの課題を親にする」、初めはオン。プラグインの画面を最初に開いたときにデータ構造をスキーマ 32 に更新します）。親課題を選ぶ欄に出て、課題の画面には「プロジェクトキー-番号」で出ます。見る権限のないプロジェクトの課題は、件名を出しません。
+- The progress of a parent counts its children in other projects, and the list marks "N children in other projects" under it.
+  親の進捗のまとめに、ほかのプロジェクトの子も数えます。一覧の進捗の下に「ほかのプロジェクトの子 N」を出します。
 
 **Changed in 1.12.5 / 1.12.5 で変わったこと**
 
