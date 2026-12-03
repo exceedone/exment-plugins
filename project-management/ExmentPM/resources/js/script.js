@@ -463,7 +463,18 @@ window.PmPortalBoot = function () {
             var p = (i.parent === null || i.parent === undefined) ? '' : String(i.parent);
             if (p !== '' && p !== String(i.id) && has.call(byId, 'i' + p)) { (kids['i' + p] = kids['i' + p] || []).push(i); }
         });
+        // the children in other projects (D.xkids, by the parent's id): leaves of their own; one
+        // in a project the user may not open is left out
+        var xk = D.xkids || {};
+        Object.keys(xk).forEach(function (pid) {
+            if (!has.call(byId, 'i' + pid)) { return; }
+            (xk[pid] || []).forEach(function (x) {
+                if (x.hidden) { return; }
+                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });
+            });
+        });
         var leafPg = function (i) {
+            if (i.xdone) { return 100; }
             if (isDone(i.st)) { return 100; }
             var n = Number(i.pg);
             return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
@@ -506,9 +517,16 @@ window.PmPortalBoot = function () {
     }
     function rollupBadge(ru, id) {
         var r = ru && ru['i' + id];
-        if (!r) { return ''; }
-        return '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
-            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>';
+        return (r ? '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
+            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>' : '') + xkidsBadge(id);
+    }
+    // The children of an issue that are in other projects: how many, their keys on the mark.
+    function xkidsBadge(id) {
+        var list = (D.xkids || {})[String(id)];
+        if (!list || !list.length) { return ''; }
+        var tip = list.map(function (x) { return x.hidden ? L.xrel_hidden : x.k + ' ' + x.s + ' (' + x.p + ')'; }).join('\n');
+        return '<div class="pp-xkids" title="' + esc(tip) + '"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+            esc(String(L.xkids_n || '').replace(':n', String(list.length))) + '</small></div>';
     }
     function starBtn(type, targetType, targetId, count, on, extraCls) {
         return '<span class="bl-star pp-star' + (on ? ' on' : '') + (extraCls ? ' ' + extraCls : '') +
@@ -3346,6 +3364,14 @@ window.PmPortalBoot = function () {
         return alive() && currentScreen === 'issue' && String(currentIssue) === String(id)
             && (epoch === undefined || epoch === detailEpoch);
     }
+    // A parent or a child in another project (res.xrel): its key, title and project, or only
+    // that it is there when the user may not open that project.
+    function xrelHtml(x, noKey) {
+        if (!x) { return '—'; }
+        if (x.hidden) { return '<span style="color:var(--bl-sub);">' + esc(L.xrel_hidden) + '</span>'; }
+        return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
+            ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -3590,7 +3616,7 @@ window.PmPortalBoot = function () {
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
             ['pg', L.lbl_pg, pbar(i.pg) + rollupBadge(rollupMap(), i.id)],
-            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : '—'],
+            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : xrelHtml(res.xrel && res.xrel.parent)],
         ], atProps(i), [
             // An import's author is the source's; Exment's is the importer.
             ['by', L.lbl_author, res.source && res.source.cby ? esc(res.source.cby) : (i.by ? avname(i.by) : '')],
@@ -3629,14 +3655,19 @@ window.PmPortalBoot = function () {
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
+        var xkids = (res.xrel && res.xrel.children) || [];
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = kids.length ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xkids.length) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
+        }).join('') + xkids.map(function (k) {
+            // a child in another project: its key says which (or only that one is there)
+            return '<div class="row"><div class="k">' + (k.hidden ? '' : '<span class="bl-key">' + esc(k.k) + '</span>') + '</div>' +
+                '<div class="v">' + xrelHtml(k, true) + '</div></div>';
         }).join('') + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
