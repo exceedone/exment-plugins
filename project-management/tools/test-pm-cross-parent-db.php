@@ -53,7 +53,7 @@ ok($hasSwitch, 'schema 32: the project has the switch cross_parent');
 try {
     $makeProject = function (string $name, array $more = []) use ($projectTable) {
         $p = $projectTable->getValueModel();
-        $p->setValue(array_merge(['name' => $name, 'project_code' => 'XP' . strtoupper(substr(md5($name . microtime()), 0, 5)), 'manager' => 1, 'members' => [1], 'archived' => 0, 'subtasking' => 1], $more));
+        $p->setValue(array_merge(['name' => $name, 'project_code' => 'XP' . strtoupper(substr(md5($name . microtime()), 0, 5)), 'manager' => 1, 'members' => [1], 'archived' => 0, 'subtasking' => 1, 'cross_parent' => 1], $more));
         $p->save();
         return $p;
     };
@@ -78,10 +78,16 @@ try {
     [$kb, $err] = $make('child in B', $b->id, $pa);
     ok($kb !== null, 'a child in B under the parent in A is saved (on by default)', strval($err));
 
-    // empty is on too
-    $b->setValue('cross_parent', '')->save();
+    // no value at all is on too: a project made before the column was added (schema 32)
+    $db = getDBTableName($projectTable);
+    $raw = (array) json_decode(strval(\DB::table($db)->where('id', $b->id)->value('value')), true);
+    unset($raw['cross_parent']);
+    \DB::table($db)->where('id', $b->id)->update(['value' => json_encode($raw)]);
+    \Exceedone\Exment\Model\System::clearRequestSession();
+    ok(PortalRules::crossParentEnabled($def, $b->id) === true, 'a project without the value: on');
     [$kb2, $err] = $make('child 2 in B', $b->id, $pa);
-    ok($kb2 !== null, 'empty is on', strval($err));
+    ok($kb2 !== null, 'and a child is saved there', strval($err));
+    $b = $projectTable->getValueModel()->newQueryWithoutScopes()->find($b->id);
 
     // B turns it off
     $b->setValue('cross_parent', '0')->save();
