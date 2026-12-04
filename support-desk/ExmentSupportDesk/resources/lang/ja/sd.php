@@ -762,7 +762,7 @@ return [
         'customer_company' => 'お客様（会社）',
         'tickets' => 'チケット',
         'support_desk_tables' => 'サポートデスクのテーブル',
-        'fields_screens_and_workflows_can' => '項目・画面・ワークフローは Exment の画面で自由に変更できます。担当者はロールグループ「サポートデスク 担当者」に、ログインするお客様は「サポートデスク お客様」に追加してください。',
+        'fields_screens_and_workflows_can' => '項目・画面・ワークフローは Exment の画面で自由に変更できます。担当者は役割グループ「サポートデスク 担当者」に、ログインするお客様は「サポートデスク お客様」に追加してください。',
         'tables_and_permissions' => 'テーブル・権限',
         'request_menu_table' => '申請メニューのテーブル',
         'add_the_templates' => 'ひな形を追加',
@@ -956,7 +956,7 @@ return [
         'ticket_categories_slas_templates' => 'チケットの種類・SLA・定型文',
         'customers_companies_customer_contacts' => 'お客様（会社）・お客様の担当者',
         'tickets_ticket_messages' => 'チケット・チケットのやりとり',
-        'one_press_makes_the_tables' => 'ボタンを 1 回押すと、サポートデスクに使うテーブル・メニュー・ロールグループを作成します。最初からすぐに使えるよう、SLA・チケットの種類・定型文・FAQ の例も登録します（あとで自由に変更できます）。',
+        'one_press_makes_the_tables' => 'ボタンを 1 回押すと、サポートデスクに使うテーブル・メニュー・役割グループを作成します。最初からすぐに使えるよう、SLA・チケットの種類・定型文・FAQ の例も登録します（あとで自由に変更できます）。',
         'support_desk_setup' => 'サポートデスクのセットアップ',
     ],
     'p_desk' => [
