@@ -37,9 +37,37 @@
         ]
     },
     "settings": {
-        "footer_links": [
-            {"label": "Privacy", "url": "#"},
-            {"label": "Terms", "url": "#"}
-        ]
+        "company_name": {
+            "type": "text",
+            "label": "Company name",
+            "label_ja": "会社名",
+            "label_vi": "Tên công ty",
+            "label_zh_CN": "公司名称",
+            "label_ko": "회사명",
+            "label_de": "Firmenname",
+            "label_es": "Nombre de la empresa",
+            "help": "Shown in the footer. Empty: the site name.",
+            "help_ja": "フッターに出します。空ならサイトの名前です。",
+            "help_vi": "Hiển thị ở chân trang. Để trống: tên của site.",
+            "help_zh_CN": "显示在页脚。为空时显示站点名称。",
+            "help_ko": "바닥글에 표시합니다. 비어 있으면 사이트 이름입니다.",
+            "help_de": "Wird in der Fußzeile gezeigt. Leer: der Name der Site.",
+            "help_es": "Se muestra en el pie. Vacío: el nombre del sitio.",
+            "default": ""
+        },
+        "footer_links": {
+            "type": "links",
+            "label": "Footer links",
+            "label_ja": "フッターのリンク",
+            "label_vi": "Liên kết ở chân trang",
+            "label_zh_CN": "页脚链接",
+            "label_ko": "바닥글 링크",
+            "label_de": "Links der Fußzeile",
+            "label_es": "Enlaces del pie",
+            "default": [
+                {"label": "Privacy", "url": "#"},
+                {"label": "Terms", "url": "#"}
+            ]
+        }
     }
 }
