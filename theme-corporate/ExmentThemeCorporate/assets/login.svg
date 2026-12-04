@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b2545"/>
+      <stop offset="1" stop-color="#13456f"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6fa8dc" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#6fa8dc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#sky)"/>
+  <circle cx="920" cy="210" r="260" fill="url(#glow)"/>
+  <g fill="#ffffff" fill-opacity=".06">
+    <path d="M0 640 L240 520 L480 600 L720 470 L960 560 L1200 430 L1200 900 L0 900 Z"/>
+  </g>
+  <g fill="#0b2545" fill-opacity=".55">
+    <rect x="90" y="560" width="110" height="340"/>
+    <rect x="220" y="470" width="140" height="430"/>
+    <rect x="380" y="600" width="90" height="300"/>
+    <rect x="490" y="400" width="160" height="500"/>
+    <rect x="670" y="520" width="120" height="380"/>
+    <rect x="810" y="450" width="150" height="450"/>
+    <rect x="980" y="590" width="130" height="310"/>
+  </g>
+  <g fill="#9cc3e6" fill-opacity=".35">
+    <rect x="240" y="500" width="14" height="10"/><rect x="270" y="500" width="14" height="10"/><rect x="300" y="500" width="14" height="10"/><rect x="330" y="500" width="14" height="10"/>
+    <rect x="240" y="530" width="14" height="10"/><rect x="300" y="530" width="14" height="10"/><rect x="330" y="530" width="14" height="10"/>
+    <rect x="515" y="430" width="16" height="12"/><rect x="550" y="430" width="16" height="12"/><rect x="585" y="430" width="16" height="12"/><rect x="620" y="430" width="16" height="12"/>
+    <rect x="515" y="465" width="16" height="12"/><rect x="585" y="465" width="16" height="12"/><rect x="620" y="465" width="16" height="12"/>
+    <rect x="835" y="480" width="16" height="12"/><rect x="870" y="480" width="16" height="12"/><rect x="905" y="480" width="16" height="12"/>
+    <rect x="835" y="515" width="16" height="12"/><rect x="905" y="515" width="16" height="12"/>
+  </g>
+  <g stroke="#ffffff" stroke-opacity=".12" fill="none">
+    <path d="M120 180 C 320 120, 520 260, 760 170 S 1100 120, 1200 160"/>
+    <path d="M0 260 C 260 220, 460 330, 700 260 S 1060 210, 1200 250"/>
+  </g>
+</svg>

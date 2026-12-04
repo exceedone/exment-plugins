@@ -1,0 +1,32 @@
+{
+    "name": "ExmentThemeCorporate",
+    "label": "企業 (Corporate)",
+    "description": "A company site or an internal portal: deep blue, a navy side menu, a white header, a company footer, a login page in two columns.",
+    "areas": ["site"],
+    "parent": "standard",
+    "requires": {"exment": ">=7.3.3"},
+    "variables": {
+        "--exm-ui-accent": "#0f4c81",
+        "--exm-ui-accent-strong": "#0b3a63",
+        "--exm-ui-accent-soft": "#e8f0f8",
+        "--exm-ui-accent-ring": "rgba(15, 76, 129, 0.25)",
+        "--exm-ui-link": "#0f4c81",
+        "--exm-ui-link-hover": "#0b3a63",
+        "--exm-ui-bg-sub": "#f4f6f9",
+        "--exm-ui-radius-md": "6px",
+        "--exm-ui-font": "\"Noto Sans JP\", \"Hiragino Sans\", \"Yu Gothic UI\", \"Segoe UI\", sans-serif"
+    },
+    "css": ["corporate.css"],
+    "based_on": {
+        "admin/partials/footer.blade.php": [
+            "1465d7035ce4fd1595e9551be81b4ba98ac9ba26eb38af90d4b77ea291768c43",
+            "9f73e42069237033b05c5307add41b1141817f05bad73e3a2823eed46b44b5aa"
+        ]
+    },
+    "settings": {
+        "footer_links": [
+            {"label": "Privacy", "url": "#"},
+            {"label": "Terms", "url": "#"}
+        ]
+    }
+}
