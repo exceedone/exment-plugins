@@ -1,7 +1,7 @@
 {
     "template_name": "pm_portal",
     "template_view_name": "プロジェクト管理",
-    "description": "プロジェクト管理。プロジェクト・課題・マイルストーン・カテゴリー・Wiki と、カンバン／ガント／カレンダー表示を含みます。ロールグループと担当者への通知は PortalSchema が追加します。",
+    "description": "プロジェクト管理。プロジェクト・課題・マイルストーン・カテゴリー・Wiki と、カンバン／ガント／カレンダー表示を含みます。役割グループと担当者への通知は PortalSchema が追加します。",
     "custom_tables": [
         {
             "table_name": "task_category",
