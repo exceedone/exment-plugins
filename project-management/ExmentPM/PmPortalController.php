@@ -3924,9 +3924,13 @@ class PmPortalController extends AdminControllerBase
                 ->selectRaw($archive['st'] . ' as st, ' . $ms . ' as ms, ' . $pa . ' as pa, count(*) as n')
                 ->groupByRaw($archive['st'] . ', ' . $ms . ', ' . $pa)
                 ->get()->map(function ($g) {
-                    return (object) (array) $g;
+                    // kept as an array (the cache keeps no object)
+                    return (array) $g;
                 })->all();
         });
+        $groups = array_map(function ($g) {
+            return (object) $g;
+        }, (array) $groups);
         $out = ['days' => $archive['days'], 'count' => 0, 'by_status' => [], 'by_ms' => [], 'kids' => []];
         foreach ($groups as $g) {
             $n = intval($g->n);
