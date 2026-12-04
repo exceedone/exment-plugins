@@ -8,7 +8,7 @@
     "plugin_view_name_ko": "Exment Plugin Support Desk (서포트 데스크)",
     "plugin_view_name_vi": "Exment Plugin Support Desk (Bộ phận hỗ trợ)",
     "plugin_view_name_zh_CN": "Exment Plugin Support Desk（支持服务台）",
-    "description": "サポートデスク（IT サポートと問い合わせの窓口）。メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ（FAQ）・IT資産・エラーログからの自動起票・レポート。Exment の標準テーブル上に作るので、項目や画面はあとから自由に変えられます。",
+    "description": "サポートデスク（IT サポートと問い合わせの窓口）。メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ（FAQ）・IT資産・エラーログからの自動起票・レポート。Exment の標準テーブル上に作るので、項目や画面はあとから自由に変更できます。",
     "description_en": "Support desk (IT support and inquiries): mail intake, progress shared without a login, customer portal, SLA, knowledge base (FAQ), IT assets, tickets made from error logs, and reports. Built on Exment's own tables, so fields and screens can be changed freely later.",
     "description_de": "Support-Desk (IT-Support und Anfragen): E-Mail-Eingang, Fortschritt ohne Anmeldung teilen, Kundenportal, SLA, Wissensdatenbank (FAQ), IT-Assets, Tickets aus Fehlerprotokollen und Berichte. Auf den Tabellen von Exment aufgebaut, daher lassen sich Felder und Bildschirme später frei ändern.",
     "description_es": "Mesa de soporte (soporte de TI y consultas): recepción de correo, progreso compartido sin iniciar sesión, portal de clientes, SLA, base de conocimiento (FAQ), activos de TI, tickets creados a partir de registros de errores e informes. Se construye sobre las tablas de Exment, así que los campos y las pantallas se pueden cambiar libremente después.",
