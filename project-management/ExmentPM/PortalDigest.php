@@ -444,7 +444,7 @@ class PortalDigest
 
     /**
      * The AI's line: which of the person's issues to begin with. Only with the site's AI and the
-     * plugin's option 「朝のまとめに AI のおすすめを入れる」; the subjects go out masked. null when
+     * plugin's option 「朝のまとめに AI のおすすめを含める」; the subjects go out masked. null when
      * there is no AI, too little to choose from, or the AI is not sure.
      *
      * @param array<string, array<int, array<string, mixed>>> $mine

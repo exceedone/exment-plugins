@@ -281,7 +281,7 @@
                     "options": {
                         "multiple_enabled": "1",
                         "grid_style": "avatar",
-                        "help": "ここに入れたユーザーへ、このプロジェクトと配下の課題の編集権限が自動で付きます。",
+                        "help": "ここに設定したユーザーに、このプロジェクトと配下の課題の編集権限が自動で付与されます。",
                         "select_import_table_name": null,
                         "select_import_column_name": null,
                         "select_export_table_name": null,
