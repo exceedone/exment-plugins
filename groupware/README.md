@@ -6,6 +6,10 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.3**
+
+- The Japanese of the screens in ordinary business words; the description of the plugin in English, German, Spanish, Korean, Vietnamese and Chinese.
+
 **Changed in 0.6.2**
 
 - German, Spanish, Korean, Vietnamese and Chinese: every screen and message (mail, calendar, chat, calls, settings) is in the language; before, most of them showed in English.
@@ -231,6 +235,10 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.3 で変わったこと**
+
+- 画面の日本語を、ふつうの業務の言葉にそろえました。プラグインの説明を、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語でも表示します。
 
 **0.6.2 で変わったこと**
 
