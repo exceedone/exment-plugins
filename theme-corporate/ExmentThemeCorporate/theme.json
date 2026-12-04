@@ -19,6 +19,7 @@
     "css": ["corporate.css"],
     "based_on": {
         "admin/partials/footer.blade.php": [
+            "054d1e11f8eb152a802a32fabca089735815a3a67016b9c50f2c3b0d6d3677e0",
             "1465d7035ce4fd1595e9551be81b4ba98ac9ba26eb38af90d4b77ea291768c43",
             "9f73e42069237033b05c5307add41b1141817f05bad73e3a2823eed46b44b5aa"
         ]
