@@ -10,7 +10,7 @@
     "description_vi": "Các chức năng groupware: thư web (kết nối bằng IMAP và SMTP với máy chủ thư hiện tại như Xserver, KAGOYA, Microsoft 365 hoặc Gmail để đọc, viết và gửi trên trình duyệt); mở tệp Word, Excel và PowerPoint của chia sẻ tệp trong Office trên trình duyệt (ibisOffice) để chỉnh sửa và lưu; hiển thị và chỉnh sửa ngay tệp Word, Excel và PowerPoint đính kèm dữ liệu (từ Exment Plugin PM và các plugin khác).",
     "description_zh_CN": "群组软件功能：网页邮件（通过 IMAP 和 SMTP 连接 Xserver、KAGOYA、Microsoft 365、Gmail 等现有邮件服务器，在浏览器中阅读、撰写和发送）；在浏览器 Office（ibisOffice）中打开文件共享的 Word、Excel、PowerPoint 文件进行编辑和保存；就地显示和编辑附加到数据的 Word、Excel、PowerPoint 文件（来自 Exment Plugin PM 等）。",
     "author": "Exceedone",
-    "version": "0.6.2",
+    "version": "0.6.3",
     "plugin_type": "page,batch",
     "batch_cron": "*/5 * * * *",
     "uri": "exment_groupware",
