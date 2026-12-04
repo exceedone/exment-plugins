@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.7 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.8 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,15 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.8 / 1.12.8 で変わったこと**
+
+- The Japanese of the screens in ordinary IT and business words (確認・バージョン・削除・インポート…); 役割グループ as Exment and its manual name it.
+  画面の日本語を、ふつうの IT・業務の言葉にそろえました。「役割グループ」は Exment とマニュアルの呼び方のとおりです。
+- The Excel export works with PhpSpreadsheet 2 as well as 1.x.
+  Excel の書き出しが、PhpSpreadsheet 2 でも 1.x でも動きます。
+- The cache of the portal keeps only plain values (ready for Exment 7.4 / Laravel 13); nothing changes on Exment 7.3.
+  ポータルのキャッシュには、ふつうの値だけを入れます（Exment 7.4・Laravel 13 への準備。Exment 7.3 では変わりません）。
 
 **Changed in 1.12.7 / 1.12.7 で変わったこと**
 
