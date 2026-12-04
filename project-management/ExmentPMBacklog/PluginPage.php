@@ -204,6 +204,7 @@ class PluginPage extends PluginPageBase
             return redirect($this->url($id))->with('pmbl_error', $r['message']);
         }
         $c = $r['counts'] + ['add' => 0, 'update' => 0, 'comment' => 0, 'error' => 0];
+        $c['wiki'] = intval($c['wiki_add'] ?? 0) + intval($c['wiki_update'] ?? 0);
 
         return redirect($this->url($id))->with('pmbl_ok', Lang::t('run_done', $c));
     }
