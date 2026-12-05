@@ -843,7 +843,7 @@
             if (FILTER.rl && !rlMatch(i, FILTER.rl)) { return false; }
             if (FILTER.df && String(i.df || '') !== String(FILTER.df)) { return false; }
             if (atf && !atRowMatch(i, atDefList, atf)) { return false; }
-            if (kw && (i.key + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
+            if (kw && (i.key + ' ' + (i.ik || '') + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
 
             return true;
         }).sort(sortCmp());
@@ -950,7 +950,63 @@
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);
+        xpjHint(FILTER.kw, matched.length);
         ppListFit();
+    }
+    // The keyword in the other projects too: the issue asked for by its key when it is another
+    // project's, else how many of the other projects' issues match. Only the projects this user
+    // may open (the bar's search answers for them alone). A press opens the bar's search.
+    var XPJ_TIMER = null, XPJ_SEQ = 0, XPJ_LAST = '';
+    function xpjHint(kw, matched) {
+        var box = document.getElementById('pp-xpj');
+        var bar = document.getElementById('pp-top');
+        var url = bar && bar.getAttribute('data-search-url');
+        kw = String(kw || '').trim();
+        if (!box || !url || !D.project || !D.project.id || kw.length < 2) {
+            if (box) { box.hidden = true; box.textContent = ''; }
+            XPJ_LAST = '';
+            return;
+        }
+        if (kw === XPJ_LAST) { return; }
+        clearTimeout(XPJ_TIMER);
+        var mine = ++XPJ_SEQ;
+        XPJ_TIMER = setTimeout(function () {
+            fetch(url + '?q=' + encodeURIComponent(kw) + '&exclude=' + encodeURIComponent(D.project.id), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (json) {
+                if (mine !== XPJ_SEQ) { return; }
+                XPJ_LAST = kw;
+                var items = (json && Array.isArray(json.items)) ? json.items : [];
+                box.textContent = '';
+                if (!items.length) { box.hidden = true; return; }
+                var exact = items[0] && items[0].x ? items[0] : null;
+                if (exact) {
+                    var a = document.createElement('a');
+                    a.href = String(exact.u || '#');
+                    a.className = 'pp-xpj-exact';
+                    a.style.marginRight = '14px';
+                    a.textContent = L.xpj_exact + ' ' + exact.k + ' ' + (exact.s || '') + ' (' + (exact.p || '') + ')';
+                    box.appendChild(a);
+                }
+                var rest = items.length - (exact ? 1 : 0);
+                if (rest > 0 || json.more) {
+                    var b = document.createElement('a');
+                    b.href = 'javascript:void(0);';
+                    b.className = 'pp-xpj-more';
+                    b.textContent = String(L.xpj_other).replace(':n', String(rest) + (json.more ? '+' : ''));
+                    b.addEventListener('click', function () {
+                        var q = document.getElementById('pp-top-q');
+                        if (!q) { return; }
+                        q.value = kw;
+                        q.focus();
+                        q.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    box.appendChild(b);
+                }
+                box.hidden = false;
+            }).catch(function () {});
+        }, matched ? 600 : 250);
     }
 
     // `matched` is how many issues pass the filters; in tree mode `total` is
