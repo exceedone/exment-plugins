@@ -538,14 +538,14 @@ test('POS-1 fix: at 390 the name row stays one line', () => {
 });
 
 test('BC-1: the parents in the trail above an issue', () => {
-    const f = new Function("var L = { bc_hidden: '見られない課題', bc_more: '…' }; function esc(s) { return String(s); } function issueHash(id) { return 'issue-' + id; }" +
+    const f = new Function("var L = { bc_hidden: '閲覧できない課題', bc_more: '…' }; function esc(s) { return String(s); } function issueHash(id) { return 'issue-' + id; }" +
         functionSource(detail, 'crumbParents') + 'return crumbParents;')();
     assert.strictEqual(f([]), '');
     const one = f([{ id: 3, key: 'WEB-3', s: '親', ok: true }]);
     assert.ok(one.indexOf('href="#issue-3"') > 0 && one.indexOf('title="WEB-3 親"') > 0 && one.indexOf('pp-crumb-anc last') > 0);
     const three = f([{ id: 1, key: 'WEB-1', s: 'a', ok: true }, { id: 2, ok: false }, { id: 3, key: 'WEB-3', s: 'c', ok: true }]);
     assert.ok(/pp-crumb-ancs folded/.test(three) && /pp-crumb-more/.test(three), 'more than two: the middle folds');
-    assert.ok(three.indexOf('見られない課題') > 0 && three.indexOf('href="#issue-2"') < 0, 'one the reader may not open: no link');
+    assert.ok(three.indexOf('閲覧できない課題') > 0 && three.indexOf('href="#issue-2"') < 0, 'one the reader may not open: no link');
     assert.ok(/crumbParents\(crumbAncestors\(i\)\)/.test(functionSource(detail, 'crumbs')));
     const ctl = fs.readFileSync(path.join(PM, 'PmPortalController.php'), 'utf8');
     assert.ok(/'anc' => \$ancestors\[intval\(\$issue->id\)\] \?\? \[\]/.test(ctl) && /function ancestorsOf\(/.test(ctl));
@@ -716,7 +716,7 @@ test('PHONE-2: the taps left under 44px on a phone, less height above the conten
     assert.ok(/\.pp-dash \.pp-pjlist \.mi\{width:40px;\}/.test(dash), '自分の担当 has room');
     const all = block(view('all-issues.blade.php'), '/* Phone polish 2:');
     assert.ok(all.startsWith('@media (max-width: 767px){'), 'the page\'s own break');
-    assert.ok(/#pp-a-clear,\.pp-all #pp-a-save\{min-height:44px;/.test(all), '条件を消す / 条件を保存');
+    assert.ok(/#pp-a-clear,\.pp-all #pp-a-save\{min-height:44px;/.test(all), '条件をクリア / 条件を保存');
     assert.ok(/\.pp-a-dl a\{white-space:normal;/.test(all), 'a long download name wraps');
     assert.ok(/td\.sub a::after\{content:"";position:absolute;inset:0;\}/.test(all) && /tbody tr\{position:relative;\}/.test(all), 'the whole row opens the issue');
     assert.ok(/\.pp-all \.pp-a-bar input\.q,\.pp-all \.pp-a-bar select,\.pp-all \.pp-a-pop input\[type=search\]\{font-size:16px;\}/.test(all), 'no iOS zoom on the keyword, the selects and the pickers');

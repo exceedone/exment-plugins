@@ -1,0 +1,56 @@
+<?php
+
+return [
+    'title' => 'Đề nghị và phê duyệt',
+    'menu_title' => 'Đề nghị và phê duyệt',
+    'feature' => [
+        'app' => 'Ứng dụng đề nghị',
+        'app_help' => 'Trang chủ (đề nghị của bạn theo trạng thái, hộp phê duyệt, đề nghị mới, tổng chi phí) và hộp phê duyệt, trên các bảng của gói đề nghị. Phê duyệt vẫn là quy trình (workflow) của Exment. Ai được dùng do quyền của các bảng đó quyết định (Người đề nghị, Người phê duyệt).',
+    ],
+    'denied' => [
+        'off' => 'Ứng dụng đề nghị đang tắt trong Quản lý chức năng.',
+        'no_pack' => 'Không có các bảng của gói đề nghị. Quản trị viên có thể cài mẫu "Gói đề nghị".',
+        'to_template' => 'Đến các mẫu',
+    ],
+    'home' => [
+        'title' => 'Trang chủ',
+        'new' => 'Đề nghị mới',
+        'new_of' => 'Đề nghị: :name',
+        'to_approve' => 'Đang chờ bạn phê duyệt',
+        'mine_status' => 'Đề nghị của tôi: :status',
+        'expense_this' => 'Chi phí của tôi (tháng này)',
+        'expense_last' => 'Chi phí của tôi (tháng trước)',
+        'expense_sub' => ':count, đã duyệt :approved',
+        'more' => 'Xem tất cả (:count)',
+        'recent' => 'Đề nghị của tôi (mới nhất trước)',
+        'recent_none' => 'Chưa có đề nghị nào.',
+        'by_kind' => 'Đề nghị của tôi theo loại',
+        'expense_all' => 'Chi phí (tất cả bạn được xem)',
+        'expense_all_help' => 'Chỉ đếm các khoản chi phí bạn được xem.',
+        'total' => 'Tổng (số lượng)',
+        'approved' => 'Đã duyệt',
+        'this_month' => 'Tháng này',
+        'last_month' => 'Tháng trước',
+    ],
+    'inbox' => [
+        'title' => 'Hộp phê duyệt',
+        'help' => 'Các đề nghị bạn có thể phê duyệt hoặc trả lại ngay bây giờ (bước của bạn trong workflow của Exment). Phê duyệt bằng nút workflow ở trang mở ra.',
+        'none' => 'Không có đề nghị nào chờ bạn phê duyệt.',
+        'limit' => 'Đang hiện :count mục đầu tiên.',
+        'kind' => 'Loại',
+        'request' => 'Đề nghị',
+        'status' => 'Trạng thái',
+        'updated' => 'Cập nhật',
+        'open' => 'Mở',
+    ],
+    'access' => [
+        'title' => 'Quyền dùng ứng dụng này',
+        'help' => 'Người không phải quản trị viên cần quyền "dùng plugin" của một nhóm vai trò để mở ứng dụng này. Các nhóm vai trò của gói chưa có quyền: :groups',
+        'button' => 'Cấp quyền cho các nhóm vai trò này',
+        'confirm' => 'Cấp cho các nhóm vai trò của gói (:groups) quyền dùng ứng dụng này? Có thể đổi sau ở trang của nhóm vai trò.',
+        'done' => 'Đã cấp quyền dùng ứng dụng này cho :count nhóm vai trò.',
+    ],
+    'error' => [
+        'permission' => 'Bạn không có quyền làm việc này.',
+    ],
+];

@@ -335,8 +335,9 @@ trait PortalExportTrait
         $sheet = $book->getActiveSheet();
         $sheet->setTitle('issues');
         $string = \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING;
+        // cells as [column, row]: works with PhpSpreadsheet 1.29 and 2.x (the ...ByColumnAndRow methods were removed in 2.0)
         foreach ($heads as $c => $head) {
-            $sheet->setCellValueExplicitByColumnAndRow($c + 1, 1, $head, $string);
+            $sheet->setCellValueExplicit([$c + 1, 1], $head, $string);
         }
         $sheet->getStyle('1:1')->getFont()->setBold(true);
         foreach ($rows as $r => $row) {
@@ -346,14 +347,14 @@ trait PortalExportTrait
                 }
                 $type = $types[$c] ?? 'text';
                 if (($type === 'date' || $type === 'datetime') && is_string($v) && ($at = date_create($v)) !== false) {
-                    $sheet->setCellValueByColumnAndRow($c + 1, $r + 2, \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($at));
-                    $sheet->getStyleByColumnAndRow($c + 1, $r + 2)->getNumberFormat()
+                    $sheet->setCellValue([$c + 1, $r + 2], \PhpOffice\PhpSpreadsheet\Shared\Date::PHPToExcel($at));
+                    $sheet->getStyle([$c + 1, $r + 2])->getNumberFormat()
                         ->setFormatCode($type === 'date' ? 'yyyy/mm/dd' : 'yyyy/mm/dd hh:mm');
                 } elseif ($type === 'number' && is_numeric($v)) {
-                    $sheet->setCellValueByColumnAndRow($c + 1, $r + 2, $v);
+                    $sheet->setCellValue([$c + 1, $r + 2], $v);
                 } else {
                     // as text, so nothing is read as a formula; a cell of Excel holds 32,767 characters
-                    $sheet->setCellValueExplicitByColumnAndRow($c + 1, $r + 2, mb_substr(strval($v), 0, 32000), $string);
+                    $sheet->setCellValueExplicit([$c + 1, $r + 2], mb_substr(strval($v), 0, 32000), $string);
                 }
             }
         }

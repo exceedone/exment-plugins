@@ -144,8 +144,11 @@ class PortalSchema
      * the issue (pm_attributes, a JSON object keyed by the id of a row of
      * pm_portal_attributes), and the project's switch use_attributes, off at
      * first.
+     *
+     * 32: the project's switch cross_parent: its issues may have a parent issue in another
+     * project the user may open. On at first (empty is on too).
      */
-    const VERSION = 31;
+    const VERSION = 32;
 
     /** Schema 30: the per project switches a new project starts without. */
     const QUIET_FEATURES = ['use_wiki', 'use_gantt'];
@@ -250,6 +253,8 @@ class PortalSchema
         'use_gantt' => 'use_gantt',
         'use_git' => 'use_git',
         'subtasking' => 'subtasking',
+        // Schema 32: a parent issue of another project
+        'cross_parent' => 'cross_parent',
         'formatting_rule' => 'formatting_rule',
         // Schema 14: the AI auto-fill switches, one for the AI and one for
         // whether it fills in the assignee too.
@@ -916,6 +921,10 @@ class PortalSchema
         foreach ($flags as list($name, $key, $default, $order)) {
             $columns[] = static::column($name, $key, 'yesno', ['default' => $default, 'index_enabled' => '1'], $order);
         }
+
+        // Schema 32: a parent issue of another project the user may open. On. No index - nothing
+        // filters on it, and the indexes of a table are counted (column_index_enabled_count).
+        $columns[] = static::column($pc['cross_parent'], 'project.cross_parent', 'yesno', ['default' => '1'], 42);
 
         $columns[] = static::column($pc['formatting_rule'], 'project.formatting_rule', 'select_valtext', [
             'default' => 'markdown',
