@@ -20,6 +20,13 @@ parameters:
             - ../../project-management/ExmentPMBacklog/SyncBridge.php
             # also ExmentKintone, for the same reason
             - ../../kintone/ExmentKintone
+            # ExmentSales uses the document layouts and the sales pack of Exment 7.3.1
+            # (DocumentIssuerCheck, DocumentLayouts), which the Exment installed here does not have yet.
+            # TO DO: remove this line once .github/ci/composer.json installs Exment 7.3.1 or later
+            # (checked by hand until then against the branch of Exment that has them)
+            - ../../sales/ExmentSales
+            # its tests read Calc and Sales from that folder
+            - ../../sales/tools
             # ExmentFreee: a connector of the data sync of Exment 7.3.1 (OAuth, reviews, export), which the
             # Exment installed here does not have yet. TO DO: remove these lines once
             # .github/ci/composer.json installs Exment 7.3.1 or later
