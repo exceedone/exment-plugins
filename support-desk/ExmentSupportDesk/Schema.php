@@ -52,7 +52,7 @@ class Schema
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
      */
-    const VERSION = 14;
+    const VERSION = 15;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
@@ -128,16 +128,16 @@ class Schema
                 'description' => '依頼・問い合わせの受付箱（IT サポート・製品の問い合わせ・見積・試用キーなど）。受付箱ごとに、最初の担当者・流れ（段階）・項目・SLA を決められます。',
                 'columns' => [
                     ['name', '受付箱', 'text', ['required' => '1', 'use_label_flg' => '1']],
-                    ['description', '説明（受付フォームに出ます）', 'text', []],
+                    ['description', '説明（受付フォームに表示されます）', 'text', []],
                     ['default_assignee', '最初の担当者', 'user', []],
-                    ['public', '受付フォームに出す', 'yesno', ['default' => '1']],
+                    ['public', '受付フォームに表示', 'yesno', ['default' => '1']],
                     ['display_order', '並び順', 'integer', ['default' => '0']],
                     ['kind', '種類', 'select_valtext', ['valtext' => Queue::kindLabels(), 'default' => Queue::DEFAULT_KIND, 'required' => '1', 'index_enabled' => '1']],
                     ['flow', '流れ（段階）', 'textarea', ['help' => '1 行に 1 つ、「段階の名前|状態」。状態は new・open・pending・on_hold・resolved・closed（resolved と closed は終わり）。空なら種類の流れ（例：受付|new、対応|open、確認|pending、完了|resolved）。']],
-                    ['fields', '入力する項目', 'textarea', ['help' => '1 行に 1 つ、「チケットの列の名前|必須」（例：requester_name|必須）。Web サイトのフォームに出す項目です。']],
+                    ['fields', '入力する項目', 'textarea', ['help' => '1 行に 1 つ、「チケットの列の名前|必須」（例：requester_name|必須）。Web サイトのフォームに表示する項目です。']],
                     ['sla', 'SLA', 'select_table', ['select_target_table_name' => Its::T_SLA, 'help' => 'この受付箱の SLA。お客様（会社）に SLA があるときは、そちらが先です。空なら「標準」。']],
-                    ['chat_key', 'チャットの窓のキー', 'text', ['help' => 'Web サイトのチャットの窓のアドレスに入る、ランダムな文字（秘密ではありません。チャットを始めることだけができます）。受付箱の画面で作ります。']],
-                    ['chat_sites', 'チャットの窓を出してよいサイト', 'textarea', ['help' => '1 行に 1 つ、https://www.example.co.jp のように。空なら、どのサイトにも出せます。']],
+                    ['chat_key', 'チャットウィンドウのキー', 'text', ['help' => 'Web サイトのチャットウィンドウのアドレスに入る、ランダムな文字（秘密ではありません。チャットを始めることだけができます）。受付箱の画面で作ります。']],
+                    ['chat_sites', 'チャットウィンドウを表示してよいサイト', 'textarea', ['help' => '1 行に 1 つ、https://www.example.co.jp のように。空なら、どのサイトにも表示できます。']],
                     ['chat_per_ip', 'チャット：1 つの IP から 1 時間に始められる数', 'integer', ['number_min' => '1', 'number_max' => '1000', 'help' => '空なら 5。']],
                     ['chat_per_hour', 'チャット：この受付箱で 1 時間に始められる数（全体）', 'integer', ['number_min' => '1', 'number_max' => '100000', 'help' => '空なら 60。プロキシのうしろで IP がそろってしまうときも、ここで止まります。']],
                 ],
@@ -175,14 +175,14 @@ class Schema
                 'description' => 'お客様の窓口の受付フォームに並べる申請（アカウント・PC の貸し出し・ソフト・アクセスなど）。項目と、承認がいるかを決めます。',
                 'columns' => [
                     ['name', '名前', 'text', ['required' => '1', 'use_label_flg' => '1', 'freeword_search' => '1']],
-                    ['description', '説明（窓口に出ます）', 'text', []],
+                    ['description', '説明（窓口に表示されます）', 'text', []],
                     ['icon', 'アイコン', 'text', ['help' => 'Font Awesome の名前（fa-laptop など）。']],
                     ['category', '種類', 'select_table', ['select_target_table_name' => Its::T_CATEGORY]],
                     ['priority', '優先度', 'select_valtext', ['valtext' => Its::PRIORITIES, 'default' => 'normal']],
                     ['fields', '項目', 'textarea', ['help' => '1 行に 1 つ、「項目名|種類|必須|選択肢」。種類は text・textarea・date・select・yesno・email・number。例：権限|select|必須|見るだけ,変える']],
                     ['needs_approval', '承認がいる', 'yesno', ['default' => '0']],
                     ['approver', '承認する人', 'user', ['help' => '承認がいるとき。サポートデスクの担当者でなくてかまいません（メールのリンクから、Exment にログインして承認します）。']],
-                    ['public', '窓口に出す', 'yesno', ['default' => '1']],
+                    ['public', '窓口に表示', 'yesno', ['default' => '1']],
                     ['display_order', '並び順', 'integer', ['default' => '0']],
                 ],
             ],
@@ -275,14 +275,14 @@ class Schema
             Its::T_KNOWLEDGE => [
                 'label' => 'ナレッジ（FAQ）',
                 'icon' => 'fa-book',
-                'description' => '解決のしかたのまとめ。公開にしたものは、受付フォームとFAQのページに出ます。',
+                'description' => '解決のしかたのまとめ。公開にしたものは、受付フォームとFAQのページに表示されます。',
                 'columns' => [
                     ['title', '題名', 'text', ['required' => '1', 'use_label_flg' => '1', 'freeword_search' => '1']],
                     ['body', '本文', 'textarea', ['freeword_search' => '1']],
                     ['category', '種類', 'select_table', ['select_target_table_name' => Its::T_CATEGORY]],
                     ['keywords', 'キーワード', 'text', ['freeword_search' => '1', 'help' => '探すときの言葉。カンマ区切り。']],
                     ['public', 'お客様に公開', 'yesno', ['default' => '0', 'index_enabled' => '1']],
-                    ['views', '見られた回数', 'integer', ['default' => '0']],
+                    ['views', '閲覧数', 'integer', ['default' => '0']],
                     ['helpful', '役に立った', 'integer', ['default' => '0']],
                     ['not_helpful', '役に立たなかった', 'integer', ['default' => '0']],
                     ['source_ticket', 'もとのチケット', 'select_table', ['select_target_table_name' => Its::T_TICKET]],
@@ -311,31 +311,31 @@ class Schema
     {
         return [
             Its::T_SLA => [
-                ['name' => '標準', 'is_default' => '1', 'business_hours_only' => '1',
+                ['_seed' => 'standard', 'name' => '標準', 'is_default' => '1', 'business_hours_only' => '1',
                     'first_urgent' => 30, 'first_high' => 60, 'first_normal' => 240, 'first_low' => 480,
                     'resolve_urgent' => 4, 'resolve_high' => 8, 'resolve_normal' => 24, 'resolve_low' => 72],
-                ['name' => 'プレミアム（24 時間）', 'is_default' => '0', 'business_hours_only' => '0',
+                ['_seed' => 'premium', 'name' => 'プレミアム（24 時間）', 'is_default' => '0', 'business_hours_only' => '0',
                     'first_urgent' => 15, 'first_high' => 30, 'first_normal' => 120, 'first_low' => 240,
                     'resolve_urgent' => 2, 'resolve_high' => 4, 'resolve_normal' => 12, 'resolve_low' => 48],
             ],
             Its::T_CATEGORY => array_merge([
-                ['name' => 'PC・周辺機器', 'description' => 'パソコンのセットアップ・故障・プリンターなど', 'public' => '1', 'display_order' => 1, 'kind' => 'it_internal'],
-                ['name' => 'アカウント・パスワード', 'description' => 'ログインできない・ユーザーの追加や削除', 'public' => '1', 'display_order' => 2],
-                ['name' => 'メール・Microsoft 365・Google', 'description' => 'メールが届かない・Teams・共有ドライブなど', 'public' => '1', 'display_order' => 3],
-                ['name' => 'ネットワーク・Wi-Fi', 'description' => 'インターネットにつながらない・VPN', 'public' => '1', 'display_order' => 4],
-                ['name' => 'Web サイト', 'description' => 'サイトの修正・表示されない・ドメイン', 'public' => '1', 'display_order' => 5],
-                ['name' => 'システム・Exment', 'description' => '業務システムの不具合・使い方', 'public' => '1', 'display_order' => 6],
-                ['name' => 'その他', 'description' => 'どれにも当てはまらないもの', 'public' => '1', 'display_order' => 9],
+                ['_seed' => 'pc', 'name' => 'PC・周辺機器', 'description' => 'パソコンのセットアップ・故障・プリンターなど', 'public' => '1', 'display_order' => 1, 'kind' => 'it_internal'],
+                ['_seed' => 'account', 'name' => 'アカウント・パスワード', 'description' => 'ログインできない・ユーザーの追加や削除', 'public' => '1', 'display_order' => 2],
+                ['_seed' => 'mail', 'name' => 'メール・Microsoft 365・Google', 'description' => 'メールが届かない・Teams・共有ドライブなど', 'public' => '1', 'display_order' => 3],
+                ['_seed' => 'network', 'name' => 'ネットワーク・Wi-Fi', 'description' => 'インターネットにつながらない・VPN', 'public' => '1', 'display_order' => 4],
+                ['_seed' => 'web', 'name' => 'Web サイト', 'description' => 'サイトの修正・表示されない・ドメイン', 'public' => '1', 'display_order' => 5],
+                ['_seed' => 'system', 'name' => 'システム・Exment', 'description' => '業務システムの不具合・使い方', 'public' => '1', 'display_order' => 6],
+                ['_seed' => 'other', 'name' => 'その他', 'description' => 'どれにも当てはまらないもの', 'public' => '1', 'display_order' => 9],
             ], static::inquiryBoxes()),
             Its::T_TEMPLATE => [
-                ['name' => '受付しました', 'body' => "{name} 様\n\nお問い合わせありがとうございます。チケット {ticket_no} で受け付けました。\n担当者が確認し、あらためてご連絡いたします。\n\n進み具合はこちらからご覧いただけます。\n{link}", 'set_status' => 'open'],
-                ['name' => '詳しく教えてください', 'body' => "{name} 様\n\n確認のため、次のことを教えていただけますか。\n\n・いつから起きていますか\n・画面に出ているメッセージ（スクリーンショットがあれば添付してください）\n・お使いの PC・ブラウザ\n\nこのメールにそのまま返信してください。", 'set_status' => 'pending'],
-                ['name' => '対応しました（ご確認ください）', 'body' => "{name} 様\n\n{subject} の件、対応いたしました。\nお手数ですが、問題がなくなったかご確認ください。\n\nまだ問題があるときは、このメールに返信してください。チケットがもう一度開きます。", 'set_status' => 'resolved'],
+                ['_seed' => 'received', 'name' => '受付しました', 'body' => "{name} 様\n\nお問い合わせありがとうございます。チケット {ticket_no} で受け付けました。\n担当者が確認し、あらためてご連絡いたします。\n\n進み具合はこちらからご覧いただけます。\n{link}", 'set_status' => 'open'],
+                ['_seed' => 'details', 'name' => '詳しく教えてください', 'body' => "{name} 様\n\n確認のため、次のことを教えていただけますか。\n\n・いつから起きていますか\n・画面に出ているメッセージ（スクリーンショットがあれば添付してください）\n・お使いの PC・ブラウザ\n\nこのメールにそのまま返信してください。", 'set_status' => 'pending'],
+                ['_seed' => 'resolved', 'name' => '対応しました（ご確認ください）', 'body' => "{name} 様\n\n{subject} の件、対応いたしました。\nお手数ですが、問題がなくなったかご確認ください。\n\nまだ問題があるときは、このメールに返信してください。チケットがもう一度開きます。", 'set_status' => 'resolved'],
             ],
             Its::T_KNOWLEDGE => [
-                ['title' => 'パスワードを忘れたとき', 'body' => "1. ログイン画面の「パスワードを忘れた方」を押します。\n2. 登録のメールアドレスを入れます。\n3. 届いたメールのリンクから、新しいパスワードを決めます。\n\nメールが届かないときは、迷惑メールのフォルダも見てください。", 'keywords' => 'パスワード,ログイン,忘れた,リセット', 'public' => '1'],
-                ['title' => 'インターネットにつながらないとき', 'body' => "1. ほかの PC・スマホではつながるか確かめます。\n2. Wi-Fi を一度オフにして、オンに戻します。\n3. ルーターの電源を抜き、30 秒待ってから入れ直します。\n\nそれでもつながらないときは、受付フォームからご連絡ください。", 'keywords' => 'ネット,Wi-Fi,つながらない,インターネット', 'public' => '1'],
-                ['title' => 'プリンターで印刷できないとき', 'body' => "1. プリンターの電源と用紙・トナーを確かめます。\n2. PC の「設定 → プリンター」で、使うプリンターが「既定」になっているか見ます。\n3. 印刷の待ちを一度すべて消して、もう一度印刷します。", 'keywords' => 'プリンター,印刷,複合機', 'public' => '1'],
+                ['_seed' => 'password', 'title' => 'パスワードを忘れたとき', 'body' => "1. ログイン画面の「パスワードを忘れた方」を押します。\n2. 登録のメールアドレスを入れます。\n3. 届いたメールのリンクから、新しいパスワードを決めます。\n\nメールが届かないときは、迷惑メールのフォルダも見てください。", 'keywords' => 'パスワード,ログイン,忘れた,リセット', 'public' => '1'],
+                ['_seed' => 'network', 'title' => 'インターネットにつながらないとき', 'body' => "1. ほかの PC・スマホではつながるか確かめます。\n2. Wi-Fi を一度オフにして、オンに戻します。\n3. ルーターの電源を抜き、30 秒待ってから入れ直します。\n\nそれでもつながらないときは、受付フォームからご連絡ください。", 'keywords' => 'ネット,Wi-Fi,つながらない,インターネット', 'public' => '1'],
+                ['_seed' => 'printer', 'title' => 'プリンターで印刷できないとき', 'body' => "1. プリンターの電源と用紙・トナーを確かめます。\n2. PC の「設定 → プリンター」で、使うプリンターが「既定」になっているか見ます。\n3. 印刷の待ちを一度すべて消して、もう一度印刷します。", 'keywords' => 'プリンター,印刷,複合機', 'public' => '1'],
             ],
         ];
     }
@@ -349,11 +349,11 @@ class Schema
     public static function inquiryBoxes(): array
     {
         return [
-            ['name' => 'IT サポート（社外）', 'description' => 'お客様の会社の IT の困りごと', 'public' => '1', 'display_order' => 20, 'kind' => 'it_external'],
-            ['name' => '製品の問い合わせ', 'description' => '製品の機能・使い方・不具合のご質問', 'public' => '0', 'display_order' => 30, 'kind' => 'product'],
-            ['name' => '見積のご依頼', 'description' => '製品・サービスのお見積', 'public' => '0', 'display_order' => 31, 'kind' => 'quote'],
-            ['name' => '試用キーのお申し込み', 'description' => '製品をお試しいただくためのキー', 'public' => '0', 'display_order' => 32, 'kind' => 'trial'],
-            ['name' => '一般的なご質問', 'description' => 'そのほかのお問い合わせ', 'public' => '0', 'display_order' => 39, 'kind' => 'general'],
+            ['_seed' => 'it_external', 'name' => 'IT サポート（社外）', 'description' => 'お客様の会社の IT の困りごと', 'public' => '1', 'display_order' => 20, 'kind' => 'it_external'],
+            ['_seed' => 'product', 'name' => '製品の問い合わせ', 'description' => '製品の機能・使い方・不具合のご質問', 'public' => '0', 'display_order' => 30, 'kind' => 'product'],
+            ['_seed' => 'quote', 'name' => '見積のご依頼', 'description' => '製品・サービスのお見積', 'public' => '0', 'display_order' => 31, 'kind' => 'quote'],
+            ['_seed' => 'trial', 'name' => '試用キーのお申し込み', 'description' => '製品をお試しいただくためのキー', 'public' => '0', 'display_order' => 32, 'kind' => 'trial'],
+            ['_seed' => 'general', 'name' => '一般的なご質問', 'description' => 'そのほかのお問い合わせ', 'public' => '0', 'display_order' => 39, 'kind' => 'general'],
         ];
     }
 
@@ -369,6 +369,7 @@ class Schema
             if ($table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->kind', $row['kind'])->exists()) {
                 continue;
             }
+            $row = SdSeeds::row('box', $row);
             $model = $table->getValueModel();
             $model->setValue($row);
             $model->save();
@@ -480,6 +481,12 @@ class Schema
             static::registerPluginRow();
             if (static::arrangeMenu()) {
                 $steps[] = 'メニューを「サポートデスク」1 つにしました（テーブルは担当者の画面から開きます）。';
+            }
+            // the names of the tables, columns, choices and menu in the other languages (what is
+            // still as the support desk made it)
+            $named = SdNames::backfill();
+            if ($named > 0) {
+                $steps[] = "テーブル・列・選択肢・メニューの {$named} か所に、ほかの言語の名前を付けました。";
             }
 
             $before = intval(array_get(Its::state(), 'schema_version', 0));
@@ -622,11 +629,12 @@ class Schema
             'child_custom_table_name' => Its::T_MESSAGE,
         ];
 
-        return [
+        // the names in the other languages, where Exment 7.3 shows them (SdNames)
+        return SdNames::localize([
             'custom_tables' => $tables,
             'custom_relations' => $relations,
             'custom_views' => [static::kanbanView()],
-        ];
+        ]);
     }
 
     /**
@@ -762,10 +770,29 @@ class Schema
             return;
         }
         if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', 'sd_desk')->exists()) {
+            static::nameMenuOnce();
             return;
         }
         static::arrangeMenu();
+        static::nameMenuOnce(true);
         \Exceedone\Exment\Model\System::clearCache();
+    }
+
+    /**
+     * The menu "サポートデスク" in the other languages on a site not set up yet (the setup and
+     * its upgrades do it on a site that is): once, then a mark in the cache keeps it from asking
+     * again on every page.
+     */
+    protected static function nameMenuOnce(bool $force = false): void
+    {
+        $mark = 'sd_menu_names_' . static::VERSION;
+        if (!$force && \Illuminate\Support\Facades\Cache::has($mark)) {
+            return;
+        }
+        if (SdNames::menu() > 0) {
+            \Exceedone\Exment\Model\System::clearCache();
+        }
+        \Illuminate\Support\Facades\Cache::forever($mark, true);
     }
 
     protected static function arrangeMenu(): bool
@@ -981,10 +1008,17 @@ class Schema
         return $created;
     }
 
+    /** the group of the lang files of the first data of each table (SdSeeds) */
+    public static function seedGroups(): array
+    {
+        return [Its::T_SLA => 'sla', Its::T_CATEGORY => 'box', Its::T_TEMPLATE => 'template', Its::T_KNOWLEDGE => 'knowledge'];
+    }
+
     protected static function seed(): int
     {
         $count = 0;
-        foreach (static::seeds() as $table_name => $rows) {
+        // in the language of the person who sets it up (Japanese, English, Vietnamese...)
+        foreach (SdSeeds::all(static::seeds(), static::seedGroups()) as $table_name => $rows) {
             $table = Its::table($table_name);
             if (!isset($table) || $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->exists()) {
                 continue;

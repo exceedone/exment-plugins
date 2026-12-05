@@ -7,7 +7,6 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\LoginUser;
-use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ErrorCode;
@@ -16,11 +15,8 @@ use Exceedone\Exment\Enums\RelationType;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Exceedone\Exment\ColumnItems\CustomColumns\Editor;
-use Exceedone\Exment\Model\Define;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * A deliberately small "read-only" HTTP surface that lets a customer
@@ -102,7 +98,7 @@ class LightApiController
         return response()->json([
             'table' => [
                 'name' => $table->table_name,
-                'label' => $table->table_view_name,
+                'label' => PortalI18n::table($table),
             ],
             'columns' => $this->describeColumns($table, $this->rowScope($table, $request->query('parent_id'))),
         ]);
@@ -271,7 +267,7 @@ class LightApiController
         $rows = $model->limit($limit)->get();
 
         $results = $rows->map(function ($r) {
-            return ['value' => $r->id, 'label' => (string) $r->getLabel()];
+            return ['value' => $r->id, 'label' => PortalI18n::rowLabel($r)];
         })->values();
 
         return response()->json(['results' => $results]);
@@ -474,7 +470,7 @@ class LightApiController
         }
 
         return response()->json([
-            'table' => ['name' => $table->table_name, 'label' => $table->table_view_name],
+            'table' => ['name' => $table->table_name, 'label' => PortalI18n::table($table)],
             'columns' => $columns,
             'row' => [
                 'id' => $row->id,
@@ -488,7 +484,7 @@ class LightApiController
                 'updated_at_shown' => PortalTime::format($row->updated_at, 'Y-m-d H:i:s') ?: null,
                 'created_by' => $creator,
                 'updated_by' => $updater,
-                'label' => (string) $row->getLabel(),
+                'label' => PortalI18n::rowLabel($row),
             ],
             'permissions' => [
                 'can_edit' => $canEdit === true,
@@ -542,7 +538,7 @@ class LightApiController
         // second click on the create button in the same tab skips the whole
         // Laravel bootstrap round-trip. NED also memoises client-side.
         return response()->json([
-            'table' => ['name' => $table->table_name, 'label' => $table->table_view_name],
+            'table' => ['name' => $table->table_name, 'label' => PortalI18n::table($table)],
             'columns' => $columns,
             'row' => [
                 'id' => null,
@@ -707,7 +703,7 @@ class LightApiController
             $named = [];
             $found = [];
             foreach ($target->getValueModel()->whereIn('id', $ids)->get() as $row) {
-                $found[strval($row->id)] = strval($row->getLabel());
+                $found[strval($row->id)] = PortalI18n::rowLabel($row);
             }
             foreach ($ids as $id) {
                 if (isset($found[$id])) {
@@ -838,33 +834,6 @@ class LightApiController
     }
 
     /**
-     * Key validation messages by column name.
-     *
-     * Two validators guard a save and they disagree on naming. Exment's own
-     * rules report against the payload path, so a bad project key arrives as
-     * "value.project_code", while PortalRules reports the plain column name.
-     * The client looks a field up by its column name alone, so a prefixed key
-     * matches nothing: the input is never marked and the message is dropped,
-     * leaving only a generic error toast. Normalise here, at the boundary, so
-     * every consumer sees one shape.
-     *
-     * @return array<string, array<int, string>>
-     */
-    protected function validationFields(ValidationException $e): array
-    {
-        $out = [];
-        foreach ($e->validator->errors()->toArray() as $key => $messages) {
-            $name = preg_replace('/^value\./', '', strval($key));
-            // A multi-value column reports per index ("category.0"); the form
-            // has one input for the column, so fold the indexes together.
-            $name = explode('.', $name)[0];
-            $out[$name] = array_merge($out[$name] ?? [], (array) $messages);
-        }
-
-        return $out;
-    }
-
-    /**
      * POST lightapi/data/{tableKey}
      *
      * Accepts a JSON body {"value": {...}} and creates a new row. Runs
@@ -885,109 +854,14 @@ class LightApiController
         $table = $this->resolveTable($tableKey);
         if ($table instanceof JsonResponse) { return $table; }
 
-        // A link is the portal's to judge (guardIssueLink below): the role
-        // grants on the link table were taken away so that Exment's own
-        // screens stop listing and deleting every link in the space.
-        if (!$this->isIssueLinkTable($table)) {
-            $canCreate = $table->enableCreate(true);
-            if ($canCreate !== true) { return $this->err(403, 'forbidden', $canCreate); }
-        }
+        // the permission, the checks, the save and the notices (PmIssueService)
+        $saved = PmIssueService::saveNew($request, $table);
+        if ($saved instanceof JsonResponse) { return $saved; }
+        $row = $saved['row'];
 
-        $input = $request->input('value');
-        if (!is_array($input)) { $input = []; }
-        $filtered = array_intersect_key($input, $this->writableColumns($table));
-        if (($long = $this->tooLong($filtered)) !== null) { return $long; }
-
-        $parent = $this->resolveParent($request, $table);
-        if ($parent instanceof JsonResponse) { return $parent; }
-        if (!$parent && $this->livesInProject($table)) { return $this->err(400, 'parent_required'); }
-
-        $row = $table->getValueModel();
-        if ($parent) {
-            $row->parent_id = $parent['id'];
-            $row->parent_type = $parent['type'];
-        }
-        $filtered = $this->acceptLegacyValues($table, $filtered, $row->parent_id);
-        if ($deny = $this->guardIssueLink($table, $filtered)) { return $deny; }
-        // "Also by e-mail" on a new issue: the bells the save rings are the
-        // rows past this mark, and their people get the mail.
-        $mail = $this->wantsIssueMail($request, $table);
-        // The mail and Teams of a new issue: the people of the bells, as each chose
-        $notices = $table->table_name === strval(array_get(PortalDefinition::config(), 'issue_table'));
-        $bellMark = $notices ? intval(NotifyNavbar::withoutGlobalScopes()->max('id')) : 0;
-        try {
-            $images = $this->persistRow($table, $row, $filtered);
-        } catch (ValidationException $e) {
-            return $this->invalid($e);
-        } catch (\Throwable $e) {
-            return $this->failed('save_failed', $e);
-        }
-
-        $row->refresh();
-        $this->markWriterRead($table, $row);
-        if ($notices) {
-            $this->mailNewIssue($table, $row, $bellMark, $mail);
-        }
         $columns = $this->pickColumns($table, null);
         $out = $this->transformRowsWithLabels(collect([$row]), $columns)[0] ?? [];
-        return response()->json(['ok' => true, 'id' => $row->id, 'row' => $out, 'image_urls' => $images]);
-    }
-
-    /**
-     * Whether a new row is an issue whose writer ticked "also send by e-mail".
-     */
-    protected function wantsIssueMail(Request $request, CustomTable $table): bool
-    {
-        if ($table->table_name !== strval(array_get(PortalDefinition::config(), 'issue_table'))) {
-            return false;
-        }
-        $flag = $request->input('notify_mail');
-
-        return is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
-     * Whoever saved an issue has seen it as it now stands: their read receipt
-     * moves on, so the list does not show them their own edit as unread news
-     * and the issue does not list them as having read an older version.
-     *
-     * @param mixed $row
-     */
-    protected function markWriterRead(CustomTable $table, $row): void
-    {
-        if ($table->table_name !== strval(array_get(PortalDefinition::config(), 'issue_table'))) {
-            return;
-        }
-        try {
-            Star::markRead($table->table_name, $row->id, \Exment::getUserId());
-        } catch (\Throwable $e) {
-            Log::warning('pm_portal read mark for issue ' . $row->id . ' failed: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Mail the people a new issue's bells went to (PortalMail), after the
-     * answer is out. A failure here is logged: the issue is saved.
-     *
-     * @param mixed $row
-     */
-    protected function mailNewIssue(CustomTable $table, $row, int $bellMark, bool $mail = true): void
-    {
-        try {
-            $def = PortalDefinition::config();
-            $key = $this->issueCardKey($row);
-            $subject = strval(array_get($row->value, array_get($def['issue'], 'subject'), ''));
-            $description = strval(array_get($row->value, array_get($def['issue'], 'description'), ''));
-            // The description is editor HTML; the mail carries its text.
-            $description = trim(html_entity_decode(strip_tags(preg_replace('/<br\s*\/?>|<\/p>/i', "\n", $description) ?? ''), ENT_QUOTES, 'UTF-8'));
-            $body = strval(PortalDefinition::trans('mail_new_issue')) . ($description !== '' ? "\n\n" . $description : '');
-            // The project by its code and the issue by its key, like the
-            // other mails (PmPortalController::issueUrl()).
-            $url = PortalDefinition::projectUrlById($row->parent_id) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row));
-            PortalTeams::afterResponse($table->table_name, $row, $bellMark, \Exment::getUserId(), 'new', $key, $subject, $description !== '' ? [mb_substr($description, 0, 500)] : [], $url, $mail);
-        } catch (\Throwable $e) {
-            Log::error('pm_portal mail for new issue ' . $row->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-        }
+        return response()->json(['ok' => true, 'id' => $row->id, 'row' => $out, 'image_urls' => $saved['images']]);
     }
 
     /**
@@ -1011,64 +885,11 @@ class LightApiController
         $row = $this->findRow($table, $id);
         if (!$row) { return $this->err(404, 'not_found'); }
 
-        // A link is judged on what it joins, in guardIssueLink() below.
-        if (!$this->isIssueLinkTable($table)) {
-            $canEdit = PortalDefinition::enableEdit($row, true);
-            if ($canEdit !== true) { return $this->err(403, 'forbidden', $canEdit); }
-        }
+        // the permission, the version read, the checks, the save and the notices (PmIssueService)
+        $saved = PmIssueService::saveChange($request, $table, $row);
+        if ($saved instanceof JsonResponse) { return $saved; }
+        $row = $saved['row'];
 
-        // A form is a photograph of a row taken when it opened. Saving it back
-        // writes every changed field from that photograph, so a colleague who
-        // saved in between has their work quietly undone - and nothing on
-        // either screen ever says so. A caller that tells us which version it
-        // read is told when that version is no longer the current one; a
-        // caller that says nothing keeps the old behaviour.
-        $since = $request->input('updated_at');
-        if (!is_nullorempty($since) && $row->updated_at
-            && strval($row->updated_at) !== strval($since)) {
-            return PortalDefinition::jsonError(409, 'stale', [
-                'updated_at' => (string) $row->updated_at,
-                'updated_at_shown' => PortalTime::format($row->updated_at, 'Y-m-d H:i:s'),
-                'updated_by' => $this->rowUpdaterLabel($row),
-            ]);
-        }
-
-        $input = $request->input('value');
-        if (!is_array($input)) { $input = []; }
-        $filtered = array_intersect_key($input, $this->writableColumns($table));
-        if (($long = $this->tooLong($filtered)) !== null) { return $long; }
-
-        $parent = $this->resolveParent($request, $table);
-        if ($parent instanceof JsonResponse) { return $parent; }
-        if ($parent && !is_nullorempty($row->parent_id)) {
-            // A row stays in the project it was filed in. Moving an issue
-            // carries the old project's statuses, types and milestones along
-            // and strands its sub-issues; the portal never sends a move, and
-            // PortalRules refuses one on every other path too. The row's own
-            // parent sent back unchanged is no move at all.
-            if (intval($row->parent_id) !== $parent['id'] || strval($row->parent_type) !== $parent['type']) {
-                return $this->err(400, 'parent_locked');
-            }
-            $parent = null;
-        }
-        if (!$filtered && !$parent) { return $this->err(400, 'no_known_columns'); }
-
-        if ($parent) {
-            $row->parent_id = $parent['id'];
-            $row->parent_type = $parent['type'];
-        }
-        $filtered = $this->acceptLegacyValues($table, $filtered, $row->parent_id);
-        if ($deny = $this->guardIssueLink($table, $filtered, $row)) { return $deny; }
-        try {
-            $images = $this->persistRow($table, $row, $filtered);
-        } catch (ValidationException $e) {
-            return $this->invalid($e);
-        } catch (\Throwable $e) {
-            return $this->failed('save_failed', $e);
-        }
-
-        $row->refresh();
-        $this->markWriterRead($table, $row);
         $columns = $this->pickColumns($table, null);
         $out = $this->transformRowsWithLabels(collect([$row]), $columns)[0] ?? [];
 
@@ -1080,130 +901,8 @@ class LightApiController
             'updated_at' => $row->updated_at ? (string) $row->updated_at : null,
             // The same moment as the user reads it (updated_at is the version).
             'updated_at_shown' => PortalTime::format($row->updated_at, 'Y-m-d H:i:s') ?: null,
-            'image_urls' => $images,
+            'image_urls' => $saved['images'],
         ]);
-    }
-
-    protected function persistRow(CustomTable $table, $row, array $value): array
-    {
-        $editors = [];
-        $before = [];
-        // A date and time the user typed is in the user's time zone; the
-        // database keeps the time of the site. (A date alone, and a time
-        // alone, are kept as typed.)
-        if (PortalTime::differs()) {
-            foreach ($table->custom_columns_cache as $column) {
-                if ($column->column_type === ColumnType::DATETIME && isset($value[$column->column_name])) {
-                    $value[$column->column_name] = PortalTime::fromUser($value[$column->column_name]);
-                }
-            }
-        }
-        foreach ($table->custom_columns_cache as $column) {
-            if ($column->column_type !== ColumnType::EDITOR
-                || !isset($value[$column->column_name]) || !is_string($value[$column->column_name])
-                || !str_contains($value[$column->column_name], admin_urls('tmpfiles'))) {
-                continue;
-            }
-            $item = $column->column_item;
-            if ($item instanceof Editor) {
-                $editors[$column->column_name] = $item;
-                $before += $item->getPastedImageFiles($row);
-            }
-        }
-        if (!$editors) {
-            $row->setValueStrictly($value);
-            $row->save();
-            return [];
-        }
-
-        try {
-            $row->getConnection()->transaction(function () use ($row, $value) {
-                $row->setValueStrictly($value);
-                $row->save();
-            });
-        } catch (\Throwable $error) {
-            foreach ($editors as $item) {
-                foreach ($item->getPastedImageFiles($row) as $uuid => $image) {
-                    if (isset($before[$uuid])) { continue; }
-                    try {
-                        $temp = Storage::disk(Define::DISKNAME_TEMP_UPLOAD);
-                        $uploads = Storage::disk(config('admin.upload.disk'));
-                        if (!$temp->exists($image['temp_name'])
-                            && !$temp->put($image['temp_name'], $uploads->get($image['file']->path))) {
-                            throw new \RuntimeException('Could not restore a rolled-back clipboard image.');
-                        }
-                        if (!$uploads->delete($image['file']->path)) {
-                            throw new \RuntimeException('Could not remove a rolled-back clipboard image.');
-                        }
-                    } catch (\Throwable $cleanupError) {
-                        Log::error('PMPortal clipboard image rollback cleanup failed.', ['exception' => $cleanupError]);
-                    }
-                }
-            }
-            throw $error;
-        }
-        $urls = [];
-        foreach ($editors as $name => $item) { $urls[$name] = $item->getPastedImageUrls($row); }
-        return $urls;
-    }
-
-    /**
-     * Who saved a row last, for the message that refuses to write over them.
-     *
-     * Decorative: a name that cannot be resolved leaves the message saying
-     * only when the row moved, which is still the useful half.
-     *
-     * @param mixed $row
-     * @return string|null
-     */
-    protected function rowUpdaterLabel($row)
-    {
-        if (is_nullorempty($row->updated_user_id)) { return null; }
-        try {
-            $userTable = CustomTable::getEloquent(SystemTableName::USER);
-            if (!$userTable) { return null; }
-            $user = $userTable->getValueModel()->find($row->updated_user_id);
-
-            return $user ? (string) $user->getLabel() : null;
-        } catch (\Throwable $e) {
-            return null;
-        }
-    }
-
-    /**
-     * Let a caller keep using the words a column accepted before the schema
-     * upgrade turned it into a table pointer.
-     *
-     * Only word-shaped values on a select_table column are touched, and only
-     * when the upgrade recorded a translation for them; anything else is passed
-     * through untouched so a genuinely wrong value still fails validation
-     * rather than being quietly swallowed.
-     *
-     * @param CustomTable $table
-     * @param array<string, mixed> $values
-     * @param string|int|null $parent_id
-     * @return array<string, mixed>
-     */
-    protected function acceptLegacyValues(CustomTable $table, array $values, $parent_id = null): array
-    {
-        foreach ($table->custom_columns as $column) {
-            $name = $column->column_name;
-            if ($column->column_type != ColumnType::SELECT_TABLE || !array_key_exists($name, $values)) {
-                continue;
-            }
-
-            $value = $values[$name];
-            if (!is_string($value) || $value === '' || ctype_digit($value)) {
-                continue;
-            }
-
-            $id = PortalUpgrade::legacyValue($name, $value, $parent_id);
-            if (isset($id)) {
-                $values[$name] = $id;
-            }
-        }
-
-        return $values;
     }
 
     /**
@@ -1623,17 +1322,7 @@ class LightApiController
      */
     protected function issueCardKey($row): string
     {
-        $key = '';
-        $def = PortalDefinition::config();
-        $project_table = CustomTable::getEloquent(array_get($def, 'project_table'));
-        if (isset($project_table) && !is_nullorempty($row->parent_id)) {
-            $project = $project_table->getValueModel()->find($row->parent_id);
-            if ($project) {
-                $key = strtoupper(strval(array_get($project->value, array_get($def['project'], 'key'), '')));
-            }
-        }
-
-        return ($key !== '' ? $key : '#') . '-' . $row->id;
+        return PmIssueService::issueCardKey($row);
     }
 
     /**
@@ -1783,76 +1472,12 @@ class LightApiController
     }
 
     /**
-     * Read an optional parent relation from the request body.
-     *
-     * Returns null when the caller did not ask for one, an error
-     * response when the pair is incomplete or points at something that
-     * does not exist, and ['id' => int, 'type' => string] otherwise. The
-     * parent table has to be a real custom table and the parent row has
-     * to be one the caller may write under - editable, or merely readable
-     * when the table turns editable_with_parent off - so this cannot be
-     * used to attach a row to data the user may only look at.
-     *
-     * Readable is not on its own enough, though: the pair arrives in the
-     * request body, so without the relation check below a caller could
-     * file an issue under a wiki page, or any other row they happen to
-     * be able to read. Nothing rejects that afterwards and no screen
-     * lists it, because every portal list looks for rows whose parent is
-     * a project - so the row is simply lost. Only a declared one-to-many
-     * parent of this table is accepted.
-     *
-     * @return array<string, mixed>|JsonResponse|null
-     */
-    protected function resolveParent(Request $request, CustomTable $table)
-    {
-        $parentId = $request->input('parent_id', $request->input('value.parent_id'));
-        $parentType = $request->input('parent_type', $request->input('value.parent_type'));
-        if (is_nullorempty($parentId) && is_nullorempty($parentType)) {
-            return null;
-        }
-        if (is_nullorempty($parentId) || is_nullorempty($parentType)) {
-            // parent_id and parent_type only make sense together.
-            return $this->err(400, 'parent_incomplete');
-        }
-
-        $parentTable = CustomTable::getEloquent($parentType);
-        if (!$parentTable) {
-            return $this->err(400, 'parent_table_not_found', strval($parentType));
-        }
-        if (!CustomRelation::getRelationByParentChild($parentTable, $table, RelationType::ONE_TO_MANY)) {
-            return $this->err(400, 'parent_not_related', $parentTable->table_name . ' -> ' . $table->table_name);
-        }
-        $parentRow = $parentTable->getValueModel()->find($parentId);
-        if (!$parentRow) {
-            return $this->err(404, 'parent_not_found', $parentType . ':' . $parentId);
-        }
-        if (!$parentTable->hasPermissionData($parentRow)) {
-            return $this->err(403, 'parent_forbidden', ErrorCode::PERMISSION_DENY());
-        }
-
-        // Readable is the floor, not the rule. Exment creates, edits and
-        // deletes a child row only where its parent is editable, unless the
-        // table turns editable_with_parent off - the admin grid and show
-        // screens drop those actions otherwise. The parent arrives in the
-        // body here, so without the same check a project's viewer could file
-        // issues and wiki pages into it, or move a row of their own into it.
-        $allowed = boolval($table->getOption('editable_with_parent') ?? 1)
-            ? PortalDefinition::enableEdit($parentRow, true)
-            : $parentRow->enableAccess();
-        if ($allowed !== true) {
-            return $this->err(403, 'parent_forbidden', $allowed instanceof ErrorCode ? $allowed : ErrorCode::PERMISSION_DENY());
-        }
-
-        return ['id' => intval($parentRow->id), 'type' => $parentTable->table_name];
-    }
-
-    /**
      * Is this the issue-link table? Asked by the endpoints that have no row to
      * check against, and so can only refuse the table outright.
      */
     protected function isIssueLinkTable(CustomTable $table): bool
     {
-        return $table->table_name === strval(array_get(PortalDefinition::config(), 'related_table'));
+        return PmIssueService::isIssueLinkTable($table);
     }
 
     /**
@@ -1873,21 +1498,7 @@ class LightApiController
      */
     protected function guardIssueLink(CustomTable $table, ?array $value, $row = null): ?JsonResponse
     {
-        if (!$this->isIssueLinkTable($table)) {
-            return null;
-        }
-
-        $old = $row ? (array) $row->value : null;
-        $new = $value === null ? null : array_merge($old ?? [], $value);
-        $refusal = PortalRules::linkRefusal(PortalDefinition::config(), $old, $new);
-        if ($refusal !== null) {
-            return $this->err($refusal === 'link_invalid' ? 400 : 403, $refusal);
-        }
-        if ($new !== null && PortalRules::linkTaken($table, $new, $row ? intval($row->id) : null)) {
-            return $this->err(409, 'link_duplicate');
-        }
-
-        return null;
+        return PmIssueService::guardIssueLink($table, $value, $row);
     }
 
     /**
@@ -2070,37 +1681,6 @@ class LightApiController
     }
 
     /**
-     * Whether rows of this table live inside a project: issues and wiki
-     * pages. A new one needs a project to go in (PortalRules::placement()).
-     */
-    protected function livesInProject(CustomTable $table): bool
-    {
-        $def = PortalDefinition::config();
-
-        return in_array($table->table_name, [strval(array_get($def, 'issue_table')), strval(array_get($def, 'wiki_table'))], true);
-    }
-
-    /**
-     * The columns a client may write: every custom column but the ones the
-     * system fills in. An auto number keeps whatever value it is handed -
-     * Exment numbers only a row whose field is empty - so a client could
-     * pick an issue key of its own, or copy another issue's.
-     *
-     * @return array<string, bool>
-     */
-    protected function writableColumns(CustomTable $table): array
-    {
-        $names = [];
-        foreach ($table->custom_columns as $c) {
-            if ($c->column_type !== ColumnType::AUTO_NUMBER) {
-                $names[$c->column_name] = true;
-            }
-        }
-
-        return $names;
-    }
-
-    /**
      * Every table a portal column picks from, for lookup(): the user and
      * organization pickers, and whatever a select_table column points at -
      * including a table a deployment added a column for.
@@ -2178,21 +1758,7 @@ class LightApiController
      */
     protected function err(int $code, string $key, $detail = null): JsonResponse
     {
-        $extra = [];
-        // An ErrorCode cast to a string is a bare number such as "101".
-        if ($detail instanceof ErrorCode) {
-            $extra['code'] = strval($detail);
-            // A core refusal more precise than "no permission" - a workflow
-            // lock, a missing row - is already a Japanese sentence; keep it
-            // over the generic one for the code.
-            if (strval($detail) !== ErrorCode::PERMISSION_DENY) {
-                $extra['message'] = $this->reasonText($detail);
-            }
-        }
-        if ($detail !== null && $detail !== true) { $extra['detail'] = $this->reasonText($detail); }
-
-        $count = is_scalar($detail) ? strval($detail) : '';
-        return PortalDefinition::jsonError($code, $key, $extra, ['count' => $count]);
+        return PmIssueService::err($code, $key, $detail);
     }
 
     /**
@@ -2202,67 +1768,7 @@ class LightApiController
      */
     protected function failed(string $key, \Throwable $e): JsonResponse
     {
-        // Exment's editor column reads every markdown image
-        // "![..](src)" and asks the storage whether src exists; a src such as
-        // "..." becomes the filename ".." and Flysystem throws. Until Exment
-        // itself is fixed, say what to change instead of a bare 500.
-        if ($e instanceof \League\Flysystem\PathTraversalDetected
-            || stripos($e->getMessage(), 'Path traversal detected') !== false) {
-            Log::warning('pm_portal lightapi ' . $key . ': markdown image with an invalid location: ' . $e->getMessage());
-            $message = strval(PortalDefinition::trans('message.image_location'));
-
-            return response()->json([
-                'ok' => false,
-                'error' => 'validation',
-                'message' => $message,
-                'fields' => ['description' => [$message]],
-            ], 422);
-        }
-
-        Log::error('pm_portal lightapi ' . $key . ': ' . $e->getMessage(), ['exception' => $e]);
-
-        return $this->err(500, $key);
-    }
-
-    /**
-     * A 422 for a text longer than the portal takes (PortalDefinition::maxBody()), or null.
-     *
-     * @param array<string, mixed> $values
-     */
-    protected function tooLong(array $values): ?JsonResponse
-    {
-        foreach ($values as $name => $v) {
-            if (is_string($v) && mb_strlen($v) > PortalDefinition::maxBody()) {
-                $message = strval(PortalDefinition::trans('message.too_long', ['max' => number_format(PortalDefinition::maxBody())]));
-
-                return response()->json(['ok' => false, 'error' => 'validation', 'message' => $message, 'fields' => [$name => [$message]]], 422);
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The 422 for a value the table's validator refused, with the per-field
-     * sentences the form puts under each input.
-     */
-    protected function invalid(ValidationException $e): JsonResponse
-    {
-        $fields = $this->validationFields($e);
-        $extra = ['fields' => $fields];
-
-        // The first field's own sentence says more than "the input is wrong",
-        // and a screen with no input for that field - the dock, a quick add
-        // box - shows nothing else.
-        foreach ($fields as $messages) {
-            $first = is_array($messages) ? reset($messages) : null;
-            if (is_string($first) && $first !== '') {
-                $extra['message'] = $first;
-                break;
-            }
-        }
-
-        return PortalDefinition::jsonError(422, 'validation', $extra);
+        return PmIssueService::failed($key, $e);
     }
 
     /**
@@ -2270,7 +1776,7 @@ class LightApiController
      */
     protected function reasonText($reason): string
     {
-        return $reason instanceof ErrorCode ? strval($reason->getMessage()) : strval($reason);
+        return PmIssueService::reasonText($reason);
     }
 
     /**
@@ -2307,11 +1813,11 @@ class LightApiController
             $opts = $c->options ?? [];
             $entry = [
                 'name' => $c->column_name,
-                'label' => $c->column_view_name,
+                'label' => PortalI18n::column($c),
                 'type' => $this->mapType($c->column_type),
                 'raw_type' => $c->column_type,
                 'required' => !empty($opts['required']),
-                'help' => $opts['help'] ?? null,
+                'help' => PortalI18n::help($c),
                 'default' => $opts['default'] ?? null,
                 'multiple' => !empty($opts['multiple_enabled']),
                 'readonly' => in_array($c->column_type, $roTypes, true),
@@ -2404,6 +1910,12 @@ class LightApiController
         // things a hierarchy must not offer are the row itself and, where it
         // is only allowed one level, anything already hanging off something.
         if ($target->id == $table->id) {
+            // a parent issue may be another project's, where the project allows it: the issues of
+            // every project the user may open are offered (the lookup reads readable projects only)
+            if (isset($params['parent_id']) && !isset($params['scope_column']) && !is_nullorempty($parentId)
+                && PortalRules::crossParentEnabled(PortalDefinition::config(), $parentId)) {
+                unset($params['parent_id']);
+            }
             $exclude = array_get($scope, 'exclude');
             if (!is_nullorempty($exclude)) {
                 $params['exclude'] = $exclude;
@@ -2453,7 +1965,7 @@ class LightApiController
             $parts = explode(',', $line, 2);
             $key = trim($parts[0]);
             $label = trim($parts[1] ?? $parts[0]);
-            $entry = ['key' => $key, 'label' => $label];
+            $entry = ['key' => $key, 'label' => PortalI18n::text($label)];
             if (isset($colors[$key])) { $entry['color'] = $colors[$key]; }
             $out[] = $entry;
         }
@@ -2465,7 +1977,7 @@ class LightApiController
         $out = [];
         foreach (preg_split('/\r?\n/', $raw) as $line) {
             $line = trim($line);
-            if ($line !== '') { $out[] = ['key' => $line, 'label' => $line]; }
+            if ($line !== '') { $out[] = ['key' => $line, 'label' => PortalI18n::text($line)]; }
         }
         return $out;
     }
@@ -2671,7 +2183,7 @@ class LightApiController
             if (!$target) { continue; }
             $found = $target->getValueModel()->whereIn('id', $ids)->get();
             $lookup = [];
-            foreach ($found as $t) { $lookup[$t->id] = (string) $t->getLabel(); }
+            foreach ($found as $t) { $lookup[$t->id] = PortalI18n::rowLabel($t); }
             foreach ($perRow as $i => $vals) {
                 foreach ($vals as $name => $v) {
                     $rowsArr[$i][$name . '_label'] = is_array($v)

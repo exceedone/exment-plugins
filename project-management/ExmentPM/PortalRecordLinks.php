@@ -128,7 +128,7 @@ class PortalRecordLinks
 
     /**
      * The links of an issue, as the person sees them: the title and the address of a record
-     * they may read, only 「見られないデータ」 of one they may not.
+     * they may read, only 「閲覧できないデータ」 of one they may not.
      *
      * @return array<int, array<string, mixed>>
      */

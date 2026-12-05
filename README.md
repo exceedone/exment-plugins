@@ -14,19 +14,23 @@ Official plugins for [Exment](https://github.com/exceedone/exment), made, tested
 
 | Folder | Name | What it does | Status |
 |---|---|---|---|
-| [`project-management/`](project-management/) | Exment Plugin Project Management | Project and ticket management (issues, board, Gantt chart, wiki, files, read receipts, mail notification, data migration) | Released: ExmentPM 1.12.0 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)); in use on Exment SaaS |
-| [`support-desk/`](support-desk/) | Exment Plugin Support Desk | IT support and inquiry desk (mail intake, no-login progress links, customer portal, SLA, knowledge base, IT assets, alert intake, reports) | Released: ExmentSupportDesk 1.2.0 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)); renamed from ExmentITSupport in 1.1.0 |
-| [`groupware/`](groupware/) | Exment Plugin Groupware | Web mail (Xserver, KAGOYA, Microsoft 365, Gmail over IMAP and SMTP), and opening the Word, Excel and PowerPoint files of the file server in a browser Office (ibisOffice); attachments of records shown and edited | Released: ExmentGroupware 0.6.1 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)); Office needs the file server of Exment |
+| [`project-management/`](project-management/) | Exment Plugin Project Management | Project and ticket management (issues, board, Gantt chart, wiki, files, read receipts, mail notification, data migration) | Released: ExmentPM 1.12.9 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)); in use on Exment SaaS |
+| [`support-desk/`](support-desk/) | Exment Plugin Support Desk | IT support and inquiry desk (mail intake, no-login progress links, customer portal, SLA, knowledge base, IT assets, alert intake, reports) | Released: ExmentSupportDesk 1.3.3 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)); renamed from ExmentITSupport in 1.1.0 |
+| [`groupware/`](groupware/) | Exment Plugin Groupware | Web mail (Xserver, KAGOYA, Microsoft 365, Gmail over IMAP and SMTP), and opening the Word, Excel and PowerPoint files of the file server in a browser Office (ibisOffice); attachments of records shown and edited | Released: ExmentGroupware 0.6.4 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)); Office needs the file server of Exment |
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export | The attachments of the records of a list (attachments and file/image columns) in one zip, a folder a record | In development (0.1.0, not released yet) |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | The kintone connector of the data sync of Exment 7.3.0: the records of kintone apps imported into Exment tables, and a table made from the definition of an app | In development (0.1.0, not released yet) |
 | [`crm/`](crm/) | Exment Plugin CRM | The sales app on the sales pack of Exment 7.3 (customers, deals, quotes, contracts, activities): home, pipeline, deal details, today's visits and follow-ups, plan and results | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`assets/`](assets/) | Exment Plugin Assets | The asset app on the asset pack of Exment 7.3 (assets, requests, stocktakes, lendings): home, lending and returning, stocktakes (QR), maintenance dates, the page of an asset | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`requests/`](requests/) | Exment Plugin Requests | The request app on the request pack of Exment 7.3 (approvals, expense claims, trips, payments, leave): home, approval inbox (Exment's workflow), expense totals | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`hr/`](hr/) | Exment Plugin HR | The HR app on the HR pack of Exment 7.3 (staff list, procedures, tasks): a directory with limited fields, the page of an employee (personal fields only for self, manager and HR), HR numbers and procedures | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`ga/`](ga/) | Exment Plugin GA | The general affairs app: the deadlines of contracts and documents, inspections (the general affairs pack of Exment 7.4) and asset maintenance on one home | In development (0.1.0, not released yet; needs Exment 7.3.0, the pack 7.4) |
 
 Exment Plugin Project Management is one Exment plugin, with an add-on for Backlog:
 
 | Folder | Plugin | What it does | Download (for your own server) |
 |---|---|---|---|
 | [`project-management/ExmentPM/`](project-management/ExmentPM/) | Exment Plugin PM（プロジェクト管理） — plugin name `ExmentPM` (was `PmPortal` until 1.2.0 and `ExmentPluginPM` in 1.3.0) | Projects and tickets, and moving a project to another Exment (**⚙ Settings → データ移行**) | [Releases of ExmentPM](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true) (the newest is at the top) |
-| [`project-management/ExmentPMBacklog/`](project-management/ExmentPMBacklog/) | Exment Plugin PM Backlog 連携 — plugin name `ExmentPMBacklog` | Imports the issues and comments of Backlog projects into ExmentPM projects at a fixed interval (needs ExmentPM) | [Releases of ExmentPMBacklog](https://github.com/exceedone/exment-plugins/releases?q=ExmentPMBacklog&expanded=true) (Released: ExmentPMBacklog 0.2.1) |
+| [`project-management/ExmentPMBacklog/`](project-management/ExmentPMBacklog/) | Exment Plugin PM Backlog 連携 — plugin name `ExmentPMBacklog` | Imports the issues and comments of Backlog projects into ExmentPM projects at a fixed interval (needs ExmentPM) | [Releases of ExmentPMBacklog](https://github.com/exceedone/exment-plugins/releases?q=ExmentPMBacklog&expanded=true) (Released: ExmentPMBacklog 0.2.2) |
 
 Since 1.4.0 the plugin's internal name is `ExmentPM` (it was `PmPortal` until 1.2.0 and `ExmentPluginPM` in 1.3.0) and its address is `/admin/plugins/exment_pm` (it was `/admin/plugins/pm_portal`). The screens and your data do not change. **Links and bookmarks to the old address stop working** (Exment does not redirect them). **If you already use PmPortal or ExmentPluginPM, do not upload the new zip as it is** — Exment refuses it. Follow [Moving to ExmentPM](project-management/README.md#moving-to-exmentpm-from-pmportal-or-exmentpluginpm--exmentpm-への移行) once; after that, updates are uploaded as usual.
 
@@ -135,6 +139,10 @@ Folders in this repository and the rule:
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | Yes (since 1.4.0) |
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | Yes |
+| `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | Yes |
+| `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請と承認） | Yes |
+| `hr/ExmentHR/` | `ExmentHR` | `exment_hr` | Exment Plugin HR（人事） | Yes |
+| `ga/ExmentGA/` | `ExmentGA` | `exment_ga` | Exment Plugin GA（総務） | Yes |
 
 ### CI
 
@@ -171,19 +179,23 @@ cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/php
 
 | フォルダ | 名前 | できること | 状態 |
 |---|---|---|---|
-| [`project-management/`](project-management/) | Exment Plugin Project Management | プロジェクト管理・チケット管理（課題・ボード・ガントチャート・Wiki・ファイル・既読・メール通知・データ移行） | リリース済み: ExmentPM 1.12.0（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)）。Exment SaaS で利用中 |
-| [`support-desk/`](support-desk/) | Exment Plugin Support Desk（サポートデスク） | IT サポートと問い合わせの窓口（メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ・IT 資産・監視からの起票・レポート） | リリース済み: ExmentSupportDesk 1.2.0（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)）。1.1.0 で ExmentITSupport から名前を変えました |
-| [`groupware/`](groupware/) | Exment Plugin Groupware | Web メール（Xserver・KAGOYA・Microsoft 365・Gmail に IMAP・SMTP でつなぐ）と、ファイルサーバーの Word・Excel・PowerPoint をブラウザーの Office（ibisOffice）で開いて新しい版として保存、データの添付の表示・編集 | リリース済み: ExmentGroupware 0.6.1（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)）。Office は Exment のファイルサーバーが必要 |
+| [`project-management/`](project-management/) | Exment Plugin Project Management | プロジェクト管理・チケット管理（課題・ボード・ガントチャート・Wiki・ファイル・既読・メール通知・データ移行） | リリース済み: ExmentPM 1.12.9（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)）。Exment SaaS で利用中 |
+| [`support-desk/`](support-desk/) | Exment Plugin Support Desk（サポートデスク） | IT サポートと問い合わせの窓口（メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ・IT 資産・監視からの起票・レポート） | リリース済み: ExmentSupportDesk 1.3.3（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)）。1.1.0 で ExmentITSupport から名前を変えました |
+| [`groupware/`](groupware/) | Exment Plugin Groupware | Web メール（Xserver・KAGOYA・Microsoft 365・Gmail に IMAP・SMTP でつなぐ）と、ファイルサーバーの Word・Excel・PowerPoint をブラウザーの Office（ibisOffice）で開いて新しい版として保存、データの添付の表示・編集 | リリース済み: ExmentGroupware 0.6.4（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)）。Office は Exment のファイルサーバーが必要 |
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export（添付ファイルの一括ダウンロード） | 一覧に表示しているデータの添付ファイル（添付とファイル列・画像列）を、1 つの zip にまとめる（データごとに 1 つのフォルダ） | 開発中（0.1.0。まだリリースしていません） |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | kintone のアプリのレコードを Exment のテーブルに取り込む（Exment 7.3.0 のデータ同期のコネクタ）・アプリの定義からテーブルを作る | 開発中（0.1.0。まだリリースしていません） |
 | [`crm/`](crm/) | Exment Plugin CRM（営業） | Exment 7.3 の営業パック（顧客・案件・見積・契約・活動）の上の営業のアプリ：ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実 | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`assets/`](assets/) | Exment Plugin Assets（資産の管理） | Exment 7.3 の資産パック（資産・申請・棚卸・貸出）の上の資産の管理のアプリ：ホーム・貸し出しと返却・棚卸し（QR）・保守の期限・資産のページ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`requests/`](requests/) | Exment Plugin Requests（申請と承認） | Exment 7.3 の申請パック（稟議・経費精算・出張・支払い・休暇）の上の申請と承認のアプリ：ホーム・承認の受け箱（Exment のワークフロー）・経費のまとめ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`hr/`](hr/) | Exment Plugin HR（人事） | Exment 7.3 の人事パック（社員名簿・手続き・やること）の上の人事のアプリ：項目をしぼった名簿・社員のページ（個人の項目は本人・上長・人事だけ）・人事の数と手続き | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`ga/`](ga/) | Exment Plugin GA（総務） | 総務のアプリ：契約書・文書の期限・点検の予定（Exment 7.4 の総務パック）・資産の保守の期限をまとめたホーム | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から、パックは 7.4） |
 
 Exment Plugin Project Management は、1 つの Exment プラグインと、Backlog 連携の追加のプラグインです。
 
 | フォルダ | プラグイン | できること | ダウンロード（自分のサーバー用） |
 |---|---|---|---|
 | [`project-management/ExmentPM/`](project-management/ExmentPM/) | Exment Plugin PM（プロジェクト管理） — プラグイン名 `ExmentPM`（1.2.0 までは `PmPortal`、1.3.0 は `ExmentPluginPM`） | プロジェクトとチケットの管理、プロジェクトを別の Exment に移す（**⚙ 設定 → データ移行**） | [ExmentPM のリリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)（いちばん上が最新） |
-| [`project-management/ExmentPMBacklog/`](project-management/ExmentPMBacklog/) | Exment Plugin PM Backlog 連携 — プラグイン名 `ExmentPMBacklog` | Backlog のプロジェクトの課題とコメントを、決まった間隔で ExmentPM のプロジェクトに取り込む（ExmentPM が要る） | [ExmentPMBacklog のリリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPMBacklog&expanded=true)（リリース済み: ExmentPMBacklog 0.2.1） |
+| [`project-management/ExmentPMBacklog/`](project-management/ExmentPMBacklog/) | Exment Plugin PM Backlog 連携 — プラグイン名 `ExmentPMBacklog` | Backlog のプロジェクトの課題とコメントを、決まった間隔で ExmentPM のプロジェクトに取り込む（ExmentPM が要る） | [ExmentPMBacklog のリリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPMBacklog&expanded=true)（リリース済み: ExmentPMBacklog 0.2.2） |
 
 1.4.0 から、プラグインの内部の名前が `ExmentPM` に（1.2.0 までは `PmPortal`、1.3.0 は `ExmentPluginPM`）、アドレスが `/admin/plugins/exment_pm` に（前は `/admin/plugins/pm_portal`）なりました。画面とデータは変わりません。**古いアドレスへのリンクやブックマークは開けなくなります**（Exment は転送しません）。**すでに PmPortal か ExmentPluginPM を使っている場合は、新しい zip をそのままアップロードしないでください**（Exment が受け付けません）。先に 1 回だけ [ExmentPM への移行](project-management/README.md#moving-to-exmentpm-from-pmportal-or-exmentpluginpm--exmentpm-への移行) をします。そのあとは、今までどおりアップロードで新しくできます。
 
@@ -292,6 +304,10 @@ Issue・プルリクエストを歓迎します。まず [CONTRIBUTING.ja.md](CO
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | 合っている（1.4.0 から） |
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | 合っている |
+| `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | 合っている |
+| `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請と承認） | 合っている |
+| `hr/ExmentHR/` | `ExmentHR` | `exment_hr` | Exment Plugin HR（人事） | 合っている |
+| `ga/ExmentGA/` | `ExmentGA` | `exment_ga` | Exment Plugin GA（総務） | 合っている |
 
 ### 自動チェック（CI）
 

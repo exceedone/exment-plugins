@@ -11,6 +11,14 @@
         return alive() && currentScreen === 'issue' && String(currentIssue) === String(id)
             && (epoch === undefined || epoch === detailEpoch);
     }
+    // A parent or a child in another project (res.xrel): its key, title and project, or only
+    // that it is there when the user may not open that project.
+    function xrelHtml(x, noKey) {
+        if (!x) { return '—'; }
+        if (x.hidden) { return '<span style="color:var(--bl-sub);">' + esc(L.xrel_hidden) + '</span>'; }
+        return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
+            ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -213,7 +221,7 @@
             // (data-sum, see the stylesheet).
             '<div class="bl-dsum">' +
             '<span class="it" data-sum="st"><span class="k">' + esc(L.col_st) + '</span>' + stBtn(i, res) + '</span>' +
-            '<span class="it" data-sum="pr"><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
+            '<span class="it" data-sum="pr"' + (i.pr ? ' data-keep="1"' : '') + '><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
             '<span class="it" data-sum="as"><span class="k">' + esc(L.col_as) + '</span>' + asHtml(i, res, '') + '</span>' +
             qfSummary(i, res) +
             '<span class="it" data-sum="dd"><span class="k">' + esc(L.col_dd) + '</span>' + dueCell(i) + '</span>' +
@@ -255,7 +263,7 @@
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
             ['pg', L.lbl_pg, pbar(i.pg) + rollupBadge(rollupMap(), i.id)],
-            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : '—'],
+            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : xrelHtml(res.xrel && res.xrel.parent)],
         ], atProps(i), [
             // An import's author is the source's; Exment's is the importer.
             ['by', L.lbl_author, res.source && res.source.cby ? esc(res.source.cby) : (i.by ? avname(i.by) : '')],
@@ -266,7 +274,7 @@
         var shownProps = propsShown(props, i, res);
         document.getElementById('pp-d-props').innerHTML = shownProps.rows.map(function (p) {
             var qf = qfField(p[0], res);
-            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') +
+            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') + (simpleKeeps(p, i) ? ' data-keep="1"' : '') +
                 (qf ? ' data-qf="' + esc(qf) + '"' : '') + '><span class="k">' + esc(p[1]) + '</span>' +
                 '<span class="v' + (qf ? ' pp-qf-v' : '') + '"' + (qf ? ' role="button" tabindex="0" title="' + esc(L.qf_click) + '"' : '') + '>' + p[2] + '</span></div>';
         }).join('') + (shownProps.unset.length
@@ -294,14 +302,19 @@
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
+        var xkids = (res.xrel && res.xrel.children) || [];
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = kids.length ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xkids.length) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
+        }).join('') + xkids.map(function (k) {
+            // a child in another project: its key says which (or only that one is there)
+            return '<div class="row"><div class="k">' + (k.hidden ? '' : '<span class="bl-key">' + esc(k.k) + '</span>') + '</div>' +
+                '<div class="v">' + xrelHtml(k, true) + '</div></div>';
         }).join('') + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
@@ -1224,7 +1237,9 @@
         var out = '';
         QF_ROLES.forEach(function (r) {
             if (!xOn(r[1])) { return; }
-            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
+            // someone in the role: said in かんたん too (only the empty ones step aside)
+            var keep = (i[r[0]] || []).length ? ' data-keep="1"' : '';
+            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"' + keep + '><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
         });
         if (xOn('difficulty')) {
             out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="df"><span class="k">' + esc(L.lbl_difficulty) + '</span>' +
@@ -1252,6 +1267,14 @@
         });
     }
     // The same people, as rows of the info box (S1).
+    // The rows かんたん keeps besides the status, the assignees and the due date: the priority and
+    // the roles (sub-assignees, managers, reviewers) when they have a value. Who else is on the
+    // issue is not a detail one should have to open くわしく to find.
+    function simpleKeeps(p, i) {
+        if (p[0] === 'pr') { return !!i.pr; }
+        if (p[0] === 'sa' || p[0] === 'mg' || p[0] === 'rv') { return (i[p[0]] || []).length > 0; }
+        return false;
+    }
     function qfRoleProps(i) {
         var out = [];
         QF_ROLES.forEach(function (r) {

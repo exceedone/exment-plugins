@@ -63,6 +63,13 @@ class Lang
         return $value;
     }
 
+    /** The line of one language, or null (SdNames: the names in every language). */
+    public static function in(string $locale, string $key): ?string
+    {
+        $value = static::find($locale, $key);
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
     /** Whether some locale has the line. */
     public static function has(string $key): bool
     {

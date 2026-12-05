@@ -4,7 +4,8 @@
 // The internal names are ExmentSupportDesk / exment_support_desk / App\Plugins\ExmentSupportDesk,
 // the shown name is サポートデスク / Support Desk, and nothing shown still says the old product
 // name (IT サポート / IT Support / サポート窓口 / Help desk). The boxes named after the work of IT
-// support (「IT サポート（社内）」 and so on) are not in the lang files, so the lang files allow none.
+// support (「IT サポート（社内）」 and so on: their kinds, their group and the description of the
+// table of the boxes, in the group "names" of the lang files) may say it: they are not the plugin.
 $dir = dirname(__DIR__) . '/ExmentSupportDesk';
 $bad = 0;
 $check = function (string $name, bool $ok) use (&$bad) {
@@ -29,6 +30,8 @@ $old = ['IT Support', 'IT support', 'IT-Support', 'ITサポート', 'IT サポ�
 // (服务台 and Bộ phận hỗ trợ, Exment 7.3.0's words for the group, are kept: they read as "support desk" too.)
 // lang values that may keep an old word (as "lang key" => the word); none now
 $allow = [];
+// the names of the boxes after the work of IT support (not the plugin's name)
+$work = ['names.option.sd_category.kind.', 'names.queue_group.it', 'names.description.sd_category', 'seed.box.'];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
     $o = [];
@@ -49,7 +52,11 @@ foreach ($locales as $locale) {
     $found = [];
     foreach ($flat(require $file) as $key => $value) {
         foreach ($old as $word) {
-            if (strpos($value, $word) !== false && ($allow[$key] ?? null) !== $word) {
+            $isWork = false;
+            foreach ($work as $prefix) {
+                $isWork = $isWork || strpos($key, $prefix) === 0;
+            }
+            if (strpos($value, $word) !== false && ($allow[$key] ?? null) !== $word && !$isWork) {
                 $found[] = "$key ($word)";
             }
         }

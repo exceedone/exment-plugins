@@ -5,6 +5,11 @@
 // project opened from another project's page would otherwise get no script
 // at all (empty issue list until F5). The ppBound check makes a second call
 // for the same page a no-op.
+//
+// The address this copy was read from: a page opened through pjax after an update asks for a
+// newer address, and its inline call then reads that one instead of running an older copy
+// still in the tab (index.blade.php).
+window.PmPortalScriptSrc = (document.currentScript && document.currentScript.src) || window.PmPortalScriptSrc || '';
 window.PmPortalBoot = function () {
     'use strict';
     // A link to a stored file never goes through the admin's page loading (pjax): pjax would read
@@ -463,7 +468,18 @@ window.PmPortalBoot = function () {
             var p = (i.parent === null || i.parent === undefined) ? '' : String(i.parent);
             if (p !== '' && p !== String(i.id) && has.call(byId, 'i' + p)) { (kids['i' + p] = kids['i' + p] || []).push(i); }
         });
+        // the children in other projects (D.xkids, by the parent's id): leaves of their own; one
+        // in a project the user may not open is left out
+        var xk = D.xkids || {};
+        Object.keys(xk).forEach(function (pid) {
+            if (!has.call(byId, 'i' + pid)) { return; }
+            (xk[pid] || []).forEach(function (x) {
+                if (x.hidden) { return; }
+                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });
+            });
+        });
         var leafPg = function (i) {
+            if (i.xdone) { return 100; }
             if (isDone(i.st)) { return 100; }
             var n = Number(i.pg);
             return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
@@ -506,9 +522,16 @@ window.PmPortalBoot = function () {
     }
     function rollupBadge(ru, id) {
         var r = ru && ru['i' + id];
-        if (!r) { return ''; }
-        return '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
-            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>';
+        return (r ? '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
+            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>' : '') + xkidsBadge(id);
+    }
+    // The children of an issue that are in other projects: how many, their keys on the mark.
+    function xkidsBadge(id) {
+        var list = (D.xkids || {})[String(id)];
+        if (!list || !list.length) { return ''; }
+        var tip = list.map(function (x) { return x.hidden ? L.xrel_hidden : x.k + ' ' + x.s + ' (' + x.p + ')'; }).join('\n');
+        return '<div class="pp-xkids" title="' + esc(tip) + '"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+            esc(String(L.xkids_n || '').replace(':n', String(list.length))) + '</small></div>';
     }
     function starBtn(type, targetType, targetId, count, on, extraCls) {
         return '<span class="bl-star pp-star' + (on ? ' on' : '') + (extraCls ? ' ' + extraCls : '') +
@@ -2457,7 +2480,7 @@ window.PmPortalBoot = function () {
             if (FILTER.rl && !rlMatch(i, FILTER.rl)) { return false; }
             if (FILTER.df && String(i.df || '') !== String(FILTER.df)) { return false; }
             if (atf && !atRowMatch(i, atDefList, atf)) { return false; }
-            if (kw && (i.key + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
+            if (kw && (i.key + ' ' + (i.ik || '') + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
 
             return true;
         }).sort(sortCmp());
@@ -2564,7 +2587,63 @@ window.PmPortalBoot = function () {
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);
+        xpjHint(FILTER.kw, matched.length);
         ppListFit();
+    }
+    // The keyword in the other projects too: the issue asked for by its key when it is another
+    // project's, else how many of the other projects' issues match. Only the projects this user
+    // may open (the bar's search answers for them alone). A press opens the bar's search.
+    var XPJ_TIMER = null, XPJ_SEQ = 0, XPJ_LAST = '';
+    function xpjHint(kw, matched) {
+        var box = document.getElementById('pp-xpj');
+        var bar = document.getElementById('pp-top');
+        var url = bar && bar.getAttribute('data-search-url');
+        kw = String(kw || '').trim();
+        if (!box || !url || !D.project || !D.project.id || kw.length < 2) {
+            if (box) { box.hidden = true; box.textContent = ''; }
+            XPJ_LAST = '';
+            return;
+        }
+        if (kw === XPJ_LAST) { return; }
+        clearTimeout(XPJ_TIMER);
+        var mine = ++XPJ_SEQ;
+        XPJ_TIMER = setTimeout(function () {
+            fetch(url + '?q=' + encodeURIComponent(kw) + '&exclude=' + encodeURIComponent(D.project.id), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (json) {
+                if (mine !== XPJ_SEQ) { return; }
+                XPJ_LAST = kw;
+                var items = (json && Array.isArray(json.items)) ? json.items : [];
+                box.textContent = '';
+                if (!items.length) { box.hidden = true; return; }
+                var exact = items[0] && items[0].x ? items[0] : null;
+                if (exact) {
+                    var a = document.createElement('a');
+                    a.href = String(exact.u || '#');
+                    a.className = 'pp-xpj-exact';
+                    a.style.marginRight = '14px';
+                    a.textContent = L.xpj_exact + ' ' + exact.k + ' ' + (exact.s || '') + ' (' + (exact.p || '') + ')';
+                    box.appendChild(a);
+                }
+                var rest = items.length - (exact ? 1 : 0);
+                if (rest > 0 || json.more) {
+                    var b = document.createElement('a');
+                    b.href = 'javascript:void(0);';
+                    b.className = 'pp-xpj-more';
+                    b.textContent = String(L.xpj_other).replace(':n', String(rest) + (json.more ? '+' : ''));
+                    b.addEventListener('click', function () {
+                        var q = document.getElementById('pp-top-q');
+                        if (!q) { return; }
+                        q.value = kw;
+                        q.focus();
+                        q.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    box.appendChild(b);
+                }
+                box.hidden = false;
+            }).catch(function () {});
+        }, matched ? 600 : 250);
     }
 
     // `matched` is how many issues pass the filters; in tree mode `total` is
@@ -3290,6 +3369,14 @@ window.PmPortalBoot = function () {
         return alive() && currentScreen === 'issue' && String(currentIssue) === String(id)
             && (epoch === undefined || epoch === detailEpoch);
     }
+    // A parent or a child in another project (res.xrel): its key, title and project, or only
+    // that it is there when the user may not open that project.
+    function xrelHtml(x, noKey) {
+        if (!x) { return '—'; }
+        if (x.hidden) { return '<span style="color:var(--bl-sub);">' + esc(L.xrel_hidden) + '</span>'; }
+        return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
+            ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -3492,7 +3579,7 @@ window.PmPortalBoot = function () {
             // (data-sum, see the stylesheet).
             '<div class="bl-dsum">' +
             '<span class="it" data-sum="st"><span class="k">' + esc(L.col_st) + '</span>' + stBtn(i, res) + '</span>' +
-            '<span class="it" data-sum="pr"><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
+            '<span class="it" data-sum="pr"' + (i.pr ? ' data-keep="1"' : '') + '><span class="k">' + esc(L.col_pr) + '</span>' + (prio(i.pr) || '—') + '</span>' +
             '<span class="it" data-sum="as"><span class="k">' + esc(L.col_as) + '</span>' + asHtml(i, res, '') + '</span>' +
             qfSummary(i, res) +
             '<span class="it" data-sum="dd"><span class="k">' + esc(L.col_dd) + '</span>' + dueCell(i) + '</span>' +
@@ -3534,7 +3621,7 @@ window.PmPortalBoot = function () {
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
             ['pg', L.lbl_pg, pbar(i.pg) + rollupBadge(rollupMap(), i.id)],
-            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : '—'],
+            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : xrelHtml(res.xrel && res.xrel.parent)],
         ], atProps(i), [
             // An import's author is the source's; Exment's is the importer.
             ['by', L.lbl_author, res.source && res.source.cby ? esc(res.source.cby) : (i.by ? avname(i.by) : '')],
@@ -3545,7 +3632,7 @@ window.PmPortalBoot = function () {
         var shownProps = propsShown(props, i, res);
         document.getElementById('pp-d-props').innerHTML = shownProps.rows.map(function (p) {
             var qf = qfField(p[0], res);
-            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') +
+            return '<div class="row" data-p="' + esc(p[0]) + '"' + (p[3] ? ' data-top="' + esc(p[3]) + '"' : '') + (simpleKeeps(p, i) ? ' data-keep="1"' : '') +
                 (qf ? ' data-qf="' + esc(qf) + '"' : '') + '><span class="k">' + esc(p[1]) + '</span>' +
                 '<span class="v' + (qf ? ' pp-qf-v' : '') + '"' + (qf ? ' role="button" tabindex="0" title="' + esc(L.qf_click) + '"' : '') + '>' + p[2] + '</span></div>';
         }).join('') + (shownProps.unset.length
@@ -3573,14 +3660,19 @@ window.PmPortalBoot = function () {
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
+        var xkids = (res.xrel && res.xrel.children) || [];
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = kids.length ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xkids.length) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
+        }).join('') + xkids.map(function (k) {
+            // a child in another project: its key says which (or only that one is there)
+            return '<div class="row"><div class="k">' + (k.hidden ? '' : '<span class="bl-key">' + esc(k.k) + '</span>') + '</div>' +
+                '<div class="v">' + xrelHtml(k, true) + '</div></div>';
         }).join('') + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
@@ -4503,7 +4595,9 @@ window.PmPortalBoot = function () {
         var out = '';
         QF_ROLES.forEach(function (r) {
             if (!xOn(r[1])) { return; }
-            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
+            // someone in the role: said in かんたん too (only the empty ones step aside)
+            var keep = (i[r[0]] || []).length ? ' data-keep="1"' : '';
+            out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="' + r[0] + '"' + keep + '><span class="k">' + esc(L[r[2]]) + '</span>' + qfPeople(i[r[0]]) + qfPen(r[0], res) + '</span>';
         });
         if (xOn('difficulty')) {
             out += '<span class="it pp-qf-it" data-sum="role" data-qf-at="df"><span class="k">' + esc(L.lbl_difficulty) + '</span>' +
@@ -4531,6 +4625,14 @@ window.PmPortalBoot = function () {
         });
     }
     // The same people, as rows of the info box (S1).
+    // The rows かんたん keeps besides the status, the assignees and the due date: the priority and
+    // the roles (sub-assignees, managers, reviewers) when they have a value. Who else is on the
+    // issue is not a detail one should have to open くわしく to find.
+    function simpleKeeps(p, i) {
+        if (p[0] === 'pr') { return !!i.pr; }
+        if (p[0] === 'sa' || p[0] === 'mg' || p[0] === 'rv') { return (i[p[0]] || []).length > 0; }
+        return false;
+    }
     function qfRoleProps(i) {
         var out = [];
         QF_ROLES.forEach(function (r) {
@@ -7026,7 +7128,9 @@ window.PmPortalBoot = function () {
         var PV_BUF = {};
         function pvLoad(href) {
             if (PV_BUF[href]) { return PV_BUF[href]; }
-            PV_BUF[href] = fetch(href, { credentials: 'same-origin' }).then(function (r) {
+            // ?stream=1: a file of a cloud storage (S3) is sent through the server; the storage
+            // does not let this page read it (CORS), so the redirect to it failed (an older Exment ignores the parameter)
+            PV_BUF[href] = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin' }).then(function (r) {
                 if (!r.ok) { throw new Error(String(r.status)); }
                 var len = parseInt(r.headers.get('Content-Length') || '0', 10);
                 if (len > PV_MAX) { throw new Error('big'); }
@@ -7628,6 +7732,10 @@ window.PmPortalBoot = function () {
                 var body = xhrBody(xhr);
                 if (xhr && xhr.status === 409 && body && body.error === 'stale') { stale(body, seq); return; }
                 failed(xhrErr(xhr, L.post_fail));
+                // No answer, or the server stopped half way: the comment may be in all the same (a
+                // slow notice). The issue is read again so that it shows, rather than being sent
+                // twice (the server also takes the same text again as the same post).
+                if (!xhr || xhr.status === 0 || xhr.status >= 500) { reloadIssue(issueId, epoch, false); }
             });
         };
 
@@ -12845,6 +12953,7 @@ window.PmPortalBoot = function () {
                     host.innerHTML = html;
                     execEmbeddedScripts(host);
                     if (kind === 'board') { kbWatch(host); }
+                    ppNamesWatch(host);
                 }
                 slot.loaded = true;
                 slot.loading = false;
@@ -12975,6 +13084,39 @@ window.PmPortalBoot = function () {
         }, { passive: true });
         kbFit(scroll);
     }
+    // Exment's own board and Gantt chart print the names of the states, kinds and priorities
+    // as they are stored (in Japanese, as ExmentPM named them). L.names maps those names to the
+    // reader's language (PortalI18n::masterNames): a text that is exactly one of them is put in
+    // the reader's language, now and whenever the widget draws again. Names the site gave its
+    // own rows are not in the map and stay as they are.
+    function ppLocalizeNames(host) {
+        var names = L.names;
+        if (!host || !names || typeof names !== 'object' || Array.isArray(names) || !document.createTreeWalker) { return; }
+        var walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT, null);
+        var node;
+        while ((node = walker.nextNode())) {
+            var text = node.nodeValue;
+            var key = text ? text.trim() : '';
+            if (key && Object.prototype.hasOwnProperty.call(names, key) && names[key] !== key) {
+                node.nodeValue = text.replace(key, names[key]);
+            }
+        }
+        Array.prototype.forEach.call(host.querySelectorAll('[title]'), function (el) {
+            var t = (el.getAttribute('title') || '').trim();
+            if (t && Object.prototype.hasOwnProperty.call(names, t)) { el.setAttribute('title', names[t]); }
+        });
+    }
+    function ppNamesWatch(host) {
+        ppLocalizeNames(host);
+        if (host._ppNamesMo || !window.MutationObserver || !L.names) { return; }
+        var timer = null;
+        host._ppNamesMo = new MutationObserver(function () {
+            if (!alive()) { host._ppNamesMo.disconnect(); return; }
+            clearTimeout(timer);
+            timer = setTimeout(function () { ppLocalizeNames(host); }, 30);
+        });
+        host._ppNamesMo.observe(host, { childList: true, subtree: true, characterData: true });
+    }
     function kbWatch(host) {
         kbAids(host);
         if (host._ppKbMo || !window.MutationObserver) { return; }
@@ -12998,7 +13140,9 @@ window.PmPortalBoot = function () {
     // A board drawn into the page itself (lazy widgets off) gets the same aids.
     (function () {
         var inline = document.getElementById('pp-board');
-        if (inline && !inline.querySelector('.pp-embed') && inline.querySelector('.kb-scroll')) { kbWatch(inline); }
+        if (inline && !inline.querySelector('.pp-embed') && inline.querySelector('.kb-scroll')) { kbWatch(inline); ppNamesWatch(inline); }
+        var gantt = document.getElementById('pp-gantt');
+        if (gantt && !gantt.querySelector('.pp-embed')) { ppNamesWatch(gantt); }
     }());
     /* ------------------------------------------------ routing ----------- */
     /* ------------------------------------------------ recently viewed --- */
@@ -13810,6 +13954,10 @@ window.PmPortalBoot = function () {
         // without a second listener watching the whole document.
         var cmenuBtn = ev.target.closest('.pp-cmenu');
         var wanted = cmenuBtn ? cmenuBtn.parentNode.querySelector('.m') : null;
+        // The delete entry asks a second time in place ("click again"): its first click must leave
+        // its menu open for the question to be read and clicked, as the issue's menu does.
+        var cdelInMenu = ev.target.closest('#pp-d-timeline .cmenu .pp-cdel');
+        if (cdelInMenu) { wanted = cdelInMenu.closest('.m'); }
         document.querySelectorAll('#pp-d-timeline .cmenu .m').forEach(function (m) {
             if (m !== wanted) { m.hidden = true; }
         });

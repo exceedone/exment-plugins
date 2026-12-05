@@ -1,0 +1,30 @@
+{
+    "plugin_name": "ExmentGA",
+    "uuid": "5bd7b440-ad8f-4a87-a9d4-74d7d0b40709",
+    "plugin_view_name": "Exment Plugin GA（総務）",
+    "plugin_view_name_en": "Exment Plugin GA (General affairs)",
+    "plugin_view_name_de": "Exment Plugin GA (Verwaltung)",
+    "plugin_view_name_es": "Exment Plugin GA (Administración general)",
+    "plugin_view_name_ko": "Exment Plugin GA (총무)",
+    "plugin_view_name_vi": "Exment Plugin GA (Hành chính tổng hợp)",
+    "plugin_view_name_zh_CN": "Exment Plugin GA（总务）",
+    "description": "総務のアプリ。契約書・文書の期限、点検の予定（Exment 7.4 の総務パック）、資産の保守の期限（資産パック）をまとめて見られるようにします。ほかのアプリ（資産・サポートデスク・グループウェア）への入口もあります。",
+    "description_en": "The general affairs app: the deadlines of contracts and documents, inspections (the general affairs pack of Exment 7.4) and asset maintenance (the asset pack) in one place, with ways to the other apps (assets, support desk, groupware).",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_ga",
+    "exment_requires": ">=7.3.0",
+    "route": [
+        {
+            "method": "get",
+            "uri": "",
+            "function": "index"
+        },
+        {
+            "method": "post",
+            "uri": "access",
+            "function": "postAccess"
+        }
+    ]
+}

@@ -1992,17 +1992,21 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-dmode{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bl-line);background:var(--bl-box);
   border-radius:var(--bl-radius-s,4px);padding:3px 10px;min-height:28px;font-size:12px;color:var(--bl-sub);cursor:pointer;}
 .pmportal .pp-dmode:hover{background:var(--bl-hover);color:var(--bl-ink);}
-.pmportal .bl-detail.pp-simple .bl-props .row:not([data-top="top"]),
+.pmportal .bl-detail.pp-simple .bl-props .row:not([data-top="top"]):not([data-keep]),
 .pmportal .bl-detail.pp-simple .pp-qf-unset,
 .pmportal .bl-detail.pp-simple #pp-d-childbox,
 .pmportal .bl-detail.pp-simple #pp-d-filebox,
 .pmportal .bl-detail.pp-simple #pp-d-relbox,
 .pmportal .bl-detail.pp-simple #pp-d-reclinkbox,
-.pmportal .bl-detail.pp-simple .bl-dsum [data-sum="pr"],
-.pmportal .bl-detail.pp-simple .bl-dsum [data-sum="role"],
+.pmportal .bl-detail.pp-simple .bl-dsum [data-sum="pr"]:not([data-keep]),
+.pmportal .bl-detail.pp-simple .bl-dsum [data-sum="role"]:not([data-keep]),
 .pmportal .bl-detail.pp-simple .bl-dsum .pp-reads{display:none !important;}
 .pmportal .bl-detail.pp-simple:not(.pp-two) #pp-d-propbox{display:none !important;}
-@media (max-width:1199px){.pmportal .bl-detail.pp-simple #pp-d-propbox{display:none !important;}}
+@media (max-width:1199px){.pmportal .bl-detail.pp-simple #pp-d-propbox{display:none !important;}
+  /* かんたん on a narrow screen: the box steps aside, so the priority and the roles that have a
+     value are said in the strip under the title instead */
+  .pmportal .bl-detail.pp-simple .bl-dsum [data-sum="pr"][data-keep],
+  .pmportal .bl-detail.pp-simple .bl-dsum [data-sum="role"][data-keep]{display:inline-flex !important;}}
 /* L2: the command palette (Ctrl+K / ⌘K) */
 .pmportal .pp-pal{position:fixed;inset:0;z-index:1095;display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;background:rgba(15,23,32,.32);}
 .pmportal .pp-pal .in{width:min(600px,100%);max-height:70vh;display:flex;flex-direction:column;background:var(--bl-box);border:1px solid var(--bl-line);border-radius:var(--bl-radius,6px);box-shadow:0 12px 32px rgba(0,0,0,.18);overflow:hidden;}

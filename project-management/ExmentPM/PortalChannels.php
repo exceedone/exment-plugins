@@ -483,6 +483,7 @@ class PortalChannels
             $copy = $issue->replicate();
             $copy->setValue([$column => $value]);
             $label = $copy->getValue($column, true);
+            $label = is_scalar($label) ? PortalI18n::text(strval($label)) : $label;
 
             return is_scalar($label) && strval($label) !== '' ? strval($label) : $value;
         } catch (\Throwable $e) {
