@@ -481,7 +481,7 @@ class PluginPage extends PluginPageBase
         return response()->json(['ok' => false, 'error' => 'bad'], 422);
     }
 
-    // Web Push: 「鍵を作り直す」 (system administrators): a new key pair, every browser subscribes again
+    // Web Push: 「鍵を再生成」 (system administrators): a new key pair, every browser subscribes again
     public function postPushKeys()
     {
         $user = \Exment::user();
