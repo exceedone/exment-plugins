@@ -2404,6 +2404,12 @@ class LightApiController
         // things a hierarchy must not offer are the row itself and, where it
         // is only allowed one level, anything already hanging off something.
         if ($target->id == $table->id) {
+            // a parent issue may be another project's, where the project allows it: the issues of
+            // every project the user may open are offered (the lookup reads readable projects only)
+            if (isset($params['parent_id']) && !isset($params['scope_column']) && !is_nullorempty($parentId)
+                && PortalRules::crossParentEnabled(PortalDefinition::config(), $parentId)) {
+                unset($params['parent_id']);
+            }
             $exclude = array_get($scope, 'exclude');
             if (!is_nullorempty($exclude)) {
                 $params['exclude'] = $exclude;

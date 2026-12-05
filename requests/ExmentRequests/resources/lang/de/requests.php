@@ -1,0 +1,56 @@
+<?php
+
+return [
+    'title' => 'Anträge und Genehmigungen',
+    'menu_title' => 'Anträge und Genehmigungen',
+    'feature' => [
+        'app' => 'Antrags-App',
+        'app_help' => 'Eine Startseite (Ihre Anträge nach Status, Genehmigungseingang, neue Anträge, Spesensummen) und der Genehmigungseingang auf den Tabellen des Antragspakets. Genehmigungen bleiben Exments Workflow. Wer sie nutzen darf, bestimmen die Berechtigungen dieser Tabellen (Antragsteller, Genehmiger).',
+    ],
+    'denied' => [
+        'off' => 'Die Antrags-App ist in der Funktionsverwaltung ausgeschaltet.',
+        'no_pack' => 'Die Tabellen des Antragspakets fehlen. Ein Administrator kann die Vorlage „Antragspaket“ installieren.',
+        'to_template' => 'Zu den Vorlagen',
+    ],
+    'home' => [
+        'title' => 'Start',
+        'new' => 'Neue Anträge',
+        'new_of' => 'Beantragen: :name',
+        'to_approve' => 'Wartet auf Ihre Genehmigung',
+        'mine_status' => 'Meine Anträge: :status',
+        'expense_this' => 'Meine Spesen (dieser Monat)',
+        'expense_last' => 'Meine Spesen (letzter Monat)',
+        'expense_sub' => ':count, genehmigt :approved',
+        'more' => 'Alle anzeigen (:count)',
+        'recent' => 'Meine Anträge (neueste zuerst)',
+        'recent_none' => 'Noch keine Anträge.',
+        'by_kind' => 'Meine Anträge nach Art',
+        'expense_all' => 'Spesen (alle sichtbaren)',
+        'expense_all_help' => 'Gezählt werden nur die Spesen, die Sie sehen dürfen.',
+        'total' => 'Summe (Anzahl)',
+        'approved' => 'Genehmigt',
+        'this_month' => 'Dieser Monat',
+        'last_month' => 'Letzter Monat',
+    ],
+    'inbox' => [
+        'title' => 'Genehmigungseingang',
+        'help' => 'Die Anträge, die Sie jetzt genehmigen oder zurückgeben können (Ihr Schritt in Exments Workflow). Genehmigen Sie mit der Workflow-Schaltfläche der geöffneten Seite.',
+        'none' => 'Kein Antrag wartet auf Ihre Genehmigung.',
+        'limit' => 'Die ersten :count werden angezeigt.',
+        'kind' => 'Art',
+        'request' => 'Antrag',
+        'status' => 'Status',
+        'updated' => 'Aktualisiert',
+        'open' => 'Öffnen',
+    ],
+    'access' => [
+        'title' => 'Berechtigung für diese App',
+        'help' => 'Wer kein Administrator ist, braucht die Berechtigung „Plugin verwenden“ einer Rollengruppe, um diese App zu öffnen. Rollengruppen des Pakets ohne sie: :groups',
+        'button' => 'Diesen Rollengruppen die Berechtigung geben',
+        'confirm' => 'Den Rollengruppen des Pakets (:groups) die Berechtigung für diese App geben? Sie lässt sich später auf der Seite der Rollengruppe ändern.',
+        'done' => ':count Rollengruppen haben die Berechtigung für diese App erhalten.',
+    ],
+    'error' => [
+        'permission' => 'Dazu fehlt Ihnen die Berechtigung.',
+    ],
+];

@@ -1170,7 +1170,7 @@ namespace {
     $GLOBALS['gw_now'] = '2026-12-01 00:00:00';
 
     // the client secrets of the settings: the same field as the web mail's (never shown again, an
-    // empty input keeps them, 「値を消す」 removes them; tested in test-gw-mail-secret.php)
+    // empty input keeps them, 「値を削除」 removes them; tested in test-gw-mail-secret.php)
     $ps = file_get_contents($base . '/PluginSetting.php');
     gw_check('settings: both calendar secrets use SecretField', substr_count($ps, "new SecretField('cal_") === 2 && strpos($ps, "encpassword('cal_") === false && strpos($ps, "password('cal_") === false);
 

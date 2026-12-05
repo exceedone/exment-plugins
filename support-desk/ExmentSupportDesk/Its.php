@@ -40,7 +40,7 @@ class Its
 
     /** The states of a problem (Problems). */
     const PROBLEM_STATUSES = [
-        'open' => '調べ中',
+        'open' => '調査中',
         'known_error' => '原因がわかった',
         'resolved' => '解決',
         'closed' => '完了',
