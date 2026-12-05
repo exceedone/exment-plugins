@@ -1,7 +1,7 @@
 name: ci
 
 # Checks for every plugin in this repository (any folder that has Plugin.php).
-# - check:        PHP syntax (php -l) on PHP 8.2 / 8.3, config.json of each plugin, and the version
+# - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
 # - phpstan:      static analysis against Exment 7 (only NEW errors fail; see .github/ci/phpstan.neon)
@@ -30,7 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         # Exment SaaS runs PHP 8.2 and the market encodes plugins with the ionCube encoder for 8.2.
-        php: ["8.2", "8.3"]
+        # 8.4 and 8.5: Exment 7.4 runs on PHP 8.3 to 8.5
+        php: ["8.2", "8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@v4
         with:
