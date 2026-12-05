@@ -34,6 +34,8 @@ $marks = function ($s) {
     return implode(' ', $r);
 };
 
+// the arguments of the command line (set by PHP on the command line; said so for PHPStan)
+$argv = $_SERVER['argv'] ?? [];
 $jaEn = in_array('--ja-en', $argv, true);
 $bad = 0;
 $checked = 0;
