@@ -35,8 +35,8 @@ $check('outside: turn without a port: 3478 UDP', $out[1]['host'] === 'relay.outs
 $check('outside: turns: 5349 TCP', $out[2]['port'] === 5349 && $out[2]['proto'] === 'TCP' && $out[2]['scheme'] === 'turn', $out);
 $check('outside: ?transport=tcp is TCP', $out[3]['port'] === 443 && $out[3]['proto'] === 'TCP', $out);
 $check('outside: the same server once (case)', count($out) === 4, $out);
-$v6 = C::outsideServers(C::iceServers('stun:[2001:db8::1]:3478'), ['call.site.invalid']);
-$check('outside: an IPv6 address in brackets', count($v6) === 1 && $v6[0]['host'] === '[2001:db8::1]' && $v6[0]['port'] === 3478, $v6);
+$v6 = C::outsideServers(C::iceServers('stun:[2606:4700:4700::1111]:3478'), ['call.site.invalid']);
+$check('outside: an IPv6 address in brackets', count($v6) === 1 && $v6[0]['host'] === '[2606:4700:4700::1111]' && $v6[0]['port'] === 3478, $v6);
 $check('outside: only the site: none', C::outsideServers(C::iceServers('stun:Call.Site.invalid:3478'), ['call.site.invalid']) === []);
 $check('outside: empty setting: no summary', C::outsideSummary('', ['call.site.invalid']) === null);
 $sum = C::outsideSummary("stun:stun.outside.invalid:19302\nturn:relay.outside.invalid:3478|u|p", ['call.site.invalid']);
