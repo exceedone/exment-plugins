@@ -290,6 +290,9 @@ jobs:
       # the first data (SLA, boxes, templates, knowledge) in the language of the person who sets it up
       - name: First data in the languages (Support Desk)
         run: php support-desk/tools/test-seed-locale.php
+      # freee accounting: the API (OAuth, lists, the only calls that change freee) and the mapping, against a fake freee
+      - name: freee (API, mapping)
+        run: php freee/tools/test-freee.php
 
       # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
