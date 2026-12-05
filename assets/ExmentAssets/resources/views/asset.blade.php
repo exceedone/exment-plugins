@@ -18,6 +18,10 @@
             <dt>{{ $A::trans('asset.location') }}</dt><dd>{{ $asset['location'] !== '' ? $asset['location'] : '—' }}</dd>
             <dt>{{ $A::trans('asset.user') }}</dt><dd>{{ $asset['user_name'] !== '' ? $asset['user_name'] : '—' }}</dd>
             <dt>{{ $A::trans('asset.purchase_date') }}</dt><dd>{{ $asset['purchase_date'] ?? '—' }}</dd>
+            @if(is_array($maintenance))
+            <dt>{{ $A::trans('maintenance.column') }}</dt><dd>{{ $maintenance['date'] !== '' ? $maintenance['date'] : '—' }}
+                @if(in_array($maintenance['state'], ['late', 'soon'], true)) @include($A::view('_state'), ['state' => $maintenance['state']]) @endif</dd>
+            @endif
         </dl>
 
         @if($can_change)
@@ -30,6 +34,28 @@
             @else
             <span class="text-muted">{{ $A::trans('asset.not_lendable') }}</span>
             @endif
+        </div>
+        @endif
+
+        @if(count($stocktakes) > 0)
+        <div class="well well-sm" style="margin-bottom:12px">
+            @foreach($stocktakes as $s)
+            <div style="margin:2px 0">
+                <i class="fa fa-check-square-o" aria-hidden="true"></i> {{ $A::trans('asset.stocktake', ['name' => $s['name']]) }}
+                @if($s['result'] !== null)
+                <strong>{{ $result_labels[$s['result']] ?? $s['result'] }}</strong>
+                @endif
+                @foreach($result_labels as $value => $label)
+                <form method="post" action="{{ $A::url('stocktake', (string) $s['id'], 'record') }}" style="display:inline;margin:0">
+                    @csrf
+                    <input type="hidden" name="asset" value="{{ $asset['id'] }}">
+                    <input type="hidden" name="result" value="{{ $value }}">
+                    <input type="hidden" name="back" value="asset">
+                    <button type="submit" class="btn btn-xs {{ $value === 'found' ? 'btn-success' : 'btn-default' }}">{{ $label }}</button>
+                </form>
+                @endforeach
+            </div>
+            @endforeach
         </div>
         @endif
 

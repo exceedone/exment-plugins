@@ -126,6 +126,130 @@ class Plugin extends PluginPageBase
         return view(Assets::view('asset'), AssetData::assetPage($asset) + $this->flash());
     }
 
+    /** The stocktakes: the list, and a new one. */
+    public function stocktakes()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+
+        return view(Assets::view('stocktakes'), StocktakeData::listPage() + $this->flash());
+    }
+
+    /** A new stocktake (a form: to its page). */
+    public function postStocktake()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $request = request();
+        $result = StocktakeData::create(['stocktake_name' => $request->get('stocktake_name'), 'stocktake_date' => $request->get('stocktake_date')]);
+        if (!$result['ok']) {
+            session()->flash('assets_flash_error', Assets::trans('error.' . $result['error']));
+            session()->flashInput($request->only(['stocktake_name', 'stocktake_date']));
+
+            return redirect(Assets::url('stocktake'));
+        }
+
+        return redirect(Assets::url('stocktake', strval($result['id'])));
+    }
+
+    /** The page of a stocktake: read a label or type a number; how far it went; the assets left. */
+    public function stocktake($id)
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $stocktake = StocktakeData::find($id);
+        if (!isset($stocktake)) {
+            return response(view(Assets::view('denied'), ['message' => Assets::trans('error.not_found')])->render(), 404);
+        }
+
+        return view(Assets::view('stocktake'), StocktakeData::page($stocktake) + $this->flash());
+    }
+
+    /** An asset recorded in a stocktake (a form: back to the stocktake or to the asset). */
+    public function postRecord($id)
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $request = request();
+        $stocktake = StocktakeData::find($id);
+        $assetId = ctype_digit(strval($request->get('asset'))) ? intval($request->get('asset')) : null;
+        $back = $request->get('back') === 'asset' && isset($assetId) && isset($stocktake)
+            ? Assets::url('asset', strval($assetId))
+            : (isset($stocktake) ? Assets::url('stocktake', strval($stocktake->id)) : Assets::url('stocktake'));
+        if (!isset($stocktake)) {
+            session()->flash('assets_flash_error', Assets::trans('error.not_found'));
+
+            return redirect($back);
+        }
+        $result = StocktakeData::record($stocktake, [
+            'code' => $request->get('code'),
+            'asset' => $request->get('asset'),
+            'result' => $request->get('result'),
+            'location_found' => $request->get('location_found'),
+            'note' => $request->get('note'),
+        ]);
+        if ($result['ok']) {
+            $labels = Assets::labels(Assets::T_STOCKTAKE_DETAIL, 'result');
+            session()->flash('assets_flash', Assets::trans('stocktake.recorded', ['name' => $result['asset_name'], 'result' => $labels[$result['result']] ?? $result['result']]));
+        } else {
+            session()->flash('assets_flash_error', Assets::trans('error.' . $result['error']));
+        }
+
+        return redirect($back);
+    }
+
+    /** The assets not counted yet, recorded as missing (a form: back to the stocktake). */
+    public function postRest($id)
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $stocktake = StocktakeData::find($id);
+        if (!isset($stocktake)) {
+            session()->flash('assets_flash_error', Assets::trans('error.not_found'));
+
+            return redirect(Assets::url('stocktake'));
+        }
+        $result = StocktakeData::markRestMissing($stocktake);
+        if ($result['ok']) {
+            session()->flash('assets_flash', Assets::trans('stocktake.rest_done', ['count' => strval($result['count'])]));
+        } else {
+            session()->flash('assets_flash_error', Assets::trans('error.' . $result['error']));
+        }
+
+        return redirect(Assets::url('stocktake', strval($stocktake->id)));
+    }
+
+    /** QR labels to print: the assets matching the search, each with the QR code of its page. */
+    public function labels()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+
+        return view(Assets::view('labels'), StocktakeData::labelsPage(strval(request()->get('q', ''))));
+    }
+
+    /** The maintenance date added to the assets (an administrator; a form: back to the home). */
+    public function postMaintenance()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $result = Maintenance::ensure();
+        if ($result['ok']) {
+            session()->flash('assets_flash', Assets::trans('maintenance.added'));
+        } else {
+            session()->flash('assets_flash_error', Assets::trans('error.' . $result['error']));
+        }
+
+        return redirect(Assets::url());
+    }
+
     /** The answer when the app cannot be used now (off, or no asset pack), else null. */
     protected function stop()
     {
