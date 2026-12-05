@@ -10,5 +10,5 @@
     "target_tables": "",
     "label": "添付ファイルを zip でダウンロード",
     "icon": "fa-file-archive-o",
-    "export_description": "一覧で絞りこんだデータの添付ファイルを、データごとのフォルダーに入れて 1 つの zip にします。"
+    "export_description": "一覧で絞りこんだデータの添付ファイルを、データごとのフォルダーに分けて 1 つの zip にまとめます。"
 }

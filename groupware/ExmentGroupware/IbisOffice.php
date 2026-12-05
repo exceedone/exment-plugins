@@ -208,7 +208,7 @@ class IbisOffice
     }
 
     /** The way round when it cannot be installed here. */
-    public const ELSEWHERE = '入れられないときは、展開した ibisOffice をほかの場所（https）に置き、プラグインの設定の「ibisOffice の場所（URL）」にその URL を入れても使えます。';
+    public const ELSEWHERE = 'インストールできないときは、展開した ibisOffice をほかの場所（https）に配置し、プラグインの設定の「ibisOffice の場所（URL）」にその URL を入力しても使えます。';
 
     /** The files a .gz copy is written for: what the browser fetches and compresses well. */
     public const GZIP_EXTENSIONS = ['wasm', 'js', 'mjs', 'css', 'json', 'html', 'svg', 'txt', 'map'];

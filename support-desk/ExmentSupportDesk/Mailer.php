@@ -190,7 +190,7 @@ class Mailer
     {
         $lines = [static::REPLY_MARKER, '', rtrim($text), ''];
         if ($link) {
-            $lines[] = '■ このチケットの進み具合（ログインは要りません）';
+            $lines[] = '■ このチケットの進み具合（ログインは不要です）';
             $lines[] = $link;
             $lines[] = '';
         }

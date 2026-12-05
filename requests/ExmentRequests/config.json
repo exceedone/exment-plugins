@@ -1,0 +1,35 @@
+{
+    "plugin_name": "ExmentRequests",
+    "uuid": "c4401bbe-90f4-4869-9b84-c860094845a4",
+    "plugin_view_name": "Exment Plugin Requests（申請と承認）",
+    "plugin_view_name_en": "Exment Plugin Requests",
+    "plugin_view_name_de": "Exment Plugin Requests (Anträge und Genehmigungen)",
+    "plugin_view_name_es": "Exment Plugin Requests (Solicitudes y aprobaciones)",
+    "plugin_view_name_ko": "Exment Plugin Requests (신청과 승인)",
+    "plugin_view_name_vi": "Exment Plugin Requests (Đề nghị và phê duyệt)",
+    "plugin_view_name_zh_CN": "Exment Plugin Requests（申请与审批）",
+    "description": "申請と承認のアプリ。Exment の申請パック（稟議・経費精算・出張・支払い・休暇）の上で、ホーム（自分の申請の状態・承認の受け箱・新しい申請・経費のまとめ）と承認の受け箱を使えるようにします。承認は Exment のワークフローのままです。",
+    "description_en": "The request app. On Exment's request pack (approvals, expense claims, business trips, payments, leave): a home (your requests by status, the approval inbox, new requests, expense totals) and the approval inbox. Approvals stay Exment's workflow.",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_requests",
+    "exment_requires": ">=7.3.0",
+    "route": [
+        {
+            "method": "get",
+            "uri": "",
+            "function": "index"
+        },
+        {
+            "method": "get",
+            "uri": "inbox",
+            "function": "inbox"
+        },
+        {
+            "method": "post",
+            "uri": "access",
+            "function": "postAccess"
+        }
+    ]
+}
