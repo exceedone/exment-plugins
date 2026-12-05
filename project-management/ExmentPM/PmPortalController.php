@@ -1299,6 +1299,14 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
+        // The same comment again: a post whose answer did not come back (a slow mail or
+        // Teams notice, a lost connection) keeps its text in the box, and the person sends it once
+        // more - or the button is pressed twice. The same author, the same issue and the same text
+        // within DUPLICATE_SECONDS make no second comment: the issue is answered as it stands.
+        if ($comment !== '' && !$changed && $this->recentSameComment($issue, $issue_name, $comment)) {
+            return $this->issueDetailResponse($project, $issue->id);
+        }
+
         // Review request: with "review" ticked, the people picked to
         // be told are also asked to confirm the comment. It hangs off the
         // comment, so a status change alone asks nobody; and only people who
@@ -2256,10 +2264,120 @@ class PmPortalController extends AdminControllerBase
         // the user's own favorite
         $detail['issue']['my_fav'] = !empty(Star::mine(Star::TYPE_FAV, $issue_name, [$issue->id], $me));
         $detail['issue']['al'] = PortalIssueAliases::names([$issue->id])[intval($issue->id)] ?? '';
+        $detail['xrel'] = $this->crossProjectRelatives($project, $issue);
 
         return array_merge($detail, [
             'users' => $this->usersFor($this->detailUserIds($detail)),
         ]);
+    }
+
+    /**
+     * The parent and the children of an issue that are in other projects (the page carries only
+     * its own project's issues). One the user may not open is only said to be there: no key, no
+     * title, no address.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param \Exceedone\Exment\Model\CustomValue $issue
+     * @return array{parent: array<string, mixed>|null, children: array<int, array<string, mixed>>}
+     */
+    /**
+     * The children in other projects of this project's issues, by the id of the parent: for the
+     * roll-up of the progress and the mark in the list. A child in a project the user may not
+     * open counts as there ('hidden') and nothing else - it is left out of the roll-up.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    protected function crossProjectChildren($project): array
+    {
+        $is = $this->def['issue'];
+        $parentColumn = strval(array_get($is, 'parent', 'parent_issue'));
+        if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
+            return [];
+        }
+        $db = getDBTableName($this->issue_table);
+        $projectName = $this->project_table->table_name;
+        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('parent_type', $projectName)
+            ->where('parent_id', '<>', $project->id)
+            ->whereIn($this->dashboardQueryKey($parentColumn), function ($q) use ($db, $projectName, $project) {
+                $q->select('id')->from($db)->whereNull('deleted_at')
+                    ->where('parent_type', $projectName)->where('parent_id', $project->id);
+            })
+            ->orderBy('id')->limit(2000)->get();
+        if ($kids->isEmpty()) {
+            return [];
+        }
+        $cards = $this->topbarCards();
+        $done = PortalReminder::doneStatusIds($this->def);
+        $statusColumn = strval(array_get($is, 'status'));
+        $progressColumn = strval(array_get($is, 'progress'));
+        $out = [];
+        foreach ($kids as $kid) {
+            $pid = strval(intval(array_get($kid->value, $parentColumn)));
+            $card = array_get($cards, strval(intval($kid->parent_id)));
+            if (!isset($card)) {
+                $out[$pid][] = ['hidden' => 1];
+                continue;
+            }
+            $pg = array_get($kid->value, $progressColumn);
+            $out[$pid][] = [
+                'id' => intval($kid->id),
+                'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $kid->id,
+                's' => strval(array_get($kid->value, array_get($is, 'subject'), '')),
+                'p' => strval($card['name']),
+                'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($kid)),
+                'done' => in_array(strval(array_get($kid->value, $statusColumn)), $done, true) ? 1 : 0,
+                'pg' => is_numeric($pg) ? floatval($pg) : null,
+            ];
+        }
+
+        return $out;
+    }
+
+    protected function crossProjectRelatives($project, $issue): array
+    {
+        $out = ['parent' => null, 'children' => []];
+        $parentColumn = strval(array_get($this->def['issue'], 'parent', 'parent_issue'));
+        if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
+            return $out;
+        }
+        $cards = null;
+        $describe = function ($row) use (&$cards) {
+            if ($cards === null) {
+                $cards = $this->topbarCards();
+            }
+            $card = array_get($cards, strval(intval($row->parent_id)));
+            if (!isset($card)) {
+                return ['hidden' => true];
+            }
+            return [
+                'id' => intval($row->id),
+                'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $row->id,
+                's' => strval(array_get($row->value, array_get($this->def['issue'], 'subject'), '')),
+                'p' => strval($card['name']),
+                'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row)),
+            ];
+        };
+        $parentId = intval(array_get($issue->value, $parentColumn));
+        if ($parentId > 0) {
+            $parent = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()->find($parentId);
+            if ($parent && strval($parent->parent_id) !== strval($project->id)) {
+                $out['parent'] = $describe($parent);
+            }
+        }
+        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where('parent_type', $this->project_table->table_name)
+            ->where('parent_id', '<>', $project->id)
+            ->where($this->dashboardQueryKey($parentColumn), $issue->id)
+            ->orderBy('id')->limit(100)->get();
+        foreach ($kids as $kid) {
+            $out['children'][] = $describe($kid);
+        }
+
+        return $out;
     }
 
     /**
@@ -2405,6 +2523,32 @@ class PmPortalController extends AdminControllerBase
         // No second notification: Backlog does not ring the bell again for an
         // edit, and the people already told have the old text in their mail.
         return $this->issueDetailResponse($project, $comment->parent_id);
+    }
+
+    /** A comment repeated within these seconds is the same post. */
+    public const DUPLICATE_SECONDS = 120;
+
+    /**
+     * Whether the login user wrote this very text on the issue within DUPLICATE_SECONDS.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $issue
+     */
+    protected function recentSameComment($issue, string $issue_name, string $comment): bool
+    {
+        $rows = getModelName(SystemTableName::COMMENT)::withoutGlobalScopes()
+            ->where('parent_id', $issue->id)
+            ->where('parent_type', $issue_name)
+            ->where('created_user_id', \Exment::getUserId())
+            ->where('created_at', '>=', now()->subSeconds(static::DUPLICATE_SECONDS))
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+        foreach ($rows as $row) {
+            if (trim(strval(array_get($row->value, 'comment_detail', ''))) === $comment) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -3450,6 +3594,8 @@ class PmPortalController extends AdminControllerBase
             // the script before anything reads the rows. A project of 2,400
             // open issues sent 1.6MB of rows; this is under half of that.
             'issues' => $this->packRows($rows),
+            // the children of this project's issues that are in other projects (cross_parent)
+            'xkids' => (object) $this->crossProjectChildren($project),
             'row_pack' => [
                 'defaults' => (object) self::ROW_DEFAULTS,
                 'url' => admin_url('data', [$issue_name]),
@@ -3778,9 +3924,13 @@ class PmPortalController extends AdminControllerBase
                 ->selectRaw($archive['st'] . ' as st, ' . $ms . ' as ms, ' . $pa . ' as pa, count(*) as n')
                 ->groupByRaw($archive['st'] . ', ' . $ms . ', ' . $pa)
                 ->get()->map(function ($g) {
-                    return (object) (array) $g;
+                    // kept as an array (the cache keeps no object)
+                    return (array) $g;
                 })->all();
         });
+        $groups = array_map(function ($g) {
+            return (object) $g;
+        }, (array) $groups);
         $out = ['days' => $archive['days'], 'count' => 0, 'by_status' => [], 'by_ms' => [], 'kids' => []];
         foreach ($groups as $g) {
             $n = intval($g->n);

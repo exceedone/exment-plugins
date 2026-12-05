@@ -14,6 +14,15 @@ use Exceedone\Exment\Services\Plugin\PluginPageBase;
 class PluginPage extends PluginPageBase
 {
     /**
+     * The app draws its own title (the box with the name of the app): no header of Exment with
+     * the name of the plugin in the plugin list and its pencil icon above it.
+     */
+    public function _showHeader()
+    {
+        return false;
+    }
+
+    /**
      * Exment builds this class on every boot to read its views (ExmentServiceProvider::load),
      * which makes it the place to register the feature and the menu entry.
      *
@@ -127,6 +136,134 @@ class PluginPage extends PluginPageBase
             strval($request->get('period', 'month')),
             strval($request->get('probability', ''))
         ));
+    }
+
+    /** Today's visits and follow-ups: the activities of today and the next days, the deals to follow. */
+    public function today()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        Schema::ensureCurrent();
+        if (!Crm::salesPackInstalled()) {
+            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+        }
+
+        return view(Crm::view('today'), [
+            'today' => TodayData::load(strval(request()->get('scope', 'mine'))),
+            'flash' => session('crm_flash'),
+            'flashError' => session('crm_flash_error'),
+        ]);
+    }
+
+    /** Mark an activity done from the page of today (a form; Exment checks the person may edit it). */
+    public function postTodayDone($id)
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        $result = TodayData::markDone($id);
+
+        return $this->backToToday($result['ok'] ? Crm::trans('today.done_ok') : null, $result['ok'] ? null : Crm::trans('today.error_' . $result['error']));
+    }
+
+    /** Move the next action date of a deal from the page of today: tomorrow, next week, next Monday. */
+    public function postTodayPostpone($id)
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        $result = TodayData::postpone($id, strval(request()->get('to', '')));
+
+        return $this->backToToday($result['ok'] ? Crm::trans('today.postpone_ok', ['date' => $result['date']]) : null, $result['ok'] ? null : Crm::trans('today.error_' . $result['error']));
+    }
+
+    protected function backToToday(?string $ok, ?string $error)
+    {
+        $scope = in_array(strval(request()->get('scope', 'mine')), ['mine', 'team'], true) ? strval(request()->get('scope', 'mine')) : 'mine';
+        if ($ok !== null) {
+            session()->flash('crm_flash', $ok);
+        }
+        if ($error !== null) {
+            session()->flash('crm_flash_error', $error);
+        }
+
+        return redirect(Crm::url('today') . '?scope=' . $scope);
+    }
+
+    /** Target and actual (予実): by person and organization, and by month, for a period. */
+    public function actuals()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        Schema::ensureCurrent();
+        if (!Crm::salesPackInstalled()) {
+            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+        }
+
+        return view(Crm::view('actuals'), ['actuals' => ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')))]);
+    }
+
+    /**
+     * The CSV of the page "target and actual": the same rows the person sees on it. A text that a
+     * spreadsheet would read as a formula gets a "'" first; the download is written to Exment's
+     * operation log.
+     */
+    public function actualsCsv()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled() || !Crm::salesPackInstalled()) {
+            return redirect(Crm::url());
+        }
+        $actuals = ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')));
+        $labels = [];
+        foreach (['kind', 'name', 'person', 'organization', 'total', 'target', 'won', 'won_count', 'rate', 'weighted', 'gap'] as $key) {
+            $labels[$key] = Crm::trans('actuals.col_' . $key);
+        }
+        $rows = Actuals::csvRows($actuals, $actuals['names'], $actuals['orgNames'], $labels);
+        static::logCsv($actuals, count($rows) - 1);
+        $file = sprintf('crm-actuals-%s-%s.csv', $actuals['scope'], $actuals['period']['from']);
+
+        return response(Actuals::csv($rows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $file . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Write to Exment's operation log that the person downloaded the CSV of the page. */
+    public static function logCsv(array $actuals, int $rows): void
+    {
+        $user = \Exment::user();
+        if (!isset($user)) {
+            return;
+        }
+        try {
+            \Exceedone\Exment\Model\OperationLog::create([
+                'user_id' => intval($user->getAuthIdentifier()),
+                'path' => trim(parse_url(Crm::url('actuals', 'csv'), PHP_URL_PATH) ?: '', '/'),
+                'method' => 'GET',
+                'ip' => strval(request()->ip()),
+                'input' => strval(json_encode([
+                    'exment_crm' => 'actuals_csv',
+                    'scope' => $actuals['scope'],
+                    'from' => $actuals['period']['from'],
+                    'to' => $actuals['period']['to'],
+                    'rows' => $rows,
+                ])),
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('ExmentCRM could not write the operation log: ' . $e->getMessage());
+        }
     }
 
     /**

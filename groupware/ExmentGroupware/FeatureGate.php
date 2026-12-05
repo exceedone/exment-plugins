@@ -140,7 +140,7 @@ class FeatureGate
             'manual' => 'plugin_groupware?id=office',
         ];
         if ($missing) {
-            $definition['action'] = ['label' => 'ibisOffice を入れる', 'url' => $plugin->getFullUrl()];
+            $definition['action'] = ['label' => 'ibisOffice をインストール', 'url' => $plugin->getFullUrl()];
         } elseif ($update) {
             $definition['action'] = ['label' => 'ibisOffice を ' . IbisOffice::VERSION . ' に更新する', 'url' => $plugin->getFullUrl()];
         }
@@ -215,7 +215,7 @@ class FeatureGate
         }
         call_user_func([static::FEATURES, 'register'], static::CALENDAR, [
             'label' => static::text('feature_calendar', 'カレンダー'),
-            'description' => static::text('feature_calendar_help', '共有のカレンダー：自分・ほかの人・部署の予定を日・週・月・リストで見る、繰り返し、参加者と返事、公開の範囲（Exment Plugin Groupware）。'),
+            'description' => static::text('feature_calendar_help', '共有のカレンダー：自分・ほかの人・部署の予定を日・週・月・リストで表示、繰り返し、参加者と返事、公開の範囲（Exment Plugin Groupware）。'),
             'endpoints' => [$plugin->getRouteUri('cal')],
             'plugin' => $plugin->plugin_name,
         ]);

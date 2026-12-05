@@ -364,7 +364,7 @@ namespace {
     $check('another application key: the pair cannot be read (no send)', @P::siteKeys(false) === null);
     $GLOBALS['__test_app_key'] = $GLOBALS['__test_app_key_saved'];
     $renew = P::renewKeys();
-    $check('「鍵を作り直す」: a new pair, every subscription goes', $renew === 1 && count($store->subs) === 0 && P::siteKeys()['public'] !== $keys['public'], $renew);
+    $check('「鍵を再生成」: a new pair, every subscription goes', $renew === 1 && count($store->subs) === 0 && P::siteKeys()['public'] !== $keys['public'], $renew);
 
     // ---- sending -------------------------------------------------------------
     $sent = [];

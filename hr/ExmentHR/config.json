@@ -1,0 +1,40 @@
+{
+    "plugin_name": "ExmentHR",
+    "uuid": "0d010a73-699b-4f5d-9b1c-a9aa9a8d59bc",
+    "plugin_view_name": "Exment Plugin HR（人事）",
+    "plugin_view_name_en": "Exment Plugin HR",
+    "plugin_view_name_de": "Exment Plugin HR (Personal)",
+    "plugin_view_name_es": "Exment Plugin HR (Recursos humanos)",
+    "plugin_view_name_ko": "Exment Plugin HR (인사)",
+    "plugin_view_name_vi": "Exment Plugin HR (Nhân sự)",
+    "plugin_view_name_zh_CN": "Exment Plugin HR（人事）",
+    "description": "人事のアプリ。Exment の人事パック（社員名簿・入退社の手続き・やること）の上で、自分のカード・名簿（名前・所属・役職・内線・勤務地だけ）・社員のページ（個人の項目は本人・上長・人事だけ）・自分のやること・人事の数と手続きを使えるようにします。",
+    "description_en": "The HR app. On Exment's HR pack (staff list, joining and leaving procedures, tasks): your card, a directory (name, department, position, extension, place of work only), the page of an employee (personal fields only for the employee, their manager and HR), your tasks, and the numbers and procedures for HR.",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_hr",
+    "exment_requires": ">=7.3.0",
+    "route": [
+        {
+            "method": "get",
+            "uri": "",
+            "function": "index"
+        },
+        {
+            "method": "get",
+            "uri": "employee/{id}",
+            "function": "employee"
+        },
+        {
+            "method": "post",
+            "uri": "manager",
+            "function": "postManager"
+        },
+        {
+            "method": "post",
+            "uri": "access",
+            "function": "postAccess"
+        }
+    ]
+}

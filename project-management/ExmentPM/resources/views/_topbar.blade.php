@@ -776,7 +776,7 @@
 
     // Web Push: 「この端末に通知する」 asks the browser's permission and keeps this browser's
     // subscription on the server; again, it stops (removed on the server at once). A
-    // subscription made with an older key of the site (「鍵を作り直す」) counts as off.
+    // subscription made with an older key of the site (「鍵を再生成」) counts as off.
     (function () {
         var item = document.querySelector('.pp-push-toggle');
         if (!item || !('serviceWorker' in navigator)) { return; }
