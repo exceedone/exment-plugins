@@ -42,6 +42,12 @@ class Plugin extends PluginPageBase
         if (($stop = $this->stop()) !== null) {
             return $stop;
         }
+        // the role groups of the pack may open the app (once, by an administrator's visit)
+        try {
+            Access::ensure();
+        } catch (\Throwable $e) {
+            \Log::error('ExmentAssets could not give the role groups the app: ' . $e->getMessage());
+        }
 
         return view(Assets::view('home'), [
             'home' => AssetData::home(),
