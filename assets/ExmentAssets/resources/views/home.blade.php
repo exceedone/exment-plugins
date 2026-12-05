@@ -12,9 +12,12 @@
         <h3 class="box-title"><i class="fa fa-archive" aria-hidden="true"></i> {{ $A::trans('title') }}</h3>
         <div class="box-tools pull-right">
             <a class="btn btn-sm btn-primary" href="{{ $A::url('lend') }}"><i class="fa fa-exchange" aria-hidden="true"></i> {{ $A::trans('lend.title') }}</a>
+            <a class="btn btn-sm btn-default" href="{{ $A::url('stocktake') }}"><i class="fa fa-check-square-o" aria-hidden="true"></i> {{ $A::trans('stocktake.title') }}</a>
+            <a class="btn btn-sm btn-default" href="{{ $A::url('labels') }}"><i class="fa fa-qrcode" aria-hidden="true"></i> {{ $A::trans('labels.title') }}</a>
         </div>
     </div>
     <div class="box-body">
+        @include($A::view('_flash'), ['flash' => session()->get('assets_flash'), 'flashError' => session()->get('assets_flash_error')])
         <div class="ast-tiles">
             <a class="ast-tile" href="{{ admin_url('data/asset_item') }}">
                 <div class="ast-label">{{ $A::trans('home.total') }}</div>
@@ -36,6 +39,13 @@
                 <div class="ast-label">{{ $A::trans('home.soon') }}</div>
                 <div class="ast-value">{{ $home['soon'] }}</div>
             </a>
+            @if(is_array($home['maintenance']))
+            @php($maintLate = count(array_filter($home['maintenance'], function ($m) { return $m['state'] === 'late'; })))
+            <a class="ast-tile {{ $maintLate > 0 ? 'warn' : '' }}" href="#ast-maintenance">
+                <div class="ast-label">{{ $A::trans('maintenance.tile') }}</div>
+                <div class="ast-value">{{ count($home['maintenance']) }}</div>
+            </a>
+            @endif
         </div>
 
         <div class="row">
@@ -71,6 +81,25 @@
                     @foreach($home['mine'] as $lending)
                     <li style="margin-bottom:4px"><a href="{{ $A::url('asset', (string) $lending['asset']) }}">{{ $lending['asset_name'] !== '' ? $lending['asset_name'] : '#' . $lending['asset'] }}</a>
                         <span class="text-muted">{{ $lending['due_date'] }}</span> @include($A::view('_state'), ['state' => $lending['state']])</li>
+                    @endforeach
+                </ul>
+                @endif
+                <h4 id="ast-maintenance">{{ $A::trans('maintenance.title') }}</h4>
+                @if(!is_array($home['maintenance']))
+                <p class="text-muted">{{ $A::trans('maintenance.no_column') }}</p>
+                @if(\Exment::user() !== null && \Exment::user()->isAdministrator())
+                <form method="post" action="{{ $A::url('maintenance') }}" style="margin-bottom:10px">
+                    @csrf
+                    <button type="submit" class="btn btn-sm btn-default"><i class="fa fa-plus" aria-hidden="true"></i> {{ $A::trans('maintenance.add') }}</button>
+                </form>
+                @endif
+                @elseif(count($home['maintenance']) === 0)
+                <p class="text-muted">{{ $A::trans('maintenance.none') }}</p>
+                @else
+                <ul class="list-unstyled">
+                    @foreach(array_slice($home['maintenance'], 0, 10) as $m)
+                    <li style="margin-bottom:4px"><a href="{{ $A::url('asset', (string) $m['id']) }}">{{ $m['asset_name'] !== '' ? $m['asset_name'] : '#' . $m['id'] }}</a>
+                        <span class="text-muted">{{ $m['date'] }}</span> @include($A::view('_state'), ['state' => $m['state'] === 'late' ? 'late' : 'soon'])</li>
                     @endforeach
                 </ul>
                 @endif

@@ -21,6 +21,8 @@ class Assets
     const T_ITEM = 'asset_item';
     const T_LENDING = 'asset_lending';
     const T_REQUEST = 'asset_request';
+    const T_STOCKTAKE = 'asset_stocktake';
+    const T_STOCKTAKE_DETAIL = 'asset_stocktake_detail';
 
     /** @var Plugin|false|null */
     protected static $plugin = false;

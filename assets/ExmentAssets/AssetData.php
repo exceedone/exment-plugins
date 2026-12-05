@@ -57,6 +57,7 @@ class AssetData
                 return $me > 0 && intval($l['borrower']) === $me;
             })),
             'today' => $today,
+            'maintenance' => StocktakeData::maintenanceDue(),
         ];
     }
 
@@ -74,19 +75,7 @@ class AssetData
         if (isset($items, $status)) {
             $query = $items->getValueModel()->query()->whereIn($status->getQueryKey(), Lending::LENDABLE);
             $q = mb_substr(trim($q), 0, 100);
-            if ($q !== '') {
-                $like = '%' . addcslashes($q, '%_\\') . '%';
-                $no = Assets::column(Assets::T_ITEM, 'asset_no');
-                $name = Assets::column(Assets::T_ITEM, 'asset_name');
-                $query->where(function ($w) use ($like, $no, $name) {
-                    if (isset($no)) {
-                        $w->orWhere($no->getQueryKey(), 'like', $like);
-                    }
-                    if (isset($name)) {
-                        $w->orWhere($name->getQueryKey(), 'like', $like);
-                    }
-                });
-            }
+            static::whereSearch($query, $q);
             foreach ($query->orderBy('id')->limit(static::SEARCH_LIMIT)->get() as $row) {
                 $found[] = static::assetRow($row);
             }
@@ -102,6 +91,29 @@ class AssetData
             'today' => Assets::today(),
             'default_due' => now()->addDays(Lending::SOON_DAYS)->format('Y-m-d'),
         ];
+    }
+
+    /**
+     * Narrow a query of the assets to those whose number or name has the text.
+     *
+     * @param mixed $query
+     */
+    public static function whereSearch($query, string $q): void
+    {
+        if ($q === '') {
+            return;
+        }
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+        $no = Assets::column(Assets::T_ITEM, 'asset_no');
+        $name = Assets::column(Assets::T_ITEM, 'asset_name');
+        $query->where(function ($w) use ($like, $no, $name) {
+            if (isset($no)) {
+                $w->orWhere($no->getQueryKey(), 'like', $like);
+            }
+            if (isset($name)) {
+                $w->orWhere($name->getQueryKey(), 'like', $like);
+            }
+        });
     }
 
     /** The asset the person may see, or null. */
@@ -165,6 +177,12 @@ class AssetData
             'can_change' => static::canChange(),
             'users' => static::users(),
             'today' => $today,
+            'maintenance' => Maintenance::columnThere() ? [
+                'date' => substr(strval(array_get((array) $asset->value, Maintenance::COLUMN, '')), 0, 10),
+                'state' => Stocktake::maintenance(array_get((array) $asset->value, Maintenance::COLUMN), $today),
+            ] : null,
+            'stocktakes' => StocktakeData::recentFor($id),
+            'result_labels' => Assets::labels(Assets::T_STOCKTAKE_DETAIL, 'result'),
             'default_due' => now()->addDays(Lending::SOON_DAYS)->format('Y-m-d'),
         ];
     }
