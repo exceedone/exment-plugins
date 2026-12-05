@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'title' => 'Solicitudes y aprobaciones',
+    'menu_title' => 'Solicitudes y aprobaciones',
+    'feature' => [
+        'app' => 'App de solicitudes',
+        'app_help' => 'Un inicio (sus solicitudes por estado, la bandeja de aprobación, nuevas solicitudes, totales de gastos) y la bandeja de aprobación, sobre las tablas del paquete de solicitudes. Las aprobaciones siguen siendo el flujo de trabajo de Exment. Quién puede usarla lo deciden los permisos de esas tablas (Solicitantes, Aprobadores).',
+    ],
+    'denied' => [
+        'off' => 'La app de solicitudes está desactivada en la gestión de funciones.',
+        'no_pack' => 'No están las tablas del paquete de solicitudes. Un administrador puede instalar la plantilla «Paquete de solicitudes».',
+        'to_template' => 'Ir a las plantillas',
+    ],
+    'home' => [
+        'title' => 'Inicio',
+        'new' => 'Nuevas solicitudes',
+        'new_of' => 'Solicitar: :name',
+        'to_approve' => 'Esperando su aprobación',
+        'mine_status' => 'Mis solicitudes: :status',
+        'expense_this' => 'Mis gastos (este mes)',
+        'expense_last' => 'Mis gastos (mes pasado)',
+        'expense_sub' => ':count, aprobado :approved',
+        'more' => 'Ver todas (:count)',
+        'recent' => 'Mis solicitudes (más recientes primero)',
+        'recent_none' => 'Aún no hay solicitudes.',
+        'by_kind' => 'Mis solicitudes por tipo',
+        'expense_all' => 'Gastos (todos los que puede ver)',
+        'expense_all_help' => 'Solo se cuentan los gastos que puede ver.',
+        'total' => 'Total (cantidad)',
+        'approved' => 'Aprobado',
+        'this_month' => 'Este mes',
+        'last_month' => 'Mes pasado',
+    ],
+    'inbox' => [
+        'title' => 'Bandeja de aprobación',
+        'help' => 'Las solicitudes que puede aprobar o devolver ahora (su paso del flujo de trabajo de Exment). Apruebe con el botón del flujo de trabajo de la página que se abre.',
+        'none' => 'Ninguna solicitud espera su aprobación.',
+        'limit' => 'Se muestran las primeras :count.',
+        'kind' => 'Tipo',
+        'request' => 'Solicitud',
+        'status' => 'Estado',
+        'updated' => 'Actualizado',
+        'open' => 'Abrir',
+    ],
+];
