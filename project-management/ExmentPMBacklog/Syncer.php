@@ -296,7 +296,44 @@ class Syncer
         $this->dailyCheck(!$failed && count($todo) < $limit);
 
         $this->wiki();
+        $this->pullRequests();
         $this->sharedFiles();
+    }
+
+    /**
+     * The pull requests of the Backlog project's Git repositories, kept in the Wiki, while the
+     * Exment project uses the Wiki. A failure here is a problem of the run, never the run.
+     */
+    protected function pullRequests(): void
+    {
+        try {
+            if (!WikiImporter::wanted($this->conn)) {
+                return;
+            }
+            static::ensureExmentPM();
+            $importer = new PullRequestImporter(
+                $this->conn,
+                $this->bl,
+                function (string $line) {
+                    $this->problem($line);
+                },
+                function (...$args) {
+                    $this->stamp(...$args);
+                },
+                function (int $exmentId) {
+                    return UrlMap::exmentUrl('issue', $exmentId, null);
+                }
+            );
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Git: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog pull requests of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
     }
 
     /**

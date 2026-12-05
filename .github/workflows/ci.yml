@@ -373,6 +373,11 @@ jobs:
       - name: Git repositories (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-git.php
 
+      # The pull requests of the Backlog Git repositories kept in the Wiki (ExmentPMBacklog, plain PHP
+      # with a fake Backlog)
+      - name: Pull requests into the Wiki (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-prs.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)
