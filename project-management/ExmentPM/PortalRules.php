@@ -825,7 +825,8 @@ class PortalRules
     /**
      * The rules of a parent issue, which are stricter than a bare id reference.
      *
-     * A sub-task belongs to the same project as its parent, never sits under
+     * A sub-task belongs to the same project as its parent - or to another project the user may
+     * open, where the child's project allows it (cross_parent, on unless turned off) -, never sits under
      * itself (a loop), the issues nest issueLevels() levels at most (the
      * deepest issue under the one being saved counts too), and the project has
      * to have sub-tasking turned on in the first place. An issue with children
@@ -861,7 +862,14 @@ class PortalRules
         // column, so on create it is read off the model the caller prepared.
         $project = $current ? $current->parent_id : null;
         if (!is_nullorempty($project) && strval($parent->parent_id) !== strval($project)) {
-            return PortalDefinition::trans('rules.parent_other_project');
+            if (!static::crossParentEnabled($def, $project)) {
+                return PortalDefinition::trans('rules.parent_other_project');
+            }
+            // the parent's project has to be one the user may open: an issue cannot be hung off
+            // (nor its title learnt through) a project the user does not see
+            if (!static::projectReadable($def, $parent->parent_id)) {
+                return PortalDefinition::trans('rules.parent_no_access');
+            }
         }
 
         $parentColumn = static::column($def, 'issue.parent', 'parent_issue');
@@ -1031,6 +1039,44 @@ class PortalRules
      * @param mixed $projectId
      * @return bool
      */
+    /**
+     * Whether the issues of this project may have a parent in another project (cross_parent).
+     * On when the column is not there yet or is empty.
+     *
+     * @param array<string, mixed> $def
+     * @param mixed $projectId
+     */
+    public static function crossParentEnabled(array $def, $projectId): bool
+    {
+        $project = static::findRow(strval(array_get($def, 'project_table')), $projectId, true);
+        if (!$project) {
+            return true;
+        }
+        $raw = array_get((array) $project->value, static::column($def, 'project_extra.cross_parent', 'cross_parent'));
+        if ($raw === null || $raw === '') {
+            return true;
+        }
+
+        return boolval($raw);
+    }
+
+    /**
+     * Whether the login user may open this project (its row, by the permission of the data).
+     *
+     * @param array<string, mixed> $def
+     * @param mixed $projectId
+     */
+    public static function projectReadable(array $def, $projectId): bool
+    {
+        $table = CustomTable::getEloquent(strval(array_get($def, 'project_table')));
+        $project = $table ? static::findRow($table, $projectId, false) : null;
+        if (!$table || !$project) {
+            return false;
+        }
+
+        return $table->hasPermissionData($project);
+    }
+
     protected static function subtaskingEnabled(array $def, $projectId): bool
     {
         $project = static::findRow(strval(array_get($def, 'project_table')), $projectId, true);

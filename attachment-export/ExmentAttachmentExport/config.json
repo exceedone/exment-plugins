@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentAttachmentExport",
+    "app_key_secrets": "none",
     "uuid": "70aad9c5-a144-44a9-ad35-0746193db10a",
     "plugin_view_name": "Exment Plugin Attachment Export（添付ファイルの一括ダウンロード）",
     "description": "データの一覧から、表示しているデータの添付ファイル（データの添付・ファイル列・画像列）を、データごとのフォルダーにまとめて 1 つの zip でダウンロードします。",
@@ -10,5 +11,5 @@
     "target_tables": "",
     "label": "添付ファイルを zip でダウンロード",
     "icon": "fa-file-archive-o",
-    "export_description": "一覧で絞りこんだデータの添付ファイルを、データごとのフォルダーに入れて 1 つの zip にします。"
+    "export_description": "一覧で絞りこんだデータの添付ファイルを、データごとのフォルダーに分けて 1 つの zip にまとめます。"
 }
