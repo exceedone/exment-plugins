@@ -6,6 +6,10 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.4**
+
+- Calls: when the setting 「通話のサーバー（STUN / TURN）」 names a server outside the site (such as `stun.l.google.com`), a notice under the field says what the browsers tell it and what a firewall must let through, and a call shows a short note once per browser. Nothing is shown when the setting is empty (the default).
+
 **Changed in 0.6.3**
 
 - The Japanese of the screens in ordinary business words; the description of the plugin in English, German, Spanish, Korean, Vietnamese and Chinese.
@@ -235,6 +239,10 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.4 で変わったこと**
+
+- 通話：設定の「通話のサーバー（STUN / TURN）」にサイトの外のサーバー（`stun.l.google.com` など）があるとき、欄の下に、ブラウザーがそのサーバーに知らせることと、ファイアウォールで通すものを出します。通話の最初にも、ブラウザーごとに 1 回だけ短く知らせます。欄が空（初期値）のときは何も出ません。
 
 **0.6.3 で変わったこと**
 
