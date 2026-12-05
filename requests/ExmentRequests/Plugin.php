@@ -14,6 +14,15 @@ use Exceedone\Exment\Services\Plugin\PluginPageBase;
 class Plugin extends PluginPageBase
 {
     /**
+     * The app draws its own title (the box with the name of the app): no header of Exment with
+     * the name of the plugin in the plugin list and its pencil icon above it.
+     */
+    public function _showHeader()
+    {
+        return false;
+    }
+
+    /**
      * Exment builds this class on every boot to read its views, which makes it the place to
      * register the feature and the menu entry.
      *
