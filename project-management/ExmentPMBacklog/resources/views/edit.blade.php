@@ -110,6 +110,9 @@
         <span style="color:#666;margin-left:8px;">{{ str_replace(':n', $manualLimit, $L['run_help']) }} {{ $L['col_issues'] }}: {{ $issues ?? 0 }}</span>
     </form>
 
+    <p style="margin-top:10px;"><a class="btn btn-default btn-sm" href="{{ $url($conn->id, 'url-map') }}"><i class="fa fa-download"></i> {{ $L['url_map'] }}</a>
+        <span style="color:#666;margin-left:8px;">{{ $L['url_map_help'] }}</span></p>
+
     <h4 style="margin-top:20px;">{{ $L['runs'] }}</h4>
     <div style="overflow-x:auto;">
     <table class="table table-condensed">

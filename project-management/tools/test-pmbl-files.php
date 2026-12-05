@@ -36,8 +36,9 @@ class Pm {
 }
 class Links {
     public static function find($host, $kind, $id) { $r = $GLOBALS["fileLinks"][$kind . ":" . $id] ?? null; return $r ? (object) $r : null; }
-    public static function put($conn, $host, $kind, $bid, $eid, $key = null, $parent = null) {
+    public static function put($conn, $host, $kind, $bid, $eid, $key = null, $parent = null, $path = null) {
         $k = $kind . ":" . $bid;
+        $GLOBALS["fileLinksPaths"][$k] = $path;
         $GLOBALS["fileLinks"][$k] = ["id" => $GLOBALS["fileLinks"][$k]["id"] ?? count($GLOBALS["fileLinks"]) + 1, "exment_id" => $eid, "backlog_updated" => $GLOBALS["fileLinks"][$k]["backlog_updated"] ?? null];
     }
     public static function touch($id, $updated, $last) {
@@ -159,6 +160,7 @@ ok($ws->files['Backlog/Docs/spec.pdf']['bytes'] === 'bytes of 2' && $ws->files['
 ok(!in_array('download projects/PRJ/files/3', $bl->calls, true), 'the big file is not downloaded');
 ok((bool) array_filter($problems, function ($p) { return strpos($p, 'huge.zip') !== false; }), 'and the run says so');
 ok(in_array('projects/PRJ/files/metadata/Docs/2026', $bl->calls, true), 'the folders are walked');
+ok(($GLOBALS['fileLinksPaths']['file:4'] ?? null) === 'Docs/2026/plan.xlsx', 'the link keeps the whole path (the table of the addresses)');
 
 // --- the next run: nothing changed, nothing downloaded --------------------------------------------------
 $bl->calls = [];
