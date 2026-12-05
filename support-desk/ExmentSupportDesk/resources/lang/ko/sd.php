@@ -1390,4 +1390,137 @@ return [
             'its0kanban0status001' => '보드(상태별)',
         ],
     ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => '표준',
+            ],
+            'premium' => [
+                'name' => '프리미엄(24시간)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PC·주변기기',
+                'description' => 'PC 설정·고장·프린터 등',
+            ],
+            'account' => [
+                'name' => '계정·비밀번호',
+                'description' => '로그인할 수 없음·사용자 추가 및 삭제',
+            ],
+            'mail' => [
+                'name' => '메일·Microsoft 365·Google',
+                'description' => '메일이 오지 않음·Teams·공유 드라이브 등',
+            ],
+            'network' => [
+                'name' => '네트워크·Wi-Fi',
+                'description' => '인터넷에 연결되지 않음·VPN',
+            ],
+            'web' => [
+                'name' => '웹사이트',
+                'description' => '사이트 수정·표시되지 않음·도메인',
+            ],
+            'system' => [
+                'name' => '시스템·Exment',
+                'description' => '업무 시스템의 문제·사용법',
+            ],
+            'other' => [
+                'name' => '기타',
+                'description' => '어디에도 해당하지 않는 것',
+            ],
+            'it_external' => [
+                'name' => 'IT 서포트(외부)',
+                'description' => '고객 회사의 IT 문제',
+            ],
+            'product' => [
+                'name' => '제품 문의',
+                'description' => '제품의 기능·사용법·문제에 관한 질문',
+            ],
+            'quote' => [
+                'name' => '견적 의뢰',
+                'description' => '제품·서비스의 견적',
+            ],
+            'trial' => [
+                'name' => '체험 키 신청',
+                'description' => '제품을 체험하기 위한 키',
+            ],
+            'general' => [
+                'name' => '일반 질문',
+                'description' => '기타 문의',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => '접수했습니다',
+                'body' => '{name} 님,
+
+문의해 주셔서 감사합니다. 티켓 {ticket_no}(으)로 접수했습니다.
+담당자가 확인한 후 다시 연락드리겠습니다.
+
+진행 상황은 여기에서 볼 수 있습니다.
+{link}',
+            ],
+            'details' => [
+                'name' => '자세히 알려 주세요',
+                'body' => '{name} 님,
+
+확인을 위해 다음 내용을 알려 주시겠습니까?
+
+- 언제부터 발생했습니까
+- 화면에 표시된 메시지(스크린샷이 있으면 첨부해 주세요)
+- 사용 중인 PC·브라우저
+
+이 메일에 그대로 회신해 주세요.',
+            ],
+            'resolved' => [
+                'name' => '처리했습니다(확인해 주세요)',
+                'body' => '{name} 님,
+
+{subject} 건을 처리했습니다.
+번거로우시겠지만 문제가 해결되었는지 확인해 주세요.
+
+아직 문제가 있으면 이 메일에 회신해 주세요. 티켓이 다시 열립니다.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => '비밀번호를 잊었을 때',
+                'body' => '1. 로그인 화면에서 "비밀번호를 잊으셨나요"를 누릅니다.
+2. 등록된 메일 주소를 입력합니다.
+3. 받은 메일의 링크에서 새 비밀번호를 정합니다.
+
+메일이 오지 않으면 스팸 폴더도 확인해 주세요.',
+                'keywords' => '비밀번호,로그인,잊음,재설정',
+            ],
+            'network' => [
+                'title' => '인터넷에 연결되지 않을 때',
+                'body' => '1. 다른 PC·스마트폰은 연결되는지 확인합니다.
+2. Wi-Fi를 한 번 끄고 다시 켭니다.
+3. 공유기의 전원을 뽑고 30초 기다린 후 다시 꽂습니다.
+
+그래도 연결되지 않으면 접수 양식으로 연락해 주세요.',
+                'keywords' => '인터넷,Wi-Fi,연결 안 됨,네트워크',
+            ],
+            'printer' => [
+                'title' => '인쇄할 수 없을 때',
+                'body' => '1. 프린터의 전원과 용지·토너를 확인합니다.
+2. PC의 "설정 → 프린터"에서 사용하는 프린터가 "기본"으로 되어 있는지 봅니다.
+3. 인쇄 대기를 한 번 모두 지우고 다시 인쇄합니다.',
+                'keywords' => '프린터,인쇄,복합기',
+            ],
+        ],
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browsers of the agent and of the customer each tell these servers their IP address. The voice and the screen do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
+    ],
 ];

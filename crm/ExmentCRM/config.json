@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentCRM",
+    "app_key_secrets": "none",
     "uuid": "2f9812f6-73e8-4f7b-be1a-edb976dd7702",
     "plugin_view_name": "Exment Plugin CRM（営業）",
     "description": "営業のアプリ。Exment の営業パック（顧客・案件・見積・契約・活動）の上で、ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実を使えるようにします。データは Exment の標準のテーブルのままです。",
@@ -16,6 +17,11 @@
         { "method": "post", "uri": "setup", "function": "postSetup" },
         { "method": "get", "uri": "pipeline", "function": "pipeline" },
         { "method": "post", "uri": "pipeline/move", "function": "postPipelineMove", "middleware_except": ["admin.bootstrap", "admin.pjax"] },
+        { "method": "get", "uri": "today", "function": "today" },
+        { "method": "post", "uri": "today/activity/{id}/done", "function": "postTodayDone" },
+        { "method": "post", "uri": "today/deal/{id}/postpone", "function": "postTodayPostpone" },
+        { "method": "get", "uri": "actuals", "function": "actuals" },
+        { "method": "get", "uri": "actuals/csv", "function": "actualsCsv", "middleware_except": ["admin.pjax"] },
         { "method": "get", "uri": "deal/{id}", "function": "deal" },
         { "method": "post", "uri": "deal/{id}/activity", "function": "postDealActivity" }
     ]

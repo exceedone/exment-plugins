@@ -1390,4 +1390,137 @@ return [
             'its0kanban0status001' => 'Tablero (por estado)',
         ],
     ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => 'Estándar',
+            ],
+            'premium' => [
+                'name' => 'Premium (24 horas)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PC y dispositivos',
+                'description' => 'Configurar o reparar un PC, impresoras, etc.',
+            ],
+            'account' => [
+                'name' => 'Cuentas y contraseñas',
+                'description' => 'No se puede iniciar sesión, añadir o quitar usuarios',
+            ],
+            'mail' => [
+                'name' => 'Correo, Microsoft 365, Google',
+                'description' => 'No llegan correos, Teams, unidades compartidas, etc.',
+            ],
+            'network' => [
+                'name' => 'Red y Wi-Fi',
+                'description' => 'Sin conexión a internet, VPN',
+            ],
+            'web' => [
+                'name' => 'Sitio web',
+                'description' => 'Cambios en el sitio, no se muestra, dominios',
+            ],
+            'system' => [
+                'name' => 'Sistemas y Exment',
+                'description' => 'Problemas con los sistemas de trabajo, cómo usarlos',
+            ],
+            'other' => [
+                'name' => 'Otros',
+                'description' => 'Lo que no encaja en ninguna otra',
+            ],
+            'it_external' => [
+                'name' => 'Servicio de TI (externo)',
+                'description' => 'Problemas de TI en la empresa de un cliente',
+            ],
+            'product' => [
+                'name' => 'Preguntas sobre productos',
+                'description' => 'Preguntas sobre funciones, uso y problemas de un producto',
+            ],
+            'quote' => [
+                'name' => 'Solicitudes de presupuesto',
+                'description' => 'Presupuestos de productos y servicios',
+            ],
+            'trial' => [
+                'name' => 'Solicitudes de clave de prueba',
+                'description' => 'Una clave para probar un producto',
+            ],
+            'general' => [
+                'name' => 'Preguntas generales',
+                'description' => 'Cualquier otra consulta',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => 'Recibido',
+                'body' => 'Hola, {name}:
+
+Gracias por contactarnos. Lo hemos recibido como ticket {ticket_no}.
+Lo revisaremos y nos pondremos en contacto con usted.
+
+Puede seguir el progreso aquí:
+{link}',
+            ],
+            'details' => [
+                'name' => 'Cuéntenos más',
+                'body' => 'Hola, {name}:
+
+Para revisarlo, ¿podría indicarnos lo siguiente?
+
+- Desde cuándo ocurre
+- El mensaje que aparece en pantalla (adjunte una captura si la tiene)
+- El PC y el navegador que usa
+
+Solo responda a este correo.',
+            ],
+            'resolved' => [
+                'name' => 'Hecho (compruébelo)',
+                'body' => 'Hola, {name}:
+
+Hemos atendido {subject}.
+Compruebe que el problema ha desaparecido.
+
+Si sigue ocurriendo, responda a este correo: el ticket se abrirá de nuevo.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'Si olvidó su contraseña',
+                'body' => '1. Pulse «¿Olvidó su contraseña?» en la pantalla de inicio de sesión.
+2. Introduzca su dirección de correo registrada.
+3. Elija una contraseña nueva desde el enlace del correo que reciba.
+
+Si no llega ningún correo, mire también la carpeta de spam.',
+                'keywords' => 'contraseña,inicio de sesión,olvidé,restablecer',
+            ],
+            'network' => [
+                'title' => 'Si no puede conectarse a internet',
+                'body' => '1. Compruebe si otros PC o móviles pueden conectarse.
+2. Apague el Wi-Fi y vuelva a encenderlo.
+3. Desenchufe el router, espere 30 segundos y vuelva a enchufarlo.
+
+Si sigue sin conectarse, contáctenos con el formulario.',
+                'keywords' => 'internet,Wi-Fi,sin conexión,red',
+            ],
+            'printer' => [
+                'title' => 'Si no puede imprimir',
+                'body' => '1. Compruebe la alimentación, el papel y el tóner de la impresora.
+2. En «Configuración > Impresoras» del PC, compruebe que la impresora que usa es la predeterminada.
+3. Borre todos los trabajos de impresión en espera e imprima de nuevo.',
+                'keywords' => 'impresora,imprimir,fotocopiadora',
+            ],
+        ],
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browsers of the agent and of the customer each tell these servers their IP address. The voice and the screen do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
+    ],
 ];

@@ -1,0 +1,56 @@
+<?php
+
+return [
+    'title' => 'Requests and approvals',
+    'menu_title' => 'Requests and approvals',
+    'feature' => [
+        'app' => 'Request app',
+        'app_help' => 'A home (your requests by status, the approval inbox, new requests, expense totals) and the approval inbox, on the tables of the request pack. Approvals stay Exment\'s workflow. Who may use it is decided by the permissions of those tables (Applicants, Approvers).',
+    ],
+    'denied' => [
+        'off' => 'The request app is turned off in Feature management.',
+        'no_pack' => 'The tables of the request pack are not there. An administrator can install the template "Request pack".',
+        'to_template' => 'To the templates',
+    ],
+    'home' => [
+        'title' => 'Home',
+        'new' => 'New requests',
+        'new_of' => 'Request: :name',
+        'to_approve' => 'Waiting for your approval',
+        'mine_status' => 'My requests: :status',
+        'expense_this' => 'My expense claims (this month)',
+        'expense_last' => 'My expense claims (last month)',
+        'expense_sub' => ':count, approved :approved',
+        'more' => 'See all (:count)',
+        'recent' => 'My requests (newest first)',
+        'recent_none' => 'No requests yet.',
+        'by_kind' => 'My requests by kind',
+        'expense_all' => 'Expense claims (all you may see)',
+        'expense_all_help' => 'Only the expense claims you may see are counted.',
+        'total' => 'Total (count)',
+        'approved' => 'Approved',
+        'this_month' => 'This month',
+        'last_month' => 'Last month',
+    ],
+    'inbox' => [
+        'title' => 'Approval inbox',
+        'help' => 'The requests you can approve or send back now (your step of Exment\'s workflow). Approve with the workflow button of the page that opens.',
+        'none' => 'No request is waiting for your approval.',
+        'limit' => 'Showing the first :count.',
+        'kind' => 'Kind',
+        'request' => 'Request',
+        'status' => 'Status',
+        'updated' => 'Updated',
+        'open' => 'Open',
+    ],
+    'access' => [
+        'title' => 'Permission to use this app',
+        'help' => 'Those who are not administrators need the permission "use the plugin" of a role group to open this app. Role groups of the pack without it yet: :groups',
+        'button' => 'Give these role groups the permission',
+        'confirm' => 'Give the role groups of the pack (:groups) the permission to use this app? It can be changed later on the page of the role group.',
+        'done' => 'Gave :count role groups the permission to use this app.',
+    ],
+    'error' => [
+        'permission' => 'You may not do this.',
+    ],
+];

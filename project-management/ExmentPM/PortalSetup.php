@@ -619,7 +619,8 @@ class PortalSetup
             'menu_type' => 'plugin',
             'menu_target' => strval($plugin->id),
             'menu_name' => self::PRESETUP_MENU,
-            'options' => null,
+            // the name in the other languages
+            'options' => json_encode(PortalNames::add(null, 'name_locale_', 'schema.menu.single'), JSON_UNESCAPED_UNICODE),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -746,7 +747,8 @@ class PortalSetup
                 return ['ok' => false, 'message' => PortalDefinition::trans('setup.error_template')];
             }
 
-            $json = static::applyPrefix($json, $prefix);
+            // the names of the tables, columns and choices in the other languages
+            $json = static::applyPrefix(PortalNames::localizeTemplate($json), $prefix);
 
             // See NAME_MATCHED_SECTIONS: the second pass is the one that must
             // not overwrite. Split rather than importing everything twice,

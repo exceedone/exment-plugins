@@ -80,6 +80,8 @@ $check('localize keeps the keys, types and settings', array_map(function ($list)
 }, Schema::salesColumns()));
 
 // the file of Exment itself
+// the arguments of the command line (set by PHP on the command line; said so for PHPStan)
+$argv = $_SERVER['argv'] ?? [];
 $pos = array_search('--exment', $argv, true);
 if ($pos !== false) {
     $path = (string) ($argv[$pos + 1] ?? '');
