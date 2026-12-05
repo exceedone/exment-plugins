@@ -81,17 +81,23 @@ class Backlog
         }
     }
 
+    /** The code of a BacklogException for a file bigger than the limit of download(). */
+    const TOO_BIG = 413;
+
     /**
      * A file, as bytes (an issue's attachment).
+     *
+     * @param int $maxBytes more than this is not read: a BacklogException with the code TOO_BIG
+     *                      (0: no limit). Counted while reading, whatever Backlog says the size is.
      */
-    public function download(string $path): string
+    public function download(string $path, int $maxBytes = 0): string
     {
         $url = $this->base . '/api/v2/' . ltrim($path, '/') . '?' . static::query(['apiKey' => $this->key]);
         for ($try = 0; ; $try++) {
             usleep(static::PAUSE_MS * 1000);
             $this->calls++;
             try {
-                $res = Http::timeout(300)->get($url);
+                $res = Http::timeout(300)->withOptions($maxBytes > 0 ? ['stream' => true] : [])->get($url);
             } catch (\Throwable $e) {
                 throw new BacklogException(Secrets::scrub('Backlog ' . $path . ': ' . $e->getMessage(), [$this->key]), 0);
             }
@@ -103,9 +109,36 @@ class Backlog
             if (!$res->successful()) {
                 throw new BacklogException('Backlog ' . $res->status() . ' ' . $path, $res->status());
             }
+            if ($maxBytes <= 0) {
+                return strval($res->body());
+            }
 
-            return strval($res->body());
+            return static::readAtMost($res->toPsrResponse()->getBody(), $maxBytes, $path);
         }
+    }
+
+    /**
+     * The body of a download, read in pieces, stopped as soon as it is bigger than the limit.
+     *
+     * @param \Psr\Http\Message\StreamInterface $body
+     */
+    public static function readAtMost($body, int $maxBytes, string $path): string
+    {
+        $size = $body->getSize();
+        if ($size !== null && $size > $maxBytes) {
+            $body->close();
+            throw new BacklogException('Backlog ' . $path . ': bigger than ' . $maxBytes . ' bytes', static::TOO_BIG);
+        }
+        $out = '';
+        while (!$body->eof()) {
+            $out .= $body->read(1024 * 1024);
+            if (strlen($out) > $maxBytes) {
+                $body->close();
+                throw new BacklogException('Backlog ' . $path . ': bigger than ' . $maxBytes . ' bytes', static::TOO_BIG);
+            }
+        }
+
+        return $out;
     }
 
     /**
