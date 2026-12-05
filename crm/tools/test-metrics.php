@@ -165,7 +165,7 @@ $check('actuals: people by result, largest first', array_column($act['people'], 
 $o = $byId($act['organizations']);
 $check('actuals: an organization with its own target uses it (not its people\'s)', [$o['10']['target'], $o['10']['won'], $o['10']['members']] === [1500.0, 1000.0, 2], $o['10']);
 $check('actuals: an organization without one adds up its people\'s', [$o['20']['target'], $o['20']['won']] === [600.0, 500.0], $o['20']);
-$check('actuals: the total of the team is the organizations\' targets (as the home)', $act['total']['target'] === Metrics::target($aTargets, $q4, 'team', '1', ['1', '2', '3'], ['10', '20']) && $act['total']['target'] === 1500.0, $act['total']);
+$check('actuals: the total of the team: the organization in November, the people in October and December (as the home)', $act['total']['target'] === Metrics::target($aTargets, $q4, 'team', '1', ['1', '2', '3'], ['10', '20']) && $act['total']['target'] === 200.0 + 1500.0 + 200.0, $act['total']);
 $check('actuals: the total result is the home\'s', $act['total']['won'] === Metrics::summarize($aDeals, [], [], [], null, $q4, '2026-11-29')['won'] && $act['total']['won'] === 1000.0, $act['total']);
 $check('actuals: 3 months in the quarter', array_column($act['months'], 'month') === ['2026-10', '2026-11', '2026-12'], array_column($act['months'], 'month'));
 $check('actuals: the months add up to the total result', array_sum(array_column($act['months'], 'won')) === $act['total']['won']);
@@ -187,5 +187,31 @@ $csv = Actuals::csv($rows);
 $check('csv text: BOM, CRLF, the quoted name kept', substr($csv, 0, 3) === "\xEF\xBB\xBF" && strpos($csv, "\r\n") !== false && strpos($csv, "'=cmd|calc") !== false && substr_count($csv, "\r\n") === count($rows));
 $check('csv text: a negative gap is a number', strpos($csv, ',-100,') !== false || strpos($csv, ',-100' . "\r\n") !== false, $csv);
 
+
+// the target of a quarter or a year is the sum of its months, each by the rule
+$byMonth = [
+    ['month' => '2026-10-01', 'owner' => '1', 'organization' => null, 'amount' => '100'],
+    ['month' => '2026-10-01', 'owner' => '2', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-11-01', 'owner' => '1', 'organization' => null, 'amount' => '100'],
+    ['month' => '2026-11-01', 'owner' => '2', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-12-01', 'owner' => '1', 'organization' => null, 'amount' => '100'],
+    ['month' => '2026-12-01', 'owner' => null, 'organization' => '10', 'amount' => '1000'], // December only
+];
+$check('target all of a quarter: the months without a company or organization target take the people\'s', Metrics::target($byMonth, $q4, 'all', 1, [], []) === 300.0 + 300.0 + 1000.0, Metrics::target($byMonth, $q4, 'all', 1, [], []));
+$check('target team of a quarter: the organization in December, the people before', Metrics::target($byMonth, $q4, 'team', '1', ['1', '2'], ['10']) === 300.0 + 300.0 + 1000.0, Metrics::target($byMonth, $q4, 'team', '1', ['1', '2'], ['10']));
+$check('target of a month with nothing: null; a quarter with one month: that month', Metrics::target($byMonth, Metrics::period('month', '2027-01-10'), 'all', 1, [], []) === null && Metrics::target(array_slice($byMonth, 4, 1), $q4, 'mine', '1', [], []) === 100.0);
+$q4m = array_sum(array_map(function ($m) use ($byMonth) {
+    return (float) Metrics::target($byMonth, $m, 'all', 1, [], []);
+}, Actuals::months($q4)));
+$check('target of a quarter = the sum of its months', Metrics::target($byMonth, $q4, 'all', 1, [], []) === $q4m);
+// the home and the page of target and actual give the same numbers
+foreach (['mine' => [['1'], ['1'], []], 'team' => [['1', '2'], ['1', '2'], ['10']], 'all' => [null, [], []]] as $scope => [$owners, $team, $orgs]) {
+    $scoped = Metrics::ofOwners($aDeals, $owners);
+    $people = $owners ?? ['1', '2', '3'];
+    $page = Actuals::build($scoped, $byMonth, $q4, $scope, '1', $team, $orgs, $people, []);
+    $home = Metrics::summarize($scoped, [], [], [], Metrics::target($byMonth, $q4, $scope, '1', $team, $orgs), $q4, '2026-11-29');
+    $check("home = target and actual ($scope): target, result, rate, weighted", [$page['total']['target'], $page['total']['won'], $page['total']['rate'], $page['total']['weighted']] === [$home['target'], $home['won'], $home['rate'], $home['weighted']], [$page['total'], $home['target'], $home['won']]);
+    $check("home = target and actual ($scope): the months add up to the total target", array_sum(array_map('floatval', array_column($page['months'], 'target'))) === (float) $page['total']['target']);
+}
 echo $bad === 0 ? "all passed\n" : "$bad failed\n";
 exit($bad === 0 ? 0 : 1);
