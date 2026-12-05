@@ -310,6 +310,14 @@ jobs:
       - name: Quote and contract from a deal (CRM)
         run: php crm/tools/test-copies.php
 
+      # ExmentSales: the numbers of a document (the amount of a line, the tax once by rate, the due
+      # date), the same as Exment writes when it is saved; the kinds and what the form sends, cleaned
+      - name: Document numbers (Sales)
+        run: php sales/tools/test-calc.php
+      - name: Document editor (Sales)
+        run: php sales/tools/test-editor.php
+      - name: Document list and merge (Sales)
+        run: php sales/tools/test-list.php
       # ExmentMisoca: the API of Misoca against a fake one (https://misoca.invalid: no real call),
       # and Misoca's data as the values of the sales pack
       - name: Misoca API (Misoca)
