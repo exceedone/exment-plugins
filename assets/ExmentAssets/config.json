@@ -75,6 +75,11 @@
             "method": "post",
             "uri": "maintenance",
             "function": "postMaintenance"
+        },
+        {
+            "method": "post",
+            "uri": "access",
+            "function": "postAccess"
         }
     ]
 }

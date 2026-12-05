@@ -17,6 +17,23 @@
         </div>
     </div>
     <div class="box-body">
+        @php($accessMissing = \App\Plugins\ExmentAssets\Access::offer() ? \App\Plugins\ExmentAssets\Access::missing() : [])
+        @if(session()->has('assets_access_flash'))
+        <div class="alert alert-success" role="status">{{ session()->get('assets_access_flash') }}</div>
+        @endif
+        @if(session()->has('assets_access_error'))
+        <div class="alert alert-danger" role="alert">{{ session()->get('assets_access_error') }}</div>
+        @endif
+        @if(count($accessMissing) > 0)
+        <div class="callout callout-warning">
+            <h4><i class="fa fa-key" aria-hidden="true"></i> {{ $A::trans('access.title') }}</h4>
+            <p>{{ $A::trans('access.help', ['groups' => implode('、', $accessMissing)]) }}</p>
+            <form method="post" action="{{ $A::url('access') }}" data-exment-confirm="{{ $A::trans('access.confirm', ['groups' => implode('、', $accessMissing)]) }}">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-default"><i class="fa fa-check" aria-hidden="true"></i> {{ $A::trans('access.button') }}</button>
+            </form>
+        </div>
+        @endif
         @include($A::view('_flash'), ['flash' => session()->get('assets_flash'), 'flashError' => session()->get('assets_flash_error')])
         <div class="ast-tiles">
             <a class="ast-tile" href="{{ admin_url('data/asset_item') }}">

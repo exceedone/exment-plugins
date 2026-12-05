@@ -120,4 +120,11 @@ return [
         'added' => 'Added the column "Next maintenance" to the assets.',
         'none' => 'No asset has maintenance due within 30 days.',
     ],
+    'access' => [
+        'title' => 'Permission to use this app',
+        'help' => 'Those who are not administrators need the permission "use the plugin" of a role group to open this app. Role groups of the pack without it yet: :groups',
+        'button' => 'Give these role groups the permission',
+        'confirm' => 'Give the role groups of the pack (:groups) the permission to use this app? It can be changed later on the page of the role group.',
+        'done' => 'Gave :count role groups the permission to use this app.',
+    ],
 ];

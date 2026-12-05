@@ -43,12 +43,6 @@ class Plugin extends PluginPageBase
         if (($stop = $this->stop()) !== null) {
             return $stop;
         }
-        // the role groups of the pack may open the app (once, by an administrator's visit)
-        try {
-            Access::ensure();
-        } catch (\Throwable $e) {
-            \Log::error('ExmentRequests could not give the role groups the app: ' . $e->getMessage());
-        }
 
         return view(Requests::view('home'), RequestData::home());
     }
@@ -61,6 +55,22 @@ class Plugin extends PluginPageBase
         }
 
         return view(Requests::view('inbox'), RequestData::inboxPage());
+    }
+
+    /** The role groups of the pack given the permission to use the app (an administrator, after a confirmation). */
+    public function postAccess()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $result = Access::grant();
+        if ($result['ok']) {
+            session()->flash('requests_access_flash', Requests::trans('access.done', ['count' => strval($result['count'])]));
+        } else {
+            session()->flash('requests_access_error', Requests::trans('error.' . $result['error']));
+        }
+
+        return redirect(Requests::url());
     }
 
     /** The answer when the app cannot be used now (off, or no request pack), else null. */

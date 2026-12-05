@@ -120,4 +120,11 @@ return [
         'added' => 'Die Spalte „Nächste Wartung“ wurde zu den Anlagen hinzugefügt.',
         'none' => 'Keine Anlage hat in den nächsten 30 Tagen eine Wartung.',
     ],
+    'access' => [
+        'title' => 'Berechtigung für diese App',
+        'help' => 'Wer kein Administrator ist, braucht die Berechtigung „Plugin verwenden“ einer Rollengruppe, um diese App zu öffnen. Rollengruppen des Pakets ohne sie: :groups',
+        'button' => 'Diesen Rollengruppen die Berechtigung geben',
+        'confirm' => 'Den Rollengruppen des Pakets (:groups) die Berechtigung für diese App geben? Sie lässt sich später auf der Seite der Rollengruppe ändern.',
+        'done' => ':count Rollengruppen haben die Berechtigung für diese App erhalten.',
+    ],
 ];

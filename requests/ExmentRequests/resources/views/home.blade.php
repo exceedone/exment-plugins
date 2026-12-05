@@ -18,6 +18,23 @@
         </div>
     </div>
     <div class="box-body">
+        @php($accessMissing = \App\Plugins\ExmentRequests\Access::offer() ? \App\Plugins\ExmentRequests\Access::missing() : [])
+        @if(session()->has('requests_access_flash'))
+        <div class="alert alert-success" role="status">{{ session()->get('requests_access_flash') }}</div>
+        @endif
+        @if(session()->has('requests_access_error'))
+        <div class="alert alert-danger" role="alert">{{ session()->get('requests_access_error') }}</div>
+        @endif
+        @if(count($accessMissing) > 0)
+        <div class="callout callout-warning">
+            <h4><i class="fa fa-key" aria-hidden="true"></i> {{ $R::trans('access.title') }}</h4>
+            <p>{{ $R::trans('access.help', ['groups' => implode('、', $accessMissing)]) }}</p>
+            <form method="post" action="{{ $R::url('access') }}" data-exment-confirm="{{ $R::trans('access.confirm', ['groups' => implode('、', $accessMissing)]) }}">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-default"><i class="fa fa-check" aria-hidden="true"></i> {{ $R::trans('access.button') }}</button>
+            </form>
+        </div>
+        @endif
         <div class="req-new" role="group" aria-label="{{ $R::trans('home.new') }}">
             @foreach($kinds as $kind)
             @if($kind['can_add'])

@@ -10,35 +10,63 @@ use Exceedone\Exment\Model\System;
 
 /**
  * Who may open the app: Exment lets a person who is not an administrator open a page plugin
- * only with the permission "use the plugin" of one of their role groups. The role groups of the
- * asset pack (資産管理者, 資産の利用者) are given it once, the first time an administrator opens the app
- * after the pack is there. That it was done is kept in the options of the plugin, so a change an
- * administrator makes afterwards (taking it away, giving it to other groups) stays.
+ * only with the permission "use the plugin" of one of their role groups. Nothing is given by
+ * itself: the home shows the administrators the role groups of the asset pack (資産管理者, 資産の利用者) that
+ * do not have it yet, with a button that gives it to them after a confirmation. The request is
+ * written to Exment's operation log, as every change made on an admin page. An administrator
+ * changes it afterwards on the page of the role group, as any permission.
  */
 class Access
 {
     const ROLE_GROUPS = ['asset_admin_group', 'asset_member_group'];
 
-    const DONE_KEY = 'assets_roles_granted';
+    /**
+     * The role groups of the pack that are there and cannot use the plugin yet: name => label.
+     *
+     * @return array<string, string>
+     */
+    public static function missing(): array
+    {
+        $plugin = Assets::plugin();
+        if (!isset($plugin)) {
+            return [];
+        }
+        $out = [];
+        foreach (RoleGroup::query()->whereIn('role_group_name', static::ROLE_GROUPS)->orderBy('id')->get() as $group) {
+            $exists = RoleGroupPermission::query()->where('role_group_id', $group->id)
+                ->where('role_group_permission_type', RoleType::PLUGIN)->where('role_group_target_id', $plugin->id)->exists();
+            if (!$exists) {
+                $out[strval($group->role_group_name)] = strval($group->role_group_view_name);
+            }
+        }
 
-    /** @return int the permissions made */
-    public static function ensure(): int
+        return $out;
+    }
+
+    /** Whether the person is an administrator who should see the button. */
+    public static function offer(): bool
+    {
+        $user = \Exment::user();
+
+        return isset($user) && $user->isAdministrator() && count(static::missing()) > 0;
+    }
+
+    /**
+     * Give the role groups of the pack the permission (an administrator only).
+     *
+     * @return array{ok: bool, error?: string, count?: int}
+     */
+    public static function grant(): array
     {
         $user = \Exment::user();
         $plugin = Assets::plugin();
-        if (!isset($user, $plugin) || !$user->isAdministrator() || boolval(array_get((array) $plugin->options, static::DONE_KEY))) {
-            return 0;
-        }
-        $groups = RoleGroup::query()->whereIn('role_group_name', static::ROLE_GROUPS)->get();
-        if ($groups->isEmpty()) {
-            // the pack is not there yet: ask again later
-            return 0;
+        if (!isset($user, $plugin) || !$user->isAdministrator()) {
+            return ['ok' => false, 'error' => 'permission'];
         }
         $made = 0;
-        foreach ($groups as $group) {
-            $exists = RoleGroupPermission::query()->where('role_group_id', $group->id)
-                ->where('role_group_permission_type', RoleType::PLUGIN)->where('role_group_target_id', $plugin->id)->exists();
-            if ($exists) {
+        foreach (array_keys(static::missing()) as $name) {
+            $group = RoleGroup::query()->where('role_group_name', $name)->first();
+            if (!isset($group)) {
                 continue;
             }
             $permission = new RoleGroupPermission();
@@ -49,12 +77,8 @@ class Access
             $permission->save();
             $made++;
         }
-        $options = (array) $plugin->options;
-        $options[static::DONE_KEY] = true;
-        $plugin->options = $options;
-        $plugin->save();
         System::clearCache();
 
-        return $made;
+        return ['ok' => true, 'count' => $made];
     }
 }
