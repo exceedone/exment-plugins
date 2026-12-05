@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.8 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.9 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,11 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.9 / 1.12.9 で変わったこと**
+
+- Exment's messages (e.g. "the page has expired") are shown in the portal with Exment 7.4 (a session kept as JSON) too; nothing changes on Exment 7.3.
+  Exment のメッセージ（「ページの有効期限が切れました」など）が、Exment 7.4（セッションを JSON で保存）でもポータルに出ます。Exment 7.3 では変わりません。
 
 **Changed in 1.12.8 / 1.12.8 で変わったこと**
 
