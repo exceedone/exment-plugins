@@ -1,0 +1,63 @@
+<?php
+
+return [
+    'title' => 'Documents',
+
+    'index' => [
+        'title' => 'Documents',
+        'help' => 'Write quotes, order confirmations, delivery notes, invoices and receipts on the left while the A4 page is drawn on the right. The data is kept in the tables of the sales pack.',
+        'new' => 'New',
+        'recent' => 'Recent',
+        'none' => 'None yet.',
+        'no_pack' => 'The tables of the documents of the sales pack are not there. With Exment 7.3.1 or later, turn on "Sales (CRM/SFA)" in Feature management.',
+        'layouts' => 'Document layouts',
+        'number_none' => '(no number)',
+    ],
+
+    'editor' => [
+        'number' => 'Number',
+        'number_auto' => 'Given when it is saved',
+        'choose' => 'Choose',
+        'lines' => 'Lines',
+        'add_line' => 'Add a line',
+        'remove_line' => 'Remove the line',
+        'item_pick' => 'From the items',
+        'amount_auto' => 'Quantity × unit price',
+        'simple' => 'Simple',
+        'more' => 'More',
+        'save' => 'Save',
+        'save_invoice' => 'Save and make the invoice',
+        'pdf' => 'PDF',
+        'back' => 'List',
+        'subtotal' => 'Subtotal',
+        'tax' => 'Tax',
+        'tax_of' => 'Tax :rate%',
+        'reduced' => '※ reduced tax rate.',
+        'total' => 'Total (tax incl.)',
+        'due_auto' => 'Left empty, it is given when it is saved from the closing day and the payment terms of the customer (else the end of the next month).',
+        'due_suggest' => 'By the terms of this customer: :date.',
+        'issuer_missing' => 'Your company lacks these, so their places on the document stay empty: :items',
+        'issuer_open' => 'Open the issuer settings',
+        'issuer_items' => [
+            'name' => 'Name',
+            'address' => 'Address',
+            'registration_number' => 'Registration number',
+            'bank_account' => 'Bank account',
+        ],
+        'preview' => 'Preview',
+        'input' => 'Input',
+        'preview_none' => 'This kind of document has no active layout, so there is no preview. An administrator makes one and activates it in "Document layouts"; the A4 page then shows here.',
+        'preview_error' => 'The preview could not be made: ',
+        'preview_wait' => 'Drawing…',
+        'saved' => 'Saved.',
+        'not_saved' => 'It was not saved. Check what you entered.',
+        'invoice_made' => 'The invoice was made. Check it and save it.',
+    ],
+
+    'denied' => [
+        'title' => 'Not available',
+        'no_pack' => 'The tables of the documents of the sales pack are not there.',
+        'create' => 'You may not make this document.',
+        'edit' => 'This document is not there, or you may not change it.',
+    ],
+];
