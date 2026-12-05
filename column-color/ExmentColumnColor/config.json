@@ -1,0 +1,12 @@
+{
+    "plugin_name": "ExmentColumnColor",
+    "uuid": "9a3e2b1c-5d47-4f86-a1c2-7e0b3d9f4a68",
+    "plugin_view_name": "Exment Plugin Column Color（色の列）",
+    "plugin_view_name_en": "Exment Plugin Column Color",
+    "description": "色（#RRGGBB）を入れる列の種類を足します。列の設定の「列の種類」で「色」を選びます。列の種類を足すプラグインの見本です（Exment 7.4 以降）。",
+    "description_en": "Adds a column type for a color (#RRGGBB). Choose \"Color\" as the column type. A sample of a plugin that adds column types (Exment 7.4 or later).",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "column",
+    "uri": "exment_column_color"
+}
