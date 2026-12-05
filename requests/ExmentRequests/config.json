@@ -25,6 +25,11 @@
             "method": "get",
             "uri": "inbox",
             "function": "inbox"
+        },
+        {
+            "method": "post",
+            "uri": "access",
+            "function": "postAccess"
         }
     ]
 }

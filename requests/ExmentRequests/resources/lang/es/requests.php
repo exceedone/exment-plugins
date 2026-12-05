@@ -43,4 +43,14 @@ return [
         'updated' => 'Actualizado',
         'open' => 'Abrir',
     ],
+    'access' => [
+        'title' => 'Permiso para usar esta app',
+        'help' => 'Quien no es administrador necesita el permiso «usar el plugin» de un grupo de roles para abrir esta app. Grupos de roles del paquete que aún no lo tienen: :groups',
+        'button' => 'Dar el permiso a estos grupos de roles',
+        'confirm' => '¿Dar a los grupos de roles del paquete (:groups) el permiso para usar esta app? Se puede cambiar después en la página del grupo de roles.',
+        'done' => 'Se dio a :count grupos de roles el permiso para usar esta app.',
+    ],
+    'error' => [
+        'permission' => 'No tiene permiso para hacer esto.',
+    ],
 ];

@@ -42,12 +42,6 @@ class Plugin extends PluginPageBase
         if (($stop = $this->stop()) !== null) {
             return $stop;
         }
-        // the role groups of the pack may open the app (once, by an administrator's visit)
-        try {
-            Access::ensure();
-        } catch (\Throwable $e) {
-            \Log::error('ExmentAssets could not give the role groups the app: ' . $e->getMessage());
-        }
 
         return view(Assets::view('home'), [
             'home' => AssetData::home(),
@@ -251,6 +245,22 @@ class Plugin extends PluginPageBase
             session()->flash('assets_flash', Assets::trans('maintenance.added'));
         } else {
             session()->flash('assets_flash_error', Assets::trans('error.' . $result['error']));
+        }
+
+        return redirect(Assets::url());
+    }
+
+    /** The role groups of the pack given the permission to use the app (an administrator, after a confirmation). */
+    public function postAccess()
+    {
+        if (($stop = $this->stop()) !== null) {
+            return $stop;
+        }
+        $result = Access::grant();
+        if ($result['ok']) {
+            session()->flash('assets_access_flash', Assets::trans('access.done', ['count' => strval($result['count'])]));
+        } else {
+            session()->flash('assets_access_error', Assets::trans('error.' . $result['error']));
         }
 
         return redirect(Assets::url());

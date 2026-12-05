@@ -43,4 +43,14 @@ return [
         'updated' => 'Updated',
         'open' => 'Open',
     ],
+    'access' => [
+        'title' => 'Permission to use this app',
+        'help' => 'Those who are not administrators need the permission "use the plugin" of a role group to open this app. Role groups of the pack without it yet: :groups',
+        'button' => 'Give these role groups the permission',
+        'confirm' => 'Give the role groups of the pack (:groups) the permission to use this app? It can be changed later on the page of the role group.',
+        'done' => 'Gave :count role groups the permission to use this app.',
+    ],
+    'error' => [
+        'permission' => 'You may not do this.',
+    ],
 ];

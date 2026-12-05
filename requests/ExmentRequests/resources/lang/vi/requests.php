@@ -43,4 +43,14 @@ return [
         'updated' => 'Cập nhật',
         'open' => 'Mở',
     ],
+    'access' => [
+        'title' => 'Quyền dùng ứng dụng này',
+        'help' => 'Người không phải quản trị viên cần quyền "dùng plugin" của một nhóm vai trò để mở ứng dụng này. Các nhóm vai trò của gói chưa có quyền: :groups',
+        'button' => 'Cấp quyền cho các nhóm vai trò này',
+        'confirm' => 'Cấp cho các nhóm vai trò của gói (:groups) quyền dùng ứng dụng này? Có thể đổi sau ở trang của nhóm vai trò.',
+        'done' => 'Đã cấp quyền dùng ứng dụng này cho :count nhóm vai trò.',
+    ],
+    'error' => [
+        'permission' => 'Bạn không có quyền làm việc này.',
+    ],
 ];
