@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'title' => '申请与审批',
+    'menu_title' => '申请与审批',
+    'feature' => [
+        'app' => '申请应用',
+        'app_help' => '在申请包的表上提供首页（我的申请状态、审批收件箱、新申请、费用汇总）和审批收件箱。审批仍使用 Exment 的工作流。谁可以使用由这些表的权限（申请人、审批人）决定。',
+    ],
+    'denied' => [
+        'off' => '申请应用已在功能管理中关闭。',
+        'no_pack' => '没有申请包的表。管理员安装模板“申请包”后即可使用。',
+        'to_template' => '前往模板',
+    ],
+    'home' => [
+        'title' => '首页',
+        'new' => '新申请',
+        'new_of' => '申请 :name',
+        'to_approve' => '等待我审批',
+        'mine_status' => '我的申请：:status',
+        'expense_this' => '我的报销（本月）',
+        'expense_last' => '我的报销（上月）',
+        'expense_sub' => ':count 件，已批准 :approved',
+        'more' => '查看全部（:count 件）',
+        'recent' => '我的申请（最新在前）',
+        'recent_none' => '还没有申请。',
+        'by_kind' => '我的申请（按类型）',
+        'expense_all' => '报销（可查看的全部）',
+        'expense_all_help' => '只统计有查看权限的报销。',
+        'total' => '合计（件数）',
+        'approved' => '已批准',
+        'this_month' => '本月',
+        'last_month' => '上月',
+    ],
+    'inbox' => [
+        'title' => '审批收件箱',
+        'help' => '现在我可以批准或退回的申请（Exment 工作流中由我负责的步骤）。请在打开的页面用工作流按钮审批。',
+        'none' => '没有等待我审批的申请。',
+        'limit' => '显示前 :count 件。',
+        'kind' => '类型',
+        'request' => '申请',
+        'status' => '状态',
+        'updated' => '更新时间',
+        'open' => '打开',
+    ],
+];
