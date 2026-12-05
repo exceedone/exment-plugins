@@ -19,6 +19,8 @@
         { "method": "post", "uri": "{id}/mapping", "function": "postMapping" },
         { "method": "post", "uri": "{id}/run", "function": "postRun" },
         { "method": "get", "uri": "{id}/url-map", "function": "getUrlMap" },
+        { "method": "get", "uri": "{id}/git", "function": "getGit" },
+        { "method": "post", "uri": "{id}/git", "function": "postGit" },
         { "method": "post", "uri": "{id}/import", "function": "postImport" },
         { "method": "post", "uri": "{id}/delete", "function": "postDelete" }
     ]
