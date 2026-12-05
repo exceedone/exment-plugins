@@ -16,6 +16,8 @@
         { "method": "post", "uri": "setup", "function": "postSetup" },
         { "method": "get", "uri": "pipeline", "function": "pipeline" },
         { "method": "post", "uri": "pipeline/move", "function": "postPipelineMove", "middleware_except": ["admin.bootstrap", "admin.pjax"] },
+        { "method": "get", "uri": "actuals", "function": "actuals" },
+        { "method": "get", "uri": "actuals/csv", "function": "actualsCsv", "middleware_except": ["admin.pjax"] },
         { "method": "get", "uri": "deal/{id}", "function": "deal" },
         { "method": "post", "uri": "deal/{id}/activity", "function": "postDealActivity" }
     ]

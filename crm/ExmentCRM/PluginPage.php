@@ -138,6 +138,78 @@ class PluginPage extends PluginPageBase
         ));
     }
 
+    /** Target and actual (予実): by person and organization, and by month, for a period. */
+    public function actuals()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        Schema::ensureCurrent();
+        if (!Crm::salesPackInstalled()) {
+            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+        }
+
+        return view(Crm::view('actuals'), ['actuals' => ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')))]);
+    }
+
+    /**
+     * The CSV of the page "target and actual": the same rows the person sees on it. A text that a
+     * spreadsheet would read as a formula gets a "'" first; the download is written to Exment's
+     * operation log.
+     */
+    public function actualsCsv()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled() || !Crm::salesPackInstalled()) {
+            return redirect(Crm::url());
+        }
+        $actuals = ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')));
+        $labels = [];
+        foreach (['kind', 'name', 'person', 'organization', 'total', 'target', 'won', 'won_count', 'rate', 'weighted', 'gap'] as $key) {
+            $labels[$key] = Crm::trans('actuals.col_' . $key);
+        }
+        $rows = Actuals::csvRows($actuals, $actuals['names'], $actuals['orgNames'], $labels);
+        static::logCsv($actuals, count($rows) - 1);
+        $file = sprintf('crm-actuals-%s-%s.csv', $actuals['scope'], $actuals['period']['from']);
+
+        return response(Actuals::csv($rows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $file . '"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Write to Exment's operation log that the person downloaded the CSV of the page. */
+    public static function logCsv(array $actuals, int $rows): void
+    {
+        $user = \Exment::user();
+        if (!isset($user)) {
+            return;
+        }
+        try {
+            \Exceedone\Exment\Model\OperationLog::create([
+                'user_id' => intval($user->getAuthIdentifier()),
+                'path' => trim(parse_url(Crm::url('actuals', 'csv'), PHP_URL_PATH) ?: '', '/'),
+                'method' => 'GET',
+                'ip' => strval(request()->ip()),
+                'input' => strval(json_encode([
+                    'exment_crm' => 'actuals_csv',
+                    'scope' => $actuals['scope'],
+                    'from' => $actuals['period']['from'],
+                    'to' => $actuals['period']['to'],
+                    'rows' => $rows,
+                ])),
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('ExmentCRM could not write the operation log: ' . $e->getMessage());
+        }
+    }
+
     /**
      * A move of a deal (JSON): id, stage, and won_date / amount (won) or lost_reason (lost).
      * Exment checks that the person may edit the deal; a workflow that locks it says no.
