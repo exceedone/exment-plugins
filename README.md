@@ -22,6 +22,7 @@ Official plugins for [Exment](https://github.com/exceedone/exment), made, tested
 | [`crm/`](crm/) | Exment Plugin CRM | The sales app on the sales pack of Exment 7.3 (customers, deals, quotes, contracts, activities): home, pipeline, deal details, today's visits and follow-ups, plan and results | In development (0.1.0, not released yet; needs Exment 7.3.0) |
 | [`assets/`](assets/) | Exment Plugin Assets | The asset app on the asset pack of Exment 7.3 (assets, requests, stocktakes, lendings): home, lending and returning, stocktakes (QR), maintenance dates, the page of an asset | In development (0.1.0, not released yet; needs Exment 7.3.0) |
 | [`requests/`](requests/) | Exment Plugin Requests | The request app on the request pack of Exment 7.3 (approvals, expense claims, trips, payments, leave): home, approval inbox (Exment's workflow), expense totals | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`hr/`](hr/) | Exment Plugin HR | The HR app on the HR pack of Exment 7.3 (staff list, procedures, tasks): a directory with limited fields, the page of an employee (personal fields only for self, manager and HR), HR numbers and procedures | In development (0.1.0, not released yet; needs Exment 7.3.0) |
 
 Exment Plugin Project Management is one Exment plugin, with an add-on for Backlog:
 
@@ -139,6 +140,7 @@ Folders in this repository and the rule:
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | Yes |
 | `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | Yes |
 | `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請と承認） | Yes |
+| `hr/ExmentHR/` | `ExmentHR` | `exment_hr` | Exment Plugin HR（人事） | Yes |
 
 ### CI
 
@@ -183,6 +185,7 @@ cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/php
 | [`crm/`](crm/) | Exment Plugin CRM（営業） | Exment 7.3 の営業パック（顧客・案件・見積・契約・活動）の上の営業のアプリ：ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実 | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
 | [`assets/`](assets/) | Exment Plugin Assets（資産の管理） | Exment 7.3 の資産パック（資産・申請・棚卸・貸出）の上の資産の管理のアプリ：ホーム・貸し出しと返却・棚卸し（QR）・保守の期限・資産のページ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
 | [`requests/`](requests/) | Exment Plugin Requests（申請と承認） | Exment 7.3 の申請パック（稟議・経費精算・出張・支払い・休暇）の上の申請と承認のアプリ：ホーム・承認の受け箱（Exment のワークフロー）・経費のまとめ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`hr/`](hr/) | Exment Plugin HR（人事） | Exment 7.3 の人事パック（社員名簿・手続き・やること）の上の人事のアプリ：項目をしぼった名簿・社員のページ（個人の項目は本人・上長・人事だけ）・人事の数と手続き | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
 
 Exment Plugin Project Management は、1 つの Exment プラグインと、Backlog 連携の追加のプラグインです。
 
@@ -300,6 +303,7 @@ Issue・プルリクエストを歓迎します。まず [CONTRIBUTING.ja.md](CO
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | 合っている |
 | `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | 合っている |
 | `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請と承認） | 合っている |
+| `hr/ExmentHR/` | `ExmentHR` | `exment_hr` | Exment Plugin HR（人事） | 合っている |
 
 ### 自動チェック（CI）
 
