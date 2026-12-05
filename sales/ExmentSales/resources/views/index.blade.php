@@ -18,6 +18,7 @@
                 <div class="col-md-4 col-sm-6 mb-3" data-sales-kind="{{ $key }}">
                     <h4>{{ $kind['label'] }}
                         @if($kind['mayCreate'])<a class="btn btn-sm btn-primary" style="margin-left:6px" href="{{ $Sales::url('new', $key) }}"><i class="fa fa-plus" aria-hidden="true"></i> {{ $Sales::trans('index.new') }}</a>@endif
+                        <a class="btn btn-sm btn-default btn-secondary" href="{{ $Sales::url('list', $key) }}" data-sales-list="{{ $key }}"><i class="fa fa-table" aria-hidden="true"></i> {{ $Sales::trans('list.title') }}</a>
                     </h4>
                     @if(count($kind['recent']) === 0)
                         <p class="text-muted">{{ $Sales::trans('index.none') }}</p>

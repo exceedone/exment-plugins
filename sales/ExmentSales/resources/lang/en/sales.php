@@ -2,6 +2,7 @@
 
 return [
     'title' => 'Documents',
+    'plugin_name' => 'Exment Plugin Sales (documents)',
 
     'index' => [
         'title' => 'Documents',
@@ -15,6 +16,8 @@ return [
     ],
 
     'editor' => [
+        'send' => 'Send by mail',
+        'schedule' => 'Make every month',
         'number' => 'Number',
         'number_auto' => 'Given when it is saved',
         'choose' => 'Choose',
@@ -55,9 +58,65 @@ return [
     ],
 
     'denied' => [
+        'no_send' => 'Sending documents by mail is not used (Exment 7.3.1 or later, Feature management).',
         'title' => 'Not available',
         'no_pack' => 'The tables of the documents of the sales pack are not there.',
         'create' => 'You may not make this document.',
         'edit' => 'This document is not there, or you may not change it.',
+    ],
+
+    'list' => [
+        'title' => 'List',
+        'all' => 'All',
+        'from' => 'From',
+        'to' => 'To',
+        'customer' => 'Customer',
+        'narrow' => 'Narrow',
+        'check_all' => 'Choose all',
+        'date' => 'Date',
+        'subject' => 'Subject',
+        'amount' => 'Amount',
+        'state' => 'State',
+        'states' => [
+            'draft' => 'Draft',
+            'issued' => 'Issued',
+            'sent' => 'Sent',
+            'opened' => 'Opened',
+            'paid' => 'Paid',
+        ],
+        'total' => 'Total (:count)',
+        'max' => 'Showing :max at most. Narrow by the period or the customer.',
+        'bulk_pdf' => 'PDFs of the chosen (zip)',
+        'bulk_send' => 'Send the chosen by mail',
+        'bulk_send_confirm' => 'Send the chosen documents to the billing addresses of their customers? (Those not issued are issued first.)',
+        'none_chosen' => 'Choose documents.',
+        'sent' => 'Sent :count.',
+        'skipped' => 'Not sent (no mail address, no permission...): :items',
+        'no_pdf' => 'No PDF could be made (check the document layout).',
+    ],
+
+    'merge' => [
+        'button' => 'Put the chosen delivery notes into one invoice',
+        'two' => 'Choose two delivery notes or more.',
+        'too_many' => 'At most :max at once.',
+        'one_customer' => 'Only delivery notes of one customer can be put together.',
+        'heading' => 'Delivered :date (:number)',
+        'note' => 'Delivery notes :numbers put together',
+        'done' => ':count delivery notes were put into one invoice (a draft). Check it, then issue it.',
+    ],
+
+    'convert' => [
+        'done' => 'Copied. Check it and save it.',
+        'failed' => 'It could not be copied (no permission, or no copy set up).',
+        'to' => [
+            'order' => 'Make an order',
+            'delivery' => 'Make a delivery note',
+            'invoice' => 'Make an invoice',
+            'receipt' => 'Make a receipt',
+        ],
+    ],
+
+    'schedule' => [
+        'made' => 'A monthly schedule was made from this invoice (stopped for now). Check it and turn it on.',
     ],
 ];
