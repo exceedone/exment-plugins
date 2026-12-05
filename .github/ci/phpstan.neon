@@ -27,6 +27,11 @@ parameters:
             - ../../sales/ExmentSales
             # its tests read Calc and Sales from that folder
             - ../../sales/tools
+            # ExmentMisoca: a connector of the data sync and the sales pack of Exment 7.3.1, which the
+            # Exment installed here does not have yet. TO DO: remove these lines once
+            # .github/ci/composer.json installs Exment 7.3.1 or later
+            - ../../misoca/ExmentMisoca
+            - ../../misoca/tools
             # its test reads KintoneApi from that folder
             - ../../kintone/tools
             # ExmentPM's test of the chat channels declares a stand-in PortalDefinition
