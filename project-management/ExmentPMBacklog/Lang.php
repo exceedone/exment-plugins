@@ -116,7 +116,7 @@ class Lang
         'problem_full_check' => '消えた課題の確認ができなかった: :message',
         'problem_moved_in' => ':key: Backlog でこのプロジェクトに移されたので、Exment の課題（id :id）もこのプロジェクトへ移した',
         'url_map' => '旧 URL と新 URL の対応表（CSV）',
-        'url_map_help' => '取り込んだ課題・Wiki・共有ファイルの、Backlog のアドレスと Exment のアドレスの一覧です。移行のあと、古いリンクを直すのに使います。',
+        'url_map_help' => '取り込んだ課題・Wiki・共有ファイル・プルリクエストの、Backlog のアドレスと Exment のアドレスの一覧です。Git のリポジトリは、移した先のアドレスと、コミットとファイルの置きかえの規則（* はそのまま）も出します。移行のあと、古いリンクを直すのに使います。',
         'git' => 'Git のリポジトリを移す',
         'git_link_help' => 'Backlog の Git のリポジトリの一覧と、ほかの Git のサービス（GitHub・GitLab・Gitea など）へ移す手順です。',
         'git_intro' => 'Exment はコードを持ちません。リポジトリは、履歴・ブランチ・タグごと、ほかの Git のサービスへ git で移します。移す先に空のリポジトリを作ってから、下のコマンドを、Backlog と移す先の両方に入れる人のパソコンで動かしてください。移したあとは、移す先の Webhook を Exment PM のプロジェクトにつなぐと、コミットとプルリクエストが課題の履歴に出ます。',
