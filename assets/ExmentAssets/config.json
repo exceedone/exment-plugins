@@ -1,0 +1,45 @@
+{
+    "plugin_name": "ExmentAssets",
+    "uuid": "350abd85-7653-47a7-bf14-f76f672ce56f",
+    "plugin_view_name": "Exment Plugin Assets（資産の管理）",
+    "plugin_view_name_en": "Exment Plugin Assets",
+    "plugin_view_name_de": "Exment Plugin Assets (Anlagenverwaltung)",
+    "plugin_view_name_es": "Exment Plugin Assets (Gestión de activos)",
+    "plugin_view_name_ko": "Exment Plugin Assets (자산 관리)",
+    "plugin_view_name_vi": "Exment Plugin Assets (Quản lý tài sản)",
+    "plugin_view_name_zh_CN": "Exment Plugin Assets（资产管理）",
+    "description": "資産の管理のアプリ。Exment の資産パック（資産・申請・棚卸・貸出）の上で、ホーム（数・貸出中・返す日を過ぎたもの）・貸し出しと返却・資産のページを使えるようにします。データは Exment の標準のテーブルのままです。",
+    "description_en": "The asset app. On Exment's asset pack (assets, requests, stocktakes, lendings): a home (the numbers, the lendings, the late ones), lending and returning, and the page of an asset. The data stays in Exment's ordinary tables.",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_assets",
+    "exment_requires": ">=7.3.0",
+    "route": [
+        {
+            "method": "get",
+            "uri": "",
+            "function": "index"
+        },
+        {
+            "method": "get",
+            "uri": "lend",
+            "function": "lend"
+        },
+        {
+            "method": "post",
+            "uri": "lend",
+            "function": "postLend"
+        },
+        {
+            "method": "post",
+            "uri": "return/{id}",
+            "function": "postReturn"
+        },
+        {
+            "method": "get",
+            "uri": "asset/{id}",
+            "function": "asset"
+        }
+    ]
+}
