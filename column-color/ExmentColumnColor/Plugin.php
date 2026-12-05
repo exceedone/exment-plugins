@@ -6,7 +6,7 @@ use Exceedone\Exment\Services\Plugin\PluginColumnBase;
 
 /**
  * Exment Plugin Column Color: a column type for a color (#RRGGBB). A sample of a plugin of the
- * type "column" (Exment 7.4 or later, ISS02874).
+ * type "column" (Exment 7.4 or later).
  */
 class Plugin extends PluginColumnBase
 {
