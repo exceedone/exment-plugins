@@ -138,6 +138,62 @@ class PluginPage extends PluginPageBase
         ));
     }
 
+    /** Today's visits and follow-ups: the activities of today and the next days, the deals to follow. */
+    public function today()
+    {
+        if (!Feature::on()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        if (!Crm::isInstalled()) {
+            return redirect(Crm::url('setup'));
+        }
+        Schema::ensureCurrent();
+        if (!Crm::salesPackInstalled()) {
+            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+        }
+
+        return view(Crm::view('today'), [
+            'today' => TodayData::load(strval(request()->get('scope', 'mine'))),
+            'flash' => session('crm_flash'),
+            'flashError' => session('crm_flash_error'),
+        ]);
+    }
+
+    /** Mark an activity done from the page of today (a form; Exment checks the person may edit it). */
+    public function postTodayDone($id)
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        $result = TodayData::markDone($id);
+
+        return $this->backToToday($result['ok'] ? Crm::trans('today.done_ok') : null, $result['ok'] ? null : Crm::trans('today.error_' . $result['error']));
+    }
+
+    /** Move the next action date of a deal from the page of today: tomorrow, next week, next Monday. */
+    public function postTodayPostpone($id)
+    {
+        if (!Feature::on() || !Crm::isInstalled()) {
+            return $this->denied(Crm::trans('denied.off'));
+        }
+        $result = TodayData::postpone($id, strval(request()->get('to', '')));
+
+        return $this->backToToday($result['ok'] ? Crm::trans('today.postpone_ok', ['date' => $result['date']]) : null, $result['ok'] ? null : Crm::trans('today.error_' . $result['error']));
+    }
+
+    protected function backToToday(?string $ok, ?string $error)
+    {
+        $scope = in_array(strval(request()->get('scope', 'mine')), ['mine', 'team'], true) ? strval(request()->get('scope', 'mine')) : 'mine';
+        if ($ok !== null) {
+            session()->flash('crm_flash', $ok);
+        }
+        if ($error !== null) {
+            session()->flash('crm_flash_error', $error);
+        }
+
+        return redirect(Crm::url('today') . '?scope=' . $scope);
+    }
+
     /** Target and actual (予実): by person and organization, and by month, for a period. */
     public function actuals()
     {

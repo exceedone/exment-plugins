@@ -6,9 +6,11 @@
 // the period, the chart, today's list and the windows of the quotes and the contracts.
 require dirname(__DIR__) . '/ExmentCRM/Metrics.php';
 require dirname(__DIR__) . '/ExmentCRM/Actuals.php';
+require dirname(__DIR__) . '/ExmentCRM/Today.php';
 
 use App\Plugins\ExmentCRM\Actuals;
 use App\Plugins\ExmentCRM\Metrics;
+use App\Plugins\ExmentCRM\Today;
 
 $bad = 0;
 $check = function (string $name, bool $ok, $extra = null) use (&$bad) {
@@ -213,5 +215,47 @@ foreach (['mine' => [['1'], ['1'], []], 'team' => [['1', '2'], ['1', '2'], ['10'
     $check("home = target and actual ($scope): target, result, rate, weighted", [$page['total']['target'], $page['total']['won'], $page['total']['rate'], $page['total']['weighted']] === [$home['target'], $home['won'], $home['rate'], $home['weighted']], [$page['total'], $home['target'], $home['won']]);
     $check("home = target and actual ($scope): the months add up to the total target", array_sum(array_map('floatval', array_column($page['months'], 'target'))) === (float) $page['total']['target']);
 }
+
+// today's visits and follow-ups (Today)
+$td = '2026-12-07'; // a Monday
+$acts = [
+    ['id' => 1, 'subject' => 'Visit A', 'activity_at' => '2026-12-07 15:00:00', 'status' => 'planned', 'deal' => 10, 'owner' => '1'],
+    ['id' => 2, 'subject' => 'Call B', 'activity_at' => '2026-12-07 09:30:00', 'status' => '', 'deal' => null, 'owner' => '1'],
+    ['id' => 3, 'subject' => 'Done C', 'activity_at' => '2026-12-07 08:00:00', 'status' => 'done', 'deal' => 11, 'owner' => '1'],
+    ['id' => 4, 'subject' => 'Next D', 'activity_at' => '2026-12-10 10:00:00', 'status' => 'planned', 'deal' => 10, 'owner' => '1'],
+    ['id' => 5, 'subject' => 'Far E', 'activity_at' => '2026-12-20 10:00:00', 'status' => 'planned', 'deal' => 10, 'owner' => '1'],
+    ['id' => 6, 'subject' => 'Done later F', 'activity_at' => '2026-12-09 10:00:00', 'status' => 'done', 'deal' => 10, 'owner' => '1'],
+    ['id' => 7, 'subject' => 'No date', 'activity_at' => '', 'status' => 'planned', 'deal' => 10, 'owner' => '1'],
+];
+$tDeals = [
+    $ad(['id' => 10, 'name' => 'Late', 'stage' => 'proposal', 'next_action_date' => '2026-12-01']),
+    $ad(['id' => 11, 'name' => 'Today', 'stage' => 'quote', 'next_action_date' => '2026-12-07']),
+    $ad(['id' => 12, 'name' => 'Later', 'stage' => 'lead', 'next_action_date' => '2026-12-09']),
+    $ad(['id' => 13, 'name' => 'No next, far', 'stage' => 'lead', 'expected_date' => '2027-03-01']),
+    $ad(['id' => 14, 'name' => 'No next, near', 'stage' => 'proposal', 'expected_date' => '2026-12-20']),
+    $ad(['id' => 15, 'name' => 'No next, no date', 'stage' => 'lead']),
+    $ad(['id' => 16, 'name' => 'Won', 'stage' => 'won', 'next_action_date' => '2026-11-01']),
+    $ad(['id' => 17, 'name' => 'Lost', 'stage' => 'lost']),
+    $ad(['id' => 18, 'name' => 'Very late', 'stage' => 'lead', 'next_action_date' => '2026-11-20 00:00:00']),
+];
+$plan = Today::plan($acts, $tDeals, $td);
+$check('today: still to do, by time (an empty status is not done)', array_column($plan['planned'], 'id') === [2, 1], array_column($plan['planned'], 'id'));
+$check('today: done today apart', array_column($plan['done'], 'id') === [3]);
+$check('today: coming up within 7 days, not done, not today', array_column($plan['upcoming'], 'id') === [4], array_column($plan['upcoming'], 'id'));
+$check('today: an activity without a date is left out', !in_array(7, array_merge(array_column($plan['planned'], 'id'), array_column($plan['upcoming'], 'id')), true));
+$check('today: follow-ups late, the oldest first (a date and time read as its day)', array_column($plan['overdue'], 'id') === [18, 10] && $plan['overdue'][0]['next_action_date'] === '2026-11-20', array_column($plan['overdue'], 'id'));
+$check('today: follow-ups of today', array_column($plan['due_today'], 'id') === [11]);
+$check('today: a deal won or lost is never to follow; a later date is not yet', !in_array(16, array_column($plan['overdue'], 'id'), true) && !in_array(12, array_merge(array_column($plan['overdue'], 'id'), array_column($plan['due_today'], 'id')), true));
+$check('today: open deals without a next action, the nearest expected date first', array_column($plan['no_next'], 'id') === [14, 13, 15] && $plan['no_next_more'] === 0, array_column($plan['no_next'], 'id'));
+$many = [];
+for ($i = 1; $i <= Today::NO_NEXT_MAX + 5; $i++) {
+    $many[] = $ad(['id' => 100 + $i, 'stage' => 'lead']);
+}
+$big = Today::plan([], $many, $td);
+$check('today: at most NO_NEXT_MAX deals without a next action, the rest counted', count($big['no_next']) === Today::NO_NEXT_MAX && $big['no_next_more'] === 5);
+$check('postpone: tomorrow, in a week', Today::postpone('tomorrow', $td) === '2026-12-08' && Today::postpone('next_week', $td) === '2026-12-14');
+$check('postpone: next Monday (on a Monday: a week later; on a Friday: 3 days)', Today::postpone('next_monday', $td) === '2026-12-14' && Today::postpone('next_monday', '2026-12-11') === '2026-12-14');
+$check('postpone: a month end and a year end', Today::postpone('tomorrow', '2026-12-31') === '2027-01-01' && Today::postpone('next_week', '2027-02-25') === '2027-03-04');
+$check('postpone: an unknown choice is refused', Today::postpone('yesterday', $td) === null && Today::postpone('', $td) === null);
 echo $bad === 0 ? "all passed\n" : "$bad failed\n";
 exit($bad === 0 ? 0 : 1);
