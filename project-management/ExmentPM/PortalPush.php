@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  *   installable web app (exment_pm.pwa), whose service worker shows the notice.
  * - One VAPID key pair (P-256) per site, made when first needed. The private key is kept
  *   encrypted (Exment's data keys when the site has them, else the application key, as the
- *   channels' secrets). 「鍵を作り直す」 makes a new pair and removes every subscription.
+ *   channels' secrets). 「鍵を再生成」 makes a new pair and removes every subscription.
  * - Per person, per browser: the subscription is kept in pm_portal_push_subs, the endpoint with
  *   its sha256 (unique). Only https addresses of the known push services are taken, so the
  *   server never sends to any other address.
@@ -141,7 +141,7 @@ class PortalPush
     }
 
     /**
-     * 「鍵を作り直す」: a new pair, and every subscription goes (each browser subscribes again).
+     * 「鍵を再生成」: a new pair, and every subscription goes (each browser subscribes again).
      *
      * @return int the subscriptions removed
      */

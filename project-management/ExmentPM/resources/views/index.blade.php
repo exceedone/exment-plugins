@@ -47,7 +47,7 @@
         'cmt_edit', 'cmt_copy', 'cmt_copied', 'cmt_save', 'cmt_cancel', 'cmt_saved',
         'cmt_link', 'cmt_link_tip', 'cmt_not_found', 'proj_settings', 'qf_edit', 'qf_save', 'qf_stale',
         'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu',
-        'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail',
+        'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact', 'xrel_hidden', 'xkids_n',
         'chg_hide', 'chg_hide_ask', 'chg_hidden', 'chg_hide_fail',
         'wiki_pages', 'wiki_add', 'wiki_edit', 'wiki_hist', 'wiki_files', 'wiki_meta', 'wiki_none', 'wiki_empty',
         'board_none', 'gantt_none',
@@ -334,6 +334,8 @@
                     </tr></thead>
                     <tbody id="pp-issue-rows"></tbody>
                 </table>
+                {{-- the keyword in the other projects (xpjHint) --}}
+                <div class="pp-xpj" id="pp-xpj" style="margin:6px 2px;font-size:12px;" hidden></div>
                 {{-- S11: said once, to whoever may change the cells. --}}
                 <div class="pp-ed-hint" id="pp-ed-hint" hidden><i class="fa fa-pencil"></i> {{ $lang['ed_hint'] }} <button type="button" class="x" aria-label="{{ $lang['m_close'] }}">&times;</button></div>
                 <div class="bl-pager">
@@ -694,4 +696,14 @@
 <link rel="stylesheet" href="{{ \App\Plugins\ExmentPM\PortalDefinition::assetUrl('style') }}">
 <script src="{{ \App\Plugins\ExmentPM\PortalDefinition::assetUrl('script') }}"></script>
 {{-- pjax keeps an already loaded script file from running again: start it here. --}}
-<script>window.PmPortalBoot && window.PmPortalBoot();</script>
+{{-- The script this page asks for (its address carries a hash of its content). A tab kept open
+     through pjax since before an update still has the older copy loaded: then this page's own
+     one is read and booted, instead of the old one (which a hard reload alone used to fix). --}}
+<script>(function (u) {
+    var want = new URL(u, location.href).href;
+    if (window.PmPortalScriptSrc === want) { if (window.PmPortalBoot) { window.PmPortalBoot(); } return; }
+    var s = document.createElement('script');
+    s.src = want;
+    s.onload = function () { if (window.PmPortalBoot) { window.PmPortalBoot(); } };
+    document.head.appendChild(s);
+})(@json(\App\Plugins\ExmentPM\PortalDefinition::assetUrl('script')));</script>

@@ -154,12 +154,41 @@ class Metrics
      *
      * So a target is not counted twice when a company sets both a total and its parts.
      *
+     * The rule is applied month by month and the months are added up: a quarter or a year is the
+     * sum of its months, even when a company or an organization set a target for some months only
+     * (the months without one take the targets of the people).
+     *
      * @param array<int, array<string, mixed>> $targets
      * @param array<int, int|string> $team the people of the team (the person included)
      * @param array<int, int|string> $organizations the person's organizations
      * @return float|null null: no target
      */
     public static function target(array $targets, array $period, string $scope, $me, array $team, array $organizations): ?float
+    {
+        $sum = null;
+        $month = new \DateTimeImmutable(substr($period['from'], 0, 7) . '-01');
+        for ($i = 0; $i < 120 && $month->format('Y-m-d') <= $period['to']; $i++) {
+            $from = max($period['from'], $month->format('Y-m-01'));
+            $to = min($period['to'], $month->format('Y-m-t'));
+            $value = static::targetOfMonth($targets, ['from' => $from, 'to' => $to], $scope, $me, $team, $organizations);
+            if ($value !== null) {
+                $sum = ($sum ?? 0.0) + $value;
+            }
+            $month = $month->modify('+1 month');
+        }
+
+        return $sum;
+    }
+
+    /**
+     * target() for a period within one month.
+     *
+     * @param array<int, array<string, mixed>> $targets
+     * @param array{from: string, to: string} $period
+     * @param array<int, int|string> $team
+     * @param array<int, int|string> $organizations
+     */
+    protected static function targetOfMonth(array $targets, array $period, string $scope, $me, array $team, array $organizations): ?float
     {
         $rows = array_values(array_filter($targets, function ($row) use ($period) {
             return static::inRange($row['month'] ?? null, $period['from'], $period['to']);
