@@ -45,6 +45,28 @@ return [
         'linked_note' => 'Quotes and contracts count for the owner of their deal (without a deal, the owner of their customer). Those linked to neither count in "All" only.',
     ],
 
+    'actuals' => [
+        'title' => 'Target and actual',
+        'csv' => 'Download CSV',
+        'people' => 'By person',
+        'organizations' => 'By organization',
+        'months' => 'Target and result by month',
+        'members' => ':count people',
+        'none' => 'No numbers for this period.',
+        'note' => 'The result is the amount of the deals in the stage "won" whose won date is in the period. The forecast is the open deals expected in the period, weighted by probability (A 80%, B 50%, C 20%). The gap is the target minus the result (negative: beyond the target). The target of an organization is its own target row, else the sum of the targets of its people. Only the rows you may see are counted. The CSV has the same rows, and downloading it is written to the operation log.',
+        'col_kind' => 'Kind',
+        'col_name' => 'Name',
+        'col_person' => 'Person',
+        'col_organization' => 'Organization',
+        'col_total' => 'Total',
+        'col_target' => 'Target',
+        'col_won' => 'Result',
+        'col_won_count' => 'Deals won',
+        'col_rate' => 'Rate',
+        'col_weighted' => 'Forecast (weighted)',
+        'col_gap' => 'Gap to target',
+    ],
+
     'dashboard' => [
         'lead' => 'My numbers (:from – :to)',
         'open' => 'Open the sales app',

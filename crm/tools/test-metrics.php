@@ -5,7 +5,9 @@
 // the open deals by expected_date (weighted by probability); the target is not counted twice;
 // the period, the chart, today's list and the windows of the quotes and the contracts.
 require dirname(__DIR__) . '/ExmentCRM/Metrics.php';
+require dirname(__DIR__) . '/ExmentCRM/Actuals.php';
 
+use App\Plugins\ExmentCRM\Actuals;
 use App\Plugins\ExmentCRM\Metrics;
 
 $bad = 0;
@@ -125,6 +127,65 @@ $check('the quarter adds up the months', Metrics::target($targets, Metrics::peri
 $check('day of a date and time', Metrics::day('2026-11-29 10:00:00') === '2026-11-29' && Metrics::day('') === null && Metrics::day(null) === null);
 $check('amounts with commas, empty', Metrics::amount('1,234') === 1234.0 && Metrics::amount(null) === 0.0 && Metrics::amount('x') === 0.0);
 $check('weights: upper case, unknown', Metrics::weight('A') === 0.8 && Metrics::weight('z') === 0.0);
+
+// target and actual (Actuals): by person, by organization, by month, the total, the CSV
+$ad = function (array $v) {
+    return $v + ['id' => 1, 'name' => 'Deal', 'stage' => 'lead', 'amount' => '0', 'expected_date' => null, 'won_date' => null, 'probability' => null, 'next_action_date' => null, 'owner' => '1'];
+};
+$q4 = Metrics::period('quarter', '2026-11-29'); // 2026-10-01 – 2026-12-31
+$aDeals = [
+    $ad(['id' => 1, 'owner' => '1', 'stage' => 'won', 'amount' => '300', 'won_date' => '2026-10-10']),
+    $ad(['id' => 2, 'owner' => '1', 'stage' => 'won', 'amount' => '200', 'won_date' => '2026-11-05']),
+    $ad(['id' => 3, 'owner' => '2', 'stage' => 'won', 'amount' => '500', 'won_date' => '2026-11-20']),
+    $ad(['id' => 4, 'owner' => '2', 'stage' => 'won', 'amount' => '999', 'won_date' => '2026-09-30']), // before the quarter
+    $ad(['id' => 5, 'owner' => '1', 'stage' => 'proposal', 'amount' => '1000', 'expected_date' => '2026-12-15', 'probability' => 'b']),
+    $ad(['id' => 6, 'owner' => '3', 'stage' => 'lost', 'amount' => '700', 'expected_date' => '2026-11-15']),
+];
+$aTargets = [
+    ['month' => '2026-10-01', 'owner' => '1', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-11-01', 'owner' => '1', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-12-01', 'owner' => '1', 'organization' => null, 'amount' => '200'],
+    ['month' => '2026-11-01', 'owner' => '2', 'organization' => null, 'amount' => '400'],
+    ['month' => '2026-11-01', 'owner' => null, 'organization' => '10', 'amount' => '1500'],  // org 10 sets its own
+];
+$act = Actuals::build($aDeals, $aTargets, $q4, 'team', '1', ['1', '2', '3'], ['10', '20'], ['1', '2', '3'], ['10' => ['1', '2'], '20' => ['3', '1']]);
+$byId = function (array $rows) {
+    $out = [];
+    foreach ($rows as $r) {
+        $out[$r['id']] = $r;
+    }
+    return $out;
+};
+$p = $byId($act['people']);
+$check('actuals: person 1 target, result, rate, gap', [$p['1']['target'], $p['1']['won'], $p['1']['won_count'], $p['1']['rate'], $p['1']['gap']] === [600.0, 500.0, 2, 83, 100.0], $p['1']);
+$check('actuals: person 1 forecast weighted (B 50%)', $p['1']['weighted'] == 500.0, $p['1']);
+$check('actuals: person 2 beyond the target (negative gap), the deal before the quarter left out', [$p['2']['won'], $p['2']['rate'], $p['2']['gap']] === [500.0, 125, -100.0], $p['2']);
+$check('actuals: person 3 without a target: no rate, no gap; a lost deal counts nothing', [$p['3']['target'], $p['3']['rate'], $p['3']['gap'], $p['3']['won'], $p['3']['weighted']] === [null, null, null, 0.0, 0.0], $p['3']);
+$check('actuals: people by result, largest first', array_column($act['people'], 'id') === ['1', '2', '3'] || array_column($act['people'], 'id') === ['2', '1', '3'], array_column($act['people'], 'id'));
+$o = $byId($act['organizations']);
+$check('actuals: an organization with its own target uses it (not its people\'s)', [$o['10']['target'], $o['10']['won'], $o['10']['members']] === [1500.0, 1000.0, 2], $o['10']);
+$check('actuals: an organization without one adds up its people\'s', [$o['20']['target'], $o['20']['won']] === [600.0, 500.0], $o['20']);
+$check('actuals: the total of the team is the organizations\' targets (as the home)', $act['total']['target'] === Metrics::target($aTargets, $q4, 'team', '1', ['1', '2', '3'], ['10', '20']) && $act['total']['target'] === 1500.0, $act['total']);
+$check('actuals: the total result is the home\'s', $act['total']['won'] === Metrics::summarize($aDeals, [], [], [], null, $q4, '2026-11-29')['won'] && $act['total']['won'] === 1000.0, $act['total']);
+$check('actuals: 3 months in the quarter', array_column($act['months'], 'month') === ['2026-10', '2026-11', '2026-12'], array_column($act['months'], 'month'));
+$check('actuals: the months add up to the total result', array_sum(array_column($act['months'], 'won')) === $act['total']['won']);
+$check('actuals: November target of the team (organization 10)', $act['months'][1]['target'] === 1500.0, $act['months'][1]);
+$check('actuals: a month of the year: 12 months', count(Actuals::months(Metrics::period('year', '2026-11-29'))) === 12 && count(Actuals::months($month)) === 1);
+$mine = Actuals::build(Metrics::ofOwners($aDeals, ['1']), $aTargets, $q4, 'mine', '1', ['1'], [], ['1'], []);
+$check('actuals mine: one person, no organization, the total is the person', count($mine['people']) === 1 && $mine['organizations'] === [] && $mine['total']['won'] === 500.0 && $mine['total']['target'] === 600.0, $mine['total']);
+
+// the CSV: a text read as a formula gets a quote; numbers stay numbers
+$check('csv cell: = + - @ get a quote', Actuals::cell('=HYPERLINK("http://x")') === '\'=HYPERLINK("http://x")' && Actuals::cell('+1') === "'+1" && Actuals::cell('-2') === "'-2" && Actuals::cell('@SUM(A1)') === "'@SUM(A1)");
+$check('csv cell: a tab or a line break first gets a quote', Actuals::cell("\tx") === "'\tx" && Actuals::cell("\rx") === "'\rx");
+$check('csv cell: plain text and numbers as they are', Actuals::cell('山田 太郎') === '山田 太郎' && Actuals::cell(-100.0) === -100.0 && Actuals::cell(5) === 5 && Actuals::cell('') === '' && Actuals::cell(null) === '');
+$labels = array_combine(['kind', 'name', 'person', 'organization', 'total', 'target', 'won', 'won_count', 'rate', 'weighted', 'gap'], ['K', 'N', 'P', 'O', 'T', 'TG', 'W', 'WC', 'R', 'WF', 'G']);
+$rows = Actuals::csvRows($act, ['1' => '=cmd|calc', '2' => 'Hanako'], ['10' => '@Sales', '20' => 'Support'], $labels);
+$check('csv rows: header, 3 people, 2 organizations, the total', count($rows) === 1 + 3 + 2 + 1 && $rows[0][0] === 'K' && end($rows)[0] === 'T', count($rows));
+$names = array_column(array_slice($rows, 1), 1);
+$check('csv rows: names read as formulas are quoted, a person without a name is #id', in_array("'=cmd|calc", $names, true) && in_array("'@Sales", $names, true) && in_array('#3', $names, true) && !in_array('=cmd|calc', $names, true), $names);
+$csv = Actuals::csv($rows);
+$check('csv text: BOM, CRLF, the quoted name kept', substr($csv, 0, 3) === "\xEF\xBB\xBF" && strpos($csv, "\r\n") !== false && strpos($csv, "'=cmd|calc") !== false && substr_count($csv, "\r\n") === count($rows));
+$check('csv text: a negative gap is a number', strpos($csv, ',-100,') !== false || strpos($csv, ',-100' . "\r\n") !== false, $csv);
 
 echo $bad === 0 ? "all passed\n" : "$bad failed\n";
 exit($bad === 0 ? 0 : 1);
