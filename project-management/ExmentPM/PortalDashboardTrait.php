@@ -594,10 +594,41 @@ trait PortalDashboardTrait
         $zone = PortalTime::zone();
         $id = 'pmportal:' . $name . ':' . md5(json_encode(array_merge([\Exment::getUserId(), strval(app()->getLocale())], $zone === '' ? [] : [$zone], $key)));
         try {
-            return \Illuminate\Support\Facades\Cache::remember($id, 86400, $read);
+            // Only arrays and scalars are kept: Laravel 13's config/cache.php does not let the
+            // cache make objects again (serializable_classes => false), so an object kept would
+            // come back as __PHP_Incomplete_Class. A value with an object is read each time.
+            $cached = \Illuminate\Support\Facades\Cache::get($id);
+            if (!is_null($cached) && !static::pmHasObject($cached)) {
+                return $cached;
+            }
+            $value = $read();
+            if (!is_null($value) && !static::pmHasObject($value)) {
+                \Illuminate\Support\Facades\Cache::put($id, $value, 86400);
+            }
+            return $value;
         } catch (\Throwable $e) {
             return $read();
         }
+    }
+
+    /**
+     * Whether a value has an object in it (the cache keeps arrays and scalars only).
+     *
+     * @param mixed $value
+     */
+    protected static function pmHasObject($value): bool
+    {
+        if (is_object($value)) {
+            return true;
+        }
+        if (is_array($value)) {
+            foreach ($value as $item) {
+                if (static::pmHasObject($item)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

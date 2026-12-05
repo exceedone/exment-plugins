@@ -376,6 +376,15 @@ class PmIssueService
             }
         }
 
+        // The same comment again: a post whose answer did not come back (a slow mail or
+        // Teams notice, a lost connection) keeps its text in the box, and the person sends it once
+        // more - or the button is pressed twice. The same author, the same issue and the same text
+        // within PmPortalController::DUPLICATE_SECONDS make no second comment: nothing is written,
+        // nobody is told, and the caller answers with the issue as it stands.
+        if ($comment !== '' && !$changed && static::recentSameComment($issue, $issue_name, $comment)) {
+            return ['notice_to' => [], 'duplicate' => true];
+        }
+
         // Review request: with "review" ticked, the people picked to
         // be told are also asked to confirm the comment. It hangs off the
         // comment, so a status change alone asks nobody; and only people who
@@ -528,6 +537,30 @@ class PmIssueService
     }
 
     // ---------------------------------------------------------------- the steps
+
+    /**
+     * Whether the login user wrote this very text on the issue within
+     * PmPortalController::DUPLICATE_SECONDS.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $issue
+     */
+    public static function recentSameComment($issue, string $issue_name, string $comment): bool
+    {
+        $rows = getModelName(SystemTableName::COMMENT)::withoutGlobalScopes()
+            ->where('parent_id', $issue->id)
+            ->where('parent_type', $issue_name)
+            ->where('created_user_id', \Exment::getUserId())
+            ->where('created_at', '>=', now()->subSeconds(PmPortalController::DUPLICATE_SECONDS))
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+        foreach ($rows as $row) {
+            if (trim(strval(array_get($row->value, 'comment_detail', ''))) === $comment) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * A refusal: the code in `error` for the client to branch on, the
