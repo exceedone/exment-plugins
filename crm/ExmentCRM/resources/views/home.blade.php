@@ -5,6 +5,7 @@
         <h3 class="box-title"><i class="fa fa-handshake-o" aria-hidden="true"></i> {{ $Crm::trans('home.title') }}</h3>
         <div class="box-tools pull-right">
             @if($packInstalled)<a class="btn btn-sm btn-default" href="{{ $Crm::url('pipeline') }}"><i class="fa fa-columns" aria-hidden="true"></i> {{ $Crm::trans('pipeline.title') }}</a>@endif
+            @if($packInstalled)<a class="btn btn-sm btn-default" href="{{ $Crm::url('today') }}"><i class="fa fa-calendar-check-o" aria-hidden="true"></i> {{ $Crm::trans('today.title') }}</a>@endif
             @if($packInstalled)<a class="btn btn-sm btn-default" href="{{ $Crm::url('actuals') }}"><i class="fa fa-bullseye" aria-hidden="true"></i> {{ $Crm::trans('actuals.title') }}</a>@endif
             @if($isAdmin)<a class="btn btn-sm btn-default" href="{{ $Crm::url('setup') }}"><i class="fa fa-cog" aria-hidden="true"></i> {{ $Crm::trans('home.setup') }}</a>@endif
         </div>
