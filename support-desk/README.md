@@ -73,6 +73,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.3.2 から / Since 1.3.2**: 画面の日本語を、ふつうの IT・業務の言葉にそろえました（「役割グループ」は Exment のとおり）。セットアップで作る最初のデータ（SLA・受付の箱・テンプレート・ナレッジ）は、セットアップする人の言語で作ります。すでにセットアップしたサイトの列の名前や選択肢は、前の日本語のままです（新しくセットアップしたときだけ新しい言葉になります）。The Japanese of the screens in ordinary IT and business words (役割グループ as in Exment). The first data of the setup (SLA, boxes, templates, knowledge) is made in the language of the person who sets it up. On a site set up before, the column names and choices keep their old Japanese.
 
+**1.3.3 から / Since 1.3.3**: 設定の「お客様との通話のサーバー（STUN / TURN）」にサイトの外のサーバーがあるとき、欄の下と、通話の最初（ブラウザーごとに 1 回）に知らせます。欄が空（初期値）のときは何も出ません。When the call server setting names a server outside the site, a notice is shown under the field and, once per browser, when a call starts; nothing when it is empty (the default).
+
 **1.3.1 から / Since 1.3.1**: まだセットアップしていないサイトでも、左のメニューの「サポートデスク」をユーザーごとの言語で出します（1.3.0 ではセットアップのあとだけでした）。On a site not set up yet, the menu entry "サポートデスク" also follows each user's language (in 1.3.0 only after the setup).
 
 左のメニューは **サポートデスク** 1 つだけです（開くと受付箱）。チケット表・ナレッジ・お客様・連絡先・IT 資産・定型文は受付箱の上のメニューから、すべてのテーブル（チケットの種類・SLA も）は **設定** の「テーブル・権限」から開きます。1.0.6 までの「サポートデスク」のフォルダー（受付箱とテーブル 8 つ）は、1.0.7 に上げたあと、最初に受付箱を開いたとき（またはセットアップの「テーブルを更新」）に 1 つにまとまります。管理者が自分で足したメニューは残ります。
