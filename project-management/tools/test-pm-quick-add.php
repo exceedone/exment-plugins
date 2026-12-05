@@ -603,7 +603,11 @@ if (is_array($baseConfig) && isset($baseConfig['version'])) {
         $baseFrom = trim($out[0]);
     }
 }
-if ($base === null) {
+// a release PR (release/ExmentPM-<version>) is the one place where the version goes up
+$headRef = strval(getenv('GITHUB_HEAD_REF') ?: '');
+if (preg_match('#^release/ExmentPM-#', $headRef) === 1) {
+    ok($base === null || $config['version'] !== $base, "a release PR raises the version (config.json {$config['version']})");
+} elseif ($base === null) {
     echo "skip no version bump in a PR (no origin/main and no ExmentPM-v* tag)\n";
 } else {
     ok($config['version'] === $base, "no version bump in a PR (config.json {$config['version']}, $baseFrom $base)");

@@ -695,6 +695,8 @@ Tel +1 555 0100',
         'pv_xserver_host' => 'The "Host name" under "Server information" in the server panel, or the "Mail server" in the mail sent when the setup was done (e.g. sv1234.xserver.jp). The same for incoming and outgoing.',
         'pv_full_address' => 'The whole email address (including the part after @).',
         'pv_kagoya' => 'KAGOYA (KAGOYA JAPAN)',
+        'pv_m365' => 'Microsoft 365 (Outlook, Exchange Online)',
+        'pv_google' => 'Gmail / Google Workspace',
         'pv_kagoya_host' => 'The incoming (IMAP) server name under "Mail server information" in the control panel (on shared mail servers a name that starts with m or mas, e.g. m123.kagoya.net). Outgoing is smtp.kagoya.net.',
         'pv_kagoya_user' => 'The mail account name (the name shown under "Mail account" in the control panel).',
         'pv_ms_user' => 'Your Microsoft 365 email address. You sign in on the Microsoft screen (Exment does not keep the password).',
@@ -776,5 +778,18 @@ Tel +1 555 0100',
     'office_comment' => [
         'edited' => 'Edited ":name" in Office (ibisOffice).',
         'before' => 'The file before the edit: :url',
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browser tells these servers its IP address. The voice, the screen and the chat do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
     ],
 ];

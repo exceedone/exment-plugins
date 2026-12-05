@@ -37,7 +37,8 @@ $GLOBALS['gw_test_locale'] = 'en';
 $check('group in en: English', (GwText::group('chat')['rooms'] ?? null) === $en['chat']['rooms'], GwText::group('chat')['rooms'] ?? null);
 $check('get in en', GwText::get('chat.rooms') === $en['chat']['rooms']);
 $GLOBALS['gw_test_locale'] = 'de';
-$check('group in de (no chat lines): English', (GwText::group('chat')['rooms'] ?? null) === $en['chat']['rooms']);
+$de = require $dir . '/resources/lang/de/groupware.php';
+$check('group in de: German', (GwText::group('chat')['rooms'] ?? null) === $de['chat']['rooms'], GwText::group('chat')['rooms'] ?? null);
 
 // the comment on a record after an edit in Office, in each language the plugin has
 foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $loc) {
@@ -59,6 +60,41 @@ $flat = function (array $a, string $p = '') use (&$flat): array {
 };
 $check('ja and en have the same keys', array_values(array_diff($flat($ja), $flat($en))) === [] && array_values(array_diff($flat($en), $flat($ja))) === [],
     [array_values(array_diff($flat($ja), $flat($en))), array_values(array_diff($flat($en), $flat($ja)))]);
+
+// the other 5 languages have every line of en, with the same :placeholders (a line missing in a
+// language was shown in English: the screens were partly English in de, es, ko, vi and zh_CN)
+$value = function (array $a, string $key) {
+    foreach (explode('.', $key) as $part) {
+        $a = is_array($a) && array_key_exists($part, $a) ? $a[$part] : null;
+    }
+    return $a;
+};
+$marks = function ($text): array {
+    preg_match_all('/:[A-Za-z_]+/', strval($text), $m);
+    $m = $m[0];
+    sort($m);
+    return $m;
+};
+foreach (['de', 'es', 'ko', 'vi', 'zh_CN'] as $loc) {
+    $lines = require $dir . '/resources/lang/' . $loc . '/groupware.php';
+    $missing = array_values(array_diff($flat($en), $flat($lines)));
+    $extra = array_values(array_diff($flat($lines), $flat($en)));
+    $check("$loc has the keys of en", $missing === [] && $extra === [], [array_slice($missing, 0, 5), array_slice($extra, 0, 5)]);
+    $differ = [];
+    foreach ($flat($en) as $key) {
+        if ($marks($value($en, $key)) !== $marks($value($lines, $key))) {
+            $differ[] = $key;
+        }
+    }
+    $check("$loc has the placeholders of en", $differ === [], array_slice($differ, 0, 5));
+    $kana = [];
+    foreach ($flat($lines) as $key) {
+        if (preg_match('/[\x{3040}-\x{30FF}]/u', strval($value($lines, $key)))) {
+            $kana[] = $key;
+        }
+    }
+    $check("$loc has no kana", $kana === [], array_slice($kana, 0, 5));
+}
 
 // a view that uses $t('...') defines $t before the first use
 foreach (glob($dir . '/resources/views/*.blade.php') as $view) {

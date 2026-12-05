@@ -140,7 +140,7 @@ class Desk
                 'categories' => (object) Tickets::options(Its::T_CATEGORY),
                 // the 受付箱: kind, group and stages of each, and the groups
                 'boxes' => (object) Tickets::boxes(),
-                'groups' => Queue::GROUPS,
+                'groups' => Queue::groupNames(),
                 'group' => isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '',
                 'customers' => (object) Tickets::options(Its::T_CUSTOMER),
                 'templates' => $this->templates(),
@@ -712,7 +712,7 @@ class Desk
         $sent = Mailer::send($ticket, [$to], Mailer::subjectFor($ticket), Mailer::customerBody($ticket, $body, null), []);
         Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '通話のリンクを送りました（' . ($sent !== null ? 'メール送信済み' : 'メールを送れませんでした') . '）。', 'via' => 'staff']);
 
-        return response()->json(['ok' => true, 'call' => $made['call'], 'mailed' => $sent !== null, 'ice' => GuestCall::iceServers(Its::setting('call_ice', ''))]);
+        return response()->json(['ok' => true, 'call' => $made['call'], 'mailed' => $sent !== null, 'ice' => GuestCall::iceServers(Its::setting('call_ice', '')), 'ice_outside' => GuestCall::outsideNote(Its::setting('call_ice', ''), ManualLink::url())]);
     }
 
     public function postCallSignal(Request $request, $id)
@@ -995,8 +995,8 @@ class Desk
 
         return $this->view('boxes', [
             'boxes' => $boxes,
-            'groups' => Queue::GROUPS,
-            'kinds' => Queue::kindLabels(),
+            'groups' => Queue::groupNames(),
+            'kinds' => Queue::kindNames(),
             'formsOn' => $formsOn,
             'serviceOn' => WebForms::available(),
         ]);
@@ -1309,7 +1309,7 @@ class Desk
 
         $group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
 
-        return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::GROUPS, 'kinds' => Queue::kindLabels()]));
+        return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::groupNames(), 'kinds' => Queue::kindNames()]));
     }
 
     public function reportCsv(Request $request)
@@ -1345,6 +1345,7 @@ class Desk
 
         return $this->view('settings', [
             's' => Its::settings(),
+            'callOutside' => GuestCall::outsideNoticeHtml(GuestCall::outsideSummary(Its::setting('call_ice', '')), 'its-warn'),
             'state' => Its::state(),
             'publicHome' => Its::publicUrl(),
             'intakeAlert' => Its::publicUrl('intake', 'alert'),

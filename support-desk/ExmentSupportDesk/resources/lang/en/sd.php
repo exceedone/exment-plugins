@@ -1068,4 +1068,459 @@ return [
         'the_link_has_expired_was' => 'The link has expired, was revoked, or is wrong. Please get a new link from "My requests".',
         'page_not_found' => 'Page not found',
     ],
+    'names' => [
+        'table' => [
+            'sd_sla' => 'SLA (reply and resolution targets)',
+            'sd_customer' => 'Customer (company)',
+            'sd_contact' => 'Customer contacts',
+            'sd_category' => 'Boxes',
+            'sd_asset' => 'IT assets',
+            'sd_catalog' => 'Request menu',
+            'sd_problem' => 'Problems',
+            'sd_ticket' => 'Tickets',
+            'sd_message' => 'Ticket messages',
+            'sd_knowledge' => 'Knowledge (FAQ)',
+            'sd_template' => 'Templates',
+        ],
+        'description' => [
+            'sd_sla' => 'Target times per customer for the first reply and for resolution. Counted in business hours.',
+            'sd_customer' => 'The customer companies you support. The mail domain decides automatically which customer a mail belongs to.',
+            'sd_contact' => 'People at the customer companies. Linked to requests by mail address.',
+            'sd_category' => 'Boxes for requests and questions (IT support, product questions, quotes, trial keys and so on). For each box you can set the first assignee, the flow (stages), the fields and the SLA.',
+            'sd_asset' => 'Customers\' PCs, servers, licenses, domains and so on. A ticket is made automatically when an expiry date comes near.',
+            'sd_catalog' => 'Requests listed on the request form of the customer portal (accounts, PC loans, software, access and so on). Sets the fields and whether approval is needed.',
+            'sd_problem' => 'Groups tickets with the same cause. Write the cause, workaround and resolution, and resolve the linked tickets together.',
+            'sd_ticket' => 'Requests and questions from customers, and problems found internally.',
+            'sd_message' => 'Replies, customer mails and internal notes of each ticket.',
+            'sd_knowledge' => 'Summaries of how to solve things. Public ones show on the request form and the FAQ page.',
+            'sd_template' => 'Text often used in replies. {name}, {ticket_no}, {subject} and {link} are replaced with the values of the ticket.',
+        ],
+        'column' => [
+            'sd_sla' => [
+                'name' => 'Name',
+                'is_default' => 'Default',
+                'business_hours_only' => 'Count business hours only',
+                'first_urgent' => 'First reply (urgent, min)',
+                'first_high' => 'First reply (high, min)',
+                'first_normal' => 'First reply (normal, min)',
+                'first_low' => 'First reply (low, min)',
+                'resolve_urgent' => 'Resolution (urgent, h)',
+                'resolve_high' => 'Resolution (high, h)',
+                'resolve_normal' => 'Resolution (normal, h)',
+                'resolve_low' => 'Resolution (low, h)',
+                'note' => 'Note',
+            ],
+            'sd_customer' => [
+                'name' => 'Company name',
+                'code' => 'Customer code',
+                'email_domains' => 'Mail domains',
+                'sla' => 'SLA',
+                'contract_hours' => 'Monthly contract hours (h)',
+                'phone' => 'Phone number',
+                'address' => 'Address',
+                'note' => 'Note (internal)',
+            ],
+            'sd_contact' => [
+                'name' => 'Name',
+                'email' => 'Mail address',
+                'customer' => 'Customer (company)',
+                'phone' => 'Phone number',
+                'is_customer_admin' => 'Customer administrator',
+                'user' => 'Exment user',
+                'note' => 'Note (internal)',
+            ],
+            'sd_category' => [
+                'name' => 'Box',
+                'description' => 'Description (shown on the request form)',
+                'default_assignee' => 'First assignee',
+                'public' => 'Show on the request form',
+                'display_order' => 'Display order',
+                'kind' => 'Type',
+                'flow' => 'Flow (stages)',
+                'fields' => 'Fields to enter',
+                'sla' => 'SLA',
+                'chat_key' => 'Chat window key',
+                'chat_sites' => 'Sites that may show the chat window',
+                'chat_per_ip' => 'Chat: chats one IP can start per hour',
+                'chat_per_hour' => 'Chat: chats this box can start per hour (in total)',
+            ],
+            'sd_asset' => [
+                'name' => 'Name',
+                'asset_tag' => 'Asset tag',
+                'kind' => 'Type',
+                'customer' => 'Customer (company)',
+                'contact' => 'User',
+                'maker_model' => 'Maker / model',
+                'serial' => 'Serial number',
+                'os' => 'OS / version',
+                'location' => 'Location / IP address',
+                'hostname' => 'Host name (FQDN)',
+                'ip_addresses' => 'IP addresses (from the monitoring tool)',
+                'source' => 'Sync source',
+                'external_id' => 'Monitoring tool ID',
+                'external_url' => 'Monitoring tool screen',
+                'sync_state' => 'Sync status',
+                'purchase_date' => 'Purchase date',
+                'warranty_end' => 'Maintenance / warranty end',
+                'expires_on' => 'License / domain / certificate expiry',
+                'note' => 'Note (internal)',
+            ],
+            'sd_catalog' => [
+                'name' => 'Name',
+                'description' => 'Description (shown on the portal)',
+                'icon' => 'Icon',
+                'category' => 'Category',
+                'priority' => 'Priority',
+                'fields' => 'Fields',
+                'needs_approval' => 'Needs approval',
+                'approver' => 'Approvers',
+                'public' => 'Show on the portal',
+                'display_order' => 'Display order',
+            ],
+            'sd_problem' => [
+                'problem_no' => 'Problem number',
+                'title' => 'Subject',
+                'status' => 'Status',
+                'assignee' => 'Assignee',
+                'description' => 'What happens',
+                'root_cause' => 'Cause',
+                'workaround' => 'Workaround',
+                'resolution' => 'Resolution',
+                'knowledge_id' => 'Knowledge ID',
+                'resolved_at' => 'Resolved at',
+            ],
+            'sd_ticket' => [
+                'ticket_no' => 'Ticket number',
+                'subject' => 'Subject',
+                'description' => 'Content',
+                'status' => 'Status',
+                'stage' => 'Stage',
+                'progress' => 'Progress (%)',
+                'priority' => 'Priority',
+                'category' => 'Category',
+                'channel' => 'Channel',
+                'customer' => 'Customer (company)',
+                'contact' => 'Customer contact',
+                'requester_name' => 'Requester',
+                'requester_email' => 'Requester\'s mail',
+                'cc' => 'CC (mail)',
+                'assignee' => 'Assignee',
+                'asset' => 'IT assets',
+                'tags' => 'Tags',
+                'customer_visible' => 'Show to the customer',
+                'require_otp' => 'Verification code to open',
+                'first_response_due' => 'First reply due',
+                'first_responded_at' => 'First replied at',
+                'resolve_due' => 'Resolution due',
+                'resolved_at' => 'Resolved at',
+                'closed_at' => 'Closed at',
+                'sla_state' => 'SLA',
+                'sla_paused_at' => 'SLA paused at',
+                'sla_escalation' => 'SLA notice step',
+                'last_customer_at' => 'Customer last wrote at',
+                'last_agent_at' => 'Agent last replied at',
+                'reminded_at' => 'Reminder sent at',
+                'time_spent' => 'Work time (min)',
+                'csat' => 'Satisfaction (1–5)',
+                'csat_comment' => 'Satisfaction comment',
+                'fingerprint' => 'Error fingerprint',
+                'occurrences' => 'Occurrences',
+                'last_occurred_at' => 'Last occurred at',
+                'merged_into' => 'Merged into',
+                'problem' => 'Problem',
+                'catalog' => 'Request menu',
+                'approval_state' => 'Approval',
+                'approver' => 'Approvers',
+                'pm_issue' => 'ExmentPM issue',
+                'sales_quote' => 'Quote',
+                'trial_key' => 'Trial key',
+                'trial_until' => 'Trial end',
+            ],
+            'sd_message' => [
+                'kind' => 'Type',
+                'body' => 'Body',
+                'author_name' => 'Author',
+                'author_email' => 'Author\'s mail',
+                'via' => 'Channel',
+                'mail_status' => 'Mail',
+                'message_id' => 'Message-ID',
+                'time_spent' => 'Work time (min)',
+                'attachments' => 'Attachments',
+                'attachment_uuids' => 'Attachment IDs',
+            ],
+            'sd_knowledge' => [
+                'title' => 'Title',
+                'body' => 'Body',
+                'category' => 'Category',
+                'keywords' => 'Keywords',
+                'public' => 'Public to customers',
+                'views' => 'Views',
+                'helpful' => 'Helpful',
+                'not_helpful' => 'Not helpful',
+                'source_ticket' => 'Source ticket',
+            ],
+            'sd_template' => [
+                'name' => 'Name',
+                'body' => 'Body',
+                'category' => 'Category',
+                'set_status' => 'Status after sending',
+            ],
+        ],
+        'option' => [
+            'sd_category' => [
+                'kind' => [
+                    'it_internal' => 'IT support (internal)',
+                    'it_external' => 'IT support (external)',
+                    'product' => 'Product questions',
+                    'general' => 'General questions',
+                    'quote' => 'Quote',
+                    'trial' => 'Trial key',
+                ],
+            ],
+            'sd_asset' => [
+                'kind' => [
+                    'pc' => 'PC',
+                    'server' => 'Server',
+                    'network' => 'Network device',
+                    'printer' => 'Printer / MFP',
+                    'mobile' => 'Phone / tablet',
+                    'software' => 'Software / license',
+                    'cloud' => 'Cloud / domain / certificate',
+                    'other' => 'Other',
+                ],
+                'sync_state' => [
+                    'active' => 'In use',
+                    'retired' => 'Retired',
+                ],
+            ],
+            'sd_catalog' => [
+                'priority' => [
+                    'urgent' => 'Urgent',
+                    'high' => 'High',
+                    'normal' => 'Normal',
+                    'low' => 'Low',
+                ],
+            ],
+            'sd_problem' => [
+                'status' => [
+                    'open' => 'Investigating',
+                    'known_error' => 'Known error',
+                    'resolved' => 'Resolved',
+                    'closed' => 'Closed',
+                ],
+            ],
+            'sd_ticket' => [
+                'status' => [
+                    'new' => 'New',
+                    'open' => 'Open',
+                    'pending' => 'Waiting for customer',
+                    'on_hold' => 'On hold (internal)',
+                    'resolved' => 'Resolved',
+                    'closed' => 'Closed',
+                ],
+                'priority' => [
+                    'urgent' => 'Urgent',
+                    'high' => 'High',
+                    'normal' => 'Normal',
+                    'low' => 'Low',
+                ],
+                'channel' => [
+                    'mail' => 'Mail',
+                    'form' => 'Request form',
+                    'portal' => 'Portal',
+                    'phone' => 'Phone',
+                    'monitor' => 'Monitoring / error log',
+                    'staff' => 'Entered by staff',
+                    'chat' => 'Website chat',
+                    'asset' => 'Asset expiry',
+                ],
+                'sla_state' => [
+                    'ok' => 'On time',
+                    'warning' => 'Due soon',
+                    'breached' => 'Breached',
+                    'met' => 'Met',
+                    'none' => 'None',
+                ],
+                'approval_state' => [
+                    'none' => 'No approval',
+                    'waiting' => 'Waiting for approval',
+                    'approved' => 'Approved',
+                    'rejected' => 'Rejected',
+                ],
+            ],
+            'sd_message' => [
+                'kind' => [
+                    'customer' => 'From customer',
+                    'reply' => 'Reply to customer',
+                    'note' => 'Internal note',
+                    'system' => 'System',
+                ],
+                'via' => [
+                    'mail' => 'Mail',
+                    'form' => 'Request form',
+                    'portal' => 'Portal',
+                    'phone' => 'Phone',
+                    'monitor' => 'Monitoring / error log',
+                    'staff' => 'Entered by staff',
+                    'chat' => 'Website chat',
+                    'asset' => 'Asset expiry',
+                ],
+                'mail_status' => [
+                    'sent' => 'Sent',
+                    'failed' => 'Failed',
+                    'none' => 'Not sent',
+                ],
+            ],
+            'sd_template' => [
+                'set_status' => [
+                    'new' => 'New',
+                    'open' => 'Open',
+                    'pending' => 'Waiting for customer',
+                    'on_hold' => 'On hold (internal)',
+                    'resolved' => 'Resolved',
+                    'closed' => 'Closed',
+                ],
+            ],
+        ],
+        'queue_group' => [
+            'it' => 'IT support (internal and external)',
+            'inquiry' => 'Inquiries (products, quotes, trial keys, general)',
+        ],
+        'view' => [
+            'its0kanban0status001' => 'Board (by status)',
+        ],
+    ],
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => 'Standard',
+            ],
+            'premium' => [
+                'name' => 'Premium (24 hours)',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PCs and devices',
+                'description' => 'Setting up or repairing a PC, printers and so on',
+            ],
+            'account' => [
+                'name' => 'Accounts and passwords',
+                'description' => 'Cannot sign in, adding or removing users',
+            ],
+            'mail' => [
+                'name' => 'Mail, Microsoft 365, Google',
+                'description' => 'Mail not arriving, Teams, shared drives and so on',
+            ],
+            'network' => [
+                'name' => 'Network and Wi-Fi',
+                'description' => 'Cannot connect to the internet, VPN',
+            ],
+            'web' => [
+                'name' => 'Web site',
+                'description' => 'Changes to the site, not shown, domains',
+            ],
+            'system' => [
+                'name' => 'Systems and Exment',
+                'description' => 'Problems with business systems, how to use them',
+            ],
+            'other' => [
+                'name' => 'Other',
+                'description' => 'Anything that fits none of the others',
+            ],
+            'it_external' => [
+                'name' => 'IT support (external)',
+                'description' => 'IT problems of a customer\'s company',
+            ],
+            'product' => [
+                'name' => 'Product questions',
+                'description' => 'Questions on the features, use and problems of a product',
+            ],
+            'quote' => [
+                'name' => 'Quote requests',
+                'description' => 'Quotes for products and services',
+            ],
+            'trial' => [
+                'name' => 'Trial key requests',
+                'description' => 'A key to try a product',
+            ],
+            'general' => [
+                'name' => 'General questions',
+                'description' => 'Any other questions',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => 'Received',
+                'body' => 'Dear {name},
+
+Thank you for contacting us. We have received it as ticket {ticket_no}.
+We will look into it and get back to you.
+
+You can follow its progress here:
+{link}',
+            ],
+            'details' => [
+                'name' => 'Please tell us more',
+                'body' => 'Dear {name},
+
+To look into it, could you tell us the following?
+
+- Since when does it happen?
+- The message on the screen (please attach a screenshot if you have one)
+- The PC and browser you use
+
+Just reply to this mail.',
+            ],
+            'resolved' => [
+                'name' => 'Done (please check)',
+                'body' => 'Dear {name},
+
+We have dealt with {subject}.
+Please check that the problem is gone.
+
+If it is still there, reply to this mail: the ticket opens again.',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'When you forgot your password',
+                'body' => '1. Press "Forgot your password?" on the sign-in screen.
+2. Enter your registered mail address.
+3. Choose a new password from the link in the mail you receive.
+
+If no mail arrives, look in your spam folder too.',
+                'keywords' => 'password,sign in,forgot,reset',
+            ],
+            'network' => [
+                'title' => 'When you cannot connect to the internet',
+                'body' => '1. Check whether other PCs or phones can connect.
+2. Turn Wi-Fi off once and on again.
+3. Unplug the router, wait 30 seconds and plug it in again.
+
+If it still does not connect, contact us with the request form.',
+                'keywords' => 'internet,Wi-Fi,cannot connect,network',
+            ],
+            'printer' => [
+                'title' => 'When you cannot print',
+                'body' => '1. Check the power, the paper and the toner of the printer.
+2. In "Settings > Printers" of the PC, check that the printer you use is the default.
+3. Clear all waiting print jobs once and print again.',
+                'keywords' => 'printer,print,copier',
+            ],
+        ],
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browsers of the agent and of the customer each tell these servers their IP address. The voice and the screen do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
+    ],
 ];

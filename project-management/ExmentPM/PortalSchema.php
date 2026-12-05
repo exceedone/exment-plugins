@@ -144,8 +144,11 @@ class PortalSchema
      * the issue (pm_attributes, a JSON object keyed by the id of a row of
      * pm_portal_attributes), and the project's switch use_attributes, off at
      * first.
+     *
+     * 32: the project's switch cross_parent: its issues may have a parent issue in another
+     * project the user may open. On at first (empty is on too).
      */
-    const VERSION = 31;
+    const VERSION = 32;
 
     /** Schema 30: the per project switches a new project starts without. */
     const QUIET_FEATURES = ['use_wiki', 'use_gantt'];
@@ -250,6 +253,8 @@ class PortalSchema
         'use_gantt' => 'use_gantt',
         'use_git' => 'use_git',
         'subtasking' => 'subtasking',
+        // Schema 32: a parent issue of another project
+        'cross_parent' => 'cross_parent',
         'formatting_rule' => 'formatting_rule',
         // Schema 14: the AI auto-fill switches, one for the AI and one for
         // whether it fills in the assignee too.
@@ -917,6 +922,10 @@ class PortalSchema
             $columns[] = static::column($name, $key, 'yesno', ['default' => $default, 'index_enabled' => '1'], $order);
         }
 
+        // Schema 32: a parent issue of another project the user may open. On. No index - nothing
+        // filters on it, and the indexes of a table are counted (column_index_enabled_count).
+        $columns[] = static::column($pc['cross_parent'], 'project.cross_parent', 'yesno', ['default' => '1'], 42);
+
         $columns[] = static::column($pc['formatting_rule'], 'project.formatting_rule', 'select_valtext', [
             'default' => 'markdown',
             'select_item_valtext' => static::valtext(['markdown', 'backlog'], 'project.formatting_rules.'),
@@ -1273,7 +1282,8 @@ class PortalSchema
             'system_flg' => '0',
             'showlist_flg' => '1',
             'order' => '0',
-            'options' => ['search_enabled' => '1', 'icon' => $icon],
+            // the names in the other languages (PortalNames)
+            'options' => PortalNames::add(PortalNames::add(['search_enabled' => '1', 'icon' => $icon], 'name_locale_', 'schema.table.' . $key), 'description_locale_', 'schema.table_description.' . $key),
             'custom_columns' => $columns,
         ];
     }
@@ -1295,12 +1305,12 @@ class PortalSchema
             'description' => null,
             'system_flg' => '0',
             'order' => strval($order),
-            'options' => $options + [
+            'options' => static::choiceLocales(PortalNames::add($options + [
                 'select_import_table_name' => null,
                 'select_import_column_name' => null,
                 'select_export_table_name' => null,
                 'select_export_column_name' => null,
-            ],
+            ], 'name_locale_', 'schema.column.' . $key)),
         ];
     }
 
@@ -1321,7 +1331,8 @@ class PortalSchema
             'title' => PortalDefinition::trans('schema.' . $key),
             'icon' => $icon,
             'uri' => null,
-            'options' => null,
+            // the name in the other languages
+            'options' => PortalNames::add(null, 'name_locale_', 'schema.' . $key) ?: null,
             'menu_type' => $type,
             'menu_name' => $name,
             'parent_name' => $parent,
@@ -1343,6 +1354,24 @@ class PortalSchema
             $lines[] = $key . ',' . PortalDefinition::trans('schema.' . $prefix . $key);
         }
 
-        return implode("\n", $lines);
+        $text = implode("\n", $lines);
+        // column() gives these choices in the other languages from the same lines
+        self::$valtextPrefixes[$text] = $prefix;
+        return $text;
+    }
+
+    /** @var array<string, string> the choices valtext() made => the prefix of their lines */
+    protected static $valtextPrefixes = [];
+
+    /**
+     * The choices made by valtext() in the other languages (select_item_valtext_locale_<locale>).
+     *
+     * @param array<string, mixed> $options
+     * @return array<string, mixed>
+     */
+    protected static function choiceLocales(array $options): array
+    {
+        $prefix = self::$valtextPrefixes[strval($options['select_item_valtext'] ?? '')] ?? null;
+        return $prefix === null ? $options : PortalNames::choices($options, 'schema.' . rtrim($prefix, '.'));
     }
 }

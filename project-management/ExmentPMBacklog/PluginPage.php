@@ -186,6 +186,97 @@ class PluginPage extends PluginPageBase
         }
     }
 
+    /**
+     * The table of the old and new addresses of the connection, as CSV (UrlMap).
+     */
+    public function getUrlMap($id)
+    {
+        if ($deny = $this->deny()) {
+            return $deny;
+        }
+        $conn = Connections::find($id);
+        if (!$conn) {
+            return redirect($this->url());
+        }
+        Syncer::ensureExmentPM();
+        $files = ProjectFiles::forProject(intval($conn->exment_project_id));
+        $workspaceId = $files ? $files->workspaceId() : null;
+        $rows = UrlMap::rows($conn, function (string $kind, int $exmentId) use ($workspaceId) {
+            return UrlMap::exmentUrl($kind, $exmentId, $workspaceId);
+        });
+        $name = 'backlog-urls-' . preg_replace('/[^A-Za-z0-9_-]/', '', strval($conn->backlog_project_key)) . '.csv';
+
+        return response(UrlMap::csv($rows), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $name . '"',
+        ]);
+    }
+
+    /**
+     * The Git repositories of the Backlog project: their addresses, the commands that move each one,
+     * and where each one went (GitRepos). Reads Backlog; writes nothing but the addresses entered.
+     */
+    public function getGit($id)
+    {
+        if ($deny = $this->deny()) {
+            return $deny;
+        }
+        $conn = Connections::find($id);
+        if (!$conn) {
+            return redirect($this->url());
+        }
+        $repos = [];
+        $error = session('pmbl_error');
+        if (Connections::hasKey($conn)) {
+            try {
+                $repos = GitRepos::list(Connections::client($conn), strval($conn->backlog_project_key));
+            } catch (\Throwable $e) {
+                $scrubbed = Secrets::scrub($e->getMessage(), [Connections::apiKey($conn)]);
+                \Log::warning('pm_backlog git repositories ' . $id . ': ' . $scrubbed);
+                $error = Lang::t('git_read_failed', ['message' => mb_substr($scrubbed, 0, 300)]);
+            }
+        }
+        $moves = GitRepos::moves($conn);
+        $suggestion = GitRepos::suggestion(intval($conn->exment_project_id));
+        $lfs = request()->get('lfs') === '1';
+        foreach ($repos as $i => $repo) {
+            $target = $moves[$repo['name']] ?? null;
+            $repos[$i]['target'] = $target;
+            $repos[$i]['commands'] = GitRepos::commands($repo, $target, $lfs);
+            $repos[$i]['remote'] = GitRepos::remoteCommand($target);
+        }
+
+        return $this->pluginView('git', $this->base([
+            'conn' => $conn,
+            'repos' => $repos,
+            'suggestion' => $suggestion,
+            'lfs' => $lfs,
+            'hasKey' => Connections::hasKey($conn),
+            'error' => $error,
+            // the moves of repositories Backlog no longer lists stay, and are shown
+            'gone' => array_diff_key($moves, array_flip(array_column($repos, 'name'))),
+        ]));
+    }
+
+    /** Save where the repositories went. */
+    public function postGit($id)
+    {
+        if ($deny = $this->deny()) {
+            return $deny;
+        }
+        $conn = Connections::find($id);
+        if (!$conn) {
+            return redirect($this->url());
+        }
+        $r = GitRepos::merge(GitRepos::moves($conn), (array) request()->get('moves', []));
+        GitRepos::saveMoves(intval($conn->id), $r['moves']);
+        if (!empty($r['bad'])) {
+            return redirect($this->url($id, 'git'))->with('pmbl_error', Lang::t('git_bad_url', ['names' => implode('、', $r['bad'])]));
+        }
+
+        return redirect($this->url($id, 'git'))->with('pmbl_ok', Lang::t('saved'));
+    }
+
     public function postRun($id)
     {
         if ($deny = $this->deny()) {
@@ -204,6 +295,9 @@ class PluginPage extends PluginPageBase
             return redirect($this->url($id))->with('pmbl_error', $r['message']);
         }
         $c = $r['counts'] + ['add' => 0, 'update' => 0, 'comment' => 0, 'error' => 0];
+        $c['wiki'] = intval($c['wiki_add'] ?? 0) + intval($c['wiki_update'] ?? 0);
+        $c['files'] = intval($c['file_add'] ?? 0) + intval($c['file_update'] ?? 0);
+        $c['prs'] = intval($c['pr_add'] ?? 0) + intval($c['pr_update'] ?? 0);
 
         return redirect($this->url($id))->with('pmbl_ok', Lang::t('run_done', $c));
     }
@@ -299,7 +393,7 @@ class PluginPage extends PluginPageBase
      */
     public static function ensureTables(): void
     {
-        if (Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id')) {
+        if (Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id') && Schema::hasColumn('pmbl_links', 'backlog_path') && Schema::hasColumn('pmbl_connections', 'git_moves')) {
             return;
         }
         // Each migration looks before it creates, so running them all again is safe.

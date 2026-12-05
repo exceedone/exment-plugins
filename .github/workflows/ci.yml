@@ -1,7 +1,7 @@
 name: ci
 
 # Checks for every plugin in this repository (any folder that has Plugin.php).
-# - check:        PHP syntax (php -l) on PHP 8.2 / 8.3, config.json of each plugin, and the version
+# - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
 # - phpstan:      static analysis against Exment 7 (only NEW errors fail; see .github/ci/phpstan.neon)
@@ -30,7 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         # Exment SaaS runs PHP 8.2 and the market encodes plugins with the ionCube encoder for 8.2.
-        php: ["8.2", "8.3"]
+        # 8.4 and 8.5: Exment 7.4 runs on PHP 8.3 to 8.5
+        php: ["8.2", "8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -283,6 +284,12 @@ jobs:
       # value with the old product name (IT サポート / サポート窓口 / Help desk).
       - name: Plugin names (Support Desk)
         run: php support-desk/tools/test-plugin-name.php
+      # the names it gives a site (tables, columns, choices, the board view, the boxes) in the other languages
+      - name: Names in the languages (Support Desk)
+        run: php support-desk/tools/test-names.php
+      # the first data (SLA, boxes, templates, knowledge) in the language of the person who sets it up
+      - name: First data in the languages (Support Desk)
+        run: php support-desk/tools/test-seed-locale.php
 
       # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
@@ -352,6 +359,33 @@ jobs:
       # it (ExmentPMBacklog with ExmentPM's PortalRunShares, plain PHP)
       - name: Shares of the imported issues (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-sync-shares.php
+
+      # The Backlog project's Wiki pages into the Wiki of the Exment project (ExmentPMBacklog,
+      # plain PHP with a fake Backlog)
+      - name: Wiki pages (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-wiki.php
+
+      # The limit of a download counted while reading (ExmentPMBacklog, plain PHP)
+      - name: Download limit (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-download.php
+
+      # The Backlog project's shared files into the files of the Exment project (ExmentPMBacklog,
+      # plain PHP with a fake Backlog and a fake workspace)
+      - name: Shared files (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-files.php
+
+      # The table of the old and new addresses, Backlog -> Exment (ExmentPMBacklog, plain PHP)
+      - name: Old and new addresses (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-urlmap.php
+
+      # The Git repositories of the Backlog project and how to move them (ExmentPMBacklog, plain PHP)
+      - name: Git repositories (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-git.php
+
+      # The pull requests of the Backlog Git repositories kept in the Wiki (ExmentPMBacklog, plain PHP
+      # with a fake Backlog)
+      - name: Pull requests into the Wiki (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-prs.php
 
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).

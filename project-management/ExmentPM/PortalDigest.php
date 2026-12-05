@@ -435,6 +435,7 @@ class PortalDigest
             $copy = $issue->replicate();
             $copy->setValue([$column => $value]);
             $label = $copy->getValue($column, true);
+            $label = is_scalar($label) ? PortalI18n::text(strval($label)) : $label;
             return is_scalar($label) && strval($label) !== '' ? strval($label) : $value;
         } catch (\Throwable $e) {
             return $value;
@@ -443,7 +444,7 @@ class PortalDigest
 
     /**
      * The AI's line: which of the person's issues to begin with. Only with the site's AI and the
-     * plugin's option 「朝のまとめに AI のおすすめを入れる」; the subjects go out masked. null when
+     * plugin's option 「朝のまとめに AI のおすすめを含める」; the subjects go out masked. null when
      * there is no AI, too little to choose from, or the AI is not sure.
      *
      * @param array<string, array<int, array<string, mixed>>> $mine

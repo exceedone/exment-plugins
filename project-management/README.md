@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.0 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.9 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,69 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.12.9 / 1.12.9 で変わったこと**
+
+- Exment's messages (e.g. "the page has expired") are shown in the portal with Exment 7.4 (a session kept as JSON) too; nothing changes on Exment 7.3.
+  Exment のメッセージ（「ページの有効期限が切れました」など）が、Exment 7.4（セッションを JSON で保存）でもポータルに出ます。Exment 7.3 では変わりません。
+
+**Changed in 1.12.8 / 1.12.8 で変わったこと**
+
+- The Japanese of the screens in ordinary IT and business words (確認・バージョン・削除・インポート…); 役割グループ as Exment and its manual name it.
+  画面の日本語を、ふつうの IT・業務の言葉にそろえました。「役割グループ」は Exment とマニュアルの呼び方のとおりです。
+- The Excel export works with PhpSpreadsheet 2 as well as 1.x.
+  Excel の書き出しが、PhpSpreadsheet 2 でも 1.x でも動きます。
+- The cache of the portal keeps only plain values (ready for Exment 7.4 / Laravel 13); nothing changes on Exment 7.3.
+  ポータルのキャッシュには、ふつうの値だけを入れます（Exment 7.4・Laravel 13 への準備。Exment 7.3 では変わりません）。
+
+**Changed in 1.12.7 / 1.12.7 で変わったこと**
+
+- After an update, a page opened from another page without a reload (Exment moves between pages without reloading) runs the new version; before, a tab kept open could run the older script until a hard reload.
+  更新のあと、再読み込みをせずにほかの画面から開いた画面でも、新しい版が動くようにしました（前は、開いたままのタブで強い再読み込みをするまで古いまま動くことがありました）。
+- The bare number of an issue finds it first in the search, as its issue key does.
+  課題の番号だけで検索しても、課題キーと同じように、その課題がいちばん上に出ます。
+
+**Changed in 1.12.6 / 1.12.6 で変わったこと**
+
+- A parent issue may be an issue of another project you may open, where the project allows it (project setting "Parent issues of other projects", on by default; the data structure is updated to schema 32 the first time a page of the plugin is opened). The parent picker offers them; the issue screen shows a parent and children of other projects as `PROJECTKEY-id`; one of a project you may not open is only said to be there.
+  ほかのプロジェクトの課題を親にできるようにしました（見る権限のあるプロジェクトの課題だけ。プロジェクトの設定「ほかのプロジェクトの課題を親にする」、初めはオン。プラグインの画面を最初に開いたときにデータ構造をスキーマ 32 に更新します）。親課題を選ぶ欄に出て、課題の画面には「プロジェクトキー-番号」で出ます。見る権限のないプロジェクトの課題は、件名を出しません。
+- The progress of a parent counts its children in other projects, and the list marks "N children in other projects" under it.
+  親の進捗のまとめに、ほかのプロジェクトの子も数えます。一覧の進捗の下に「ほかのプロジェクトの子 N」を出します。
+
+**Changed in 1.12.5 / 1.12.5 で変わったこと**
+
+- An issue is found by its issue key, in the keyword box of a project's list and in the bar's search; the issue asked for by its key comes first, so Enter opens it.
+  課題キーでも課題が見つかるようにしました（プロジェクトの一覧のキーワードと、上の「課題を検索」）。キーがぴったり合う課題がいちばん上に出るので、Enter で開けます。
+- The search box of a project also tells of the matches in the other projects you may open ("N in other projects"; a press shows them in the bar's search).
+  プロジェクトの検索欄に、見る権限のあるほかのプロジェクトで合う課題の数を出します（「ほかのプロジェクトで N 件」。押すと上の検索に出ます）。
+
+**Changed in 1.12.4 / 1.12.4 で変わったこと**
+
+- A comment is not posted twice: when a post got no answer (a slow notice, a lost connection) and was sent again, or the button was pressed twice, the same text by the same person on the same issue within 120 seconds makes no second comment.
+  コメントが 2 件にならないようにしました。送ったのに返事が来なかった（通知が遅い・通信が切れた）ときにもう一度送ったり、ボタンを 2 回押したりしても、同じ人の同じ課題への同じ本文は 120 秒以内なら 2 件目を作りません。
+- "…" → "Delete" on your own comment works again: the menu stays open for the second click ("Click again to delete").
+  自分のコメントの「…」→「削除」で消せるようにしました。2 回目のクリック（「もう一度で削除」）のあいだ、メニューが開いたままになります。
+- The preview of an attachment works for files kept in S3 (with an Exment that supports `?stream=1`).
+  S3 に置いた添付ファイルも、プレビューで見られるようにしました（`?stream=1` に対応した Exment で）。
+
+**Changed in 1.12.3 / 1.12.3 で変わったこと**
+
+- The menus, tables, columns, choices and views of the plugin have their names in English, German, Spanish, Korean, Vietnamese and Chinese (Exment 7.3.0 and later shows each user the name of their language). A site set up before gets them the first time a page of the plugin is opened; a name the site changed stays as it is.
+  プラグインのメニュー・表・列・選択肢・ビューに、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語の名前を付けました（Exment 7.3.0 から、ユーザーごとの言語で出ます）。前にセットアップしたサイトは、プラグインの画面を初めて開いたときに付きます。サイトが変えた名前はそのままです。
+
+**Changed in 1.12.2 / 1.12.2 で変わったこと**
+
+- In the simple display (かんたん) of an issue, the priority and the sub-assignees, managers and reviewers are shown when they are set (before, only the status, the assignees and the due date were). On a narrow screen they are in the strip under the title.
+  課題の画面の「かんたん」表示でも、値が入っている優先度・副担当者・管理者・レビュアーを出すようにしました（これまでは状態・担当者・期限だけでした）。狭い画面では、題の下の帯に出します。
+- The description and the name in Feature management are in the language of each user (Exment 7.3.0 and later).
+  機能の管理のプラグインの説明と名前を、ユーザーごとの言語で出します（Exment 7.3.0 から）。
+
+**Changed in 1.12.1 / 1.12.1 で変わったこと**
+
+- The names ExmentPM gave a site are shown in the language of each user: the columns of the issue form and their help, the states, kinds and priorities (on an issue, its buttons, the board and the Gantt chart), and the state of a project. They showed in Japanese in every language. A name the site gave in that language (Exment 7.3) comes first; a name the site changed stays as it is.
+  ExmentPM がサイトに作った名前を、ユーザーごとの言語で出すようにしました：課題の画面の項目名と説明、状態・種別・優先度（課題・ボタン・ボード・ガントチャート）、プロジェクトの状態。これまではどの言語でも日本語でした。サイトがその言語の名前を付けていれば（Exment 7.3）それを出し、サイトが変えた名前はそのまま出します。
+- German, Spanish, Korean, Vietnamese and Chinese have every line (about 100 lines showed in English before).
+  ドイツ語・スペイン語・韓国語・ベトナム語・中国語の文がそろいました（これまでは約 100 の文が英語で出ていました）。
 
 **Changed in 1.12.0 / 1.12.0 で変わったこと**
 

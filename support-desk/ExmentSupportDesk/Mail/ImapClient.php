@@ -57,7 +57,7 @@ class ImapClient
 
     public function login(string $user, string $password): void
     {
-        $this->command('LOGIN ' . $this->quote($user) . ' ' . $this->quote($password), 'IMAP にログインできません。ユーザー名・パスワードを確かめてください。');
+        $this->command('LOGIN ' . $this->quote($user) . ' ' . $this->quote($password), 'IMAP にログインできません。ユーザー名・パスワードを確認してください。');
     }
 
     /**

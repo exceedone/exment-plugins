@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware;
 
+use App\Plugins\ExmentGroupware\Chat\ChatCall;
 use App\Plugins\ExmentGroupware\Mail\OAuth;
 use Exceedone\Exment\Services\Plugin\PluginBase;
 
@@ -64,6 +65,11 @@ class PluginSetting
         $form->exmheader(GwText::get('setting.h_call'))->hr();
         $form->textarea('call_ice', GwText::get('setting.ice'))->rows(3)
             ->help(GwText::get('setting.ice_help'));
+        // a server outside this site: what the browsers tell it, and what a firewall must let through
+        $outside = ChatCall::outsideNoticeHtml(ChatCall::outsideSummary($this->plugin->getCustomOption('call_ice')), 'alert alert-warning');
+        if ($outside !== '') {
+            $form->description($outside)->escape(false);
+        }
         $form->exmheader(GwText::get('setting.h_cal'))->hr();
         $form->select('cal_resource_clash', GwText::get('setting.clash'))->options(['warn' => GwText::get('setting.clash_warn'), 'block' => GwText::get('setting.clash_block')])->default('warn')
             ->help(GwText::get('setting.clash_help'));
