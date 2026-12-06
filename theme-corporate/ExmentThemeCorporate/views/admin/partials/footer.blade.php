@@ -1,13 +1,12 @@
 {{-- The company footer of the theme "Corporate" (Exment has no footer of its own). Its company name and
-     links are set on Appearance (theme.json "settings", Exment 7.4: Theme::values()); on Exment 7.3.3,
+     links are set on Appearance (theme.json "settings", Exment 7.4: Theme::setting()); on Exment 7.3.3,
      which has no such page, the defaults of theme.json are used. --}}
 @php
     $exmCorpTheme = \Exceedone\Exment\Services\Site\Theme::class;
-    if (method_exists($exmCorpTheme, 'values')) {
-        $exmCorpValues = $exmCorpTheme::values();
-        $exmCorpLinks = (array) ($exmCorpValues['settings']['footer_links'] ?? []);
-        $exmCorpName = strval($exmCorpValues['settings']['company_name'] ?? '') ?: $exmCorpValues['site_name'];
-        $exmCorpYear = $exmCorpValues['year'];
+    if (method_exists($exmCorpTheme, 'setting')) {
+        $exmCorpLinks = (array) $exmCorpTheme::setting('footer_links', []);
+        $exmCorpName = strval($exmCorpTheme::setting('company_name', '')) ?: strval(\Exceedone\Exment\Model\System::site_name());
+        $exmCorpYear = date('Y');
     } else {
         $exmCorpSettings = (array) ($exmCorpTheme::definition(strval($exmCorpTheme::folder('ExmentThemeCorporate')))['settings'] ?? []);
         $exmCorpLinks = (array) ($exmCorpSettings['footer_links']['default'] ?? []);
