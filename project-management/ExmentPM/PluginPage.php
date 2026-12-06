@@ -56,6 +56,9 @@ class PluginPage extends PluginPageBase
         }
         // reminders before the due date: a feature of Feature management, off at first
         PortalReminder::registerFeature();
+        // a project made from a won deal of the sales pack: a feature, off at first (Exment 7.4)
+        PortalDealProject::registerFeature();
+        PortalDealProject::registerHooks();
         // the morning digest of each person: a feature of Feature management, off at first
         PortalDigest::registerFeature();
         // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first
@@ -879,6 +882,18 @@ class PluginPage extends PluginPageBase
     public function postUpgradeUndo()
     {
         return $this->settingsController()->upgradeUndo(request());
+    }
+
+    // 「プロジェクトを作る」 of a won deal (PortalDealProject): the project page, or the deal again
+    public function postDealProject($id)
+    {
+        $result = PortalDealProject::create(intval($id));
+        admin_toastr($result['message'], $result['ok'] ? 'success' : 'error');
+        if ($result['ok'] && isset($result['project'])) {
+            return redirect(PortalDefinition::url(PortalDefinition::projectSegment($result['project'])));
+        }
+
+        return redirect(admin_urls('data', PortalDealProject::DEAL_TABLE, intval($id)));
     }
 
     // Data migration: a ZIP download on success, otherwise the settings page

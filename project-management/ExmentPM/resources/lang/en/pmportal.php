@@ -2642,4 +2642,20 @@ return [
             ],
         ],
     ],
+
+    'deal_project' => [
+        'feature' => 'Projects from deals (sales)',
+        'feature_help' => 'A won deal of the sales pack gets 「Create a project」: a project that takes over the name, the customer and the expected amount of the deal, with the person as its manager. Only with both the sales pack and project management.',
+        'create' => 'Create a project',
+        'open' => 'Open the project',
+        'confirm' => 'Create a project of project management from this deal?',
+        'created' => 'The project was created.',
+        'already' => 'The project of this deal was created already.',
+        'not_used' => 'Projects from deals are not used.',
+        'not_allowed' => 'No project can be created from this deal (a won deal, by someone who may add projects).',
+        'failed' => 'The project could not be created. Check the system log.',
+        'note_deal' => 'Deal: :name',
+        'note_customer' => 'Customer: :name',
+        'note_amount' => 'Expected amount: :amount',
+    ],
 ];
