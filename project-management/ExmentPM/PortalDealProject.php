@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * A project made from a won deal of the sales pack (ISS02966, first step): on the page of a deal
+ * A project made from a won deal of the sales pack (the first step of linking deals, projects
+ * and timesheets): on the page of a deal
  * whose stage is 「受注」, 「プロジェクトを作る」 makes a project of the portal (its name, the deal in
  * its note, the person as its manager, the defaults of the columns, a code of its own) and keeps
  * the link; the deal then shows 「プロジェクトを開く」. Only with the sales pack and the portal both
