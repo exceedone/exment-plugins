@@ -11,9 +11,10 @@ return [
         'off' => 'The general affairs app is turned off in Feature management.',
     ],
     'home' => [
-        'no_pack' => 'There is no general affairs pack (contracts, documents and inspections; Exment 7.4 and later), so only the tables that are there (such as asset maintenance) are shown.',
-        'tile_contracts' => 'Contracts & documents (within :days days)',
+        'no_pack' => 'The general affairs pack and the contract pack (Exment 7.4, installed in Feature management and from the templates) are not there, so only the tables there (such as asset maintenance) are shown.',
+        'tile_contracts' => 'Contracts ending (within :days days)',
         'tile_inspections' => 'Inspections (within :days days)',
+        'tile_filings' => 'Filings and renewals due (within :days days)',
         'tile_maintenance' => 'Asset maintenance (within :days days)',
         'late_count' => ':count past due',
         'all' => 'All',

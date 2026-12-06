@@ -13,7 +13,12 @@ class GAData
     /** Days before a date that count as soon. */
     const CONTRACT_DAYS = 90;
     const INSPECTION_DAYS = 30;
+    const FILING_DAYS = 30;
     const MAINTENANCE_DAYS = 30;
+
+    /** The states of a contract in force (the contract pack), and of a filing not done. */
+    const CONTRACT_IN_FORCE = ['active', 'renewing'];
+    const FILING_DONE = 'done';
 
     /**
      * @return array<string, mixed>
@@ -22,17 +27,22 @@ class GAData
     {
         $today = GA::today();
         $sections = [];
-        // contracts and documents: the end date (not ended ones)
-        $sections['contracts'] = static::section(GA::T_CONTRACT, 'end_date', ['title', 'counterparty'], static::CONTRACT_DAYS, $today, function ($v) {
-            return strval($v['status'] ?? '') !== 'ended';
+        // contracts (the contract pack): the end date of the ones in force
+        $sections['contracts'] = static::section(GA::T_CONTRACT, 'end_date', ['title', 'partner'], static::CONTRACT_DAYS, $today, function ($v) {
+            return in_array(strval($v['status'] ?? ''), static::CONTRACT_IN_FORCE, true);
         });
+        // the general affairs pack: the inspections, and the filings and renewals not done
         $sections['inspections'] = static::section(GA::T_INSPECTION, 'next_date', ['title', 'target'], static::INSPECTION_DAYS, $today);
-        $sections['maintenance'] = static::section(GA::T_ASSET, GA::ASSET_MAINTENANCE, ['asset_name', 'asset_no'], static::MAINTENANCE_DAYS, $today, function ($v) {
-            return strval($v['status'] ?? '') !== 'disposed';
+        $sections['filings'] = static::section(GA::T_FILING, 'due_date', ['filing_name', 'authority'], static::FILING_DAYS, $today, function ($v) {
+            return strval($v['status'] ?? '') !== static::FILING_DONE;
         });
+        $maintenance = GA::assetMaintenanceColumn();
+        $sections['maintenance'] = isset($maintenance) ? static::section(GA::T_ASSET, $maintenance, ['asset_name', 'asset_no'], static::MAINTENANCE_DAYS, $today, function ($v) {
+            return strval($v['status'] ?? '') !== 'disposed';
+        }) : null;
 
         $links = [];
-        foreach ([GA::T_CONTRACT => 'fa-file-text-o', GA::T_INSPECTION => 'fa-wrench', GA::T_ASSET => 'fa-archive'] as $name => $icon) {
+        foreach ([GA::T_CONTRACT => 'fa-file-text-o', GA::T_INSPECTION => 'fa-wrench', GA::T_FILING => 'fa-file-text', GA::T_ASSET => 'fa-archive'] as $name => $icon) {
             $table = GA::table($name);
             if (isset($table) && $table->hasPermission()) {
                 $links[] = ['label' => strval($table->table_view_name), 'url' => admin_url('data/' . $name), 'icon' => $icon];
@@ -50,7 +60,7 @@ class GAData
             }
         }
 
-        return ['sections' => $sections, 'links' => $links, 'apps' => $apps, 'pack' => GA::table(GA::T_CONTRACT) !== null, 'today' => $today];
+        return ['sections' => $sections, 'links' => $links, 'apps' => $apps, 'pack' => GA::table(GA::T_INSPECTION) !== null || GA::table(GA::T_CONTRACT) !== null, 'today' => $today];
     }
 
     /**

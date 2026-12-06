@@ -35,8 +35,8 @@
         @endif
 
         <div class="ga-tiles">
-            @php($tileLabels = ['contracts' => $G::trans('home.tile_contracts'), 'inspections' => $G::trans('home.tile_inspections'), 'maintenance' => $G::trans('home.tile_maintenance')])
-            @foreach(['contracts' => 'fa-file-text-o', 'inspections' => 'fa-wrench', 'maintenance' => 'fa-archive'] as $key => $icon)
+            @php($tileLabels = ['contracts' => $G::trans('home.tile_contracts'), 'inspections' => $G::trans('home.tile_inspections'), 'filings' => $G::trans('home.tile_filings'), 'maintenance' => $G::trans('home.tile_maintenance')])
+            @foreach(['contracts' => 'fa-file-text-o', 'inspections' => 'fa-wrench', 'filings' => 'fa-file-text', 'maintenance' => 'fa-archive'] as $key => $icon)
             @if(is_array($sections[$key]))
             <a class="ga-tile {{ $sections[$key]['late'] > 0 ? 'warn' : '' }}" href="#ga-{{ $key }}">
                 <div class="ga-label"><i class="fa {{ $icon }}" aria-hidden="true"></i> {{ str_replace(':days', (string) $sections[$key]['days'], $tileLabels[$key]) }}</div>
@@ -48,7 +48,7 @@
         </div>
 
         <div class="row">
-            @foreach(['contracts', 'inspections', 'maintenance'] as $key)
+            @foreach(['contracts', 'inspections', 'filings', 'maintenance'] as $key)
             @if(is_array($sections[$key]))
             <div class="col-md-6" id="ga-{{ $key }}">
                 <h4>{{ $sections[$key]['label'] }} <small><a href="{{ $sections[$key]['list_url'] }}">{{ $G::trans('home.all') }}</a></small></h4>

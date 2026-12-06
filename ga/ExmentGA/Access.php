@@ -11,14 +11,14 @@ use Exceedone\Exment\Model\System;
 /**
  * Who may open the app: Exment lets a person who is not an administrator open a page plugin
  * only with the permission "use the plugin" of one of their role groups. Nothing is given by
- * itself: the home shows the administrators the role groups of the general affairs pack (総務, 社員) that
+ * itself: the home shows the administrators the role groups of the general affairs pack (総務, 社員) and of the contract pack that
  * do not have it yet, with a button that gives it to them after a confirmation. The request is
  * written to Exment's operation log, as every change made on an admin page. An administrator
  * changes it afterwards on the page of the role group, as any permission.
  */
 class Access
 {
-    const ROLE_GROUPS = ['ga_admin_group', 'ga_member_group'];
+    const ROLE_GROUPS = ['general_admin_group', 'general_member_group', 'legal_admin_group', 'legal_member_group'];
 
     /**
      * The role groups of the pack that are there and cannot use the plugin yet: name => label.

@@ -11,9 +11,10 @@ return [
         'off' => '総務のアプリは、機能の管理で止まっています。',
     ],
     'home' => [
-        'no_pack' => '総務パック（契約書・文書と点検の予定、Exment 7.4 から）がないので、ある表（資産の保守など）だけを出しています。',
-        'tile_contracts' => '契約書・文書の期限（:days 日以内）',
+        'no_pack' => '総務パック・契約管理パック（Exment 7.4 から、機能の管理とテンプレートで入れる）がないので、ある表（資産の保守など）だけを出しています。',
+        'tile_contracts' => '契約の期限（:days 日以内）',
         'tile_inspections' => '点検の予定（:days 日以内）',
+        'tile_filings' => '届け出・更新の期限（:days 日以内）',
         'tile_maintenance' => '資産の保守（:days 日以内）',
         'late_count' => '過ぎたもの :count 件',
         'all' => 'すべて',
