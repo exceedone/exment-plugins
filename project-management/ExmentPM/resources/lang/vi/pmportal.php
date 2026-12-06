@@ -2651,4 +2651,20 @@ return [
             ],
         ],
     ],
+
+    'deal_project' => [
+        'feature' => 'Dự án từ cơ hội bán hàng (bán hàng)',
+        'feature_help' => 'Cơ hội đã chốt của gói bán hàng có nút "Tạo dự án": dự án lấy tên, khách hàng và số tiền dự kiến của cơ hội, người tạo là quản lý dự án. Chỉ khi có cả gói bán hàng và quản lý dự án.',
+        'create' => 'Tạo dự án',
+        'open' => 'Mở dự án',
+        'confirm' => 'Tạo dự án của quản lý dự án từ cơ hội này?',
+        'created' => 'Đã tạo dự án.',
+        'already' => 'Dự án của cơ hội này đã được tạo.',
+        'not_used' => 'Chức năng tạo dự án từ cơ hội không được dùng.',
+        'not_allowed' => 'Không thể tạo dự án từ cơ hội này (cơ hội đã chốt, người có quyền thêm dự án).',
+        'failed' => 'Không tạo được dự án. Hãy xem nhật ký hệ thống.',
+        'note_deal' => 'Cơ hội: :name',
+        'note_customer' => 'Khách hàng: :name',
+        'note_amount' => 'Số tiền dự kiến: :amount',
+    ],
 ];

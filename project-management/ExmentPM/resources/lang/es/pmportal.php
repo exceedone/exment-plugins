@@ -2651,4 +2651,20 @@ return [
             ],
         ],
     ],
+
+    'deal_project' => [
+        'feature' => 'Proyectos desde oportunidades (ventas)',
+        'feature_help' => 'Una oportunidad ganada del paquete de ventas muestra «Crear un proyecto»: un proyecto que toma el nombre, el cliente y el importe previsto de la oportunidad, con la persona como responsable. Solo con el paquete de ventas y la gestión de proyectos.',
+        'create' => 'Crear un proyecto',
+        'open' => 'Abrir el proyecto',
+        'confirm' => '¿Crear un proyecto de la gestión de proyectos a partir de esta oportunidad?',
+        'created' => 'Se creó el proyecto.',
+        'already' => 'El proyecto de esta oportunidad ya se creó.',
+        'not_used' => 'Los proyectos desde oportunidades no se usan.',
+        'not_allowed' => 'No se puede crear un proyecto desde esta oportunidad (una oportunidad ganada, por alguien que puede añadir proyectos).',
+        'failed' => 'No se pudo crear el proyecto. Revise el registro del sistema.',
+        'note_deal' => 'Oportunidad: :name',
+        'note_customer' => 'Cliente: :name',
+        'note_amount' => 'Importe previsto: :amount',
+    ],
 ];

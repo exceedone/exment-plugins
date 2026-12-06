@@ -2651,4 +2651,20 @@ return [
             ],
         ],
     ],
+
+    'deal_project' => [
+        'feature' => 'Projekte aus Verkaufschancen (Vertrieb)',
+        'feature_help' => 'Eine gewonnene Verkaufschance des Vertriebspakets erhält „Projekt anlegen“: ein Projekt mit Name, Kunde und erwartetem Betrag der Chance, die Person als Projektleitung. Nur mit Vertriebspaket und Projektmanagement.',
+        'create' => 'Projekt anlegen',
+        'open' => 'Projekt öffnen',
+        'confirm' => 'Aus dieser Verkaufschance ein Projekt des Projektmanagements anlegen?',
+        'created' => 'Das Projekt wurde angelegt.',
+        'already' => 'Das Projekt dieser Verkaufschance wurde bereits angelegt.',
+        'not_used' => 'Projekte aus Verkaufschancen werden nicht verwendet.',
+        'not_allowed' => 'Aus dieser Verkaufschance kann kein Projekt angelegt werden (gewonnene Chance, durch jemanden, der Projekte hinzufügen darf).',
+        'failed' => 'Das Projekt konnte nicht angelegt werden. Prüfen Sie das Systemprotokoll.',
+        'note_deal' => 'Verkaufschance: :name',
+        'note_customer' => 'Kunde: :name',
+        'note_amount' => 'Erwarteter Betrag: :amount',
+    ],
 ];
