@@ -16,6 +16,12 @@ $plugins = [
     ['groupware/ExmentGroupware/resources/lang', 'groupware.php', 'en'],
     ['crm/ExmentCRM/resources/lang', 'crm.php', 'en'],
 ];
+// the keys a locale does not have by design: [plugin folder => [locale => [prefix, ...]]]. The
+// first data of the support desk is written in Japanese in Schema; SdSeeds reads "seed.*" only
+// for the other languages.
+$notInLocale = [
+    'support-desk/ExmentSupportDesk/resources/lang' => ['ja' => ['seed.']],
+];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
     $o = [];
@@ -40,6 +46,7 @@ $jaEn = in_array('--ja-en', $argv, true);
 $bad = 0;
 $checked = 0;
 foreach ($plugins as [$dir, $file, $baseLocale]) {
+    $skips = $notInLocale[$dir] ?? [];
     $dir = $root . '/' . $dir;
     if (!is_dir($dir)) {
         continue;
@@ -63,7 +70,14 @@ foreach ($plugins as [$dir, $file, $baseLocale]) {
             continue;
         }
         $lines = $flat(require $path);
-        $missing = array_keys(array_diff_key($base, $lines));
+        $missing = array_values(array_filter(array_keys(array_diff_key($base, $lines)), function ($key) use ($skips, $locale) {
+            foreach ($skips[$locale] ?? [] as $prefix) {
+                if (str_starts_with($key, $prefix)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
         $extra = array_keys(array_diff_key($lines, $base));
         $marksDiffer = [];
         foreach (array_intersect_key($base, $lines) as $key => $text) {
