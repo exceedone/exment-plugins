@@ -2666,5 +2666,11 @@ return [
         'note_deal' => 'Oportunidad: :name',
         'note_customer' => 'Cliente: :name',
         'note_amount' => 'Importe previsto: :amount',
+        'figures_hours' => 'Real :actual h (previsto :estimate h)',
+        'figures_cost' => 'Coste :cost',
+        'figures_margin' => 'Margen :margin',
+        'setting_header' => 'Proyectos desde oportunidades (ventas)',
+        'setting_rate' => 'Tarifa por hora',
+        'setting_rate_help' => 'Si se indica, la página de una oportunidad ganada muestra el coste (horas reales del proyecto × tarifa) y el margen (importe previsto − coste), p. ej. 5000.',
     ],
 ];

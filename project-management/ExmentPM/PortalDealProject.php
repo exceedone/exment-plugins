@@ -137,7 +137,8 @@ class PortalDealProject
             $url = PortalDefinition::url(PortalDefinition::projectSegment($project));
 
             return '<a class="btn btn-sm btn-default" href="' . esc_html($url) . '" data-pm-deal-project="open"><i class="fa fa-folder-open"></i> '
-                . esc_html(strval(PortalDefinition::trans('deal_project.open'))) . '</a>';
+                . esc_html(strval(PortalDefinition::trans('deal_project.open'))) . '</a>'
+                . static::figuresHtml(static::figures($row, $project));
         }
         if ($project || !static::mayCreate($row)) {
             return null;
@@ -149,6 +150,63 @@ class PortalDealProject
             . '<input type="hidden" name="_token" value="' . esc_html(csrf_token()) . '">'
             . '<button type="submit" class="btn btn-sm btn-primary" data-pm-deal-project="create"><i class="fa fa-plus"></i> '
             . esc_html(strval(PortalDefinition::trans('deal_project.create'))) . '</button></form>';
+    }
+
+    /**
+     * The figures of the project of a deal: the hours of its issues (estimated, actual), and with
+     * the hourly rate of the settings, the cost (actual hours × rate) and the margin (the expected
+     * amount of the deal − the cost).
+     *
+     * @return array{estimate: float, actual: float, amount: float|null, rate: float|null, cost: float|null, margin: float|null}
+     */
+    public static function figures(CustomValue $deal, CustomValue $project): array
+    {
+        $def = PortalDefinition::config();
+        $out = ['estimate' => 0.0, 'actual' => 0.0, 'amount' => null, 'rate' => null, 'cost' => null, 'margin' => null];
+        $issues = CustomTable::getEloquent(strval(array_get($def, 'issue_table', 'pm_issue')));
+        if ($issues instanceof CustomTable) {
+            $estimate = strval(array_get($def, 'issue.estimate', 'estimate_h'));
+            $actual = strval(array_get($def, 'issue.actual', 'actual_h'));
+            // every issue of the project (the person may open the project: its figures are its own)
+            $rows = $issues->getValueModel()->newQueryWithoutScopes()->whereNull('deleted_at')
+                ->where('parent_type', $project->custom_table->table_name)->where('parent_id', $project->id)->get();
+            foreach ($rows as $row) {
+                $value = (array) $row->value;
+                $out['estimate'] += is_numeric($value[$estimate] ?? null) ? floatval($value[$estimate]) : 0.0;
+                $out['actual'] += is_numeric($value[$actual] ?? null) ? floatval($value[$actual]) : 0.0;
+            }
+        }
+        $amount = array_get((array) $deal->value, 'expected_amount');
+        $out['amount'] = is_numeric($amount) ? floatval($amount) : null;
+        $rate = IssueAutofill::option('deal_hourly_rate', '');
+        if (is_numeric($rate) && floatval($rate) > 0) {
+            $out['rate'] = floatval($rate);
+            $out['cost'] = round($out['actual'] * $out['rate']);
+            $out['margin'] = isset($out['amount']) ? $out['amount'] - $out['cost'] : null;
+        }
+
+        return $out;
+    }
+
+    /**
+     * The figures beside the button: the hours, then the cost and the margin when there is a rate.
+     *
+     * @param array{estimate: float, actual: float, amount: float|null, rate: float|null, cost: float|null, margin: float|null} $figures
+     */
+    protected static function figuresHtml(array $figures): string
+    {
+        $hours = function (float $h): string {
+            return rtrim(rtrim(number_format($h, 1), '0'), '.');
+        };
+        $parts = [strval(PortalDefinition::trans('deal_project.figures_hours', ['actual' => $hours($figures['actual']), 'estimate' => $hours($figures['estimate'])]))];
+        if (isset($figures['cost'])) {
+            $parts[] = strval(PortalDefinition::trans('deal_project.figures_cost', ['cost' => number_format($figures['cost'])]));
+        }
+        if (isset($figures['margin'])) {
+            $parts[] = strval(PortalDefinition::trans('deal_project.figures_margin', ['margin' => number_format($figures['margin'])]));
+        }
+
+        return ' <span class="text-muted" style="margin-left:6px" data-pm-deal-figures>' . esc_html(implode(' / ', $parts)) . '</span>';
     }
 
     /**

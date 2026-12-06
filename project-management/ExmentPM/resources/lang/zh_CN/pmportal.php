@@ -2666,5 +2666,11 @@ return [
         'note_deal' => '商机：:name',
         'note_customer' => '客户：:name',
         'note_amount' => '预计金额：:amount',
+        'figures_hours' => '实际 :actual 小时（预计 :estimate 小时）',
+        'figures_cost' => '成本 :cost',
+        'figures_margin' => '毛利 :margin',
+        'setting_header' => '从商机创建项目（销售）',
+        'setting_rate' => '小时单价',
+        'setting_rate_help' => '填写后，已赢单商机的页面会显示成本（项目实际工时 × 单价）和毛利（预计金额 − 成本），例如 5000。',
     ],
 ];

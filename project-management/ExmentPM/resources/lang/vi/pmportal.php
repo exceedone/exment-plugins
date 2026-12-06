@@ -2666,5 +2666,11 @@ return [
         'note_deal' => 'Cơ hội: :name',
         'note_customer' => 'Khách hàng: :name',
         'note_amount' => 'Số tiền dự kiến: :amount',
+        'figures_hours' => 'Thực tế :actual giờ (dự kiến :estimate giờ)',
+        'figures_cost' => 'Chi phí :cost',
+        'figures_margin' => 'Lợi nhuận :margin',
+        'setting_header' => 'Dự án từ cơ hội bán hàng (bán hàng)',
+        'setting_rate' => 'Đơn giá theo giờ',
+        'setting_rate_help' => 'Khi nhập, trang của cơ hội đã chốt hiển thị chi phí (giờ thực tế của dự án × đơn giá) và lợi nhuận (số tiền dự kiến − chi phí), ví dụ 5000.',
     ],
 ];
