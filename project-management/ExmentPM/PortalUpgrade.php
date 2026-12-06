@@ -109,6 +109,95 @@ class PortalUpgrade
     }
 
     /**
+     * The name the upgrades of this plugin are kept under (SchemaUpdates of Exment).
+     */
+    const OWNER_NAME = 'ExmentPM';
+
+    /**
+     * The service of Exment that shows, keeps and takes back the tables and
+     * columns an update adds (Exment 7.4 and later), or null on an Exment
+     * without it: the upgrade then runs as before, without the list and the
+     * undo. A name, not a class constant, so this plugin loads on any Exment.
+     *
+     * @return string|null
+     */
+    public static function schemaUpdates(): ?string
+    {
+        $class = '\\Exceedone\\Exment\\Services\\SchemaUpdates';
+
+        return class_exists($class) ? $class : null;
+    }
+
+    /**
+     * What the upgrade would add: the tables and the columns, with their
+     * labels (null on an Exment without SchemaUpdates, or when nothing is due).
+     *
+     * @return array{tables: array<string, string>, columns: array<string, array<string, string>>}|null
+     */
+    public static function pending(): ?array
+    {
+        if (!static::needed()) {
+            return null;
+        }
+        $fragment = PortalSchema::template(static::names(), PortalSetup::prefix());
+        unset($fragment['notifies']);
+
+        return static::pendingOf($fragment);
+    }
+
+    /**
+     * @param array<string, mixed> $fragment
+     * @return array{tables: array<string, string>, columns: array<string, array<string, string>>}|null
+     */
+    protected static function pendingOf(array $fragment): ?array
+    {
+        $service = static::schemaUpdates();
+
+        return isset($service) ? $service::pending($fragment) : null;
+    }
+
+    /**
+     * The last upgrade whose tables and columns can be taken back, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function lastUpdate(): ?array
+    {
+        $service = static::schemaUpdates();
+
+        return isset($service) ? $service::last($service::pluginOwner(static::OWNER_NAME)) : null;
+    }
+
+    /**
+     * Take back the tables and columns of the last upgrade, only where no data
+     * is (SchemaUpdates::undoLast); what holds data stays. The schema version
+     * goes back, so the upgrade is offered again; what it changed in the
+     * stored values is not taken back (the once-only steps stay done).
+     *
+     * @return array{ok: bool, removed: array<int, string>, kept: array<int, string>, busy?: bool}
+     */
+    public static function undoLast(): array
+    {
+        $service = static::schemaUpdates();
+        if (!isset($service)) {
+            return ['ok' => false, 'removed' => [], 'kept' => []];
+        }
+
+        return static::exclusive(function () use ($service) {
+            $undone = $service::undoLast($service::pluginOwner(static::OWNER_NAME));
+            $from = array_get((array) $undone['update'], 'from');
+            if (is_numeric($from)) {
+                PortalSetup::setSchemaVersion(intval($from));
+            }
+            System::clearCache();
+
+            return ['ok' => isset($undone['update']), 'removed' => $undone['removed'], 'kept' => $undone['kept']];
+        }, function () {
+            return ['ok' => false, 'busy' => true, 'removed' => [], 'kept' => []];
+        });
+    }
+
+    /**
      * Apply the schema.
      *
      * @param bool $convert false leaves the three select columns alone, which
@@ -303,12 +392,25 @@ class PortalUpgrade
             $fragment = PortalSchema::template($names, PortalSetup::prefix());
             unset($fragment['notifies']);
 
+            // what the run adds, to show it and take it back (an Exment with SchemaUpdates)
+            $before = static::pendingOf($fragment);
+
             $importer = new TemplateImporter();
             $importer->import($fragment, false, true);
             $steps[] = PortalDefinition::trans('upgrade.step_tables');
 
             PortalSetup::syncTables();
             System::clearCache();
+
+            if (isset($before)) {
+                $service = static::schemaUpdates();
+                $after = static::pendingOf($fragment);
+                if (isset($service, $after)) {
+                    $service::record($service::pluginOwner(static::OWNER_NAME), ['from' => strval($from), 'to' => strval(PortalSchema::VERSION)] + $service::made($before, $after));
+                    // a run asked for by a person takes back what an undo declined
+                    $service::setDeclined($service::pluginOwner(static::OWNER_NAME), []);
+                }
+            }
 
             $notified = static::createMissingNotifies($names);
             if ($notified > 0) {

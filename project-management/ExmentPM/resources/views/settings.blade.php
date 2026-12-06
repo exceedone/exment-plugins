@@ -208,6 +208,25 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     </div>
                 </div>
                 <p class="pp-cfg-hint" style="margin-top:12px;">{{ PD::trans('upgrade.lead') }}</p>
+                @if(!empty($schema['adds']))
+                {{-- what the upgrade adds (an Exment with SchemaUpdates): its tables and columns can be taken back --}}
+                <div class="pp-cfg-hint" id="pp-upgrade-adds" style="margin-top:8px;">
+                    <b>{{ PD::trans('upgrade.adds_title') }}</b>
+                    @if(count($schema['adds']['tables']) + count($schema['adds']['columns']) === 0)
+                    <div>{{ PD::trans('upgrade.adds_none') }}</div>
+                    @else
+                    <ul style="margin:4px 0 0 18px;padding:0;">
+                        @foreach($schema['adds']['tables'] as $label)
+                        <li>{{ PD::trans('upgrade.adds_table', ['table' => $label]) }}</li>
+                        @endforeach
+                        @foreach($schema['adds']['columns'] as $table => $columns)
+                        <li>{{ PD::trans('upgrade.adds_columns', ['table' => $table, 'columns' => implode(', ', $columns)]) }}</li>
+                        @endforeach
+                    </ul>
+                    @endif
+                    <div style="margin-top:4px;">{{ PD::trans('upgrade.adds_undo_note') }}</div>
+                </div>
+                @endif
                 <div class="pp-cfg-warn">
                     <i class="fa fa-exclamation-triangle"></i>{{ PD::trans('upgrade.backup_note') }}
                 </div>
@@ -223,6 +242,25 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                         <span>{{ PD::trans('upgrade.idle_note') }}</span>
                     </div>
                 </div>
+                @if(!empty($schema['last']))
+                {{-- the tables and columns the last upgrade added: taken back where no data is --}}
+                <div class="pp-cfg-hint" id="pp-upgrade-last" style="margin-top:12px;">
+                    <b>{{ PD::trans('upgrade.undo_title') }}</b>
+                    <ul style="margin:4px 0 0 18px;padding:0;">
+                        @foreach($schema['last']['tables'] as $label)
+                        <li>{{ PD::trans('upgrade.adds_table', ['table' => $label]) }}</li>
+                        @endforeach
+                        @foreach($schema['last']['columns'] as $table => $columns)
+                        <li>{{ PD::trans('upgrade.adds_columns', ['table' => $table, 'columns' => implode(', ', $columns)]) }}</li>
+                        @endforeach
+                    </ul>
+                    <div style="margin-top:4px;">{{ PD::trans('upgrade.undo_note') }}</div>
+                </div>
+                <button type="button" class="pp-cfg-btn" id="pp-upgrade-undo" style="margin-top:8px;">
+                    <i class="fa fa-undo"></i> {{ PD::trans('upgrade.undo_button') }}
+                </button>
+                <div class="pp-cfg-log" id="pp-upgrade-undo-log"></div>
+                @endif
                 @endif
             </div>
         </section>
@@ -444,7 +482,8 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         reload: @json(PD::trans('upgrade.reload')),
         already: @json(PD::trans('upgrade.already')),
         idleNote: @json(PD::trans('upgrade.idle_note')),
-        versionNow: @json(PD::trans('upgrade.version_now', ['current' => $schema['target']]))
+        versionNow: @json(PD::trans('upgrade.version_now', ['current' => $schema['target']])),
+        undoConfirm: @json(PD::trans('upgrade.undo_confirm'))
     };
     // The sentences for a failure the portal did not word itself - an expired
     // session, a proxy's error page, no answer at all - picked by HTTP status.
@@ -863,6 +902,36 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         box.querySelectorAll('.pp-cfg-body > .pp-cfg-hint, .pp-cfg-body > .pp-cfg-warn').forEach(function (el) { el.style.display = 'none'; });
         runner.style.display = 'none';
         log.style.marginTop = '12px';
+    }
+
+    // Take back the tables and columns of the last upgrade (where no data is).
+    var undoer = document.getElementById('pp-upgrade-undo');
+    if (undoer) {
+        undoer.addEventListener('click', function () {
+            if (undoer.disabled) { return; }
+            if (!window.confirm(text.undoConfirm)) { return; }
+            undoer.disabled = true;
+            var log = document.getElementById('pp-upgrade-undo-log');
+            log.textContent = text.running;
+            api('POST', urls.upgrade_undo, {}).then(function (result) {
+                var body = result.json || {};
+                var done = result.ok && body.ok === true;
+                log.innerHTML = '';
+                var message = document.createElement('div');
+                message.className = 'res' + (done ? '' : ' err');
+                message.textContent = typeof body.message === 'string' && body.message !== '' ? body.message : failure(result);
+                log.appendChild(message);
+                if (done) {
+                    // the version went back: the page shows the upgrade again
+                    var again = document.createElement('a');
+                    again.href = window.location.href;
+                    again.textContent = text.reload;
+                    log.appendChild(again);
+                } else {
+                    undoer.disabled = false;
+                }
+            });
+        });
     }
 
     var runner = document.getElementById('pp-upgrade-run');
