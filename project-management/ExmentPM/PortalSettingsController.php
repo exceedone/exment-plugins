@@ -4,6 +4,7 @@ namespace App\Plugins\ExmentPM;
 
 use Exceedone\Exment\Controllers\AdminControllerBase;
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
@@ -78,6 +79,7 @@ class PortalSettingsController extends AdminControllerBase
             'urls' => [
                 'lightapi' => PortalDefinition::url('lightapi'),
                 'upgrade' => PortalDefinition::url('settings', 'upgrade'),
+                'upgrade_undo' => PortalDefinition::url('settings', 'upgrade', 'undo'),
                 'portal' => PortalDefinition::url(),
                 'migrate_export' => PortalDefinition::url('settings', 'migrate', 'export'),
                 'migrate_import' => PortalDefinition::url('settings', 'migrate', 'import'),
@@ -341,7 +343,67 @@ class PortalSettingsController extends AdminControllerBase
             'current' => PortalSetup::schemaVersion(),
             'target' => PortalSchema::VERSION,
             'needed' => PortalUpgrade::needed(),
+            // what the upgrade would add (an Exment with SchemaUpdates; null otherwise)
+            'adds' => PortalUpgrade::pending(),
+            // what the last upgrade added, to take back (only while no upgrade is due)
+            'last' => PortalUpgrade::needed() ? null : static::labelsOf(PortalUpgrade::lastUpdate()),
         ];
+    }
+
+    /**
+     * The tables and columns of an update kept by SchemaUpdates, by the names
+     * shown on the screen (those that are still there).
+     *
+     * @param array<string, mixed>|null $update
+     * @return array{tables: array<string, string>, columns: array<string, array<string, string>>}|null
+     */
+    protected static function labelsOf(?array $update): ?array
+    {
+        if (!isset($update)) {
+            return null;
+        }
+        $out = ['tables' => [], 'columns' => []];
+        foreach ((array) array_get($update, 'tables', []) as $name) {
+            $table = CustomTable::getEloquent(strval($name));
+            if ($table) {
+                $out['tables'][strval($name)] = strval($table->table_view_name);
+            }
+        }
+        foreach ((array) array_get($update, 'columns', []) as $item) {
+            [$tableName, $columnName] = array_pad(explode('.', strval($item), 2), 2, '');
+            $table = CustomTable::getEloquent($tableName);
+            $column = $table ? CustomColumn::getEloquent($columnName, $table) : null;
+            if ($table && $column) {
+                $out['columns'][strval($table->table_view_name)][$columnName] = strval($column->column_view_name);
+            }
+        }
+
+        return count($out['tables']) + count($out['columns']) > 0 ? $out : null;
+    }
+
+    /**
+     * Take back the tables and columns of the last upgrade where no data is
+     * (system administrators only, as the upgrade).
+     */
+    public function upgradeUndo(Request $request)
+    {
+        if (!static::isSystemAdmin()) {
+            return PortalDefinition::jsonError(403, 'forbidden');
+        }
+        $result = PortalUpgrade::undoLast();
+        if (!empty($result['busy'])) {
+            return response()->json(['ok' => false, 'error' => 'upgrade_busy', 'message' => PortalDefinition::trans('upgrade.busy')], 409);
+        }
+        if (!$result['ok']) {
+            return response()->json(['ok' => false, 'error' => 'nothing', 'message' => PortalDefinition::trans('upgrade.undo_nothing')], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => PortalDefinition::trans('upgrade.undone', ['removed' => count($result['removed']), 'kept' => count($result['kept'])]),
+            'removed' => $result['removed'],
+            'kept' => $result['kept'],
+        ]);
     }
 
     /**

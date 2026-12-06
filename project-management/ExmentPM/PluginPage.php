@@ -876,6 +876,11 @@ class PluginPage extends PluginPageBase
         return $this->settingsController()->upgrade(request());
     }
 
+    public function postUpgradeUndo()
+    {
+        return $this->settingsController()->upgradeUndo(request());
+    }
+
     // Data migration: a ZIP download on success, otherwise the settings page
     // again with the error or the import report in its migration card.
     public function postMigrateExport()
