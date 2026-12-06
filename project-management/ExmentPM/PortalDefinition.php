@@ -444,7 +444,9 @@ class PortalDefinition
                 // runtime, so read the map first and put the rest back.
                 try {
                     $property = new \ReflectionProperty($translator, 'loaded');
-                    $property->setAccessible(true);
+                    if (PHP_VERSION_ID < 80100) {
+                        $property->setAccessible(true);
+                    }
                     $loaded = $property->getValue($translator);
 
                     if (is_array($loaded) && array_key_exists($namespace, $loaded)) {
