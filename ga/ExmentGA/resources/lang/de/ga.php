@@ -11,9 +11,10 @@ return [
         'off' => 'Die Verwaltungs-App ist in der Funktionsverwaltung ausgeschaltet.',
     ],
     'home' => [
-        'no_pack' => 'Es gibt kein Verwaltungspaket (Verträge, Dokumente und Prüfungen; ab Exment 7.4), daher werden nur vorhandene Tabellen (z. B. Anlagenwartung) angezeigt.',
-        'tile_contracts' => 'Verträge & Dokumente (innerhalb von :days Tagen)',
+        'no_pack' => 'Das Paket Verwaltung und das Vertragspaket (Exment 7.4, über die Funktionsverwaltung und die Vorlagen) fehlen; es werden nur vorhandene Tabellen (z. B. Wartung der Anlagen) gezeigt.',
+        'tile_contracts' => 'Verträge enden (in :days Tagen)',
         'tile_inspections' => 'Prüfungen (innerhalb von :days Tagen)',
+        'tile_filings' => 'Meldungen und Verlängerungen fällig (in :days Tagen)',
         'tile_maintenance' => 'Anlagenwartung (innerhalb von :days Tagen)',
         'late_count' => ':count überfällig',
         'all' => 'Alle',

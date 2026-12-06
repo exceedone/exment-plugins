@@ -11,9 +11,10 @@ return [
         'off' => 'La app de administración general está desactivada en la gestión de funciones.',
     ],
     'home' => [
-        'no_pack' => 'No hay paquete de administración general (contratos, documentos e inspecciones; desde Exment 7.4), así que solo se muestran las tablas existentes (como el mantenimiento de activos).',
-        'tile_contracts' => 'Contratos y documentos (en :days días)',
+        'no_pack' => 'No están el paquete de servicios generales ni el de contratos (Exment 7.4, desde la gestión de funciones y las plantillas); solo se muestran las tablas existentes (como el mantenimiento de activos).',
+        'tile_contracts' => 'Contratos que terminan (en :days días)',
         'tile_inspections' => 'Inspecciones (en :days días)',
+        'tile_filings' => 'Trámites y renovaciones (en :days días)',
         'tile_maintenance' => 'Mantenimiento de activos (en :days días)',
         'late_count' => ':count vencidos',
         'all' => 'Todos',

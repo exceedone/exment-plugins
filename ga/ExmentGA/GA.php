@@ -17,13 +17,29 @@ class GA
     /** The namespace of the words (Exment: "exment_" + snake_case of the plugin name). */
     const LANG = 'exment_exment_g_a::ga.';
 
-    /** The general affairs pack (Exment 7.4) */
-    const T_CONTRACT = 'ga_contract';
-    const T_INSPECTION = 'ga_inspection';
+    /** The contract pack (Exment 7.4) */
+    const T_CONTRACT = 'legal_contract';
 
-    /** The asset pack (and the column of the maintenance date ExmentAssets adds) */
+    /** The general affairs pack (Exment 7.4, Feature management): inspections, filings and renewals */
+    const T_INSPECTION = 'general_inspection';
+    const T_FILING = 'general_filing';
+
+    /** The asset pack: the next maintenance (Exment 7.4), or the column ExmentAssets adds on 7.3 */
     const T_ASSET = 'asset_item';
-    const ASSET_MAINTENANCE = 'maintenance_date';
+    const ASSET_MAINTENANCE = 'next_maintenance';
+    const ASSET_MAINTENANCE_OLD = 'maintenance_date';
+
+    /** The column of the maintenance date of the assets that is there (null: none). */
+    public static function assetMaintenanceColumn(): ?string
+    {
+        foreach ([static::ASSET_MAINTENANCE, static::ASSET_MAINTENANCE_OLD] as $name) {
+            if (static::column(static::T_ASSET, $name) !== null) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
 
     /** @var Plugin|false|null */
     protected static $plugin = false;

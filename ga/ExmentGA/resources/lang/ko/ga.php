@@ -11,9 +11,10 @@ return [
         'off' => '총무 앱이 기능 관리에서 꺼져 있습니다.',
     ],
     'home' => [
-        'no_pack' => '총무 팩(계약서·문서와 점검 일정, Exment 7.4부터)이 없어서 있는 테이블(자산 보수 등)만 표시합니다.',
-        'tile_contracts' => '계약서·문서 기한 (:days일 이내)',
+        'no_pack' => '총무 팩・계약 관리 팩(Exment 7.4부터, 기능 관리와 템플릿으로 설치)이 없어서, 있는 테이블(자산 보수 등)만 표시합니다.',
+        'tile_contracts' => '계약 기한(:days 일 이내)',
         'tile_inspections' => '점검 일정 (:days일 이내)',
+        'tile_filings' => '신고・갱신 기한(:days 일 이내)',
         'tile_maintenance' => '자산 보수 (:days일 이내)',
         'late_count' => '지난 것 :count건',
         'all' => '전체',

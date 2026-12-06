@@ -11,9 +11,10 @@ return [
         'off' => 'Ứng dụng hành chính tổng hợp đang tắt trong Quản lý chức năng.',
     ],
     'home' => [
-        'no_pack' => 'Không có gói hành chính tổng hợp (hợp đồng, văn bản và kiểm tra; từ Exment 7.4), nên chỉ hiện các bảng đang có (như bảo trì tài sản).',
-        'tile_contracts' => 'Hợp đồng & văn bản (trong :days ngày)',
+        'no_pack' => 'Chưa có gói hành chính và gói quản lý hợp đồng (Exment 7.4, cài từ quản lý chức năng và mẫu), nên chỉ hiển thị các bảng hiện có (như bảo trì tài sản).',
+        'tile_contracts' => 'Hợp đồng sắp hết hạn (trong :days ngày)',
         'tile_inspections' => 'Kiểm tra (trong :days ngày)',
+        'tile_filings' => 'Hồ sơ và gia hạn đến hạn (trong :days ngày)',
         'tile_maintenance' => 'Bảo trì tài sản (trong :days ngày)',
         'late_count' => ':count đã quá hạn',
         'all' => 'Tất cả',

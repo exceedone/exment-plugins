@@ -11,9 +11,10 @@ return [
         'off' => '总务应用已在功能管理中关闭。',
     ],
     'home' => [
-        'no_pack' => '没有总务包（合同·文件和点检计划，Exment 7.4 起），所以只显示已有的表（如资产维护）。',
-        'tile_contracts' => '合同·文件期限（:days 天内）',
+        'no_pack' => '没有总务包和合同管理包（Exment 7.4 起，通过功能管理和模板安装），因此只显示已有的表（如资产保养）。',
+        'tile_contracts' => '合同到期（:days 天内）',
         'tile_inspections' => '点检计划（:days 天内）',
+        'tile_filings' => '申报・更新期限（:days 天内）',
         'tile_maintenance' => '资产维护（:days 天内）',
         'late_count' => '已过期 :count 件',
         'all' => '全部',
