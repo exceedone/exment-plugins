@@ -346,7 +346,7 @@ ok($rep($r) === null && part($r, 'time') === null && $r['title'] === '毎週月�
 $r = $p('毎週月曜 会議 !2 #営業');
 ok(array_column($r['parts'], 'kind') === ['repeat', 'due', 'project', 'priority'], 'the repeat comes first in the preview');
 ok(P::chipId('repeat', '毎週月曜') === 'repeat:毎週月曜', 'the id of a repeat chip');
-foreach (['daily' => ['kind' => 'daily', 'interval' => 1], null => ['kind' => 'daily', 'interval' => 2]] as $want => $form) {
+foreach (['daily' => ['kind' => 'daily', 'interval' => 1], '' => ['kind' => 'daily', 'interval' => 2]] as $want => $form) {
     ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind($form) === ($want === '' ? null : $want), 'simple kind of ' . json_encode($form));
 }
 ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind(['kind' => 'weekly', 'interval' => 1, 'weekdays' => ['MO', 'TU']]) === null, 'two days a week: a schedule');

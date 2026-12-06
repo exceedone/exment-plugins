@@ -206,7 +206,7 @@ namespace {
         if ($rs < 18 || strlen($rest) > $rs) {
             return null;
         }
-        $secret = openssl_pkey_derive(C::publicPem($asPublic), $uaPrivatePem, 32);
+        $secret = openssl_pkey_derive(C::publicPem($asPublic), $uaPrivatePem);
         $ikm = hash_hkdf('sha256', $secret, 32, "WebPush: info\0" . $uaPublic . $asPublic, $auth);
         $cek = hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt);
         $nonce = hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt);
