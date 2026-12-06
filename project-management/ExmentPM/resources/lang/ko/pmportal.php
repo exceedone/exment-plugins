@@ -2666,5 +2666,11 @@ return [
         'note_deal' => '안건: :name',
         'note_customer' => '고객: :name',
         'note_amount' => '예상 금액: :amount',
+        'figures_hours' => '실적 :actual시간(예정 :estimate시간)',
+        'figures_cost' => '원가 :cost',
+        'figures_margin' => '이익 :margin',
+        'setting_header' => '안건에서 프로젝트(영업)',
+        'setting_rate' => '시간 단가',
+        'setting_rate_help' => '입력하면 수주한 안건 화면에 프로젝트의 실적 공수 × 단가의 원가와, 예상 금액 − 원가의 이익을 표시합니다(예: 5000).',
     ],
 ];

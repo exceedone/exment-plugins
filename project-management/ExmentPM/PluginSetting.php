@@ -133,6 +133,11 @@ class PluginSetting
             'watchers' => $r('to_watchers'),
         ])->default(['assignees']);
 
+        // projects from deals: the hourly rate of the cost and the margin on the page of a deal
+        $form->exmheader(PortalDefinition::trans('deal_project.setting_header'))->hr();
+        $form->text('deal_hourly_rate', PortalDefinition::trans('deal_project.setting_rate'))->help(PortalDefinition::trans('deal_project.setting_rate_help'))
+            ->rules('nullable|numeric|min:0');
+
         // attachments edited in place, on an Exment without Feature management
         if (!class_exists(PortalAttachEdit::FEATURES)) {
             $form->switchbool('attach_edit_on', PortalDefinition::trans('attach.feature'))->help(PortalDefinition::trans('attach.feature_help'))->default('0');

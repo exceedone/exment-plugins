@@ -2659,5 +2659,11 @@ return [
         'note_deal' => '案件：:name',
         'note_customer' => '顧客：:name',
         'note_amount' => '見込み金額：:amount',
+        'figures_hours' => '実績 :actual 時間（予定 :estimate 時間）',
+        'figures_cost' => '原価 :cost',
+        'figures_margin' => '粗利 :margin',
+        'setting_header' => '案件からプロジェクト（営業）',
+        'setting_rate' => '時間単価',
+        'setting_rate_help' => '空でなければ、受注した案件の画面に、プロジェクトの実績の工数 × 時間単価の原価と、見込み金額 − 原価の粗利を出します（例：5000）。',
     ],
 ];

@@ -2666,5 +2666,11 @@ return [
         'note_deal' => 'Verkaufschance: :name',
         'note_customer' => 'Kunde: :name',
         'note_amount' => 'Erwarteter Betrag: :amount',
+        'figures_hours' => 'Ist :actual h (geplant :estimate h)',
+        'figures_cost' => 'Kosten :cost',
+        'figures_margin' => 'Marge :margin',
+        'setting_header' => 'Projekte aus Verkaufschancen (Vertrieb)',
+        'setting_rate' => 'Stundensatz',
+        'setting_rate_help' => 'Wenn gesetzt, zeigt die Seite einer gewonnenen Chance die Kosten (Ist-Stunden des Projekts × Satz) und die Marge (erwarteter Betrag − Kosten), z. B. 5000.',
     ],
 ];

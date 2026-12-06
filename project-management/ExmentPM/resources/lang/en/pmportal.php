@@ -2657,5 +2657,11 @@ return [
         'note_deal' => 'Deal: :name',
         'note_customer' => 'Customer: :name',
         'note_amount' => 'Expected amount: :amount',
+        'figures_hours' => 'Actual :actual h (estimated :estimate h)',
+        'figures_cost' => 'Cost :cost',
+        'figures_margin' => 'Margin :margin',
+        'setting_header' => 'Projects from deals (sales)',
+        'setting_rate' => 'Hourly rate',
+        'setting_rate_help' => 'When set, the page of a won deal shows the cost (the actual hours of the project × the rate) and the margin (the expected amount − the cost), e.g. 5000.',
     ],
 ];
