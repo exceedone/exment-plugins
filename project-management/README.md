@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.0 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.1 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,11 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.13.1 / 1.13.1 で変わったこと**
+
+- 「Recent updates」 of the home is read one page at a time, and only the rows of the project when it has few issues: on a site with much history it took tens of seconds (3.5 s to 0.7 s for a project of 1,600 issues, 3.4 s to 0.05 s for one of 100, in a test). Recent updates no longer go missing on a site with more than 20,000 history lines.
+  ホームの「最近の更新」を、1 ページずつ、課題の少ないプロジェクトは自分の行だけ読むようにしました。履歴の多いサイトで数十秒かかることがありました（試しの環境で、課題 1,600 件のプロジェクトが 3.5 秒から 0.7 秒、100 件が 3.4 秒から 0.05 秒）。履歴が 2 万行を超えるサイトで、新しい更新が抜けることがあったのも直りました。
 
 **Changed in 1.13.0 / 1.13.0 で変わったこと**
 
