@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.9 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.0 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,23 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.13.0 / 1.13.0 で変わったこと**
+
+- Switching projects is lighter: the style and script of the top bar are files the browser keeps (~92 KB less with every page), and the rows of a project's issues are kept until an issue changes (about 0.2 s less for a project of 1,600 issues).
+  プロジェクトの切りかえを軽くしました。上のバーのスタイルとスクリプトを、ブラウザーが取っておけるファイルにし（毎回のページが約 92 KB 小さくなります）、プロジェクトの課題の行を、課題が変わるまで取っておきます（課題 1,600 件のプロジェクトで約 0.2 秒）。
+- The assets of the portal (script, style, top bar) are files under public/exment-pm/ with the hash of their content in their name; the plugin writes a .htaccess (Apache) and a web.config (IIS) there so browsers keep them a year. Apache needs mod_headers or mod_expires (Ubuntu: `sudo a2enmod headers && sudo systemctl reload apache2`); nginx needs `location /exment-pm/ { expires 1y; }` in its own config.
+  ポータルの asset（スクリプト・スタイル・上のバー）は、中身の hash を名前に付けた public/exment-pm/ のファイルです。プラグインがそこに .htaccess（Apache）と web.config（IIS）を書き、ブラウザーが 1 年取っておけるようにします。Apache は mod_headers か mod_expires が要ります（Ubuntu：`sudo a2enmod headers && sudo systemctl reload apache2`）。nginx は、サーバーの設定に `location /exment-pm/ { expires 1y; }` を足してください。
+- The project page tells the time of each part and its queries in a Server-Timing header (the browser's developer tools → Network → the page → Timing), to find what makes a site slow. Off with `exment.pmportal.server_timing = false`.
+  プロジェクトのページが、部分ごとの時間とクエリの数を Server-Timing の見出しで返します（ブラウザーの開発ツール → ネットワーク → そのページ → タイミング）。遅いサイトの原因を探すためです。`exment.pmportal.server_timing = false` で止められます。
+- A value with a comma is no longer written with Blade's `@json` in the views (its options were lost, `</script>` in a value was not escaped).
+  値をページのスクリプトに書くところで、「,」を含むものに Blade の `@json` を使わないようにしました（オプションが外れ、値の中の `</script>` がエスケープされていませんでした）。
+- The data structure update lists the tables and columns it adds, and on Exment 7.4 and later the tables and columns of the last update can be taken back where no data is (stored values changed by the update are not undone).
+  データ構造の更新が、足すテーブルと列を一覧で出します。Exment 7.4 以降では、最後の更新で足したテーブルと列を、データがないものに限って元に戻せます（更新で変えた値は元に戻りません）。
+- A won deal of the sales pack (Exment 7.4 and later) can create a project of the portal with 「プロジェクトを作る」 on its page (the name, the customer, the expected amount in the note); a feature of Feature management, off at first.
+  営業パックの受注した商談（Exment 7.4 以降）の画面の「プロジェクトを作る」で、ポータルのプロジェクトを作れます（名前・顧客、予定の金額は備考に）。機能の管理の機能で、初めは使いません。
+- The page of a won deal shows the actual and estimated hours of its project, and with an hourly rate in the settings, its cost and margin.
+  受注した商談の画面に、そのプロジェクトの実績と予定の工数を出します。設定で時間単価を入れると、原価と利益も出します。
 
 **Changed in 1.12.9 / 1.12.9 で変わったこと**
 
