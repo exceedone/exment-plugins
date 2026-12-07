@@ -382,7 +382,11 @@ test('S15, M5: 「最近の更新」 is read after the page, ten at a time', () 
     assert.ok(/"uri": "\{id\}\/feed", "function": "projectFeed"/.test(fs.readFileSync(path.join(PM, 'config.json'), 'utf8')));
     assert.ok(/public function projectFeed\(\$id\)/.test(fs.readFileSync(path.join(PM, 'PluginPage.php'), 'utf8')));
     const trait = fs.readFileSync(path.join(PM, 'PortalFeedTrait.php'), 'utf8');
-    assert.ok(trait.indexOf("whereIn('revisionable_id'") === trait.lastIndexOf("whereIn('revisionable_id'"), 'issues are not named one by one (only the wiki / project read does)');
+    // the issues are named only for a project of few of them (FEED_IN_MAX), and one page is read at
+    // a time (feedTake), never the ids of every match first (takeSorted: 9-33 s on ex1task, 1.13.1)
+    assert.ok(/\$only = count\(\$issue_ids\) <= static::FEED_IN_MAX \? array_keys\(\$issue_ids\) : null;/.test(trait), 'issues named only for a small project');
+    assert.ok(/if \(\$only !== null\) \{\s*\$q->whereIn\('revisionable_id', \$only\);/.test(trait), 'the issue history names the issues only behind the limit');
+    assert.ok(!/takeSorted/.test(trait.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'the feed reads one page at a time (feedTake)');
     assert.ok(/pmCached\('feed'/.test(trait));
     assert.ok(/params\.before = FEED\.next/.test(functionSource(home, 'feedLoad')));
     assert.ok(/Array\.isArray\(D\.feed\)/.test(functionSource(home, 'renderFeed')), 'an old payload with the feed still shows');
