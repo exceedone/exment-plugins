@@ -145,6 +145,28 @@
         </div>
     </div>
 
+    <div class="sd-card">
+        <h3><i class="fa fa-th-large" aria-hidden="true"></i>{{ $T('v_settings.request_menu') }}</h3>
+        <div class="sd-sub">{{ $T('v_settings.adds_5_templates_account_problem') }}</div>
+        <div class="sd-row" style="margin-top:10px">
+            <form method="post" action="{{ $Its::url('settings', 'catalog-templates') }}">@csrf<button class="sd-btn small" type="submit"><i class="fa fa-plus" aria-hidden="true"></i>{{ $T('v_settings.add_the_templates') }}</button></form>
+            <a class="sd-btn small ghost" href="{{ $Its::dataUrl($Its::T_CATALOG) }}">{{ $T('v_settings.request_menu_table') }}</a>
+        </div>
+    </div>
+
+    <div class="sd-card">
+        <h3><i class="fa fa-table" aria-hidden="true"></i>{{ $T('v_settings.tables_and_permissions') }}</h3>
+        <div class="sd-sub">{{ $T('v_settings.fields_screens_and_workflows_can') }}</div>
+        <ul class="sd-tables" aria-label="{{ $T('v_settings.support_desk_tables') }}">
+            @foreach([[$Its::T_TICKET, $T('v_settings.tickets')], [$Its::T_CUSTOMER, $T('v_settings.customer_company')], [$Its::T_CONTACT, $T('v_settings.customer_contacts')], [$Its::T_ASSET, $T('v_settings.it_assets')], [$Its::T_KNOWLEDGE, $T('v_settings.knowledge_faq')], [$Its::T_TEMPLATE, $T('v_settings.templates')], [$Its::T_CATEGORY, $T('v_settings.ticket_categories')], [$Its::T_SLA, 'SLA']] as [$tn, $label])
+            <li><a href="{{ $Its::dataUrl($tn) }}">{{ $label }}</a></li>
+            @endforeach
+        </ul>
+        <div style="margin-top:10px"><a class="sd-btn small" href="{{ $Its::url('setup') }}"><i class="fa fa-wrench" aria-hidden="true"></i>{{ $T('v_settings.setup_update_tables') }}</a></div>
+    </div>
+</aside>
+
+{{-- the senders: a row of their own across the two columns (each sender is a form with a label column) --}}
     <div class="sd-card sd-wide" id="sd-sources">
         <h3><i class="fa fa-bell" aria-hidden="true"></i>{{ $T('v_settings.tickets_from_monitoring_and_error') }}</h3>
         @include($Its::view('_feature_note'))
@@ -216,26 +238,5 @@
         </div>
         <div class="sd-sub">{{ $T('v_settings.now_the_shared_key') }}{{ $s['alert_shared_key'] === '1' ? $T('v_settings.accepts_alerts_too') : $T('v_settings.does_not_accept_alerts') }}{{ $T('v_settings.x') }}</div>
     </div>
-
-    <div class="sd-card">
-        <h3><i class="fa fa-th-large" aria-hidden="true"></i>{{ $T('v_settings.request_menu') }}</h3>
-        <div class="sd-sub">{{ $T('v_settings.adds_5_templates_account_problem') }}</div>
-        <div class="sd-row" style="margin-top:10px">
-            <form method="post" action="{{ $Its::url('settings', 'catalog-templates') }}">@csrf<button class="sd-btn small" type="submit"><i class="fa fa-plus" aria-hidden="true"></i>{{ $T('v_settings.add_the_templates') }}</button></form>
-            <a class="sd-btn small ghost" href="{{ $Its::dataUrl($Its::T_CATALOG) }}">{{ $T('v_settings.request_menu_table') }}</a>
-        </div>
-    </div>
-
-    <div class="sd-card">
-        <h3><i class="fa fa-table" aria-hidden="true"></i>{{ $T('v_settings.tables_and_permissions') }}</h3>
-        <div class="sd-sub">{{ $T('v_settings.fields_screens_and_workflows_can') }}</div>
-        <ul class="sd-tables" aria-label="{{ $T('v_settings.support_desk_tables') }}">
-            @foreach([[$Its::T_TICKET, $T('v_settings.tickets')], [$Its::T_CUSTOMER, $T('v_settings.customer_company')], [$Its::T_CONTACT, $T('v_settings.customer_contacts')], [$Its::T_ASSET, $T('v_settings.it_assets')], [$Its::T_KNOWLEDGE, $T('v_settings.knowledge_faq')], [$Its::T_TEMPLATE, $T('v_settings.templates')], [$Its::T_CATEGORY, $T('v_settings.ticket_categories')], [$Its::T_SLA, 'SLA']] as [$tn, $label])
-            <li><a href="{{ $Its::dataUrl($tn) }}">{{ $label }}</a></li>
-            @endforeach
-        </ul>
-        <div style="margin-top:10px"><a class="sd-btn small" href="{{ $Its::url('setup') }}"><i class="fa fa-wrench" aria-hidden="true"></i>{{ $T('v_settings.setup_update_tables') }}</a></div>
-    </div>
-</aside>
 </div>
 </div>
