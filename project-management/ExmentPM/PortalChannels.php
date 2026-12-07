@@ -120,7 +120,7 @@ class PortalChannels
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \PortalTables::hasTable(static::TABLE);
+                static::$exists = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 return false;
             }

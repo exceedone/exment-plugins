@@ -22,7 +22,7 @@ class PortalReminderRules
 
     public static function exists(): bool
     {
-        return \PortalTables::hasTable(static::TABLE);
+        return PortalTables::hasTable(static::TABLE);
     }
 
     public static function forget(): void

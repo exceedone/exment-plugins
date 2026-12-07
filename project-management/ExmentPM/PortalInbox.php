@@ -4,7 +4,6 @@ namespace App\Plugins\ExmentPM;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * The inbox of each person: where the quick add puts an issue when no project

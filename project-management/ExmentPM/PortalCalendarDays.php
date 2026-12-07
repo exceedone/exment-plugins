@@ -26,7 +26,7 @@ class PortalCalendarDays
 
     public static function exists(): bool
     {
-        return \PortalTables::hasTable(static::TABLE);
+        return PortalTables::hasTable(static::TABLE);
     }
 
     /** The calendar of the site: weekends, the holidays of Japan, the company's days. */

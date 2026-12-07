@@ -207,7 +207,7 @@ class PortalReminder
     public static function run(bool $dry = false, ?string $today = null, ?string $nowHM = null): array
     {
         $result = ['issues' => 0, 'sent' => 0, 'skipped' => 0];
-        if (!static::enabled() || !\PortalTables::hasTable(static::LOG_TABLE)) {
+        if (!static::enabled() || !PortalTables::hasTable(static::LOG_TABLE)) {
             return $result;
         }
         $def = PortalDefinition::config();

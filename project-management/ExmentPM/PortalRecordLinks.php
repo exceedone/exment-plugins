@@ -32,7 +32,7 @@ class PortalRecordLinks
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \PortalTables::hasTable(static::LINKS) && \PortalTables::hasTable(static::TABLES);
+                static::$exists = PortalTables::hasTable(static::LINKS) && PortalTables::hasTable(static::TABLES);
             } catch (\Throwable $e) {
                 return false;
             }

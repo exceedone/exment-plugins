@@ -72,7 +72,7 @@ class PortalDealProject
     /** Whether it is used here: the feature, the table of the links, the portal and the deals. */
     public static function enabled(): bool
     {
-        if (!class_exists(static::FEATURES) || !\PortalTables::hasTable(static::TABLE)) {
+        if (!class_exists(static::FEATURES) || !PortalTables::hasTable(static::TABLE)) {
             return false;
         }
         try {
@@ -96,7 +96,7 @@ class PortalDealProject
     /** The project made from a deal, or null. */
     public static function projectOf(int $dealId): ?CustomValue
     {
-        if (!\PortalTables::hasTable(static::TABLE)) {
+        if (!PortalTables::hasTable(static::TABLE)) {
             return null;
         }
         $projectId = DB::table(static::TABLE)->where('deal_id', $dealId)->value('project_id');

@@ -113,7 +113,7 @@ class PortalDigest
     public static function run(bool $dry = false, ?string $today = null, ?string $nowHM = null): array
     {
         $result = ['people' => 0, 'sent' => 0, 'empty' => 0];
-        if (!static::enabled() || !\PortalTables::hasTable(static::LOG_TABLE)) {
+        if (!static::enabled() || !PortalTables::hasTable(static::LOG_TABLE)) {
             return $result;
         }
         $today = $today ?? now()->format('Y-m-d');

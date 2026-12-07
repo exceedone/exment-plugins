@@ -5,7 +5,6 @@ namespace App\Plugins\ExmentPM;
 use Exceedone\Exment\Model\CustomValue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * The codes a project answered to before it was renamed.
