@@ -39,7 +39,7 @@ class PortalAttributes
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \Schema::hasTable(static::TABLE);
+                static::$exists = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 return false;
             }

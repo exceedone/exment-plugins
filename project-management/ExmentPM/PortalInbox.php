@@ -4,7 +4,6 @@ namespace App\Plugins\ExmentPM;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * The inbox of each person: where the quick add puts an issue when no project
@@ -39,7 +38,7 @@ class PortalInbox
     {
         if (static::$ready === null) {
             try {
-                static::$ready = Schema::hasTable(static::TABLE);
+                static::$ready = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 static::$ready = false;
             }

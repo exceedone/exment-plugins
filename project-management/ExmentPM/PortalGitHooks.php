@@ -45,7 +45,7 @@ class PortalGitHooks
 
     public static function enabled(): bool
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable(static::HOOKS)) {
+        if (!PortalTables::hasTable(static::HOOKS)) {
             return false;
         }
         if (class_exists(static::FEATURES)) {
@@ -146,7 +146,7 @@ class PortalGitHooks
     /** @return array<int, array<string, mixed>> the timeline lines of an issue */
     public static function timeline(int $issueId): array
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable(static::EVENTS)) {
+        if (!PortalTables::hasTable(static::EVENTS)) {
             return [];
         }
 
@@ -388,7 +388,7 @@ class PortalGitHooks
      */
     public static function closers(int $issueId): array
     {
-        if (!\Illuminate\Support\Facades\Schema::hasTable(static::EVENTS)) {
+        if (!PortalTables::hasTable(static::EVENTS)) {
             return [];
         }
 
