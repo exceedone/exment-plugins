@@ -72,7 +72,7 @@ class Menu
             return;
         }
         $path = $plugin->getFullPath(path_join('resources', 'lang'));
-        if (\File::exists($path)) {
+        if (is_dir($path)) {
             $translator->addNamespace($namespace, $path);
         }
     }
