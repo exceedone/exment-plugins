@@ -180,6 +180,15 @@ class PluginEvent extends PluginEventBase
             }
         });
 
+        // Each save, delete or restore of an issue grows a number the caches are keyed on
+        // (PortalIssueGen: issueStamp alone missed an edit of an issue with a time in the future)
+        Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], function ($eventName, array $data) {
+            $model = $data[0] ?? null;
+            if ($model instanceof CustomValue) {
+                PortalIssueGen::changed($model);
+            }
+        });
+
         Event::listen('eloquent.creating: ' . NotifyNavbar::class, function ($bell) {
             return PortalNotify::allow($bell) ? null : false;
         });

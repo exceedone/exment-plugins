@@ -3653,8 +3653,21 @@ class PmPortalController extends AdminControllerBase
         $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $issues->pluck('id')->all(), \Exment::getUserId())));
         // the alias of each, one read
         $aliases = PortalIssueAliases::names($issues->pluck('id')->all());
+        // The rows themselves depend on the issues only (their values, the key, the times in the reader's
+        // zone): kept until an issue of the project changes (issueStamp), for this set of issues (the
+        // archive scope decides it). Building them was the costliest part of the project page: 0.22-0.26s
+        // for 1,600 issues (Server-Timing "meta", exment-plugins #356). pmCached keys on the reader,
+        // the language and the zone too, and keeps arrays only (the Collections become arrays).
+        $ids = $issues->pluck('id')->all();
+        $built = $this->pmCached('rows', [intval($project->id), $this->issueStamp(intval($project->id)), $lean, md5(implode(',', $ids))], function () use ($project, $issues, $lean) {
+            $built = [];
+            foreach ($issues as $issue) {
+                $built[strval($issue->id)] = json_decode((string) json_encode($this->buildIssueRow($project, $issue, $lean)), true);
+            }
+            return $built;
+        });
         foreach ($issues as $issue) {
-            $row = $this->buildIssueRow($project, $issue, $lean);
+            $row = $built[strval($issue->id)] ?? json_decode((string) json_encode($this->buildIssueRow($project, $issue, $lean)), true);
             $row['my_rv'] = isset($review[intval($issue->id)]);
             $row['star'] = intval(array_get($star_counts, strval($issue->id), 0));
             $row['my_star'] = isset($my_stars[strval($issue->id)]);

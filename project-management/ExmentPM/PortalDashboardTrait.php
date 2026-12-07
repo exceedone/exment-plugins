@@ -569,7 +569,10 @@ trait PortalDashboardTrait
                 $query->where('parent_id', $projectId);
             }
             $row = $query->selectRaw('count(*) as pm_n, max(updated_at) as pm_at')->first();
-            $this->issue_stamps[$k] = intval(array_get($row, 'pm_n', 0)) . '/' . substr(strval(array_get($row, 'pm_at', '')), 0, 19);
+            // with the number of saves (PortalIssueGen): a time in the future or two edits in one
+            // second do not move the newest updated_at
+            $this->issue_stamps[$k] = intval(array_get($row, 'pm_n', 0)) . '/' . substr(strval(array_get($row, 'pm_at', '')), 0, 19)
+                . '/' . PortalIssueGen::get($projectId);
         }
 
         return $this->issue_stamps[$k];
