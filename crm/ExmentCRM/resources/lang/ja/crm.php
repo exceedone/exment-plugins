@@ -176,6 +176,7 @@ return [
         'customer' => '顧客',
         'owner' => '担当者',
         'lost_reason' => '失注の理由',
+        'choose_stage' => '段階を選ぶ',
         'timeline' => 'タイムライン',
         'timeline_none' => 'まだ何もありません。',
         'kind_activity' => '活動',
