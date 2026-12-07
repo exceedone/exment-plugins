@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.1 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.2 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.13.2 / 1.13.2 で変わったこと**
+
+- Fixed: after moving to another page of the portal without reloading (pjax), the top bar (the menu of the projects, recent items, search) did nothing, so another project could not be opened from it (since 1.13.0).
+  不具合修正：ポータルの中でページを切りかえたあと（pjax）、上のバー（プロジェクトのメニュー・最近・検索）が動かず、そこから別のプロジェクトを開けませんでした（1.13.0 から）。
+- While a project is being switched to, the warm-ups of the page being left are no longer sent (the server works on the new page instead).
+  プロジェクトを切りかえている間、前のページの先読みを出さないようにしました（サーバーの手を、新しいページに回します）。
 
 **Changed in 1.13.1 / 1.13.1 で変わったこと**
 
