@@ -1,7 +1,11 @@
 // ExmentPM: the script of the top bar (was inline in _topbar.blade.php: sent with every page, never cached).
-(function () {
+// Run by the file when it is read, and again by the page for each page pjax swaps in: pjax does
+// not run a script file it has read already, so before this a page opened through pjax had a
+// top bar that did nothing (1.13.0 to 1.13.1). Once per bar.
+(window.PmTopbarBoot = function () {
     var bar = document.getElementById('pp-top');
-    if (!bar) { return; }
+    if (!bar || bar.getAttribute('data-pp-booted') === '1') { return; }
+    bar.setAttribute('data-pp-booted', '1');
     // what differs by person and language comes from the page (#pp-topbar-data); this file is cached
     var TB = {};
     try { TB = JSON.parse(document.getElementById('pp-topbar-data').textContent || '{}'); } catch (e) { TB = {}; }

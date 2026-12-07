@@ -767,6 +767,19 @@ test('A11Y: white text on the accent: a darker fill when the accent is too light
     assert.ok(/\.pmportal \.bl-btn-sub:hover\{border-color:var\(--bl-accent\);/.test(style), 'other hovers and borders as they were');
 });
 
+test('PJAX: the top bar of a page swapped in by pjax is started (1.13.0-1.13.1 left it dead)', () => {
+    // pjax does not run a script file it has read already: the file defines a boot the page runs
+    const file = fs.readFileSync(path.join(PM, 'resources', 'js', 'topbar.js'), 'utf8');
+    assert.ok(/^\(window\.PmTopbarBoot = function \(\) \{/m.test(file), 'the file runs as a named boot');
+    assert.ok(/if \(!bar \|\| bar\.getAttribute\('data-pp-booted'\) === '1'\) \{ return; \}\s*bar\.setAttribute\('data-pp-booted', '1'\);/.test(file), 'once per bar');
+    const view = fs.readFileSync(path.join(PM, 'resources', 'views', '_topbar.blade.php'), 'utf8');
+    const src = view.indexOf("assetUrl('topbar_script')");
+    const boot = view.indexOf('<script>if (window.PmTopbarBoot) { window.PmTopbarBoot(); }</script>');
+    assert.ok(src > 0 && boot > src, 'the page starts its bar after the file');
+    // and the portal itself, as before
+    assert.ok(/window\.PmPortalBoot\(\)/.test(fs.readFileSync(path.join(PM, 'resources', 'views', 'index.blade.php'), 'utf8')));
+});
+
 test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas)', () => {
     // Laravel's @json splits its argument at every ",": the 2nd part becomes the flags, the 3rd the
     // depth, the rest is dropped. #357 (an array of five items) broke every page with the top bar;
