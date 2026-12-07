@@ -176,6 +176,7 @@ return [
         'customer' => 'Customer',
         'owner' => 'Owner',
         'lost_reason' => 'Lost reason',
+        'choose_stage' => 'Choose a stage',
         'timeline' => 'Timeline',
         'timeline_none' => 'Nothing yet.',
         'kind_activity' => 'Activity',
