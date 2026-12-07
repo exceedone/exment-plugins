@@ -599,6 +599,8 @@ class PmPortalController extends AdminControllerBase
 
             return redirect(PortalDefinition::projectUrl($project) . ($query !== '' ? '?' . $query : ''));
         }
+        // the time of each part of the page, for the browser (Server-Timing)
+        PortalTiming::start();
         PortalRecurrence::tick();
         // the issues of the recurring schedules
         PortalSchedule::tick();
@@ -606,6 +608,7 @@ class PmPortalController extends AdminControllerBase
         PortalReminder::tick();
         // the morning digests whose time has come
         PortalDigest::tick();
+        PortalTiming::mark('ticks');
 
         $this->setPageInfo(
             PortalDefinition::trans('title'),
@@ -615,12 +618,15 @@ class PmPortalController extends AdminControllerBase
         );
 
         $payload = $this->buildPayload($project);
+        PortalTiming::mark('payload');
+        $topbar = $this->topbarData(strval($project->id));
+        PortalTiming::mark('topbar');
         $lazy = (bool) config('exment.pmportal.lazy_widgets', true);
         // A project with the chart feature off has no gantt tab at all, so
         // the widget behind it is neither looked for nor rendered.
         $gantt_on = boolval(array_get($payload, 'project.features.gantt', true));
 
-        return $this->AdminContent($content)->body(view(PortalDefinition::view('index'), [
+        $html = view(PortalDefinition::view('index'), [
             'payload' => $payload,
             // the link to the recurring schedules of the project, for its manager
             'schedule_url' => (PortalSchedule::enabled() && PortalMembership::canManage($project))
@@ -628,13 +634,17 @@ class PmPortalController extends AdminControllerBase
             // the link to the reminders of the project, for its manager
             'reminder_url' => (PortalReminder::enabled() && PortalReminderRules::exists() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'reminder') : null,
-            'topbar' => $this->topbarData(strval($project->id)),
+            'topbar' => $topbar,
             'lazy_widgets' => $lazy,
             'board_available' => $this->hasEmbeddedView(ViewKindType::KANBAN),
             'gantt_available' => $gantt_on && $this->hasEmbeddedView(ViewKindType::GANTT),
             'board_html' => $lazy ? null : $this->renderEmbedded($project, ViewKindType::KANBAN),
             'gantt_html' => ($lazy || !$gantt_on) ? null : $this->renderEmbedded($project, ViewKindType::GANTT),
-        ])->render());
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return $this->AdminContent($content)->body($html);
     }
 
     /**
@@ -3054,6 +3064,7 @@ class PmPortalController extends AdminControllerBase
             $query->whereRaw($archive['active_sql'], $archive['bindings']);
         }
         $issues = $query->get();
+        PortalTiming::mark('issues');
         $issue_ids = $issues->pluck('id')->toArray();
         // read shares once - all of this project's issues, and every
         // readable project (each issue's edit check also checks its project) -
@@ -3061,6 +3072,7 @@ class PmPortalController extends AdminControllerBase
         // the first preload of a table for the rest of the request.
         $this->issue_table->setGridAuthoritable($issues);
         $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        PortalTiming::mark('shares');
 
         list($status_meta, $status_order) = $this->selectMeta($this->issue_table, array_get($is, 'status'), $project);
         $statuses = [];
@@ -3125,7 +3137,9 @@ class PmPortalController extends AdminControllerBase
                 return $full->get($issue->id) ?? $issue;
             })->values();
         }
+        PortalTiming::mark('meta');
         $details = $this->trimEmbedded($this->detailsFor($project, $embedded, $me));
+        PortalTiming::mark('details');
 
         // Members and viewers as the screen uses them - to offer assignees
         // and to name people: those the columns name first, in their order,
