@@ -333,16 +333,26 @@ class PortalDefinition
      * them Apache and IIS send no Cache-Control, and the browser asks again on every page (207, #357).
      * Written once; a file that is there is left as it is (the site may have its own). nginx reads
      * neither: its own config (location /exment-pm/ { expires 1y; }) does it.
+     * Apache needs mod_headers or mod_expires (Ubuntu has both off at first: a2enmod headers; 207).
      */
     protected static function writeCacheRules(string $dir): void
     {
         $files = [
             '.htaccess' => implode("\n", [
-                '# ExmentPM: the assets carry the hash of their content in their name; kept a year',
+                '# ExmentPM: the assets carry the hash of their content in their name; kept a year.',
+                '# Needs mod_headers or mod_expires of Apache (for example: a2enmod headers).',
                 '<IfModule mod_headers.c>',
                 '    <FilesMatch "\.(js|css)$">',
                 '        Header set Cache-Control "public, max-age=31536000, immutable"',
                 '    </FilesMatch>',
+                '</IfModule>',
+                '<IfModule !mod_headers.c>',
+                '    <IfModule mod_expires.c>',
+                '        ExpiresActive On',
+                '        ExpiresByType application/javascript "access plus 1 year"',
+                '        ExpiresByType text/javascript "access plus 1 year"',
+                '        ExpiresByType text/css "access plus 1 year"',
+                '    </IfModule>',
                 '</IfModule>',
                 '',
             ]),
