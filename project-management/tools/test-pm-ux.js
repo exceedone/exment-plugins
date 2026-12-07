@@ -763,6 +763,35 @@ test('A11Y: white text on the accent: a darker fill when the accent is too light
     assert.ok(/\.pmportal \.bl-btn-sub:hover\{border-color:var\(--bl-accent\);/.test(style), 'other hovers and borders as they were');
 });
 
+test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas)', () => {
+    // Laravel's @json splits its argument at every ",": the 2nd part becomes the flags, the 3rd the
+    // depth, the rest is dropped. #357 (an array of five items) broke every page with the top bar;
+    // an array of two items "worked" but lost JSON_HEX_TAG (its 2nd item became the flags).
+    // Make the value in @php and write @json($name), or json_encode(..., flags) in {!! !!}.
+    const dir = path.join(PM, 'resources', 'views');
+    const bad = [];
+    fs.readdirSync(dir).filter((f) => f.endsWith('.blade.php')).forEach((f) => {
+        const s = fs.readFileSync(path.join(dir, f), 'utf8');
+        let at = s.indexOf('@json(');
+        while (at >= 0) {
+            let depth = 0;
+            let j = at + 5;
+            for (; j < s.length; j++) {
+                if (s[j] === '(') { depth++; }
+                else if (s[j] === ')') { depth--; if (depth === 0) { break; } }
+            }
+            const arg = s.slice(at + 6, j);
+            // flags written on purpose (JSON_...) are the one use of a comma
+            if (arg.indexOf(',') >= 0 && arg.indexOf('JSON_') < 0) {
+                bad.push(f + ':' + s.slice(0, at).split('\n').length);
+            }
+            at = s.indexOf('@json(', j);
+        }
+    });
+    assert.deepStrictEqual(bad, [], 'make the value in @php, then @json($name)');
+    assert.ok(topbar.indexOf('@json($topbarData)') >= 0, 'the top bar sends its data made in @php');
+});
+
 if (failed) {
     console.log('\n' + failed + ' failed');
     process.exit(1);

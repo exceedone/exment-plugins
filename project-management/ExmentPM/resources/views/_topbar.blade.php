@@ -54,6 +54,15 @@
         if ($topbar['current'] !== null && $p['id'] === $topbar['current']) { $topbarCur = $p; }
     }
     $topbarCurAdd = $topbarCur !== null && !$topbarCur['archived'] && !empty($topbarCur['can_add']);
+    // what the script of the top bar (a cached asset) needs that differs by person and language;
+    // made here, not inside @json( ): Blade cuts a directive at its first ")" (intval(...) broke it)
+    $topbarData = [
+        'pwa' => $topbar['pwa'] ?? null,
+        'lang' => $topbarLang,
+        'recentKey' => 'pp_recent.u' . intval(\Exment::getUserId()),
+        'iosHelp' => PortalDefinition::trans('pwa.ios_help'),
+        'teamsSaved' => strval(PortalDefinition::trans('teams.saved')),
+    ];
 @endphp
 
 {{-- Global bar shared by every portal page - Backlog's top navigation.
@@ -339,11 +348,5 @@
 @include(PortalDefinition::view('_flash'))
 
 {{-- what the script of the top bar needs that differs by person and language; the script itself is a cached asset --}}
-<script type="application/json" id="pp-topbar-data">@json([
-    'pwa' => $topbar['pwa'] ?? null,
-    'lang' => $topbarLang,
-    'recentKey' => 'pp_recent.u' . intval(\Exment::getUserId()),
-    'iosHelp' => PortalDefinition::trans('pwa.ios_help'),
-    'teamsSaved' => strval(PortalDefinition::trans('teams.saved')),
-])</script>
+<script type="application/json" id="pp-topbar-data">@json($topbarData)</script>
 <script src="{{ PortalDefinition::assetUrl('topbar_script') }}"></script>

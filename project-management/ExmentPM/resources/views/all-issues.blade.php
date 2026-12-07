@@ -90,7 +90,7 @@
     </div>
 </div>
 
-<script type="application/json" id="pp-a-boot">@json(['boot' => $boot, 'L' => $texts])</script>
+<script type="application/json" id="pp-a-boot">{!! json_encode(['boot' => $boot, 'L' => $texts], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}</script>
 <script>
 (function () {
     'use strict';

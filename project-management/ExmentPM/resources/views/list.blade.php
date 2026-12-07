@@ -632,7 +632,7 @@
             if (Array.isArray(s)) { s.forEach(function (id) { fold[String(id)] = true; }); }
         } catch (e) { /* ignore */ }
         function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.keys(fold))); } catch (e) { /* ignore */ } }
-        var FOLD_T = @json([PortalDefinition::trans('fold_open'), PortalDefinition::trans('fold_close')]);
+        var FOLD_T = {!! json_encode([PortalDefinition::trans('fold_open'), PortalDefinition::trans('fold_close')], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
         function paint(b) {
             var shut = !!fold[b.getAttribute('data-tgl')];
             b.textContent = shut ? '▶' : '▼';
