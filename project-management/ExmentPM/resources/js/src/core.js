@@ -69,6 +69,7 @@
             var runHi = 0;
             var runLo = 0;
             var gap = null;
+            var held = false;
             var GAP_MS = 700;
 
             function start(job) {
@@ -98,10 +99,10 @@
                 }
                 // Speculative work waits for a clear line: nothing of the
                 // user's running or queued, plus a moment of quiet after it.
-                if (!lo.length || gap || runLo || runHi || hi.length) { return; }
+                if (held || !lo.length || gap || runLo || runHi || hi.length) { return; }
                 gap = setTimeout(function () {
                     gap = null;
-                    if (runLo || runHi || hi.length) { pump(); return; }
+                    if (held || runLo || runHi || hi.length) { pump(); return; }
                     var bg = lo.shift();
                     if (bg) { start(bg); }
                 }, GAP_MS);
@@ -134,6 +135,26 @@
                 });
             };
             queue.waiting = function () { return hi.length + lo.length + runHi + runLo; };
+            // While the next page is on its way (a pjax click), nothing
+            // speculative starts, and what the old page queued is dropped
+            // at once: its warm-ups name the project being left (8107: an
+            // edit form of the old project went out 0.2 s into the switch,
+            // beside the page itself - on a server of six workers, one of
+            // them spent on a page nobody will open).
+            queue.hold = function (on) {
+                held = !!on;
+                if (held) {
+                    if (gap) { clearTimeout(gap); gap = null; }
+                    queue.dropLow();
+                } else {
+                    pump();
+                }
+            };
+            if (window.jQuery) {
+                window.jQuery(document)
+                    .on('pjax:send.ppqueue', function () { queue.hold(true); })
+                    .on('pjax:end.ppqueue pjax:error.ppqueue', function () { queue.hold(false); });
+            }
 
             return queue;
         })();
