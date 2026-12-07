@@ -1,0 +1,301 @@
+/* ExmentPM: the style of the top bar (was inline in _topbar.blade.php) */
+.pp-top{display:flex;align-items:stretch;gap:2px;flex-wrap:wrap;position:relative;z-index:60;
+    background:var(--bl-box,#fff);border:1px solid var(--bl-line,#dfe5ea);border-radius:8px;
+    margin-bottom:10px;padding:0 8px;font-size:13px;color:var(--bl-ink,#33434f);}
+.pp-top a{text-decoration:none;color:inherit;}
+.pp-top .pp-top-home,.pp-top .pp-top-dd>button{display:flex;align-items:center;gap:7px;padding:0 13px;
+    border:0;background:none;font:inherit;color:inherit;cursor:pointer;white-space:nowrap;height:44px;}
+.pp-top .pp-top-home:hover,.pp-top .pp-top-dd>button:hover{background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
+.pp-top .pp-top-home.on{box-shadow:inset 0 -3px 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));font-weight:700;}
+.pp-top .pp-top-dd{position:relative;display:flex;}
+.pp-top .pp-top-upgrade{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:14px;
+    background:var(--bl-amber,#eda62a);color:#fff;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;}
+.pp-top .pp-top-upgrade:hover{color:#fff;text-decoration:none;filter:brightness(.95);}
+.pp-top .fa-caret-down{color:var(--bl-sub,#8a97a3);font-size:11px;}
+.pp-top .pp-top-menu{position:absolute;top:100%;left:0;min-width:270px;max-width:480px;max-height:420px;overflow-y:auto;
+    overscroll-behavior:contain;background:var(--bl-box,#fff);border:1px solid var(--bl-line,#dfe5ea);
+    border-radius:0 0 8px 8px;box-shadow:0 8px 22px rgba(23,31,37,.16);z-index:61;}
+.pp-top .pp-top-menu-r{left:auto;right:0;}
+.pp-top .pp-top-mi{display:flex;align-items:center;gap:8px;padding:8px 13px;border-bottom:1px solid var(--bl-line,#eef2f5);
+    font-size:12.5px;}
+.pp-top .pp-top-mi:last-child{border-bottom:0;}
+.pp-top .pp-top-mi:hover,.pp-top .pp-top-mi:focus{background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
+.pp-top .pp-top-mi.cur{font-weight:700;background:var(--bl-chip,#eef3f6);}
+.pp-top .pp-top-mi .fa{color:var(--bl-sub,#8a97a3);width:14px;text-align:center;flex:none;}
+.pp-top .pp-top-mi .fa.st{color:#eda62a;}
+.pp-top .pp-top-mi .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pp-top .pp-top-mi .cd{flex:none;background:var(--bl-chip,#eef3f6);border-radius:3px;padding:0 6px;font-size:10.5px;
+    font-weight:700;color:var(--bl-sub,#51616f);font-family:Menlo,Consolas,monospace;}
+.pp-top .pp-top-mi .pj{flex:none;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:10.5px;color:var(--bl-sub,#8a97a3);}
+.pp-top .pp-top-mi .ar{flex:none;background:#7f8c8d;color:#fff;border-radius:20px;padding:0 7px;font-size:10px;}
+.pp-top .pp-top-none{padding:12px 14px;color:var(--bl-sub,#8a97a3);font-size:12px;}
+.pp-top .pp-top-gh{padding:9px 13px 5px;color:var(--bl-sub,#8a97a3);font-size:11.5px;font-weight:700;}
+.pp-top .pp-top-gear .pp-top-mi.pp-top-settings{border-top:1px solid var(--bl-line,#eef2f5);}
+
+/* project menu - the dashboard's project panel, in a dropdown ---------- */
+/* The header, the filter box and プロジェクトの追加 stay put; only the
+   list moves, so the box you are typing in never scrolls away. */
+/* Wide enough for a long name and key on one line
+   (names were cut off at 720px). */
+.pp-top .pp-top-pjmenu{width:980px;min-width:0;max-width:calc(100vw - 32px);
+    max-height:none;overflow:hidden;}
+/* As tall as the window allows: the script sets the exact height when the
+   menu opens; this is what holds until then (and without javascript). */
+.pp-top .pp-pjm-list{max-height:calc(100vh - 260px);min-height:120px;overflow-y:auto;overscroll-behavior:contain;}
+.pp-top .pp-pjm-head{display:flex;align-items:center;gap:10px;padding:9px 14px;
+    border-bottom:1px solid var(--bl-line,#dfe5ea);background:var(--bl-bg,#fbfcfd);}
+.pp-top .pp-pjm-head .ti{font-weight:700;font-size:13px;}
+.pp-top .pp-pjm-head .rt{margin-left:auto;font-size:11.5px;color:var(--bl-sub,#8a97a3);}
+.pp-top .pp-pjm-head .rt a{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));font-weight:700;cursor:pointer;}
+.pp-top .pp-pjm-head .rt a:hover{text-decoration:underline;}
+.pp-top .pp-pjm-sbox{display:flex;align-items:center;gap:8px;padding:6px 14px;
+    border-bottom:1px solid var(--bl-line,#eef2f5);}
+.pp-top .pp-pjm-sbox .fa-search{color:var(--bl-sub,#8a97a3);flex:none;}
+.pp-top .pp-pjm-sbox input{flex:1 1 auto;min-width:0;border:0;background:none;color:inherit;
+    font:inherit;font-size:12.5px;outline:none;padding:4px 0;}
+/* type=search draws a clear cross of its own, and next to ours that is two
+   crosses saying the same thing. Ours stays: it is the one with a label. */
+.pp-top .pp-pjm-sbox input::-webkit-search-cancel-button{display:none;}
+.pp-top .pp-pjm-sbox .cl{border:0;background:none;cursor:pointer;color:var(--bl-sub,#8a97a3);
+    padding:0 3px;font-size:13px;line-height:1;}
+.pp-top .pp-pjm-sbox .cl:hover{color:var(--bl-ink,#33434f);}
+.pp-top .pp-pjm-list [hidden]{display:none;}
+/* One project per line: name, key and state on the left,
+   progress and counts on the right. The launch links that used to replace
+   the numbers on hover are gone - the row itself opens the project. */
+.pp-top .pp-pjm-row{display:flex;gap:7px;align-items:center;padding:4px 12px 4px 14px;min-height:30px;
+    border-bottom:1px solid var(--bl-line2,#eef2f5);cursor:pointer;}
+.pp-top .pp-pjm-row:last-child{border-bottom:0;}
+.pp-top .pp-pjm-row.arch{background:#f6f7f8;}
+.pp-top .pp-pjm-row.kid .nm{font-weight:600;}
+.pp-top .pp-pjm-tgl{border:0;background:none;padding:0 2px;width:18px;color:var(--bl-sub,#8a97a3);font-size:10px;cursor:pointer;flex:none;}
+.pp-top .pp-pjm-tgl:hover{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+.pp-top .pp-pjm-head .pp-pjm-fold{font-size:11.5px;color:var(--bl-sub,#8a97a3);}
+.pp-top .pp-pjm-head .pp-pjm-fold a{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));font-weight:700;cursor:pointer;}
+.pp-top .pp-pjm-head .pp-pjm-fold a:hover{text-decoration:underline;}
+.pp-top .pp-pjm-row.dragging{opacity:.45;}
+.pp-top .pp-pjm-row.drop-before{box-shadow:inset 0 3px 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));}
+.pp-top .pp-pjm-row.drop-after{box-shadow:inset 0 -3px 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));}
+.pp-top .pp-pjm-row .mn{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:10px;}
+.pp-top .pp-pjm-row .l1{flex:1 1 0;min-width:90px;display:flex;align-items:center;gap:6px;}
+.pp-top .pp-pjm-row .nm{flex:0 1 auto;min-width:0;font-size:13px;font-weight:700;line-height:1.35;
+    overflow-wrap:anywhere;}
+.pp-top .pp-pjm-row .nm:hover{text-decoration:underline;}
+.pp-top .pp-pjm-row.cur{background:var(--bl-chip,#eef3f6);box-shadow:inset 3px 0 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));}
+.pp-top .pp-pjm-row.cur .nm{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+.pp-top .pp-pjm-row .up{flex:0 2 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-size:10.5px;color:var(--bl-sub,#8a97a3);}
+.pp-top .pp-pjm-row .cd{flex:none;width:170px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    background:var(--bl-chip,#eef3f6);border-radius:3px;padding:0 6px;
+    font-size:10.5px;font-weight:700;color:var(--bl-sub,#51616f);font-family:Menlo,Consolas,monospace;}
+.pp-top .pp-pjm-row .cd.none{background:none;}
+.pp-top .pp-pjm-row .ps{flex:none;width:52px;text-align:center;}
+.pp-top .pp-pjm-row .pill{display:inline-block;color:#fff;border-radius:20px;padding:0 7px;font-size:10px;font-weight:700;line-height:1.6;}
+.pp-top .pp-pjm-row .ar{flex:none;background:#7f8c8d;color:#fff;border-radius:20px;padding:0 7px;font-size:10px;}
+.pp-top .pp-pjm-row .mt{flex:none;display:flex;align-items:center;gap:7px;font-size:11px;white-space:nowrap;
+    color:var(--bl-sub,#8a97a3);font-variant-numeric:tabular-nums;}
+.pp-top .pp-pjm-row .mt .bar{flex:none;width:44px;height:5px;border-radius:3px;background:#e6ecf0;overflow:hidden;}
+.pp-top .pp-pjm-row .mt .bar i{display:block;height:100%;background:var(--bl-accent,var(--exm-ui-accent,#4caf93));}
+.pp-top .pp-pjm-row .mt .pc{min-width:30px;text-align:right;}
+.pp-top .pp-pjm-row .mt .op{min-width:62px;text-align:right;}
+.pp-top .pp-pjm-row .mt .od{min-width:64px;}
+.pp-top .pp-pjm-row .mt .mi{min-width:50px;}
+.pp-top .pp-pjm-row .mt .od{color:var(--bl-red,#e5544b);font-weight:700;}
+.pp-top .pp-pjm-row .mt .mi{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));font-weight:700;}
+.pp-top .pp-pjm-row:hover,.pp-top .pp-pjm-row:focus-within{background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
+.pp-top .pp-pjm-star{flex:none;border:0;background:none;cursor:pointer;padding:1px 2px;font-size:13px;
+    color:#c9d2d9;line-height:1;}
+.pp-top .pp-pjm-star:hover,.pp-top .pp-pjm-star[aria-pressed="true"]{color:var(--bl-amber,#eda62a);}
+.pp-top .pp-pjm-gear{flex:none;color:#b3bec7;padding:0 2px;font-size:13px;}
+.pp-top .pp-pjm-row:hover .pp-pjm-gear{color:var(--bl-sub,#8a97a3);}
+.pp-top .pp-pjm-gear:hover,.pp-top .pp-pjm-row:hover .pp-pjm-gear:hover{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+/* Narrow menu: the bar and the percentage go first, the counts stay. */
+@media (max-width:560px){
+    .pp-top .pp-pjm-row .mt .bar,.pp-top .pp-pjm-row .mt .pc{display:none;}
+    .pp-top .pp-pjm-row .cd,.pp-top .pp-pjm-row .ps{display:none;}
+    .pp-top .pp-pjm-row .mt .od:empty,.pp-top .pp-pjm-row .mt .mi:empty{display:none;}
+}
+.pp-top .pp-pjm-foot{border-top:1px solid var(--bl-line,#dfe5ea);}
+
+/* search --------------------------------------------------------------- */
+.pp-top .pp-top-search{position:relative;display:flex;align-items:center;gap:7px;flex:1 1 200px;max-width:340px;
+    margin-left:auto;padding:0 4px;}
+.pp-top .pp-top-search .fa-search{color:var(--bl-sub,#8a97a3);flex:none;}
+.pp-top .pp-top-search input{flex:1 1 auto;min-width:0;border:1px solid var(--bl-line,#dfe5ea);border-radius:16px;
+    background:var(--bl-bg,#f5f7f9);color:inherit;padding:5px 30px 5px 12px;font:inherit;font-size:12.5px;outline:none;}
+.pp-top .pp-top-search input:focus{border-color:var(--bl-accent,var(--exm-ui-accent,#4caf93));background:var(--bl-box,#fff);}
+.pp-top .pp-top-search .kbd{position:absolute;right:14px;border:1px solid var(--bl-line,#dfe5ea);border-radius:4px;
+    padding:0 5px;font-size:10.5px;color:var(--bl-sub,#8a97a3);background:var(--bl-box,#fff);pointer-events:none;}
+.pp-top .pp-top-res{top:calc(100% - 3px);left:0;right:0;min-width:0;max-width:none;border-radius:8px;}
+/* At the box's own width a result kept about ten characters of its subject
+   beside the project name. On a desktop the box sits at the right end of the
+   bar, so the list can grow leftwards instead. */
+@media (min-width: 992px) {
+    .pp-top .pp-top-res{left:auto;width:480px;}
+}
+
+/* quick add ------------------------------------------------------ */
+.pp-top .pp-top-quick{display:flex;align-items:center;gap:6px;margin:6px 0 6px 6px;padding:0 11px;height:32px;border-radius:6px;
+    border:1px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));background:var(--bl-box,#fff);color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));
+    font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
+.pp-top .pp-top-quick:hover{background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
+.pp-top .pp-top-quick .kbd{border:1px solid var(--bl-line,#dfe5ea);border-radius:3px;padding:0 5px;font-size:10.5px;color:var(--bl-sub,#8a97a3);font-weight:400;}
+@media (max-width:767px){.pp-top .pp-top-quick span{display:none;}.pp-top .pp-top-quick{min-width:44px;min-height:40px;justify-content:center;}}
+.pp-qa{position:fixed;inset:0;z-index:1060;background:rgba(23,31,37,.35);display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px;}
+.pp-qa[hidden]{display:none;}
+.pp-qa .pp-qa-box{width:100%;max-width:640px;background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);border-radius:10px;
+    box-shadow:0 18px 48px rgba(23,31,37,.3);padding:14px 16px 12px;font-size:13px;}
+.pp-qa .pp-qa-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin-bottom:8px;}
+.pp-qa .pp-qa-head .x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;color:var(--bl-sub,#8a97a3);cursor:pointer;padding:2px 6px;}
+.pp-qa input.pp-qa-in{width:100%;box-sizing:border-box;border:1px solid var(--bl-line,#dfe5ea);border-radius:6px;padding:9px 11px;font:inherit;font-size:15px;outline:none;
+    background:var(--bl-bg,#fff);color:inherit;}
+.pp-qa input.pp-qa-in:focus{border-color:var(--bl-accent,var(--exm-ui-accent,#4caf93));box-shadow:0 0 0 3px rgba(76,174,147,.18);}
+.pp-qa .pp-qa-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 0;min-height:4px;}
+.pp-qa .pp-qa-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bl-line,#dfe5ea);border-radius:14px;padding:2px 10px;
+    background:var(--bl-chip,#eef3f6);font:inherit;font-size:12.5px;color:inherit;cursor:pointer;max-width:100%;}
+.pp-qa .pp-qa-chip:hover{text-decoration:line-through;}
+.pp-qa .pp-qa-chip .dot{width:9px;height:9px;border-radius:50%;flex:none;}
+.pp-qa .pp-qa-chip.s-ask{border-color:var(--bl-amber,#eda62a);background:#fff7e6;}
+.pp-qa .pp-qa-chip.s-none{border-color:#d9534f;background:#fdecea;color:#a94442;}
+.pp-qa .pp-qa-chip.s-wait{opacity:.7;}
+.pp-qa .pp-qa-ask{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;padding:6px 8px;border-radius:6px;background:#fff7e6;}
+.pp-qa .pp-qa-ask button{border:1px solid var(--bl-line,#dfe5ea);background:var(--bl-box,#fff);border-radius:4px;padding:2px 9px;font:inherit;font-size:12.5px;cursor:pointer;color:inherit;}
+.pp-qa .pp-qa-ask button small{color:var(--bl-sub,#8a97a3);margin-left:4px;}
+.pp-qa .pp-qa-sum{margin-top:9px;color:var(--bl-sub,#5f6f7c);overflow-wrap:anywhere;}
+.pp-qa .pp-qa-sum b{color:var(--bl-ink,#33434f);}
+.pp-qa .pp-qa-msg{margin-top:6px;color:#a94442;}
+.pp-qa .pp-qa-msg.ok{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+.pp-qa .pp-qa-msg a{text-decoration:underline;margin-left:6px;}
+.pp-qa .pp-qa-help{margin-top:8px;color:var(--bl-sub,#8a97a3);font-size:11.5px;line-height:1.6;}
+.pp-qa .pp-qa-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;}
+.pp-qa .pp-qa-foot button{border-radius:6px;padding:6px 16px;font:inherit;cursor:pointer;border:1px solid var(--bl-line,#dfe5ea);background:var(--bl-box,#fff);color:inherit;}
+.pp-qa .pp-qa-foot .pp-qa-save{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));border-color:transparent;color:#fff;font-weight:700;}
+.pp-qa .pp-qa-foot .pp-qa-save[disabled]{opacity:.5;cursor:default;}
+@media (max-width:640px){.pp-qa{padding-top:8px;}.pp-qa input.pp-qa-in{font-size:16px;}}
+/* ? : the keys of the portal (the pages outside a project; a project's page has its own list) */
+.pp-tkh{position:fixed;inset:0;z-index:1090;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(23,31,37,.35);}
+.pp-tkh .in{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);
+    border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding-bottom:12px;}
+.pp-tkh .hd{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bl-line,#dfe5ea);font-weight:700;font-size:14px;}
+.pp-tkh .hd .x{margin-left:auto;border:0;background:none;font-size:20px;line-height:1;color:var(--bl-sub,#8a97a3);cursor:pointer;}
+.pp-tkh .grp{padding:8px 16px 0;}
+.pp-tkh .gt{font-size:11.5px;font-weight:700;color:var(--bl-sub,#8a97a3);margin-bottom:4px;}
+.pp-tkh .kr{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:13px;}
+.pp-tkh .kr span{margin-left:8px;}
+.pp-tkh .kr small{color:var(--bl-sub,#8a97a3);}
+.pp-tkh kbd{display:inline-block;min-width:22px;padding:1px 6px;border:1px solid var(--bl-line,#dfe5ea);border-bottom-width:2px;border-radius:4px;
+    background:var(--bl-bg,#f6f8fa);color:inherit;font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-align:center;box-shadow:none;}
+
+/* add issue ------------------------------------------------------------ */
+.pp-top .pp-top-addwrap>button{background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));color:#fff;border-radius:6px;height:32px;
+    margin:6px 0 6px 6px;padding:0 13px;}
+.pp-top .pp-top-addwrap>button:hover{background:var(--bl-accent-fill-d,var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80)));}
+.pp-top .pp-top-addwrap .fa-caret-down{color:rgba(255,255,255,.8);}
+
+/* ==== UX-D ==== */
+/* S5: inside a project, add to it at once; ▾ beside it for another one. */
+.pp-top .pp-top-addwrap.split{align-items:center;margin:6px 0 6px 6px;}
+.pp-top .pp-top-addwrap.split>.pp-top-addmain{display:flex;align-items:center;gap:7px;height:32px;padding:0 12px;
+    background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#4caf93)));color:#fff;border-radius:6px 0 0 6px;white-space:nowrap;font-weight:600;}
+.pp-top .pp-top-addwrap.split>.pp-top-addmain:hover{background:var(--bl-accent-fill-d,var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80)));color:#fff;}
+.pp-top .pp-top-addwrap.split>button{margin:0;border-radius:0 6px 6px 0;padding:0 9px;
+    border-left:1px solid rgba(255,255,255,.35);}
+.pp-top .pp-top-addmain:focus-visible{outline:2px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));outline-offset:1px;}
+/* One line from 1200px, also with Exment's sidebar open: the search box
+   gives up width first, and below 1600px the three quiet entries on the
+   right (通知の受け取り方, 全体の設定, マニュアル) keep only their icons,
+   their names in the tooltip. */
+@media (min-width:1200px){
+    .pp-top{flex-wrap:nowrap;}
+    .pp-top .pp-top-search{flex:1 1 160px;min-width:110px;}
+}
+@media (min-width:761px) and (max-width:1599px){
+    .pp-top .pp-top-gear>button>span{display:none;}
+    .pp-top .pp-top-gear>button{padding:0 10px;}
+}
+/* on a phone, Exment's line under its title (the page's description)
+   gives way to the content, and the + of the bar is 44px. */
+@media (max-width:760px){
+    .content-header > h1 > small{display:none;}
+    .content-header{padding-top:6px;padding-bottom:0;}
+    .content-header > h1{font-size:18px;margin:0;}
+    .pp-top .pp-top-addwrap>button,.pp-top .pp-top-addwrap.split>.pp-top-addmain{min-width:44px;min-height:40px;}
+}
+/* the phone-only controls */
+.pp-top .pp-top-burger,.pp-top .pp-top-stgl,.pp-top .pp-top-curpj{display:none;}
+.pp-top .pp-top-bell[hidden]{display:none;}
+/* the bell's list */
+/* one bell per screen: inside the portal its own (the same unread count), Exment's hidden.
+   This style is part of the portal's page: Exment's bell comes back on its other pages. */
+.main-header .navbar-notify{display:none !important;}
+.pp-top .pp-top-bell{position:relative;}
+.pp-top .pp-top-bell .n{position:absolute;top:6px;right:3px;min-width:16px;padding:0 4px;border-radius:8px;
+    background:var(--bl-red,#d9534f);color:#fff;font-size:10px;line-height:16px;text-align:center;}
+.pp-top .pp-top-notices{width:380px;min-width:0;max-width:calc(100vw - 16px);max-height:520px;padding:0;display:flex;flex-direction:column;}
+.pp-top .pp-top-notices[hidden]{display:none;}
+.pp-top .pp-ntc-head{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bl-line,#e3e8ec);}
+.pp-top .pp-ntc-head .t{font-weight:700;flex:1;}
+.pp-top .pp-ntc-head button{border:0;background:none;color:var(--bl-accent-d,#3d9a80);cursor:pointer;min-height:36px;padding:0 6px;font-size:12px;}
+.pp-top .pp-ntc-close{display:none;}
+.pp-top .pp-ntc-list{overflow-y:auto;flex:1;}
+.pp-top .pp-ntc{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid var(--bl-line,#eef1f3);color:inherit;text-decoration:none;min-height:44px;box-sizing:border-box;}
+.pp-top .pp-ntc:hover{background:var(--bl-hover,#f2f8f5);}
+.pp-top .pp-ntc .dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:transparent;}
+.pp-top .pp-ntc.unread .dot{background:var(--bl-accent,#4caf93);}
+.pp-top .pp-ntc.unread .s{font-weight:700;}
+.pp-top .pp-ntc .b{min-width:0;flex:1;}
+.pp-top .pp-ntc .s{display:block;overflow-wrap:anywhere;line-height:1.4;}
+.pp-top .pp-ntc .at{display:block;font-size:11px;color:var(--bl-faint,#8a97a3);margin-top:2px;}
+.pp-top .pp-ntc-all{display:block;padding:10px 12px;text-align:center;font-size:12px;border-top:1px solid var(--bl-line,#e3e8ec);}
+/* M2: a phone keeps one line - ☰, the project, search, the bell, add. */
+@media (max-width:760px){
+    .pp-top{padding:0 4px;gap:0;align-items:center;}
+    .pp-top .pp-top-burger,.pp-top .pp-top-stgl,.pp-top .pp-top-bell{display:flex;align-items:center;justify-content:center;
+        flex:none;width:44px;height:44px;border:0;background:none;color:inherit;font-size:16px;cursor:pointer;padding:0;}
+    .pp-top .pp-top-bell[hidden]{display:none;}
+    /* the bell's list on a phone: the whole screen, above the home bar */
+    .pp-top .pp-top-belldd{order:3;flex:none;}
+    .pp-top .pp-top-notices{position:fixed;top:0;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:none;z-index:1100;border-radius:0;
+        padding-bottom:env(safe-area-inset-bottom,0);padding-top:env(safe-area-inset-top,0);}
+    .pp-top .pp-ntc-close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;color:var(--bl-sub,#6b7a88) !important;font-size:16px !important;}
+    .pp-top .pp-ntc-head button{min-height:44px;}
+    .pp-top .pp-ntc{padding:12px 16px;}
+    /* the sheet sits in two stacking contexts (the bar, Exment's content): both rise while it is open,
+       above Exment's header; and no gap at the right (the menus keep 32px from the edge) */
+    .pp-top .pp-top-belldd .pp-top-notices{max-width:none;}
+    .content-wrapper:has(.pp-top-notices:not([hidden])),.pp-top:has(.pp-top-notices:not([hidden])){z-index:1101;}
+    .pp-top .pp-top-burger[aria-expanded="true"],.pp-top .pp-top-stgl[aria-expanded="true"]{color:var(--bl-accent-d,var(--exm-ui-accent-strong,#3d9a80));}
+    .pp-top .pp-top-burger{order:0;}
+    /* a basis of 0: a wrapping row breaks on the basis, before anything shrinks */
+    .pp-top .pp-top-pjdd{order:1;flex:1 1 0;min-width:0;}
+    .pp-top .pp-top-pjdd>button{flex:1 1 auto;min-width:0;max-width:100%;overflow:hidden;padding:0 8px;font-weight:700;}
+    .pp-top .pp-top-pjdd .pp-top-curpj{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .pp-top .pp-top-pjdd>button:has(.pp-top-curpj) .pp-top-pjlbl{display:none;}
+    .pp-top .pp-top-pjdd .fa-caret-down{flex:none;}
+    .pp-top .pp-top-stgl{order:2;}
+    .pp-top .pp-top-bell{order:3;}
+    .pp-top .pp-top-addwrap{order:4;flex:none;}
+    .pp-top .pp-top-addwrap,.pp-top .pp-top-addwrap.split{margin:6px 2px 6px 0;}
+    .pp-top .pp-top-addwrap>button,.pp-top .pp-top-addwrap.split>.pp-top-addmain{margin:0;padding:0 10px;}
+    .pp-top .pp-top-addwrap.split>button{margin:0;padding:0 6px;}
+    .pp-top .pp-top-addwrap span{display:none;}
+    .pp-top .pp-top-addwrap:not(.split)>button .fa-caret-down{display:none;}
+    /* the rest: under the first line, one per row, while ☰ is open */
+    .pp-top > .pp-top-home,.pp-top > .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd),.pp-top > .pp-top-upgrade{display:none;order:10;}
+    .pp-top.pp-top-more > .pp-top-home,.pp-top.pp-top-more > .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd){display:flex;flex:1 1 100%;
+        border-top:1px solid var(--bl-line2,#eef2f5);}
+    .pp-top.pp-top-more > .pp-top-upgrade{display:inline-flex;margin:6px 8px;}
+    .pp-top.pp-top-more > .pp-top-dd > button{flex:1 1 auto;justify-content:flex-start;}
+    .pp-top.pp-top-more > .pp-top-dd > .pp-top-menu{left:0;right:0;max-width:none;}
+    .pp-top .pp-top-home.on{box-shadow:inset 3px 0 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));}
+    /* search: on its own line while 🔍 is on */
+    .pp-top > .pp-top-search{display:none;order:9;}
+    .pp-top.pp-top-sopen > .pp-top-search{display:flex;flex:1 1 100%;max-width:none;margin:0 0 8px;}
+    .pp-top .pp-top-search .kbd{display:none;}
+    .pp-top .pp-top-pjmenu{left:-40px;width:calc(100vw - 40px);max-width:none;}
+    /* phone polish 2: a smaller gap under the bar, so the content starts higher */
+    .pp-top{margin-bottom:6px;}
+    /* the search box at 16px: iOS zooms into a field under that */
+    .pp-top .pp-top-search input{font-size:16px;}
+}

@@ -7,7 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const blade = fs.readFileSync(path.join(__dirname, '../ExmentPM/resources/views/_topbar.blade.php'), 'utf8');
+// the script of the top bar (a cached asset since it left _topbar.blade.php)
+const blade = fs.readFileSync(path.join(__dirname, '../ExmentPM/resources/js/topbar.js'), 'utf8');
 const start = blade.indexOf('    // Web Push: 「この端末に通知する」');
 const end = blade.indexOf('\n    })();', start);
 if (start < 0 || end < 0) {

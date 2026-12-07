@@ -231,6 +231,9 @@ class PortalDefinition
     const ASSETS = [
         'script' => ['file' => 'resources/js/script.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
         'style' => ['file' => 'resources/views/style.blade.php', 'tag' => 'style', 'type' => 'text/css; charset=utf-8'],
+        // the top bar of every page (was inline in _topbar.blade.php: ~100KB sent with each page, never cached)
+        'topbar_script' => ['file' => 'resources/js/topbar.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
+        'topbar_style' => ['file' => 'resources/css/topbar.css', 'tag' => 'style', 'type' => 'text/css; charset=utf-8'],
         // the attachments seen in place, loaded only when an Excel or Word file is opened:
         // SheetJS CE 0.20.3 (Apache-2.0, cdn.sheetjs.com) and mammoth 1.8.0 (BSD-2-Clause), as released
         'xlsx' => ['file' => 'resources/js/vendor/xlsx.full.min.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
@@ -315,9 +318,51 @@ class PortalDefinition
                 }
             }
 
+            // the year of cache: also on a site whose files were written before the rules came (two is_file)
+            static::writeCacheRules($dir);
+
             return asset(static::PUBLIC_ASSET_DIR . '/' . $base);
         } catch (\Throwable $e) {
             return null;
+        }
+    }
+
+    /**
+     * The rules that let the web server say the files may be kept a year (the name carries the hash of
+     * the content, so a new version is a new address): .htaccess for Apache, web.config for IIS. Without
+     * them Apache and IIS send no Cache-Control, and the browser asks again on every page (207, #357).
+     * Written once; a file that is there is left as it is (the site may have its own). nginx reads
+     * neither: its own config (location /exment-pm/ { expires 1y; }) does it.
+     */
+    protected static function writeCacheRules(string $dir): void
+    {
+        $files = [
+            '.htaccess' => implode("\n", [
+                '# ExmentPM: the assets carry the hash of their content in their name; kept a year',
+                '<IfModule mod_headers.c>',
+                '    <FilesMatch "\.(js|css)$">',
+                '        Header set Cache-Control "public, max-age=31536000, immutable"',
+                '    </FilesMatch>',
+                '</IfModule>',
+                '',
+            ]),
+            'web.config' => implode("\n", [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<!-- ExmentPM: the assets carry the hash of their content in their name; kept a year -->',
+                '<configuration>',
+                '  <system.webServer>',
+                '    <staticContent>',
+                '      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" cacheControlCustom="public, immutable" />',
+                '    </staticContent>',
+                '  </system.webServer>',
+                '</configuration>',
+                '',
+            ]),
+        ];
+        foreach ($files as $name => $body) {
+            if (!is_file($dir . '/' . $name)) {
+                @file_put_contents($dir . '/' . $name, $body);
+            }
         }
     }
 

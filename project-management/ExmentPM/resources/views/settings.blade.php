@@ -482,7 +482,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         reload: @json(PD::trans('upgrade.reload')),
         already: @json(PD::trans('upgrade.already')),
         idleNote: @json(PD::trans('upgrade.idle_note')),
-        versionNow: @json(PD::trans('upgrade.version_now', ['current' => $schema['target']])),
+        versionNow: {!! json_encode(PD::trans('upgrade.version_now', ['current' => $schema['target']]), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
         undoConfirm: @json(PD::trans('upgrade.undo_confirm'))
     };
     // The sentences for a failure the portal did not word itself - an expired

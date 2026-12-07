@@ -16,6 +16,12 @@ const PM = path.join(__dirname, '..', 'ExmentPM');
 const SRC = path.join(PM, 'resources', 'js', 'src');
 const read = (name) => fs.readFileSync(path.join(SRC, name), 'utf8');
 const view = (name) => fs.readFileSync(path.join(PM, 'resources', 'views', name), 'utf8');
+// the top bar: its view, and its script and style (cached assets since they left the view)
+const topbarAll = () => [
+    view('_topbar.blade.php'),
+    fs.readFileSync(path.join(PM, 'resources', 'js', 'topbar.js'), 'utf8'),
+    fs.readFileSync(path.join(PM, 'resources', 'css', 'topbar.css'), 'utf8'),
+].join('\n');
 const langJa = fs.readFileSync(path.join(PM, 'resources', 'lang', 'ja', 'pmportal.php'), 'utf8');
 
 // The body of a function declared in a source file, by counting braces.
@@ -206,7 +212,7 @@ test('UX-C: every new ja key is defined', () => {
 });
 
 /* ---------------------------------------------- UX-D: navigation ------- */
-const topbar = view('_topbar.blade.php');
+const topbar = topbarAll();
 const settingsView = view('_settings.blade.php');
 
 test('S3: the active tab is scrolled into the middle of a sideways row', () => {
@@ -705,7 +711,7 @@ test('PHONE-2: the taps left under 44px on a phone, less height above the conten
     assert.ok(!/\.pp-back[,{]/.test(s) && !/\.pp-dbar/.test(s), 'the ← and the bar are left alone');
     assert.ok(/\.bl-btn-sub\.pp-back\{width:44px;height:44px;min-height:44px;/.test(style));
     // the top bar, the dashboard and all issues
-    const top = view('_topbar.blade.php');
+    const top = topbarAll();
     const m2 = block(top, '/* M2: a phone keeps one line');
     assert.ok(/\/\* phone polish 2: [^*]*\*\/\s*\.pp-top\{margin-bottom:6px;\}/.test(m2), 'a smaller gap under the top bar, on a phone');
     assert.ok(/\.pp-top \.pp-top-search input\{font-size:16px;\}/.test(m2), 'no iOS zoom on the search box');
@@ -723,7 +729,7 @@ test('PHONE-2: the taps left under 44px on a phone, less height above the conten
 });
 
 test('A11Y: white text on the accent: a darker fill when the accent is too light (4.5:1)', () => {
-    const topbarSrc = view('_topbar.blade.php');
+    const topbarSrc = topbarAll();
     const f = new Function(['ppRgb', 'ppLum', 'ppContrast', 'ppAccentFill'].map((n) => functionSource(topbarSrc, n)).join('\n') +
         'return { rgb: ppRgb, contrast: ppContrast, fill: ppAccentFill };')();
     const white = [255, 255, 255];
@@ -755,6 +761,35 @@ test('A11Y: white text on the accent: a darker fill when the accent is too light
     assert.ok(/--bl-accent-fill/.test(style) && !/--bl-accent-fill:/.test(style), 'set by the script only, so the fallback is the accent');
     assert.ok(/html\.setProperty\('--bl-accent-fill'/.test(functionSource(topbarSrc, 'ppAccentFit')), 'on the page');
     assert.ok(/\.pmportal \.bl-btn-sub:hover\{border-color:var\(--bl-accent\);/.test(style), 'other hovers and borders as they were');
+});
+
+test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas)', () => {
+    // Laravel's @json splits its argument at every ",": the 2nd part becomes the flags, the 3rd the
+    // depth, the rest is dropped. #357 (an array of five items) broke every page with the top bar;
+    // an array of two items "worked" but lost JSON_HEX_TAG (its 2nd item became the flags).
+    // Make the value in @php and write @json($name), or json_encode(..., flags) in {!! !!}.
+    const dir = path.join(PM, 'resources', 'views');
+    const bad = [];
+    fs.readdirSync(dir).filter((f) => f.endsWith('.blade.php')).forEach((f) => {
+        const s = fs.readFileSync(path.join(dir, f), 'utf8');
+        let at = s.indexOf('@json(');
+        while (at >= 0) {
+            let depth = 0;
+            let j = at + 5;
+            for (; j < s.length; j++) {
+                if (s[j] === '(') { depth++; }
+                else if (s[j] === ')') { depth--; if (depth === 0) { break; } }
+            }
+            const arg = s.slice(at + 6, j);
+            // flags written on purpose (JSON_...) are the one use of a comma
+            if (arg.indexOf(',') >= 0 && arg.indexOf('JSON_') < 0) {
+                bad.push(f + ':' + s.slice(0, at).split('\n').length);
+            }
+            at = s.indexOf('@json(', j);
+        }
+    });
+    assert.deepStrictEqual(bad, [], 'make the value in @php, then @json($name)');
+    assert.ok(topbar.indexOf('@json($topbarData)') >= 0, 'the top bar sends its data made in @php');
 });
 
 if (failed) {
