@@ -350,3 +350,6 @@
 {{-- what the script of the top bar needs that differs by person and language; the script itself is a cached asset --}}
 <script type="application/json" id="pp-topbar-data">@json($topbarData)</script>
 <script src="{{ PortalDefinition::assetUrl('topbar_script') }}"></script>
+{{-- pjax keeps an already loaded script file from running again: start the bar of this page here
+     (once per bar; on a page read whole, the file has done it already) --}}
+<script>if (window.PmTopbarBoot) { window.PmTopbarBoot(); }</script>
