@@ -25,7 +25,7 @@ class PortalIssueAliases
 
     public static function exists(): bool
     {
-        return \Schema::hasTable(static::TABLE);
+        return \PortalTables::hasTable(static::TABLE);
     }
 
     public static function valid(string $alias): bool

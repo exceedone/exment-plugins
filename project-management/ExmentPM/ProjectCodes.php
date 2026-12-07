@@ -35,7 +35,7 @@ class ProjectCodes
     {
         if (static::$ready === null) {
             try {
-                static::$ready = Schema::hasTable(static::TABLE);
+                static::$ready = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 static::$ready = false;
             }

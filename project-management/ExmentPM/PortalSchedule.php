@@ -62,7 +62,7 @@ class PortalSchedule
 
     public static function enabled(): bool
     {
-        if (!\Schema::hasTable(static::TABLE)) {
+        if (!\PortalTables::hasTable(static::TABLE)) {
             return false;
         }
         if (class_exists(static::FEATURES)) {

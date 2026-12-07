@@ -307,7 +307,7 @@ class PortalRunShares
     protected static function madeByRuns(CustomTable $issueTable): array
     {
         $ids = [];
-        if (\Schema::hasTable(PortalSchedule::ITEMS)) {
+        if (\PortalTables::hasTable(PortalSchedule::ITEMS)) {
             foreach (DB::table(PortalSchedule::ITEMS)->where('issue_id', '>', 0)->distinct()->pluck('issue_id') as $id) {
                 $ids[intval($id)] = true;
             }
@@ -343,7 +343,7 @@ class PortalRunShares
      */
     protected static function importedFromBacklog(): array
     {
-        if (!\Schema::hasTable(self::BACKLOG_LINKS)) {
+        if (!\PortalTables::hasTable(self::BACKLOG_LINKS)) {
             return [];
         }
         $out = [];

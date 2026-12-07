@@ -57,7 +57,7 @@ class PortalAttachEdit
     /** On: the feature, and Exment keeps versions of attachments. */
     public static function enabled(): bool
     {
-        if (!class_exists(static::VERSIONS) || !\Schema::hasTable('document_versions')) {
+        if (!class_exists(static::VERSIONS) || !\PortalTables::hasTable('document_versions')) {
             return false;
         }
         if (class_exists(static::FEATURES)) {

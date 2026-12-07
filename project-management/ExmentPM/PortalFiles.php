@@ -44,7 +44,7 @@ class PortalFiles
     public static function exists(): bool
     {
         if (static::$exists === null) {
-            static::$exists = class_exists(static::LIBRARY) && class_exists(static::WORKSPACE) && \Schema::hasTable(static::TABLE);
+            static::$exists = class_exists(static::LIBRARY) && class_exists(static::WORKSPACE) && \PortalTables::hasTable(static::TABLE);
         }
         return static::$exists;
     }
