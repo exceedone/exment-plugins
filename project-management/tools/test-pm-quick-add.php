@@ -549,7 +549,9 @@ ok(strpos($dash, 'dashboardProjectCounts($cards,') !== false && strpos($dash, 'd
 $own = substr($trait, strpos($trait, 'protected function ownInboxCards()'), 700);
 ok(strpos($own, 'PortalInbox::of($me)') !== false && strpos($own, 'hasPermissionData($row)') !== false, "only the login user's own inbox, and only when they may read it");
 // the keys: ? on every page, q and g t / g u / g i
-$tb = file_get_contents($dir . 'resources/views/_topbar.blade.php');
+// the top bar: its view and its script (a cached asset since it left the view)
+$tb = file_get_contents($dir . 'resources/views/_topbar.blade.php') . "
+" . file_get_contents($dir . 'resources/js/topbar.js');
 $boot = file_get_contents($dir . 'resources/js/src/boot.js');
 $index = file_get_contents($dir . 'resources/views/index.blade.php');
 ok(strpos($tb, 'id="pp-tkh-data"') !== false && strpos($tb, "if (document.getElementById('pmportal-data')) { return; }") !== false, '? on the pages outside a project (a project has its own list)');
