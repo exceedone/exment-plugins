@@ -67,6 +67,47 @@ trait PortalFeedTrait
     }
 
     /**
+     * Above this many issues, the feed does not name them in the query.
+     */
+    const FEED_IN_MAX = 1000;
+
+    /**
+     * One page of rows, newest first: the ids in the order first (a narrow
+     * sort - a row with a long body never goes into MySQL's sort buffer), then
+     * those rows. Before 1.13.1 this was takeSorted, which first read the ids
+     * of every match in the table (the history of every issue of every
+     * project, up to 20,000 - and not the newest past that) on each page read:
+     * 9-33 s for the feed on a site with much history (ex1task).
+     *
+     * @param \Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder $q
+     * @return array<int, object>
+     */
+    protected static function feedTake($q, string $table, int $take, int $skip): array
+    {
+        $ids = (clone $q)->select($table . '.id')
+            ->orderBy($table . '.created_at', 'desc')->orderBy($table . '.id', 'desc')
+            ->skip($skip)->take($take)
+            ->pluck($table . '.id')->map(function ($v) {
+                return intval($v);
+            })->all();
+        if (empty($ids)) {
+            return [];
+        }
+        $rows = [];
+        foreach ((clone $q)->whereIn($table . '.id', $ids)->get() as $row) {
+            $rows[intval($row->id)] = $row;
+        }
+        $out = [];
+        foreach ($ids as $id) {
+            if (isset($rows[$id])) {
+                $out[] = $rows[$id];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * One page of the feed: the newest $limit entries older than $before.
      *
      * @return array{feed: array<int, array<string, mixed>>, more: bool}
@@ -85,13 +126,18 @@ trait PortalFeedTrait
         // could hide rows of the stopped one), and the next page starts there.
         $floor = null;
 
-        $revs = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before) {
+        // A project of few issues names them (an index read of its own rows); a
+        // large one reads the newest rows of the table, most of them its own.
+        $only = count($issue_ids) <= static::FEED_IN_MAX ? array_keys($issue_ids) : null;
+        $revs = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before, $only) {
             $q = \DB::table('revisions')->where('revisionable_type', $issue_name)->whereNull('deleted_at');
+            if ($only !== null) {
+                $q->whereIn('revisionable_id', $only);
+            }
             if ($before !== null) {
                 $q->where('created_at', '<', $before);
             }
-            // sorted over the ids (takeSorted): a row with a long body does not fit MySQL's sort buffer
-            return static::takeSorted($q->orderBy('created_at', 'desc')->orderBy('id', 'desc'), $take, $skip)->all();
+            return static::feedTake($q, 'revisions', $take, $skip);
         }, $issue_ids, 'revisionable_id', $want, $floor);
         $this->primeLabels($this->issue_table, $revs);
         $issue_rev = [];
@@ -104,22 +150,26 @@ trait PortalFeedTrait
             $issue_rev[] = [$rev, $is_add, $changes];
         }
 
-        $comments = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before) {
+        $comments = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before, $only) {
             $q = getModelName(SystemTableName::COMMENT)::query()->where('parent_type', $issue_name);
+            if ($only !== null) {
+                $q->whereIn('parent_id', $only);
+            }
             if ($before !== null) {
                 $q->where('created_at', '<', $before);
             }
-            // sorted over the ids (takeSorted): a row with a long body does not fit MySQL's sort buffer
-            return static::takeSorted($q->orderBy('created_at', 'desc')->orderBy('id', 'desc'), $take, $skip)->all();
+            return static::feedTake($q, $q->getModel()->getTable(), $take, $skip);
         }, $issue_ids, 'parent_id', $want, $floor);
 
-        $docs = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before) {
+        $docs = PortalFeedPage::scan(function ($skip, $take) use ($issue_name, $before, $only) {
             $q = getModelName(SystemTableName::DOCUMENT)::query()->where('parent_type', $issue_name);
+            if ($only !== null) {
+                $q->whereIn('parent_id', $only);
+            }
             if ($before !== null) {
                 $q->where('created_at', '<', $before);
             }
-            // sorted over the ids (takeSorted): a row with a long body does not fit MySQL's sort buffer
-            return static::takeSorted($q->orderBy('created_at', 'desc')->orderBy('id', 'desc'), $take, $skip)->all();
+            return static::feedTake($q, $q->getModel()->getTable(), $take, $skip);
         }, $issue_ids, 'parent_id', $want, $floor);
 
         // The subjects of the issues named, and nothing else.
@@ -232,7 +282,7 @@ trait PortalFeedTrait
             $q->where('created_at', '<', $before);
         }
 
-        $rows = static::takeSorted($q->orderBy('created_at', 'desc')->orderBy('id', 'desc'), $take)->all();
+        $rows = static::feedTake($q, 'revisions', $take, 0);
         // As many as asked for: there may be older ones (see PortalFeedPage::scan).
         if (count($rows) >= $take) {
             $at = strval($rows[count($rows) - 1]->created_at);
