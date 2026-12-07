@@ -145,7 +145,7 @@
         </div>
     </div>
 
-    <div class="sd-card" id="sd-sources">
+    <div class="sd-card sd-wide" id="sd-sources">
         <h3><i class="fa fa-bell" aria-hidden="true"></i>{{ $T('v_settings.tickets_from_monitoring_and_error') }}</h3>
         @include($Its::view('_feature_note'))
         <div class="sd-sub">{{ $T('v_settings.monitoring_tools_zabbix_mackerel_prometh') }}</div>
