@@ -24,7 +24,17 @@ class Menu
         if (!isset($plugin) || !hasTable('admin_menu')) {
             return;
         }
-        if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->exists()) {
+        // Exment reads the translations of the plugin after it builds the plugin, and this runs while it
+        // builds it: read them here, or the title of the menu is the key of the word
+        static::loadTranslations($plugin);
+        $menu = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->first();
+        if (isset($menu)) {
+            // a menu made before this was fixed has the key of the word as its title
+            $title = Crm::trans('menu_title');
+            if (str_contains(strval($menu->title), '::') && $title !== '' && !str_contains($title, '::')) {
+                \DB::table('admin_menu')->where('id', $menu->id)->update(['title' => $title, 'updated_at' => now()]);
+                System::clearCache();
+            }
             return;
         }
         // the groups of the feature map (Exment 7.2.1 and later)
@@ -46,5 +56,24 @@ class Menu
             'updated_at' => $now,
         ]);
         System::clearCache();
+    }
+
+    /**
+     * The translations of the plugin (resources/lang) under the namespace Exment gives them, when Exment
+     * has not read them yet.
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    protected static function loadTranslations($plugin): void
+    {
+        $namespace = 'exment_' . snake_case($plugin->plugin_name);
+        $translator = app('translator');
+        if (array_key_exists($namespace, $translator->getLoader()->namespaces())) {
+            return;
+        }
+        $path = $plugin->getFullPath(path_join('resources', 'lang'));
+        if (\File::exists($path)) {
+            $translator->addNamespace($namespace, $path);
+        }
     }
 }
