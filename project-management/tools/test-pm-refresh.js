@@ -254,6 +254,49 @@ test('the dock and the issue-side pencils save through one function', () => {
     assert.ok(/fetch\(fieldsUrl/.test(functionSource(writes, 'qeSaveFields')), 'through the row API');
 });
 
+// The queue of core.js, run on its own: a fake window, jQuery and timers.
+function makeQueue() {
+    const start = core.indexOf('if (!window.ppQueue) {');
+    const end = core.indexOf('})();', start);
+    assert.ok(start >= 0 && end > start, 'the queue is in core.js');
+    const handlers = {};
+    const $doc = {
+        on(names, fn) {
+            names.split(' ').forEach((n) => { handlers[n.split('.')[0]] = fn; });
+            return $doc;
+        },
+    };
+    const timers = [];
+    const win = { jQuery: () => $doc };
+    const fakeTimeout = (fn) => { timers.push(fn); return timers.length; };
+    const fakeClear = (id) => { if (id) { timers[id - 1] = null; } };
+    new Function('window', 'setTimeout', 'clearTimeout', 'document',
+        core.slice(start, end + '})();'.length) + '\n}')(win, fakeTimeout, fakeClear, {});
+    const runTimers = () => { const t = timers.splice(0); t.forEach((fn) => fn && fn()); };
+    return { q: win.ppQueue, fire: (n) => handlers[n](), runTimers };
+}
+
+test('a pjax switch drops the old page\'s warm-ups and starts none while the page loads', () => {
+    const { q, fire, runTimers } = makeQueue();
+    const started = [];
+    const old = q(() => { started.push('old'); return new Promise(() => {}); }, true);
+    old.catch(() => {});
+    fire('pjax:send');
+    runTimers();
+    assert.deepStrictEqual(started, [], 'the old page\'s warm-up did not go out');
+    const during = q(() => { started.push('during'); return new Promise(() => {}); }, true);
+    during.catch(() => {});
+    runTimers();
+    assert.deepStrictEqual(started, [], 'nothing speculative while the page is on its way');
+    fire('pjax:end');
+    runTimers();
+    assert.deepStrictEqual(started, ['during'], 'after the switch, the queue runs again');
+    // the user's own requests are never held
+    fire('pjax:send');
+    q(() => { started.push('click'); return new Promise(() => {}); });
+    assert.deepStrictEqual(started, ['during', 'click']);
+});
+
 test('each comment carries its own link, and #comment-<id> is a route', () => {
     const detail = read('issue-detail.js');
     const tl = functionSource(detail, 'renderTimeline');
