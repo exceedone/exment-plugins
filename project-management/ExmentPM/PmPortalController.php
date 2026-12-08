@@ -137,6 +137,39 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
+     * The portal's timed work, for a site whose batch is not run: the recurring issues and the
+     * issues of the schedules whose turn has come, the reminders and the morning digests whose
+     * time has come. Each keeps itself to once every few minutes for the whole site.
+     *
+     * Done after the page is sent (the framework's terminating step), not before it: the reader
+     * of the page that happens to come when the time is up no longer waits for the issues to be
+     * made and the notices to be sent, and no page waits for the four checks (measured on a
+     * live site: 161 ms of a page's 867). What the work makes is on the next page, or on this
+     * one when it next asks whether anything changed.
+     */
+    protected function ticksAfterResponse(): void
+    {
+        if (static::$ticksQueued) {
+            return;
+        }
+        static::$ticksQueued = true;
+        app()->terminating(function () {
+            static::$ticksQueued = false;
+            // Recurring issues whose turn has come (at most every few minutes).
+            PortalRecurrence::tick();
+            // the issues of the recurring schedules
+            PortalSchedule::tick();
+            // reminders whose time has come, when the batch is not run
+            PortalReminder::tick();
+            // the morning digests whose time has come
+            PortalDigest::tick();
+        });
+    }
+
+    /** @var bool the timed work is already set to run after this request */
+    protected static $ticksQueued = false;
+
+    /**
      * Project chooser.
      */
     public function index(Request $request, Content $content)
@@ -144,14 +177,7 @@ class PmPortalController extends AdminControllerBase
         if (PortalSetup::needsSetup()) {
             return redirect(PortalDefinition::url('setup'));
         }
-        // Recurring issues whose turn has come (at most every few minutes).
-        PortalRecurrence::tick();
-        // the issues of the recurring schedules
-        PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run
-        PortalReminder::tick();
-        // the morning digests whose time has come
-        PortalDigest::tick();
+        $this->ticksAfterResponse();
 
         if (!isset($this->project_table) || !isset($this->issue_table)) {
             abort(404);
@@ -612,14 +638,7 @@ class PmPortalController extends AdminControllerBase
         }
         // the time of each part of the page, for the browser (Server-Timing)
         PortalTiming::start();
-        PortalRecurrence::tick();
-        // the issues of the recurring schedules
-        PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run
-        PortalReminder::tick();
-        // the morning digests whose time has come
-        PortalDigest::tick();
-        PortalTiming::mark('ticks');
+        $this->ticksAfterResponse();
 
         $this->setPageInfo(
             PortalDefinition::trans('title'),

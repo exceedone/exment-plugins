@@ -120,16 +120,14 @@
         }
         fetchDetails(id, false, epoch);
     }
-    // Only a project bigger than the embed limit ever gets here. One request
-    // then brings the missing issue AND its neighbours in the list, so the
-    // clicks around it are free too.
+    // Only a project bigger than the embed limit ever gets here. The request is
+    // for the issue asked for and no other: it used to bring 29 of its neighbours
+    // in the list as well, so the reader waited for thirty screens to see one
+    // (measured on a live site: 2.7 s for that request).
     function fetchDetails(id, low, epoch) {
         if (epoch === undefined) { epoch = detailEpoch; }
         var initialPaint = !issueById(id) && !DET[id];
         var want = [id];
-        (D.issues || []).forEach(function (row) {
-            if (want.length < 30 && !own(DET, String(row.id)) && String(row.id) !== String(id)) { want.push(row.id); }
-        });
         var seq = ++DET_SEQ;
         ppQueue(function () {
             if (!alive()) { return null; }   // the page was replaced while this waited
@@ -162,13 +160,6 @@
                 document.getElementById('pp-d-main').innerHTML = '<span style="color:#c0392b;">' + esc(xhrErr(xhr, L.post_fail)) + '</span>';
             }
         });
-    }
-    // Whatever the page could not embed is topped up once in the background.
-    function prefetchDetails() {
-        if (!(D.features && D.features.prefetch)) { return; }
-        var missing = (D.issues || []).filter(function (row) { return !DET[row.id]; });
-        if (!missing.length) { return; }
-        fetchDetails(missing[0].id, true);
     }
     function buildDetail(res) {
         var i = res.issue;
