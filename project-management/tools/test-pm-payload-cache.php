@@ -16,28 +16,29 @@
 // The stand-ins carry the names of the real classes, so they are made from text: a tool that
 // reads this folder for the plugin's classes must not take them for the real ones.
 namespace {
+    // what the stand-ins answer with, and what they were asked
+    $GLOBALS['t'] = ['cache' => [], 'fails' => false, 'asked' => [], 'today' => '2026-12-08', 'gen' => 5, 'user' => 1,
+        'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y']];
     eval(<<<'STUBS'
 namespace Illuminate\Support\Facades {
     class Cache
     {
-        public static $data = [];
-        public static $fails = false;
 
         public static function get($key, $default = null)
         {
-            if (static::$fails) {
+            if ($GLOBALS['t']['fails']) {
                 throw new \RuntimeException('no cache');
             }
 
-            return array_key_exists($key, static::$data) ? static::$data[$key] : $default;
+            return array_key_exists($key, $GLOBALS['t']['cache']) ? $GLOBALS['t']['cache'][$key] : $default;
         }
 
         public static function put($key, $value, $ttl = null)
         {
-            if (static::$fails) {
+            if ($GLOBALS['t']['fails']) {
                 throw new \RuntimeException('no cache');
             }
-            static::$data[$key] = $value;
+            $GLOBALS['t']['cache'][$key] = $value;
 
             return true;
         }
@@ -49,18 +50,16 @@ namespace Illuminate\Support\Facades {
 
         public static function increment($key)
         {
-            if (static::$fails) {
+            if ($GLOBALS['t']['fails']) {
                 throw new \RuntimeException('no cache');
             }
-            static::$data[$key] = intval(static::$data[$key] ?? 0) + 1;
+            $GLOBALS['t']['cache'][$key] = intval($GLOBALS['t']['cache'][$key] ?? 0) + 1;
 
-            return static::$data[$key];
+            return $GLOBALS['t']['cache'][$key];
         }
     }
     class DB
     {
-        public static $rows = ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y'];
-        public static $asked = [];
 
         public static function connection()
         {
@@ -84,7 +83,7 @@ namespace Illuminate\Support\Facades {
 
                 public function whereIn($column, $values)
                 {
-                    DB::$asked[] = [$this->name, $column, $values];
+                    $GLOBALS['t']['asked'][] = [$this->name, $column, $values];
 
                     return $this;
                 }
@@ -96,7 +95,7 @@ namespace Illuminate\Support\Facades {
 
                 public function first()
                 {
-                    list($n, $id, $at) = explode('/', DB::$rows[$this->name]);
+                    list($n, $id, $at) = explode('/', $GLOBALS['t']['rows'][$this->name]);
 
                     return (object) ['pm_n' => $n, 'pm_id' => $id, 'pm_at' => $at];
                 }
@@ -108,11 +107,10 @@ namespace Illuminate\Support\Facades {
 namespace App\Plugins\ExmentPM {
     class PortalTime
     {
-        public static $today = '2026-12-08';
 
         public static function today()
         {
-            return static::$today;
+            return $GLOBALS['t']['today'];
         }
 
         public static function differs()
@@ -127,11 +125,10 @@ namespace App\Plugins\ExmentPM {
     }
     class PortalIssueGen
     {
-        public static $all = 5;
 
         public static function get($projectId = null)
         {
-            return static::$all;
+            return $GLOBALS['t']['gen'];
         }
     }
 }
@@ -139,11 +136,10 @@ namespace App\Plugins\ExmentPM {
 namespace {
     class Exment
     {
-        public static $user = 1;
 
         public static function getUserId()
         {
-            return static::$user;
+            return $GLOBALS['t']['user'];
         }
     }
 }
@@ -174,11 +170,7 @@ HELPERS
 
     require __DIR__ . '/../ExmentPM/PortalPayloadCache.php';
 
-    use App\Plugins\ExmentPM\PortalIssueGen;
     use App\Plugins\ExmentPM\PortalPayloadCache as C;
-    use App\Plugins\ExmentPM\PortalTime;
-    use Illuminate\Support\Facades\Cache;
-    use Illuminate\Support\Facades\DB;
 
     $fail = 0;
     function ok($cond, $label)
@@ -199,7 +191,7 @@ HELPERS
     $a = $v();
     ok(is_string($a) && strlen($a) === 32, 'a word names the data');
     ok($v() === $a, 'the same while nothing changed');
-    ok(DB::$asked[0] === ['custom_value_authoritables', 'parent_type', ['pm_issue', 'project']], 'the shares of the issues and the projects are looked at');
+    ok($GLOBALS['t']['asked'][0] === ['custom_value_authoritables', 'parent_type', ['pm_issue', 'project']], 'the shares of the issues and the projects are looked at');
     $changes = [
         'an issue of the project (its stamp)' => function () use ($v) { return $v(null, '2000/2026-12-08 10:00:05/8/2026-12-01'); },
         'the project\'s own row: its members, its switches (its stamp)' => function () use ($v) { return $v(null, '2000/2026-12-08 10:00:00/7/2026-12-08'); },
@@ -219,16 +211,16 @@ HELPERS
             $a = $b;
         }
     };
-    $step('an issue of another project saved (children, related issues)', function () { PortalIssueGen::$all++; });
+    $step('an issue of another project saved (children, related issues)', function () { $GLOBALS['t']['gen']++; });
     $step('any record of the site saved (a comment, a wiki page, a milestone, a person)', function () { C::anyChanged(); });
     $step('a mark or a setting the person changed through the portal', function () { C::userChanged(); });
     $before = $v();
     C::userChanged(2);
     ok($v() === $before, 'what another person marks is theirs: this person\'s word stays (seen when the copy ends)');
-    $step('a share added or taken away', function () { DB::$rows['custom_value_authoritables'] = '11/11/2026-12-08'; }, function () { DB::$rows['custom_value_authoritables'] = '10/10/2026-01-01'; });
-    $step('someone put in or taken out of a role group', function () { DB::$rows['role_group_user_organizations'] = '5/5/x'; }, function () { DB::$rows['role_group_user_organizations'] = '4/4/x'; });
-    $step('what a role group may do', function () { DB::$rows['role_group_permissions'] = '91/91/y'; }, function () { DB::$rows['role_group_permissions'] = '90/90/y'; });
-    $step('the day', function () { PortalTime::$today = '2026-12-09'; }, function () { PortalTime::$today = '2026-12-08'; });
+    $step('a share added or taken away', function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '11/11/2026-12-08'; }, function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '10/10/2026-01-01'; });
+    $step('someone put in or taken out of a role group', function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '5/5/x'; }, function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '4/4/x'; });
+    $step('what a role group may do', function () { $GLOBALS['t']['rows']['role_group_permissions'] = '91/91/y'; }, function () { $GLOBALS['t']['rows']['role_group_permissions'] = '90/90/y'; });
+    $step('the day', function () { $GLOBALS['t']['today'] = '2026-12-09'; }, function () { $GLOBALS['t']['today'] = '2026-12-08'; });
     $step('the language', function () { $GLOBALS['cfg']['locale'] = 'en'; }, function () { $GLOBALS['cfg']['locale'] = 'ja'; });
 
     // ---- a person's copy
@@ -237,12 +229,12 @@ HELPERS
     ok(C::get($project, $a) === $json, 'the kept text comes back as it was');
     ok(C::get($project, md5('other')) === null, 'not under another word (something changed)');
     ok(C::get($other, $a) === null, 'not for another project');
-    Exment::$user = 2;
+    $GLOBALS['t']['user'] = 2;
     $theirs = $v();
     ok($theirs !== $a, 'another person has another word');
     ok(C::get($project, $a) === null && C::get($project, $theirs) === null, 'and gets no copy of this person\'s, under either word');
     C::put($project, $theirs, '{"me":2}');
-    Exment::$user = 1;
+    $GLOBALS['t']['user'] = 1;
     ok(C::get($project, $a) === $json, 'their copy does not take this person\'s place');
 
     // ---- as the view reads it
@@ -256,15 +248,15 @@ HELPERS
     $GLOBALS['cfg']['seconds'] = 0;
     ok($v() === null, 'switched off (0 seconds): no word, nothing kept');
     $GLOBALS['cfg']['seconds'] = 60;
-    Exment::$user = null;
+    $GLOBALS['t']['user'] = null;
     ok($v() === null, 'nobody signed in: nothing kept');
-    Exment::$user = 1;
-    Cache::$fails = true;
+    $GLOBALS['t']['user'] = 1;
+    $GLOBALS['t']['fails'] = true;
     ok($v() === null && C::get($project, $a) === null, 'no working cache: nothing kept, nothing breaks');
     C::put($project, $a, $json);
     C::anyChanged();
     C::userChanged();
-    Cache::$fails = false;
+    $GLOBALS['t']['fails'] = false;
     ok(true, 'and the writes are quiet');
     $big = '"' . base64_encode(random_bytes(4000000)) . '"';
     C::put($other, $a, $big);
