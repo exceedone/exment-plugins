@@ -237,6 +237,15 @@ namespace {
     {
         return 'db_' . $table->table_name;
     }
+    $GLOBALS['t']['record'] = function ($table, $parentType, $parentId, array $value) {
+        $m = new \Exceedone\Exment\Model\CustomValue();
+        $m->custom_table = \Exceedone\Exment\Model\CustomTable::getEloquent($table);
+        $m->parent_type = $parentType;
+        $m->parent_id = $parentId;
+        $m->value = $value;
+
+        return $m;
+    };
 }
 STUBS
     );
@@ -260,15 +269,7 @@ STUBS
     $json = '{"project":{"id":20,"features":{"wiki":true}},"issues":[[1,"a"],[2,"b"]],"details":{},"users":{"1":{"n":"A"}},"empty_list":[],"can":{"manage":true},"rel_far":{}}';
     // a record as the listener hands it over
     $record = function ($table, $parentType = null, $parentId = null, array $value = []) {
-        $class = 'Exceedone\\Exment\\Model\\CustomValue';
-        $tableClass = 'Exceedone\\Exment\\Model\\CustomTable';
-        $m = new $class();
-        $m->custom_table = $tableClass::getEloquent($table);
-        $m->parent_type = $parentType;
-        $m->parent_id = $parentId;
-        $m->value = $value;
-
-        return $m;
+        return call_user_func($GLOBALS['t']['record'], $table, $parentType, $parentId, $value);
     };
     // the copy of project 20 and of project 21 are kept; what a change leaves of them
     $keep = function () use ($cache, $parts, $project, $other, $json) {
