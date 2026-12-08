@@ -1768,6 +1768,9 @@ return [
     'cmt_not_found' => 'The comment was not found. It was deleted, or you may not see it.',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => 'Back',
+        'mode' => 'Open in the panel',
+        'mode_menu' => 'Open issues in the panel (off: on their own page)',
         'title' => 'Issue',
         'own' => 'Open in its own page',
         'missing' => 'The issue was not found. It was deleted, or you may not see it.',

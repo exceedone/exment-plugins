@@ -23,8 +23,15 @@ const src = (name) => read(path.join(JS, 'src', name));
 const PANEL = read(path.join(JS, 'issue-panel.js'));
 
 let failed = 0;
+const waiting = [];
 function test(name, fn) {
-    try { fn(); console.log('ok   ' + name); } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e && e.message)); }
+    const bad = (e) => { failed++; console.log('FAIL ' + name + '\n     ' + (e && e.message)); };
+    try {
+        const out = fn();
+        // a test that waits (a save that fails later): its line comes when it is done
+        if (out && typeof out.then === 'function') { waiting.push(out.then(() => console.log('ok   ' + name), bad)); return; }
+        console.log('ok   ' + name);
+    } catch (e) { bad(e); }
 }
 function functionSource(source, name) {
     const start = source.indexOf('function ' + name + '(');
@@ -104,7 +111,8 @@ function makeBrowser(opts) {
     const bar = el('nav');
     bar.setAttribute('data-search-url', ORIGIN + BASE + '/search');
     const data = el('script');
-    data.textContent = JSON.stringify({ panel: { pos: '%s / %s', missing: 'not found' } });
+    data.textContent = JSON.stringify({ panel: { pos: '%s / %s', missing: 'not found', mode: opts.mode || 'panel', mode_url: ORIGIN + BASE + '/issue-open' } });
+    const posted = [];
     const ids = { 'pp-top': bar, 'pp-topbar-data': data };
     if (opts.portal) { ids.pmportal = el('div'); }
     const events = [];
@@ -114,6 +122,7 @@ function makeBrowser(opts) {
         getElementById: (id) => ids[id] || null,
         createElement: (tag) => el(tag),
         querySelectorAll: () => [],
+        querySelector: () => null,
         addEventListener: on(listeners.document),
         dispatchEvent: (ev) => { events.push(ev.detail); fire(listeners.document, ev.type, ev); },
     });
@@ -125,10 +134,11 @@ function makeBrowser(opts) {
         setTimeout: () => 0, clearTimeout: () => {},
         CustomEvent: function (type, init) { this.type = type; this.detail = init.detail; },
         HashChangeEvent: function (type) { this.type = type; },
+        fetch: (url, init) => { posted.push([url, JSON.parse(init.body)]); return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true }); },
     };
     win.window = win;
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -560,6 +570,86 @@ test('a status on its way shows it; the help chat of the site is not over the co
     assert.ok(PANEL.indexOf("html.pp-in-panel .chat-icon,html.pp-in-panel .chat-window{display:none !important;}") > 0);
 });
 
+test('a back button at the left end of the head: the same as the x and Esc', () => {
+    const head = PANEL.slice(PANEL.indexOf('<div class="pp-ipanel-head">'), PANEL.indexOf('<div class="pp-ipanel-body">'));
+    const back = head.indexOf('class="pp-ipanel-return" data-act="close"');
+    assert.ok(back > 0 && back < head.indexOf('data-act="prev"') && head.indexOf('pp-ipanel-x" data-act="close"') > back, 'before the arrows; the x stays at the right');
+    assert.ok(/\['\.pp-ipanel-return', t\.back\]/.test(PANEL), 'its words are its label and its tip');
+    const css = read(path.join(PM, 'resources', 'css', 'topbar.css'));
+    assert.ok(/\.pp-ipanel-return\{[^}]*min-width:40px;height:40px;/.test(css), 'large enough to hit');
+    // it closes the panel the way the x does: back over the history entry, the focus on the row
+    const b = makeBrowser({ url: BASE + '#recent' });
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    s.el.fire('click', { target: { closest: (sel) => (sel === '[data-act]' ? { getAttribute: () => 'close' } : null) }, preventDefault() {} });
+    assert.ok(!b.api.isOpen());
+    assert.strictEqual(b.loc.hash, '#recent');
+    assert.strictEqual(b.doc.activeElement, links[0]);
+    assert.strictEqual(b.history.length, 2);
+});
+
+test('each person chooses: an issue opens in the panel (the default) or on its own page as before', async () => {
+    // the choice comes with the page (kept with the user's settings on the server)
+    const off = makeBrowser({ mode: 'page' });
+    assert.strictEqual(off.api.mode(), 'page');
+    const links = makeList(off, [U('WEB', 'TK00001')]);
+    const ev = clickEvent(links[0]);
+    off.click(ev);
+    assert.ok(!off.api.isOpen() && !ev.defaultPrevented, 'the link is followed to its own page');
+    assert.strictEqual(off.api.open({ items: [{ url: U('WEB', 'TK00001') }] }), false, 'a list that asks is told no: it goes the old way (the board: its editor)');
+    // switched on again from the bar's settings menu: saved, and it holds at once
+    const item = { closest: (sel) => (sel === '.pp-issue-open' ? item : null) };
+    const sw = clickEvent(item);
+    off.click(sw);
+    assert.ok(sw.defaultPrevented);
+    assert.strictEqual(off.api.mode(), 'panel');
+    assert.deepStrictEqual(off.posted, [[ORIGIN + BASE + '/issue-open', { issue_open: 'panel' }]]);
+    off.click(clickEvent(links[0]));
+    assert.ok(off.api.isOpen());
+
+    // the default; switched off in the panel's head: this panel stays, the next click is the page
+    const b = makeBrowser();
+    assert.strictEqual(b.api.mode(), 'panel');
+    const more = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    b.click(clickEvent(more[0]));
+    b.api.setMode('page');
+    assert.ok(b.api.isOpen(), 'the open panel is not taken away');
+    assert.deepStrictEqual(b.posted[0][1], { issue_open: 'page' });
+    b.api.close();
+    const next = clickEvent(more[1]);
+    b.click(next);
+    assert.ok(!b.api.isOpen() && !next.defaultPrevented);
+    b.api.setMode('page');
+    assert.strictEqual(b.posted.length, 1, 'nothing is sent when nothing changes');
+
+    // not saved: the switch goes back
+    const f = makeBrowser({ fetchFails: true });
+    f.api.setMode('page');
+    assert.strictEqual(f.api.mode(), 'page');
+    await new Promise((r) => setImmediate(r));
+    assert.strictEqual(f.api.mode(), 'panel');
+});
+
+test('the fields of the issue in the panel: the column beside the text when wide, an open box under the title when narrow', () => {
+    const css = read(path.join(PM, 'resources', 'css', 'topbar.css'));
+    assert.ok(css.indexOf('.pp-ipanel-box{position:absolute;top:0;right:0;bottom:0;width:min(1280px,calc(100vw - 72px));') > 0, 'wide enough for the page to put the column beside the text (from 1200px)');
+    const style = read(path.join(PM, 'resources', 'views', 'style.blade.php'));
+    const at = style.indexOf('html.pp-in-panel .pmportal .bl-detail > #pp-d-side{order:2;}');
+    assert.ok(at > 0 && style.lastIndexOf('@media (max-width:1199px){', at) > 0, 'narrow: the box before the comments');
+    assert.ok(style.indexOf('html.pp-in-panel .pmportal .bl-detail.pp-simple #pp-d-propbox{display:block !important;}') > 0, 'also when the issue screen is set to simple');
+    assert.ok(style.indexOf('html.pp-in-panel .pmportal .bl-props .row[data-top]{display:flex;}') > 0, 'the status, assignees, due date and priority are its rows (changed in place)');
+    assert.ok(src('issue-detail.js').indexOf("if (PP_FRAME && card.id === 'pp-d-propbox') { return; }") > 0, 'not folded at first');
+    // the user's choice of how an issue opens: saved with the user's settings, a switch in the bar's menu
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    assert.ok(ctl.indexOf("public const ISSUE_OPEN_SETTING = 'pmportal.issue_open';") > 0 && ctl.indexOf("return $value === 'page' ? 'page' : 'panel';") > 0, 'the panel unless the user chose the page');
+    assert.ok(ctl.indexOf("if (!in_array($choice, ['panel', 'page'], true)) {") > 0);
+    const bar = read(path.join(PM, 'resources', 'views', '_topbar.blade.php'));
+    assert.ok(bar.indexOf('class="pp-top-mi pp-issue-open"') > 0 && bar.indexOf("'mode_url' => strval($topbar['issue_open_url'] ?? '')") > 0);
+    const config = JSON.parse(read(path.join(PM, 'config.json')));
+    assert.ok(config.route.some((r) => r.method === 'post' && r.uri === 'issue-open' && r.function === 'postIssueOpen'));
+});
+
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
     const def = read(path.join(PM, 'PortalDefinition.php'));
     assert.ok(/'panel_script' => \['file' => 'resources\/js\/issue-panel\.js', 'tag' => 'script'/.test(def));
@@ -571,7 +661,7 @@ test('the script is one of the portal\'s assets, read by the top bar before its 
         const text = read(path.join(PM, 'resources', 'lang', lang, 'pmportal.php'));
         const block = text.match(/\n    'panel' => \[\n([\s\S]*?)\n    \],/);
         assert.ok(block, lang + ': panel');
-        ['title', 'own', 'missing'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+',").test(block[1]), lang + ': panel.' + k));
+        ['back', 'title', 'own', 'missing'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+',").test(block[1]), lang + ': panel.' + k));
     });
     const build = read(path.join(__dirname, 'build-pm-script.js'));
     assert.ok(build.indexOf("'errors.js'") < build.indexOf("'panel.js'") && build.indexOf("'panel.js'") < build.indexOf("'attributes.js'"), 'panel.js is built in before the screens');
@@ -586,5 +676,7 @@ test('the script is one of the portal\'s assets, read by the top bar before its 
     assert.ok(/@media \(max-width:760px\)\{\s*\.pp-ipanel-box\{width:100vw;/.test(css), 'a phone: the whole screen');
 });
 
-console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
-process.exit(failed ? 1 : 0);
+Promise.all(waiting).then(() => {
+    console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+    process.exit(failed ? 1 : 0);
+});

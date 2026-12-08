@@ -36,6 +36,7 @@
         { "method": "post", "uri": "form-style", "function": "postFormStyle" },
         { "method": "post", "uri": "md-split", "function": "postMdSplit" },
         { "method": "post", "uri": "notify-by", "function": "postNotifyBy" },
+        { "method": "post", "uri": "issue-open", "function": "postIssueOpen" },
         { "method": "get", "uri": "notify-settings", "function": "notifySettings" },
         { "method": "post", "uri": "notify-settings", "function": "notifySettingsSave" },
 

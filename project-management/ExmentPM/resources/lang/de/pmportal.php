@@ -1760,6 +1760,9 @@ return [
     'cmt_not_found' => 'Der Kommentar wurde nicht gefunden. Er wurde gelöscht, oder Sie dürfen ihn nicht sehen.',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => 'Zurück',
+        'mode' => 'Im Panel öffnen',
+        'mode_menu' => 'Tickets im Panel öffnen (aus: auf eigener Seite)',
         'title' => 'Ticket',
         'own' => 'Auf eigener Seite öffnen',
         'missing' => 'Das Ticket wurde nicht gefunden. Es wurde gelöscht, oder Sie dürfen es nicht sehen.',

@@ -36,6 +36,8 @@
         window.PmIssuePanel = {
             framed: true,
             open: function () { return false; },
+            mode: function () { return 'panel'; },
+            setMode: function () {},
             close: function () {},
             isOpen: function () { return false; },
             addResolver: function () {}
@@ -197,10 +199,51 @@
     };
     var resolvers = [];
 
-    function lang() {
+    function pageData() {
         var data = {};
         try { data = JSON.parse(document.getElementById('pp-topbar-data').textContent || '{}'); } catch (e) { data = {}; }
-        var L = data.panel || {};
+        return data.panel || {};
+    }
+    // The user's choice: a click on an issue of a list opens it in the panel ('panel', the
+    // default) or on the issue's own page as before the panel ('page'). Kept with the user's
+    // settings on the server (it follows the person to another browser); each page brings it,
+    // and a change made here holds for the pages this document shows after it.
+    var chosenMode = null;
+    function mode() {
+        return chosenMode !== null ? chosenMode : (pageData().mode === 'page' ? 'page' : 'panel');
+    }
+    function paintMode() {
+        var on = mode() === 'panel';
+        Array.prototype.forEach.call(document.querySelectorAll('.pp-issue-open'), function (item) {
+            item.setAttribute('aria-checked', on ? 'true' : 'false');
+            var icon = item.querySelector('i');
+            if (icon) { icon.className = 'fa ' + (on ? 'fa-check' : 'fa-fw'); }
+        });
+        var box = S.el ? S.el.querySelector('.pp-ipanel-mode input') : null;
+        if (box) { box.checked = on; }
+    }
+    function setMode(value) {
+        var next = value === 'page' ? 'page' : 'panel';
+        var was = mode();
+        if (next === was) { paintMode(); return; }
+        chosenMode = next;
+        paintMode();
+        var url = String(pageData().mode_url || '');
+        var token = document.querySelector('meta[name="csrf-token"]');
+        if (!url || !window.fetch) { return; }
+        fetch(url, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ? token.getAttribute('content') : '' },
+            body: JSON.stringify({ issue_open: next })
+        }).then(function (r) { if (!r.ok) { throw new Error(r.status); } }).catch(function () {
+            // not saved: the switch goes back, so it does not say what the next page will not do
+            chosenMode = was;
+            paintMode();
+            if (window.toastr) { window.toastr.error('Error'); }
+        });
+    }
+    function lang() {
+        var L = pageData();
         return {
             title: L.title || 'Issue',
             prev: L.prev || 'Previous',
@@ -208,6 +251,8 @@
             pos: L.pos || '%s / %s',
             own: L.own || 'Open in its own page',
             close: L.close || 'Close',
+            back: L.back || 'Back',
+            mode: L.mode_label || 'Open in the panel',
             loading: L.loading || 'Loading...',
             missing: L.missing || 'The issue was not found.'
         };
@@ -235,10 +280,13 @@
             '<span class="pp-ipanel-guard" data-edge="first" tabindex="0"></span>' +
             '<div class="pp-ipanel-box" role="dialog" aria-modal="true" aria-labelledby="pp-ipanel-title" tabindex="-1">' +
                 '<div class="pp-ipanel-head">' +
+                    // the way back to the list, where the hand already is (the left end); the same as the x and Esc
+                    '<button type="button" class="pp-ipanel-return" data-act="close"><i class="fa fa-arrow-left" aria-hidden="true"></i><span></span></button>' +
                     '<button type="button" class="pp-ipanel-btn" data-act="prev"><i class="fa fa-angle-left" aria-hidden="true"></i></button>' +
                     '<span class="pp-ipanel-pos" aria-live="polite"></span>' +
                     '<button type="button" class="pp-ipanel-btn" data-act="next"><i class="fa fa-angle-right" aria-hidden="true"></i></button>' +
                     '<span class="pp-ipanel-title" id="pp-ipanel-title"><span class="k"></span><span class="s"></span></span>' +
+                    '<label class="pp-ipanel-mode"><input type="checkbox" checked><span></span></label>' +
                     '<a class="pp-ipanel-own" data-pp-panel="off" data-nopjax><i class="fa fa-external-link" aria-hidden="true"></i><span></span></a>' +
                     '<button type="button" class="pp-ipanel-btn pp-ipanel-x" data-act="close"><i class="fa fa-times" aria-hidden="true"></i></button>' +
                 '</div>' +
@@ -249,8 +297,12 @@
             '</div>' +
             '<span class="pp-ipanel-guard" data-edge="last" tabindex="0"></span>';
         var q = function (sel) { return el.querySelector(sel); };
-        [['prev', t.prev], ['next', t.next], ['close', t.close]].forEach(function (b) {
-            var btn = q('[data-act="' + b[0] + '"]');
+        q('.pp-ipanel-return span').textContent = t.back;
+        q('.pp-ipanel-mode span').textContent = t.mode;
+        // off: from the next click on, an issue opens on its own page (this panel stays as it is)
+        q('.pp-ipanel-mode input').addEventListener('change', function (ev) { setMode(ev.target.checked ? 'panel' : 'page'); });
+        [['[data-act="prev"]', t.prev], ['[data-act="next"]', t.next], ['.pp-ipanel-x', t.close], ['.pp-ipanel-return', t.back]].forEach(function (b) {
+            var btn = q(b[0]);
             btn.setAttribute('aria-label', b[1]);
             btn.title = b[1];
         });
@@ -287,11 +339,7 @@
         S.el = el;
     }
     function firstControl() {
-        var prev = S.el.querySelector('[data-act="prev"]');
-        return prev.disabled || prev.hidden ? (function () {
-            var next = S.el.querySelector('[data-act="next"]');
-            return next.disabled || next.hidden ? S.el.querySelector('.pp-ipanel-own') : next;
-        })() : prev;
+        return S.el.querySelector('.pp-ipanel-return');
     }
     function fmt(pattern, a, b) {
         var n = 0;
@@ -529,6 +577,8 @@
         var base = portalBase();
         var items = normalize(opts.items, base, location.origin);
         if (!items.length || !document.body) { return false; }
+        // the user chose the issue's own page: the caller goes there, as before the panel
+        if (mode() === 'page' && !opts.force) { return false; }
         var index = Math.max(0, Math.min(items.length - 1, Number(opts.index) || 0));
         build();
         var was = S.open;
@@ -546,6 +596,7 @@
             window.requestAnimationFrame(function () { if (S.open) { S.el.classList.add('on'); } });
         }
         paintHead();
+        paintMode();
         if (opts.replace && !was) {
             // opened from the address: closing takes the hash away instead of going back
             S.under = '';
@@ -658,6 +709,10 @@
     }
     function onClick(ev) {
         if (!plain(ev)) { return; }
+        // the switch in the bar's settings menu (reachable when the panel is off too)
+        var sw = ev.target && ev.target.closest ? ev.target.closest('.pp-issue-open') : null;
+        if (sw) { ev.preventDefault(); setMode(mode() === 'panel' ? 'page' : 'panel'); return; }
+        if (mode() === 'page') { return; }
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) { return; }
         if (a.closest('[data-pp-panel="off"]') || (S.el && S.el.contains(a))) { return; }
@@ -700,7 +755,7 @@
     // it, else the portal's search for the key - one request, only for such an address. A
     // project's own page shows the issue itself, as it always did.
     function openFromAddress() {
-        if (S.open || document.getElementById('pmportal') || !document.getElementById('pp-top')) { return; }
+        if (S.open || mode() === 'page' || document.getElementById('pmportal') || !document.getElementById('pp-top')) { return; }
         var base = portalBase();
         var m = String(location.hash || '').match(/^#issue-([^?&#]+)$/);
         if (!m || !base) { return; }
@@ -764,6 +819,8 @@
     window.PmIssuePanel = {
         framed: false,
         open: open,
+        mode: mode,
+        setMode: setMode,
         close: close,
         isOpen: function () { return S.open; },
         current: function () { return S.open ? (S.items[S.index] || null) : null; },

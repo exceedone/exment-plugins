@@ -1794,6 +1794,20 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal #pp-d-propbox.pp-no-phone{display:none !important;}
   .pmportal .pp-crumbs a{max-width:12em;}
 }
+/* In the panel an issue opens in (resources/js/issue-panel.js) the page is narrower than the
+   window. From 1200px it has the column beside the text, as the issue's own page. Narrower (a
+   small window, a phone), the box of the fields comes right under the title, open, with the
+   status, the assignees, the due date and the priority as its rows - each changed in place - and
+   the comments after it; the strip does not say them a second time. */
+@media (max-width:1199px){
+  html.pp-in-panel .pmportal .bl-detail{display:flex;flex-direction:column;}
+  html.pp-in-panel .pmportal .bl-detail > .bl-card-box:first-child{order:1;}
+  html.pp-in-panel .pmportal .bl-detail > #pp-d-side{order:2;}
+  html.pp-in-panel .pmportal .bl-detail > #pp-d-tlbox{order:3;}
+  html.pp-in-panel .pmportal #pp-d-propbox,html.pp-in-panel .pmportal .bl-detail.pp-simple #pp-d-propbox{display:block !important;}
+  html.pp-in-panel .pmportal .bl-props .row[data-top]{display:flex;}
+  html.pp-in-panel .pmportal .bl-dsum [data-sum]{display:none !important;}
+}
 /* M1: a value of the box opens its editor in place. */
 .pmportal .bl-props .pp-qf-v{cursor:pointer;border-radius:4px;margin:-2px -4px;padding:2px 22px 2px 4px;position:relative;}
 .pmportal .bl-props .pp-qf-v:hover,.pmportal .bl-props .pp-qf-v:focus-visible{background:var(--bl-hover);outline:0;}

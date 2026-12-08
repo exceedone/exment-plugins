@@ -70,6 +70,11 @@
             'pos' => strval(PortalDefinition::trans('nav_pos')),
             'own' => strval(PortalDefinition::trans('panel.own')),
             'close' => strval(PortalDefinition::trans('m_close')),
+            'back' => strval(PortalDefinition::trans('panel.back')),
+            // the user's choice: 'panel' or 'page' (the issue's own page, as before the panel), and where it is saved
+            'mode' => ($topbar['issue_open'] ?? 'panel') === 'page' ? 'page' : 'panel',
+            'mode_url' => strval($topbar['issue_open_url'] ?? ''),
+            'mode_label' => strval(PortalDefinition::trans('panel.mode')),
             'loading' => strval(PortalDefinition::trans('m_loading')),
             'missing' => strval(PortalDefinition::trans('panel.missing')),
         ],
@@ -92,7 +97,7 @@
     <button type="button" class="pp-top-burger" aria-expanded="false" title="{{ PortalDefinition::trans('top_menu') }}" aria-label="{{ PortalDefinition::trans('top_menu') }}">
         <i class="fa fa-bars"></i>
     </button>
-    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
+    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox', 'assignees'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
         <i class="fa fa-home"></i><span>{{ $tt('dashboard') }}</span>
     </a>
 
@@ -155,6 +160,13 @@
     <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'ranking' ? 'on' : '' }}" href="{{ $topbar['ranking_url'] ?? '' }}">
         <i class="fa fa-trophy"></i><span>{{ $tt('ranking') }}</span>
     </a>
+
+    {{-- the open issues by assignee across the projects (for meetings): a link, nothing is asked for it --}}
+    @if(!empty($topbar['assignees_url']))
+    <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'assignees' ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
+        <i class="fa fa-users"></i><span>{{ PortalDefinition::trans('asg.link') }}</span>
+    </a>
+    @endif
 
     @if(!empty($topbar['quick']))
     {{-- the user's 今日 / 近日 / 受信箱 (Feature management, off at first) --}}
@@ -273,6 +285,11 @@
             <a class="pp-top-mi pp-top-settings" href="{{ $topbar['settings_url'] }}" title="{{ PortalDefinition::trans('global_settings') }}">
                 <i class="fa fa-cog"></i><span class="nm">{{ PortalDefinition::trans('global_settings') }}</span>
             </a>
+            @endif
+            {{-- a click on an issue of a list: over the list (the panel) or the issue's own page; the same switch is in the panel's head --}}
+            @if(!empty($topbar['issue_open_url']))
+            <a class="pp-top-mi pp-issue-open" href="javascript:void(0);" role="menuitemcheckbox" aria-checked="{{ ($topbar['issue_open'] ?? 'panel') === 'page' ? 'false' : 'true' }}">
+                <i class="fa {{ ($topbar['issue_open'] ?? 'panel') === 'page' ? 'fa-fw' : 'fa-check' }}"></i><span class="nm">{{ PortalDefinition::trans('panel.mode_menu') }}</span></a>
             @endif
             {{-- add the portal to the home screen (shown when the browser can) --}}
             @if(empty($topbar['pwa']['off']))

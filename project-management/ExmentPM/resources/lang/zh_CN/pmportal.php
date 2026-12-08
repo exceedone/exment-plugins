@@ -1760,6 +1760,9 @@ return [
     'cmt_not_found' => '找不到评论。可能已被删除，或你没有查看权限。',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => '返回',
+        'mode' => '在面板中打开',
+        'mode_menu' => '在面板中打开任务（关闭：在任务页面中打开）',
         'title' => '任务',
         'own' => '在任务页面中打开',
         'missing' => '找不到任务。可能已被删除，或你没有查看权限。',

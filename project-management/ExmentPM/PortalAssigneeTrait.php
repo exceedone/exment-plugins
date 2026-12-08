@@ -51,7 +51,7 @@ trait PortalAssigneeTrait
 
         return $this->AdminContent($content)->body(view(PortalDefinition::view('by-assignee'), [
             'boot' => $boot,
-            'topbar' => $this->topbarData(null, $cards),
+            'topbar' => ['page' => 'assignees'] + $this->topbarData(null, $cards),
         ]));
     }
 

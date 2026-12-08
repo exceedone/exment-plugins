@@ -1760,6 +1760,9 @@ return [
     'cmt_not_found' => '댓글을 찾을 수 없습니다. 삭제되었거나 볼 권한이 없습니다.',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => '뒤로',
+        'mode' => '패널에서 열기',
+        'mode_menu' => '이슈를 패널에서 열기 (끔: 이슈 페이지에서 열기)',
         'title' => '이슈',
         'own' => '이슈 페이지에서 열기',
         'missing' => '이슈를 찾을 수 없습니다. 삭제되었거나 볼 권한이 없습니다.',
