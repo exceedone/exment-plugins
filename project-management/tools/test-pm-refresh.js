@@ -94,7 +94,7 @@ test('a refreshed payload is unpacked before the screens are drawn from it', () 
 
 test('a redraw that fails does not leave the refresh busy for good', () => {
     const refresh = functionSource(list, 'refreshData');
-    assert.ok(/try\s*\{\s*adoptPayload\(res\.payload, seq\);\s*\}\s*catch/.test(refresh), 'adoptPayload is called inside try/catch');
+    assert.ok(/try\s*\{\s*adoptPayload\(res\.payload, seq\);[^}]*\}\s*catch/.test(refresh), 'adoptPayload is called inside try/catch');
 });
 
 test('a save in the form brings the list row up to the saved values', () => {

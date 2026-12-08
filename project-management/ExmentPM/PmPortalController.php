@@ -653,7 +653,8 @@ class PmPortalController extends AdminControllerBase
             'fa-folder-open'
         );
 
-        $payload = $this->buildPayload($project);
+        // the project's data: the copy kept for this person while nothing changed, or built
+        list($payload, $payloadJson, $payloadEtag) = $this->wholePayload($project);
         PortalTiming::mark('payload');
         $topbar = $this->topbarData(strval($project->id));
         PortalTiming::mark('topbar');
@@ -664,6 +665,9 @@ class PmPortalController extends AdminControllerBase
 
         $html = view(PortalDefinition::view('index'), [
             'payload' => $payload,
+            // the same data as the text the page carries, and the word that names it (ETag)
+            'payload_json' => $payloadJson,
+            'payload_etag' => $payloadEtag,
             // the link to the recurring schedules of the project, for its manager
             'schedule_url' => (PortalSchedule::enabled() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'schedules') : null,
@@ -2848,13 +2852,32 @@ class PmPortalController extends AdminControllerBase
         if (is_scalar($light) && trim(strval($light)) !== '') {
             $issue = $this->lightIssue($project, trim(strval($light)));
             $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
-        } else {
-            $payload = $this->buildPayload($project);
+            PortalTiming::mark('payload');
+            PortalTiming::send();
+
+            return response()->json(['ok' => true, 'payload' => $payload]);
         }
+        // The whole project. The page says which data it holds (If-None-Match: the word the
+        // data came with); while that word still names the project's data for this person the
+        // answer is "not modified" - no data is built or sent. fresh=1 (the "refresh" button,
+        // the reading after a person's own change) never uses a kept copy.
+        $fresh = $request->query('fresh') === '1';
+        $etag = $fresh ? null : $this->payloadValidator($project);
+        if ($etag !== null && trim(strval($request->header('If-None-Match'))) === '"' . $etag . '"') {
+            PortalTiming::mark('unchanged');
+            PortalTiming::send();
+
+            return response('', 304, ['ETag' => '"' . $etag . '"', 'Cache-Control' => 'private, no-cache']);
+        }
+        list($payload, $json, $etag) = $this->wholePayload($project, $fresh);
         PortalTiming::mark('payload');
         PortalTiming::send();
+        $headers = ['Cache-Control' => 'private, no-cache'] + ($etag !== null ? ['ETag' => '"' . $etag . '"'] : []);
+        if (!is_string($json)) {
+            return response()->json(['ok' => true, 'payload' => $payload], 200, $headers);
+        }
 
-        return response()->json(['ok' => true, 'payload' => $payload]);
+        return response('{"ok":true,"payload":' . $json . '}', 200, $headers + ['Content-Type' => 'application/json']);
     }
 
     /**
@@ -3432,6 +3455,55 @@ class PmPortalController extends AdminControllerBase
         }
 
         return $model->newCollection(array_values($set));
+    }
+
+    /** How the data of a page is written into the page (and kept): Japanese as itself, safe inside a script tag. */
+    const PAYLOAD_JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+    /**
+     * The word that names the project's data for this person as it is now (PortalPayloadCache:
+     * what it depends on); null when nothing is kept.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function payloadValidator($project): ?string
+    {
+        return PortalPayloadCache::validator($project, $this->projectStampValue($project), [
+            $this->issue_table->table_name, $this->project_table->table_name,
+        ]);
+    }
+
+    /**
+     * The whole project's data: the copy kept for this person while nothing it shows changed
+     * (PortalPayloadCache), else built and kept.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param bool $fresh built whatever is kept (and kept in its place)
+     * @return array{0: array<string, mixed>, 1: string|null, 2: string|null} the data as the
+     *     view reads it, the same as the text the page carries, the word that names it
+     */
+    protected function wholePayload($project, bool $fresh = false): array
+    {
+        $validator = $this->payloadValidator($project);
+        if ($validator !== null && !$fresh) {
+            $kept = PortalPayloadCache::get($project, $validator);
+            $data = $kept !== null ? PortalPayloadCache::decode($kept) : null;
+            if ($data !== null) {
+                PortalTiming::mark('kept');
+
+                return [$data, $kept, $validator];
+            }
+        }
+        $payload = $this->buildPayload($project);
+        $json = json_encode($payload, static::PAYLOAD_JSON);
+        if (!is_string($json)) {
+            return [$payload, null, null];
+        }
+        if ($validator !== null) {
+            PortalPayloadCache::put($project, $validator, $json);
+        }
+
+        return [$payload, $json, $validator];
     }
 
     /**

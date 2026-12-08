@@ -219,6 +219,10 @@ jobs:
         run: php project-management/tools/test-pm-notices.php
       - name: Simple by default (ExmentPM schema 30)
         run: php project-management/tools/test-pm-features.php
+      # the data of a project's page kept for a person while nothing changed: what changes its word,
+      # a person's copy is never another's, nothing kept without a working cache
+      - name: Kept project data (ExmentPM)
+        run: php project-management/tools/test-pm-payload-cache.php
 
       # The morning digest of each person (ExmentPM, plain PHP)
       - name: Morning digest (ExmentPM)

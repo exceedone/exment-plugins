@@ -931,7 +931,7 @@ test('the issue\'s own page reached from another page: the light page\'s content
     const show = ctl.slice(ctl.indexOf('public function show(Request $request, Content $content, $id = null)'), ctl.indexOf('public function embed('));
     assert.ok(show.indexOf('$own = $this->ownIssue($request, $project);') > 0 && show.indexOf('return $this->ownLightPage($content, $project, $own);') > 0);
     assert.ok(show.indexOf('$this->ownLightPage(') < show.indexOf('$this->ticksAfterResponse();'), 'before anything of the whole page');
-    assert.ok(show.indexOf('$payload = $this->buildPayload($project);') > 0, 'the whole page reads the whole project');
+    assert.ok(show.indexOf('list($payload, $payloadJson, $payloadEtag) = $this->wholePayload($project);') > 0, 'the whole page reads the whole project');
     const own = ctl.slice(ctl.indexOf('protected function ownIssue('), ctl.indexOf('protected function ownLightPage('));
     assert.ok(own.indexOf("$request->header('X-PP-First')") > 0 && own.indexOf('!$request->pjax()') > 0, 'only for a page loading of the admin that names an issue');
     assert.ok(own.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0, 'the same check as the light page: an issue of this project the user may read');

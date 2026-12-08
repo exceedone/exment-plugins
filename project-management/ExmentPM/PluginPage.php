@@ -98,12 +98,32 @@ class PluginPage extends PluginPageBase
 
     protected function portal(): PmPortalController
     {
+        $this->noteWrite();
+
         return app(PmPortalController::class);
     }
 
     protected function api(): LightApiController
     {
+        $this->noteWrite();
+
         return app(LightApiController::class);
+    }
+
+    /**
+     * A request that changes something (anything but a reading) through the portal: the data of
+     * the projects' pages kept for this person is not used again (PortalPayloadCache) - what
+     * was changed may be something no save of a record tells of (a setting, a mark).
+     */
+    protected function noteWrite(): void
+    {
+        try {
+            if (!in_array(strtoupper(strval(request()->method())), ['GET', 'HEAD', 'OPTIONS'], true)) {
+                PortalPayloadCache::userChanged();
+            }
+        } catch (\Throwable $e) {
+            // not noted: the kept copy ends within its minute
+        }
     }
 
     /**
@@ -145,6 +165,8 @@ class PluginPage extends PluginPageBase
 
     protected function settingsController(): PortalSettingsController
     {
+        $this->noteWrite();
+
         return app(PortalSettingsController::class);
     }
 
