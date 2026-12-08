@@ -951,6 +951,8 @@
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
+        ppListWarm();
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);

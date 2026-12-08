@@ -70,6 +70,7 @@
     var READ_UNSENT = {};
     var READ_SEQ = 0;
     var READ_TIMER = null;
+    var READ_WAIT = 1200;
     function markRead(id, read) {
         if (id === null || id === undefined || !D.urls || !D.urls.base) { return; }
         var row = issueById(id);
@@ -81,8 +82,11 @@
         paintUnread(id);
         READ_UNSENT[key] = { read: !!read, seq: ++READ_SEQ, q: false };
         // After the click's own requests (opening an issue queues its detail
-        // right after this): the reader waits for those, not for the mark.
-        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, 0); }
+        // right after this): the reader waits for those, not for the mark. A moment
+        // later, so that it does not run beside them either - on a busy server every
+        // request beside another makes both slower. A page left before that sends
+        // the mark as it goes (readBeacon).
+        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, READ_WAIT); }
     }
     // The marks of this click, grouped by read / unread: one issue goes to its
     // own address (the answer lists who has read it), several in one request.

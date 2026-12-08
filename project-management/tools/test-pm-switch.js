@@ -147,8 +147,14 @@ test('boot: nothing is asked of the server ahead of the reader (no warm-ups when
     assert.ok(!/prefetchDetails|nedPrewarmCreateForm|nedPrewarmEditForm|schedulePrewarmOnLoad|warmAllowed/.test(boot), 'no screens of other issues, no forms');
     const detail = read('issue-detail.js');
     assert.ok(!/function prefetchDetails/.test(detail));
-    const fetchOne = detail.slice(detail.indexOf('function fetchDetails(id, low, epoch) {'), detail.indexOf('function buildDetail(res) {'));
-    assert.ok(/var want = \[id\];/.test(fetchOne) && !/want\.push/.test(fetchOne), 'the screen of the issue asked for, and only that one');
+    const fetchOne = detail.slice(detail.indexOf('function fetchDetails(id, low, epoch, more) {'), detail.indexOf('function ppListWarm() {'));
+    assert.ok(/var want = \[id\]\.concat\(more \|\| \[\]\);/.test(fetchOne) && !/want\.push/.test(fetchOne), 'the screen of the issue asked for; no neighbours of its own accord');
+    // the list asks for the screens of the rows it shows: one request, on the list's own screen only
+    const warm = detail.slice(detail.indexOf('function ppListWarm() {'), detail.indexOf('function buildDetail(res) {'));
+    assert.ok(/if \(PP_FRAME \|\| D\.light \|\| !\(D\.features && D\.features\.prefetch\)\) \{ return; \}/.test(warm), 'not in the panel, not on a light page, not when switched off');
+    assert.ok(/String\(currentScreen\) !== 'issues'/.test(warm) && /document\.hidden/.test(warm) && /#pp-issue-rows tr\[data-issue\]/.test(warm) && /ids\.length >= LIST_WARM_MAX/.test(warm), 'the rows on the screen, at most thirty');
+    assert.ok(/fetchDetails\(ids\[0\], true, undefined, ids\.slice\(1\)\);/.test(warm) && /own\(listWarmAsked, id\)/.test(warm), 'one request in the background, a row asked for once');
+    assert.ok(/ppListWarm\(\);/.test(read('list.js')) && /if \(scr === 'issues'\) \{ ppListWarm\(\); \}/.test(read('routing.js')));
     assert.ok(/function nedWarmNewOn\(ev\) \{/.test(read('events.js')) && (read('events.js').match(/if \(nedWarmNewOn\(ev\)\) \{ return; \}/g) || []).length === 2, 'the form for a new issue: when its button is pointed at or pressed');
     // a form is read when its button is pointed at or pressed
     const events = read('events.js');

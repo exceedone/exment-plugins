@@ -1,5 +1,7 @@
 @php
-    $lang = collect([
+    // the words of the screen, in the reader's language: read once for a language and kept
+    // (PortalDefinition::transMany) - several hundred lines looked up on every page before
+    $lang = \App\Plugins\ExmentPM\PortalDefinition::transMany([
         'tab_home', 'tab_board', 'tab_issues', 'tab_gantt', 'tab_burndown', 'tab_wiki', 'tab_files',
         'period', 'pm', 'add_issue', 'search_ph',
         'stat_all', 'stat_open', 'stat_overdue', 'stat_soon',
@@ -91,9 +93,7 @@
         'first_steps', 'fs_add_issue', 'fs_invite', 'fs_statuses', 'f_clear_all',
         // UX-H
         'ned_more_find',
-    ])->mapWithKeys(function ($key) {
-        return [$key => \App\Plugins\ExmentPM\PortalDefinition::trans($key)];
-    })->toArray();
+    ]);
     // The issue form's AI button reads its strings as one block (L.ai.*).
     $lang['ai'] = \App\Plugins\ExmentPM\PortalDefinition::trans('ai');
     // The custom attributes of the project's issues: the form, the detail, the list
@@ -144,8 +144,9 @@
     {{-- The portal menu (ダッシュボード / プロジェクト / 最近見た課題) stays at
          the very top, the project's name right under it. --}}
     {{-- A light page (one issue, in the frame of the panel an issue opens in) has no bar:
-         only Exment's messages and the bar of an expired page, which the bar brings otherwise. --}}
-    @if(!empty($light))
+         only Exment's messages and the bar of an expired page, which the bar brings otherwise.
+         The issue's own page reached from another page ('own') is light too, with the bar. --}}
+    @if(!empty($light) && $light !== 'own')
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_flash'))
     @else
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_topbar'))

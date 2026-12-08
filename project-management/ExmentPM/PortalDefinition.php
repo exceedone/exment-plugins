@@ -591,6 +591,46 @@ class PortalDefinition
     }
 
     /**
+     * Many lines at once, by key: what a page hands its script. The same for every reader of a
+     * language, so it is read once and kept for a day - under a key that holds the language, its
+     * fallbacks and the time each of their lang files was last written, so an update of the
+     * plugin (or an edited file) is seen at once. Without a working cache the lines are simply
+     * read, as before.
+     *
+     * @param array<int, string> $keys
+     * @return array<string, mixed>
+     */
+    public static function transMany(array $keys): array
+    {
+        $read = function () use ($keys) {
+            $out = [];
+            foreach ($keys as $key) {
+                $out[$key] = static::trans($key);
+            }
+
+            return $out;
+        };
+        try {
+            $stamp = [];
+            foreach (static::localesFor('') as $locale) {
+                $file = __DIR__ . '/resources/lang/' . $locale . '/' . static::LANG_FILE . '.php';
+                $stamp[] = $locale . ':' . (is_file($file) ? intval(filemtime($file)) : 0);
+            }
+            $cacheKey = 'pmportal_lang:' . md5(__DIR__ . '|' . implode(',', $stamp) . '|' . implode(',', $keys));
+            $kept = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_array($kept) && count($kept) === count($keys)) {
+                return $kept;
+            }
+            $out = $read();
+            \Illuminate\Support\Facades\Cache::put($cacheKey, $out, now()->addDay());
+
+            return $out;
+        } catch (\Throwable $e) {
+            return $read();
+        }
+    }
+
+    /**
      * The locales a key is looked up in, in order.
      *
      * @param string $key a key inside the lang file, such as "api_error.fallback"

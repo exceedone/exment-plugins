@@ -247,9 +247,6 @@
         }
     }
     route();
-    // the page came with one issue alone (reached from another page of the portal): the rest
-    // of the project once that issue is painted
-    ppAfterPaint(ppFirstFull);
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
     ppQueue.dropLow();

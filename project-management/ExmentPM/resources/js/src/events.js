@@ -258,18 +258,33 @@
             hcOpen(anchor, hcUserHtml(uid, res));
         });
     }
+    // The card opens for a pointer that was moved onto the link and stayed there. A link
+    // drawn under a pointer that is standing still - the row that was clicked, where the
+    // issue then appears - gets a mouseover too, with no hand behind it: that one arms
+    // nothing (it used to ask the server for a card nobody was looking for). The wait is
+    // long enough that a sweep across a paragraph of mentions opens nothing; leaving the
+    // link before it is over cancels it.
+    var HC_WAIT = 350;
     root.addEventListener('mouseover', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
+        HC.over = card;
+        HC.armed = null;
+    });
+    root.addEventListener('mousemove', function (ev) {
+        var card = HC.over && ev.target.closest ? ev.target.closest('.pp-card') : null;
+        if (!card || card !== HC.over || HC.armed === card) { return; }
+        HC.armed = card;
         clearTimeout(HC.timer);
-        // Long enough that a sweep across a paragraph of mentions opens
-        // nothing, short enough that stopping on one feels immediate.
-        HC.timer = setTimeout(function () { hcShow(card); }, 120);
+        HC.timer = setTimeout(function () { if (HC.over === card) { hcShow(card); } }, HC_WAIT);
     });
     root.addEventListener('mouseout', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
+        if (to && card.contains(to)) { return; }
+        HC.over = null;
+        HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }
         clearTimeout(HC.timer);
         HC.timer = setTimeout(hcHide, 180);

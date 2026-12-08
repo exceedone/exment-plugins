@@ -124,10 +124,11 @@
     // for the issue asked for and no other: it used to bring 29 of its neighbours
     // in the list as well, so the reader waited for thirty screens to see one
     // (measured on a live site: 2.7 s for that request).
-    function fetchDetails(id, low, epoch) {
+    // more: other issues for the same request (the rows the list shows, ppListWarm).
+    function fetchDetails(id, low, epoch, more) {
         if (epoch === undefined) { epoch = detailEpoch; }
         var initialPaint = !issueById(id) && !DET[id];
-        var want = [id];
+        var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
         ppQueue(function () {
             if (!alive()) { return null; }   // the page was replaced while this waited
@@ -160,6 +161,34 @@
                 document.getElementById('pp-d-main').innerHTML = '<span style="color:#c0392b;">' + esc(xhrErr(xhr, L.post_fail)) + '</span>';
             }
         });
+    }
+    // The list shows rows the reader is about to open. An issue whose screen did not come
+    // with the page costs a request when it is opened, and the reader waits for it; so the
+    // list asks, once it has stood still for a moment, for the screens of the rows it shows
+    // that the page does not hold - one request in the background for the page of the list
+    // on the screen (at most LIST_WARM_MAX), not for rows the reader does not see. Only on
+    // the list's own screen; not in the panel's frame, not on a light page, and not with
+    // exment.pmportal.prefetch switched off. A row opened before the answer is there is
+    // read on its own, as always.
+    var LIST_WARM_MAX = 30;
+    var listWarmTimer = null;
+    var listWarmAsked = {};
+    function ppListWarm() {
+        if (listWarmTimer) { clearTimeout(listWarmTimer); listWarmTimer = null; }
+        if (PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
+        listWarmTimer = setTimeout(function () {
+            listWarmTimer = null;
+            if (!alive() || document.hidden || String(currentScreen) !== 'issues') { return; }
+            var ids = [];
+            Array.prototype.forEach.call(document.querySelectorAll('#pp-issue-rows tr[data-issue]'), function (tr) {
+                var id = String(tr.getAttribute('data-issue') || '');
+                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, id) || !issueById(id)) { return; }
+                ids.push(id);
+            });
+            if (!ids.length) { return; }
+            ids.forEach(function (id) { listWarmAsked[id] = true; });
+            fetchDetails(ids[0], true, undefined, ids.slice(1));
+        }, 700);
     }
     function buildDetail(res) {
         var i = res.issue;
@@ -1980,6 +2009,8 @@
     // going back to it between issues. The order and the membership are the
     // grid's own, filters included - what the user is actually looking at.
     function issueNav(current) {
+        // a light page holds the issue and the ones it names, not the list: no place in it to show
+        if (D.light) { return ''; }
         var list = filteredIssues();
         // In tree mode the grid's order is the tree's, folded rows included.
         if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
@@ -2589,7 +2620,7 @@
     // endpoint's answer, or false while it is being asked.
     var REL_FAR = {};
     function relFarText(id) {
-        var c = REL_FAR[id];
+        var c = REL_FAR[id] || (D.rel_far && own(D.rel_far, String(id)) ? D.rel_far[String(id)] : null);
         return c ? esc(c.key || ('#' + id)) + ' ' + esc(c.subject || '') : '#' + esc(id);
     }
     function relFarPaint(a) {
@@ -2609,6 +2640,8 @@
     }
     function relFarFill(a) {
         var id = a.dataset.issue;
+        // it came with the page (rel_far): no request
+        if (!REL_FAR[id] && D.rel_far && own(D.rel_far, String(id))) { REL_FAR[id] = D.rel_far[String(id)]; }
         if (REL_FAR[id]) { relFarPaint(a); return; }
         if (REL_FAR[id] === false) { return; }
         REL_FAR[id] = false;

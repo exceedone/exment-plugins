@@ -789,10 +789,11 @@
     // The issue's own page (the panel is off, or the link is one that leaves the panel out): the
     // link is followed as it is, by the admin's page loading. The address names the issue
     // after its #, which the server is not sent - so the request of that page loading says it
-    // in a header (X-PP-First), and the project's page comes with that issue first: it is on
-    // the screen without waiting for the whole project, which the page reads right after.
-    // Nothing is asked ahead of the click, and the address is the issue's real one; a new
-    // tab, a reload or Back send no header and get the whole page as before.
+    // in a header (X-PP-First), and the answer is that issue alone under the portal's bar (the
+    // light page's content), not the project's whole page: one request, and nothing of the
+    // project read after it. Nothing is asked ahead of the click, and the address is the
+    // issue's real one; a new tab, a reload, Back and Forward send no header and get the whole
+    // page as before.
     var FIRST = null;
     function noteFirst(a) {
         FIRST = null;

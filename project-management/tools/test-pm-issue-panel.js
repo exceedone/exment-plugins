@@ -819,12 +819,12 @@ test('the light page on the server: one issue and the ones it names, a plain doc
     assert.ok(page.indexOf("view(PortalDefinition::view('index'), [") > 0 && page.indexOf("'light' => true,") > 0, 'the project\'s own view');
     assert.ok(page.indexOf('$this->AdminContent(') < 0, 'not inside the admin\'s layout');
     assert.ok(page.indexOf("'X-PP-Light' => '1'") > 0 && page.indexOf('if ($part) {') > 0, 'the inside alone for a page already in the frame');
-    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
     assert.ok(build.indexOf('$issues = $this->lightIssues($project, $light);') > 0, 'not the project\'s issues');
     assert.ok(build.indexOf("($features['wiki'] && $light === null)") > 0 && build.indexOf("($features['file'] && $light === null)") > 0 && build.indexOf("($features['gantt'] && $light === null)") > 0, 'no wiki, files or chart data');
-    assert.ok(build.indexOf("'light' => $light !== null ? ['id' => $light] + ($first ? ['first' => true] : []) : null,") > 0 && build.indexOf("'data_full' => PortalDefinition::url($project->id, 'data'),") > 0);
+    assert.ok(build.indexOf("'light' => $light !== null ? ['id' => $light] : null,") > 0 && build.indexOf("'data_full' => PortalDefinition::url($project->id, 'data'),") > 0);
     const index = read(path.join(PM, 'resources', 'views', 'index.blade.php'));
-    assert.ok(index.indexOf("@if($canManage && empty($light))") > 0 && index.indexOf("@if(!empty($light))") > 0, 'without the bar and the settings pane');
+    assert.ok(index.indexOf("@if($canManage && empty($light))") > 0 && index.indexOf("@if(!empty($light) && $light !== 'own')") > 0, 'without the bar and the settings pane');
     const view = read(path.join(PM, 'resources', 'views', 'light.blade.php'));
     assert.ok(view.indexOf('{!! Admin::css() !!}') > 0 && view.indexOf('<script src="{{ Admin::jQuery() }}"></script>') > 0 && view.indexOf('{!! Admin::js() !!}') < 0, 'the admin\'s styles and jQuery, not its scripts');
     assert.ok(view.indexOf('window.ppLightGo = function (url) {') > 0 && view.indexOf("ask.searchParams.set('pp_part', '1');") > 0 && view.indexOf("history.replaceState(null, '', to.pathname + to.search + hash);") > 0);
@@ -897,7 +897,7 @@ test('the light page costs the same on a project of any size: nothing of it read
     assert.ok(byKey.indexOf('$model->where($this->dashboardQueryKey($column), $key)->first()') > 0, 'by the indexed column');
     assert.ok(byKey.indexOf("where('value->'") < 0, 'not by the JSON path');
     // the children in other projects: only of the issues the light page holds
-    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
     assert.ok(build.indexOf("'xkids' => (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null),") > 0);
     const kids = ctl.slice(ctl.indexOf('protected function crossProjectChildren($project, ?array $only = null): array'), ctl.indexOf('protected function crossChildrenOf('));
     assert.ok(kids.indexOf('$parentIds = $only !== null') > 0 && kids.indexOf('? collect($only)') > 0, 'the ids handed over: the project\'s are not read');
@@ -926,30 +926,75 @@ test('the timed work of the portal runs after the page is sent, not before it', 
     });
 });
 
-test('the own page that came with one issue first: the server\'s side and the page\'s', () => {
+test('the issue\'s own page reached from another page: the light page\'s content under the bar, one request, the whole page only for another screen', () => {
     const ctl = read(path.join(PM, 'PmPortalController.php'));
     const show = ctl.slice(ctl.indexOf('public function show(Request $request, Content $content, $id = null)'), ctl.indexOf('public function embed('));
-    assert.ok(show.indexOf('$first = $this->firstIssue($request, $project);') > 0 && show.indexOf('$payload = $this->buildPayload($project, $first, $first !== null);') > 0);
-    assert.ok(show.indexOf("'topbar' => $topbar,") > 0 && show.indexOf('return $this->AdminContent($content)->body($html);') > 0, 'the project\'s whole page, in the admin\'s layout');
-    const first = ctl.slice(ctl.indexOf('protected function firstIssue('), ctl.indexOf('protected function lightIssuePage('));
-    assert.ok(first.indexOf("$request->header('X-PP-First')") > 0 && first.indexOf('!$request->pjax()') > 0, 'only for a page loading of the admin that names an issue');
-    assert.ok(first.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0, 'the same check as the light page: an issue of this project the user may read');
-    assert.ok(first.indexOf("config('exment.pmportal.first_issue_min', static::FIRST_MIN)") > 0 && first.indexOf('$this->projectIssueQuery($project)->count() < $min') > 0, 'a small project comes whole, in one request');
-    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
-    assert.ok(build.indexOf("'data' => PortalDefinition::url($project->id, 'data') . (($light !== null && !$first) ? '?pp_issue=' . $light : ''),") > 0, 'what the page reads next is the whole project');
+    assert.ok(show.indexOf('$own = $this->ownIssue($request, $project);') > 0 && show.indexOf('return $this->ownLightPage($content, $project, $own);') > 0);
+    assert.ok(show.indexOf('$this->ownLightPage(') < show.indexOf('$this->ticksAfterResponse();'), 'before anything of the whole page');
+    assert.ok(show.indexOf('$payload = $this->buildPayload($project);') > 0, 'the whole page reads the whole project');
+    const own = ctl.slice(ctl.indexOf('protected function ownIssue('), ctl.indexOf('protected function ownLightPage('));
+    assert.ok(own.indexOf("$request->header('X-PP-First')") > 0 && own.indexOf('!$request->pjax()') > 0, 'only for a page loading of the admin that names an issue');
+    assert.ok(own.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0, 'the same check as the light page: an issue of this project the user may read');
+    assert.ok(own.indexOf('first_issue_min') < 0 && ctl.indexOf('FIRST_MIN') < 0, 'for a project of any size');
+    const page = ctl.slice(ctl.indexOf('protected function ownLightPage('), ctl.indexOf('protected function lightIssuePage('));
+    assert.ok(page.indexOf('$payload = $this->buildPayload($project, $issueId);') > 0, 'the light page\'s data: the issue and what it names');
+    assert.ok(page.indexOf("'light' => 'own',") > 0 && page.indexOf("'topbar' => $topbar,") > 0 && page.indexOf('return $this->AdminContent($content)->body($html);') > 0, 'under the portal\'s bar, in the admin\'s layout');
+    assert.ok(page.indexOf('::tick()') < 0 && page.indexOf('ticksAfterResponse') < 0, 'none of the timed work');
+    const index = read(path.join(PM, 'resources', 'views', 'index.blade.php'));
+    assert.ok(index.indexOf("@if(!empty($light) && $light !== 'own')") > 0 && index.indexOf("@if($canManage && empty($light))") > 0, 'the bar, not the settings pane');
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
+    assert.ok(build.indexOf("'data' => PortalDefinition::url($project->id, 'data') . ($light !== null ? '?pp_issue=' . $light : ''),") > 0, 'read again as it was read: light');
 
+    // the page: nothing of the project is read while the reader stays on the issue
     const panel = read(path.join(PM, 'resources', 'js', 'src', 'panel.js'));
-    const full = panel.slice(panel.indexOf('function ppFirstFull() {'), panel.indexOf('function ppPanelFrameIdle() {'));
-    assert.ok(full.indexOf('if (PP_FRAME || !light || !light.first || light.busy || !(D.urls && D.urls.data)) { return; }') > 0, 'once, on the page itself (not the panel\'s light page)');
-    assert.ok(full.indexOf('$.ajax({ url: D.urls.data,') > 0 && full.indexOf('adoptPayload(res.payload, seq);') > 0, 'one request, drawn as after any change');
-    assert.ok(full.indexOf('if (!safeToRefresh()) { setTimeout(land, 1500); return; }') > 0, 'not over something half written');
-    assert.ok(full.indexOf('DET[key]._seq = seq + 0.5;') > 0, 'the details the page came with are kept');
-    assert.ok(full.indexOf('markStale(true);') > 0, 'not read: the page says it is not up to date');
-    assert.ok(panel.indexOf('if (!D.light || D.light.first || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }') > 0);
-    const boot = read(path.join(PM, 'resources', 'js', 'src', 'boot.js'));
-    assert.ok(boot.indexOf('ppAfterPaint(ppFirstFull);') > boot.indexOf('\n    route();\n'), 'after the issue is drawn');
+    assert.ok(panel.indexOf('function ppFirstFull') < 0 && read(path.join(PM, 'resources', 'js', 'src', 'boot.js')).indexOf('ppFirstFull') < 0, 'no data of the project behind the issue');
+    const whole = panel.slice(panel.indexOf('function ppLightWhole() {'), panel.indexOf('function ppPanelFrameIdle() {'));
+    assert.ok(whole.indexOf("$.pjax({ url: url, container: '#pjax-container', replace: true });") > 0 && whole.indexOf('if (PP_WHOLE) { return; }') > 0, 'the whole page once, through the admin\'s page loading');
+    assert.ok(whole.indexOf('location.reload();') > 0 && whole.indexOf('location.replace(url);') > 0, 'or the document');
     const routing = read(path.join(PM, 'resources', 'js', 'src', 'routing.js'));
-    assert.ok(routing.indexOf('if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }') > 0 && routing.indexOf('else if (id === null) { D.light.again = true; return; }') > 0, 'the issue under the name the server knew; another one waits for the project');
+    assert.ok(routing.indexOf("if (!PP_FRAME && D.light && !/^issue-/.test(path) && path !== 'new') { ppLightWhole(); return; }") > 0, 'another screen of the project');
+    assert.ok(routing.indexOf('if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }') > 0 && routing.indexOf('else if (id === null) { ppLightWhole(); return; }') > 0, 'its own issue under the name the server knew; an issue it does not hold');
+    const detail = read(path.join(PM, 'resources', 'js', 'src', 'issue-detail.js'));
+    assert.ok(detail.indexOf("if (D.light) { return ''; }") > detail.indexOf('function issueNav(current) {'), 'no place in a list the page does not have');
+});
+
+test('the related issues of other projects come with the page; the card is for a pointer moved onto a link; the read mark waits', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    const rel = ctl.slice(ctl.indexOf('protected function buildRelations($project, $issues)'), ctl.indexOf('protected function relationFarCards('));
+    assert.ok(rel.indexOf("$meta['far'] = $this->relationFarCards($far_rows);") > 0 && rel.indexOf('$this->dashboardLean($this->issue_table->getValueModel()->query())') > 0, 'read through the user\'s scope, in the query that checked them');
+    const cards = ctl.slice(ctl.indexOf('protected function relationFarCards('), ctl.indexOf('protected function projectIssueQuery('));
+    assert.ok(cards.indexOf("'key' =>") > 0 && cards.indexOf("'subject' =>") > 0 && cards.indexOf("'st_l' =>") > 0 && cards.indexOf('static::REL_FAR_MAX') > 0);
+    assert.ok(ctl.indexOf("'rel_far' => (object) $related_meta['far'],") > 0);
+    const detail = read(path.join(PM, 'resources', 'js', 'src', 'issue-detail.js'));
+    const fill = detail.slice(detail.indexOf('function relFarFill(a) {'), detail.indexOf('var relAdding = false;'));
+    assert.ok(fill.indexOf('if (!REL_FAR[id] && D.rel_far && own(D.rel_far, String(id))) { REL_FAR[id] = D.rel_far[String(id)]; }') < fill.indexOf("hcFetch('issue', id"), 'no request for what came with the page');
+    const events = read(path.join(PM, 'resources', 'js', 'src', 'events.js'));
+    const hover = events.slice(events.indexOf('var HC_WAIT = 350;'), events.indexOf("window.addEventListener('scroll', function onHcScroll() {"));
+    assert.ok(hover.indexOf("root.addEventListener('mousemove', function (ev) {") > 0 && hover.indexOf('if (!card || card !== HC.over || HC.armed === card) { return; }') > 0, 'armed by a move of the pointer on the link');
+    const over = hover.slice(hover.indexOf("root.addEventListener('mouseover'"), hover.indexOf("root.addEventListener('mousemove'"));
+    assert.ok(over.indexOf('setTimeout') < 0 && over.indexOf('hcShow') < 0, 'a mouseover alone (a link drawn under a still pointer) opens nothing');
+    assert.ok(hover.indexOf('HC.over = null;') > hover.indexOf("root.addEventListener('mouseout'"), 'leaving cancels');
+    const reads = read(path.join(PM, 'resources', 'js', 'src', 'read-receipts.js'));
+    assert.ok(reads.indexOf('var READ_WAIT = 1200;') > 0 && reads.indexOf('READ_TIMER = setTimeout(readFlush, READ_WAIT);') > 0 && reads.indexOf("window.addEventListener('pagehide', readBeacon);") > 0, 'after the issue\'s own requests; sent as the page goes if it goes first');
+});
+
+test('what a request costs before its own work is in the Server-Timing header; the words and the names are kept', () => {
+    const timing = read(path.join(PM, 'PortalTiming.php'));
+    assert.ok(timing.indexOf("static::$marks[] = ['boot', (static::$start - floatval(LARAVEL_START)) * 1000, 0];") > 0);
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    ['public function issueDetails(Request $request, $id)', 'public function issueRead(Request $request, $id, $issue_id)', 'public function projectData(Request $request, $id)'].forEach((fn) => {
+        const body = ctl.slice(ctl.indexOf(fn), ctl.indexOf('    }\n\n', ctl.indexOf(fn)));
+        assert.ok(body.indexOf('PortalTiming::start();') > 0 && body.indexOf('PortalTiming::send();') > 0, fn);
+    });
+    const def = read(path.join(PM, 'PortalDefinition.php'));
+    const many = def.slice(def.indexOf('public static function transMany(array $keys): array'), def.indexOf('public static function localesFor('));
+    assert.ok(many.indexOf('filemtime($file)') > 0 && many.indexOf("'pmportal_lang:'") > 0 && many.indexOf('return $read();') > 0, 'by language and the time its file was written; read as before without a cache');
+    assert.ok(read(path.join(PM, 'resources', 'views', 'index.blade.php')).indexOf('$lang = \\App\\Plugins\\ExmentPM\\PortalDefinition::transMany([') > 0);
+    const i18n = read(path.join(PM, 'PortalI18n.php'));
+    const names = i18n.slice(i18n.indexOf('public static function masterNames(): array'), i18n.indexOf('protected static function readMasterNames(): array'));
+    assert.ok(names.indexOf('strval(\\Exment::getUserId())') > 0 && names.indexOf('static::locale()') > 0, 'a reader\'s own copy, for a language');
+    assert.ok(names.indexOf("selectRaw('count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')") > 0 && names.indexOf('addMinutes(10)') > 0, 'a change of a master table is seen at once');
+    assert.ok(ctl.indexOf("config('exment.pmportal.embed_details', 10)") > 0, 'the page carries the screens of the ten issues changed last');
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
