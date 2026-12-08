@@ -1760,6 +1760,9 @@ return [
     'cmt_not_found' => 'Không tìm thấy bình luận. Bình luận đã bị xóa hoặc bạn không có quyền xem.',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => 'Quay lại',
+        'mode' => 'Mở trong bảng bên',
+        'mode_menu' => 'Mở vấn đề trong bảng bên (tắt: mở trang riêng)',
         'title' => 'Vấn đề',
         'own' => 'Mở trong trang riêng',
         'missing' => 'Không tìm thấy vấn đề. Vấn đề đã bị xóa hoặc bạn không có quyền xem.',

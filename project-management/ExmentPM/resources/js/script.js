@@ -4905,6 +4905,8 @@ window.PmPortalBoot = function () {
         var stored = null;
         try { stored = localStorage.getItem('pmportal.fold.' + card.id); } catch (e) { /* ignore */ }
         var side = !!(card.parentNode && card.parentNode.id === 'pp-d-side');
+        // in the panel the issue's fields are always open at first: they are what is changed there
+        if (PP_FRAME && card.id === 'pp-d-propbox') { return; }
         if (stored === '1' || (stored === null && side && PHONE && PHONE.matches)) { card.classList.add('bl-collapsed'); }
     });
     // The boxes about the issue stand beside its text on a wide screen

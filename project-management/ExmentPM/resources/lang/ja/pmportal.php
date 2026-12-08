@@ -1770,6 +1770,9 @@ return [
     'cmt_not_found' => 'コメントが見つかりません。削除されたか、閲覧権限がありません。',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => '戻る',
+        'mode' => 'パネルで開く',
+        'mode_menu' => '課題をパネルで開く（オフ：課題のページで開く）',
         'title' => '課題',
         'own' => '課題のページで開く',
         'missing' => '課題が見つかりません。削除されたか、閲覧権限がありません。',

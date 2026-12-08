@@ -313,6 +313,12 @@ class PluginPage extends PluginPageBase
         return $this->portal()->setIssueAlias(request(), $id, $issue_id);
     }
 
+    // a click on an issue of a list: in the panel or on its own page (the user's choice)
+    public function postIssueOpen()
+    {
+        return $this->portal()->postIssueOpen(request());
+    }
+
     // the notices menu (bell / mail / Teams): its route had no method here
     public function postNotifyBy()
     {

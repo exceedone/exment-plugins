@@ -156,6 +156,8 @@ trait PortalTopbarTrait
             'projects_url' => PortalDefinition::url('projects'),
             // the ranking, beside the dashboard and the projects.
             'ranking_url' => PortalDefinition::url('ranking'),
+            // the open issues by assignee across the projects
+            'assignees_url' => isset($this->issue_table) ? PortalDefinition::url('issues', 'assignees') : '',
             'project_table' => isset($this->project_table) ? $this->project_table->table_name : '',
             // Backlog offers プロジェクトの追加 only to who may actually add;
             // the entry links to the dashboard, whose modal does the work.
@@ -169,6 +171,9 @@ trait PortalTopbarTrait
             // how the user gets the notices of the issues (mail, Teams)
             'notify_by' => PortalTeams::choiceOf(\Exment::user()),
             'notify_by_url' => PortalDefinition::url('notify-by'),
+            // a click on an issue of a list: in the panel or on its own page (the user's choice)
+            'issue_open' => static::issueOpenOf(\Exment::user()),
+            'issue_open_url' => PortalDefinition::url('issue-open'),
             // the installable web app; its scope also when off, to take an old worker off
             'pwa' => PortalPwa::enabled() ? PortalPwa::urls() : ['off' => true, 'scope' => PortalPwa::scope()],
             // the bell's own list

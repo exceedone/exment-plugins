@@ -109,5 +109,10 @@ pm_asg_check('nothing of the list is put into the page as markup by the server (
 pm_asg_check('a link on the dashboard and on the list of every project', strpos(file_get_contents($dir . 'resources/views/list.blade.php'), "PortalDefinition::url('issues', 'assignees')") !== false
     && strpos(file_get_contents($dir . 'resources/views/all-issues.blade.php'), "PortalDefinition::url('issues', 'assignees')") !== false);
 
+$bar = file_get_contents($dir . 'resources/views/_topbar.blade.php');
+pm_asg_check('a link in the bar of every page, marked on the page itself', strpos($bar, "href=\"{{ \$topbar['assignees_url'] }}\"") !== false && strpos($bar, "(\$topbar['page'] ?? '') === 'assignees' ? 'on' : ''") !== false
+    && strpos($trait, "'topbar' => ['page' => 'assignees'] + \$this->topbarData(null, \$cards)") !== false
+    && strpos(file_get_contents($dir . 'PortalTopbarTrait.php'), "'assignees_url' =>") !== false);
+
 echo PHP_EOL . ($failed ? "$failed failed" : 'all passed') . PHP_EOL;
 exit($failed ? 1 : 0);

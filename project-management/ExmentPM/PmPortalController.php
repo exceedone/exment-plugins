@@ -762,6 +762,33 @@ class PmPortalController extends AdminControllerBase
         ]);
     }
 
+    /** The setting of a user (Exment's user settings): how a click on an issue of a list opens it. */
+    public const ISSUE_OPEN_SETTING = 'pmportal.issue_open';
+
+    /** 'panel' (over the list, the default) or 'page' (the issue's own page): the user's choice. */
+    public static function issueOpenOf($user): string
+    {
+        try {
+            $value = is_object($user) && method_exists($user, 'getSettingValue') ? strval($user->getSettingValue(static::ISSUE_OPEN_SETTING)) : '';
+        } catch (\Throwable $e) {
+            $value = '';
+        }
+
+        return $value === 'page' ? 'page' : 'panel';
+    }
+
+    /** A click on an issue of a list: in the panel, or on the issue's own page. Saved in the user's own settings. */
+    public function postIssueOpen(Request $request)
+    {
+        $choice = $request->get('issue_open');
+        if (!in_array($choice, ['panel', 'page'], true)) {
+            return $this->messageError(400, 'invalid_params');
+        }
+        \Exment::user()->setSettingValue(static::ISSUE_OPEN_SETTING, $choice);
+
+        return response()->json(['ok' => true, 'issue_open' => $choice]);
+    }
+
     /**
      * How the user gets the notices of the issues: bell only, by mail too, by Teams
      * too, or both. Saved in the user's own settings.

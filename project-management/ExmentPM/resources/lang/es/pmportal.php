@@ -1760,6 +1760,9 @@ return [
     'cmt_not_found' => 'No se encontró el comentario. Se eliminó o no tiene permiso para verlo.',
     // an issue opened over the list it was clicked in (the panel from the right)
     'panel' => [
+        'back' => 'Volver',
+        'mode' => 'Abrir en el panel',
+        'mode_menu' => 'Abrir las incidencias en el panel (desactivado: en su propia página)',
         'title' => 'Incidencia',
         'own' => 'Abrir en su propia página',
         'missing' => 'No se encontró la incidencia. Se eliminó o no tiene permiso para verla.',
