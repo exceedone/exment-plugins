@@ -141,13 +141,18 @@ test('show() releases the feed on ホーム and any held avatar', () => {
     assert.ok(/avRelease\(\);/.test(show));
 });
 
-test('boot: the warm-ups go through ppAfterSettle, not timers', () => {
+test('boot: nothing is asked of the server ahead of the reader (no warm-ups when a project opens)', () => {
     const boot = read('boot.js');
     assert.ok(/ppPhaseStart\(\);/.test(boot));
-    assert.ok(/ppAfterSettle\(function \(\) \{ if \(warmAllowed\(\)\) \{ prefetchDetails\(\); \} \}\);/.test(boot));
-    assert.ok(!/setTimeout\(function \(\) \{ if \(warmAllowed\(\)\) \{ prefetchDetails/.test(boot));
-    assert.ok(/ppAfterSettle\(function \(\) \{\n\s+if \(!warmAllowed\(\)\) \{ return; \}\n\s+nedPrewarmCreateForm/.test(boot));
-    assert.ok(/ppAfterSettle\(function \(\) \{\n\s+if \(document\.hidden\) \{ return; \}\n\s+if \(D\.project && D\.project\.id\) \{ fire\(D\.project_table/.test(boot));
+    assert.ok(!/prefetchDetails|nedPrewarmCreateForm|nedPrewarmEditForm|schedulePrewarmOnLoad|warmAllowed/.test(boot), 'no screens of other issues, no forms');
+    const detail = read('issue-detail.js');
+    assert.ok(!/function prefetchDetails/.test(detail));
+    const fetchOne = detail.slice(detail.indexOf('function fetchDetails(id, low, epoch) {'), detail.indexOf('function buildDetail(res) {'));
+    assert.ok(/var want = \[id\];/.test(fetchOne) && !/want\.push/.test(fetchOne), 'the screen of the issue asked for, and only that one');
+    assert.ok(/function nedWarmNewOn\(ev\) \{/.test(read('events.js')) && (read('events.js').match(/if \(nedWarmNewOn\(ev\)\) \{ return; \}/g) || []).length === 2, 'the form for a new issue: when its button is pointed at or pressed');
+    // a form is read when its button is pointed at or pressed
+    const events = read('events.js');
+    assert.ok(/root\.addEventListener\('mouseover'[\s\S]{0,1500}nedPrewarmCreateForm\(nedHit\.create\)/.test(events) && /root\.addEventListener\('mousedown'[\s\S]{0,700}nedPrewarmEditForm\(nedHit\.edit\.table, nedHit\.edit\.id\)/.test(events));
 });
 
 test('the list does not ask "anything new?" right after the page brought its data', () => {

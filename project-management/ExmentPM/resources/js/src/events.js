@@ -306,7 +306,17 @@
         if (!editHit && !createTable) { return null; }
         return { edit: editHit, create: createTable, url: url };
     }
+    // The form for a new issue is read when its button (an address, #new) is pointed at
+    // or pressed - not when the project opens, as it used to be for every reader.
+    var newFormWarmed = false;
+    function nedWarmNewOn(ev) {
+        var add = ev.target && ev.target.closest ? ev.target.closest('a[href="#new"]') : null;
+        if (!add) { return false; }
+        if (!newFormWarmed || ev.type === 'mousedown') { newFormWarmed = true; nedPrewarmCreateForm(D.issue_table); }
+        return true;
+    }
     root.addEventListener('mouseover', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         // First: native-modal prefetch (edit rows / create rows). This
@@ -341,6 +351,7 @@
     // the gap for users who hovered too briefly to trip the 150ms timer
     // (or clicked with keyboard focus after tabbing over).
     root.addEventListener('mousedown', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         var nedHit = nedHoverDispatch(link);

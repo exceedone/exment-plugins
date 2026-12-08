@@ -553,7 +553,7 @@ test('the places that hand a click to the panel, and what the frame tells the pa
     assert.ok(/if \(PP_FRAME && !\/\^issue-\/\.test\(path\) && path !== 'new'\) \{ ppPanelTell\('leave'\); \}/.test(routing), 'a move away from the issue');
     assert.ok(/ppPanelTell\('shown', \{ id: i\.id, key: i\.key, subject: i\.subject, url: pageUrl\(\) \+ '#issue-' \+ keyRef\(i\) \}\)/.test(detail), 'the issue on the screen');
     assert.ok(/PP_FRAME && \(k === '\[' \|\| k === '\]'\)/.test(boot), '[ and ] in the frame are the panel\'s');
-    assert.ok(/return alive\(\) && !PP_FRAME && !document\.hidden/.test(boot) && /if \(document\.hidden \|\| PP_FRAME\) \{ return; \}/.test(boot), 'nothing is warmed up in the frame');
+    assert.ok(!/prefetchDetails|nedPrewarm|warmAllowed/.test(boot), 'nothing is warmed up, in the frame or on the page');
     assert.ok(/if \(PP_FRAME\) \{ return; \}/.test(functionSource(src('list.js'), 'lastTabSave')), 'the frame is not a visit to the tabs');
     // the panel's script may be read after this one (pjax): the page offers its order again later
     assert.ok(/ppPanelHook\(\);\s*ppAfterPaint\(ppPanelHook\);\s*ppAfterSettle\(ppPanelHook\);/.test(panel));
@@ -910,7 +910,20 @@ test('the light page costs the same on a project of any size: nothing of it read
     assert.ok(of.indexOf("->where('parent_id', '<>', $project->id)") > 0 && of.indexOf('->whereIn($key, $parentIds)') > 0 && of.indexOf("->whereNull('deleted_at')") > 0);
     // the light page runs none of the page's timed work (reminders, schedules, digests)
     const light = ctl.slice(ctl.indexOf('protected function lightIssuePage('), ctl.indexOf('protected static function lightScripts('));
-    assert.ok(light.indexOf('::tick()') < 0);
+    assert.ok(light.indexOf('::tick()') < 0 && light.indexOf('ticksAfterResponse') < 0);
+});
+
+test('the timed work of the portal runs after the page is sent, not before it', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    const show = ctl.slice(ctl.indexOf('public function show(Request $request, Content $content, $id = null)'), ctl.indexOf('public function embed('));
+    const index = ctl.slice(ctl.indexOf('public function index(Request $request, Content $content)'), ctl.indexOf('public function show(Request $request, Content $content, $id = null)'));
+    assert.ok(show.indexOf('$this->ticksAfterResponse();') > 0 && show.indexOf('::tick()') < 0, 'the project page');
+    assert.ok(index.indexOf('$this->ticksAfterResponse();') > 0 && index.indexOf('::tick()') < 0, 'the list of projects');
+    const ticks = ctl.slice(ctl.indexOf('protected function ticksAfterResponse(): void'), ctl.indexOf('public function index(Request $request, Content $content)'));
+    assert.ok(ticks.indexOf('app()->terminating(function () {') > 0, 'the framework runs it once the answer has gone');
+    ['PortalRecurrence::tick();', 'PortalSchedule::tick();', 'PortalReminder::tick();', 'PortalDigest::tick();'].forEach((t) => {
+        assert.ok(ticks.indexOf(t) > ticks.indexOf('app()->terminating('), t);
+    });
 });
 
 test('the own page that came with one issue first: the server\'s side and the page\'s', () => {
