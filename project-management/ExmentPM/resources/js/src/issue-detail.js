@@ -150,7 +150,7 @@
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
                 toast(L.post_fail, true);       // asked for an issue that is not here
-                location.hash = 'issues';
+                ppHashGo('issues');
             }
         }, function (xhr) {
             if (detailCurrent(id, epoch) && !DET[id]) {
@@ -171,6 +171,10 @@
         // show() names the screen from what the list already knows; once the
         // detail lands it can name the ticket even if the list never had it.
         if (String(currentIssue) === String(i.id)) { setTitle(i.key + ' ' + i.subject); }
+        // in the panel: the page above names the issue in its head, and takes it as read
+        if (PP_FRAME && String(currentIssue) === String(i.id)) {
+            ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
+        }
         var next = null, seen = false;
         (D.statuses || []).forEach(function (s) {
             if (seen && !next) { next = s; }

@@ -24,6 +24,11 @@ $long = N::item(1, 't', str_repeat('あ', 400), false, '', $url);
 $check('a long subject is cut', mb_strwidth($long['subject']) <= 200, mb_strwidth($long['subject']));
 $check('markup stays text (the screen uses textContent)', N::item(1, 't', '<img src=x onerror=alert(1)>', false, '', $url)['subject'] === '<img src=x onerror=alert(1)>');
 $check('no body in the list (only the subject)', !array_key_exists('body', $it));
+// a notice of an issue is marked, so the screen may open it over the page (the panel)
+$check('a notice of an issue says so', N::item(12, 'pm_issue', 'x', false, '', $url, 'pm_issue')['issue'] === true);
+$check('a notice of another table does not', N::item(12, 'pm_wiki', 'x', false, '', $url, 'pm_issue')['issue'] === false);
+$check('a notice of no record does not', N::item(12, null, 'x', false, '', $url, 'pm_issue')['issue'] === false);
+$check('the name of the issues\' table not given: none is an issue', N::item(12, 'pm_issue', 'x', false, '', $url)['issue'] === false);
 
 echo "\n", $bad === 0 ? "all passed ($ok)" : "$bad failed, $ok passed", "\n";
 exit($bad === 0 ? 0 : 1);

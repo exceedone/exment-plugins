@@ -1758,6 +1758,12 @@ return [
     'cmt_link' => '링크',
     'cmt_link_tip' => '이 댓글의 URL 복사',
     'cmt_not_found' => '댓글을 찾을 수 없습니다. 삭제되었거나 볼 권한이 없습니다.',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => '이슈',
+        'own' => '이슈 페이지에서 열기',
+        'missing' => '이슈를 찾을 수 없습니다. 삭제되었거나 볼 권한이 없습니다.',
+    ],
     'proj_settings' => '프로젝트 설정',
     'qf_edit' => '변경',
     'qf_save' => '저장',

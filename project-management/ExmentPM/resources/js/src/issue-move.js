@@ -94,7 +94,7 @@
             // Off the deleted issue first, so the redraw does not go looking
             // for its detail; then the list again from fresh data.
             setTimeout(function () {
-                location.hash = 'issues';
+                ppHashGo('issues');
                 softReload();
             }, 400);
         }).fail(function (xhr) {

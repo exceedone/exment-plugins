@@ -110,7 +110,7 @@
         if (!q) { return []; }
         var rows = (D.issues || []).map(function (i) { return { label: i.subject, key: i.key, id: i.id }; });
         return taMatch(rows, q).slice(0, PAL_ISSUES).map(function (r) {
-            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { location.hash = issueHash(r.id); } };
+            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { ppHashGo(issueHash(r.id)); } };
         });
     }
     function palRender() {

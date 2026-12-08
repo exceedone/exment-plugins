@@ -1758,6 +1758,12 @@ return [
     'cmt_link' => 'Enlace',
     'cmt_link_tip' => 'Copiar la URL de este comentario',
     'cmt_not_found' => 'No se encontró el comentario. Se eliminó o no tiene permiso para verlo.',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => 'Incidencia',
+        'own' => 'Abrir en su propia página',
+        'missing' => 'No se encontró la incidencia. Se eliminó o no tiene permiso para verla.',
+    ],
     'proj_settings' => 'Configuración del proyecto',
     'qf_edit' => 'Cambiar',
     'qf_save' => 'Guardar',

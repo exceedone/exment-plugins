@@ -356,6 +356,11 @@ test('S16: ? lists the keys; j k o move and open in the list; [ ] e c on an issu
     assert.ok(/ev\.key !== '\?'/.test(boot) && /function keyHelp\(show\)/.test(boot));
     const f = load(boot, ['kbdRow'], `
         var hashes = []; var location = { set hash(v) { hashes.push(v); } };
+        // the panel an issue opens in (src/panel.js): none on this page at first
+        var PP_FRAME = false; var opened = [];
+        function ppPanelOpenFromList(id) { if (!globalThis.__panel) { return false; } opened.push(id); return true; }
+        ${functionSource(read('panel.js'), 'ppHashGo')}
+        globalThis.__opened = opened;
         function issueHash(id) { return 'issue-' + id; }
         function row(id) { return { id: id, cls: {}, classList: { contains: function (c) { return !!this.o[c]; }, add: function (c) { this.o[c] = 1; }, remove: function (c) { delete this.o[c]; }, o: {} },
             getAttribute: function () { return id; }, scrollIntoView: function () {} }; }
@@ -371,6 +376,12 @@ test('S16: ? lists the keys; j k o move and open in the list; [ ] e c on an issu
     assert.ok(globalThis.__rows[0].classList.contains('pp-kbd-cur'), 'stays on the first');
     f.kbdRow(0);
     assert.deepStrictEqual(globalThis.__hashes, ['issue-1']);
+    // with the panel on the page, o opens the issue over the list: the address is the panel's
+    globalThis.__panel = true;
+    f.kbdRow(0);
+    assert.deepStrictEqual(globalThis.__opened, ['1']);
+    assert.deepStrictEqual(globalThis.__hashes, ['issue-1'], 'no move to the issue screen');
+    delete globalThis.__panel; delete globalThis.__opened;
     assert.ok(/'\[': '\.bl-inav a:first-child:not\(\.off\)'/.test(boot) && /k === 'c'/.test(boot));
     ['kh_title', 'kh_move', 'kh_updown', 'kh_open', 'kh_comment', 'kh_status', 'kh_prevnext'].forEach((k) => assert.ok(ja(k), k));
     delete globalThis.__rows; delete globalThis.__hashes;

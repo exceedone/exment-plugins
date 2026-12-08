@@ -139,7 +139,7 @@
         var anyUnread = ids.some(function (k) { return !!(issueById(k) || {}).unread; });
         var items = [];
         if (ids.length === 1) {
-            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = issueHash(id); } });
+            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo(issueHash(id)); } });
         }
         items.push(anyUnread
             ? { l: L.ctx_read + (ids.length > 1 ? ' (' + ids.length + ')' : ''), i: 'fa-envelope-open-o', f: function () { ids.slice(0, 100).forEach(function (k) { markRead(k, true); }); } }
@@ -154,7 +154,7 @@
             }
             if (row.editable !== false) {
                 // the editor lives in the issue's own screen: go there with ?edit, as the address of the editor does
-                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { location.hash = '#' + issueHash(id) + '?edit'; } });
+                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { ppHashGo('#' + issueHash(id) + '?edit'); } });
             }
             items.push({ l: L.ctx_copy_link, i: 'fa-link', f: function () { copyText(issuePageUrl(id), L.link_copied); } });
             items.push(row.my_fav
@@ -232,7 +232,7 @@
             ev.preventDefault();
             var wid = nd.getAttribute('data-wiki');
             var below = wikiBelow(wid);
-            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = 'wiki-' + wid; } }];
+            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo('wiki-' + wid); } }];
             if (below.length) {
                 items.push(wikiFolded(wid)
                     ? { l: L.tree_ctx_open_w, i: 'fa-caret-down', f: function () { wikiSet([wid], false, wid); } }
@@ -506,7 +506,7 @@
             if (!this.value) { return; }
             // Switching to the list from another tab: the hash change re-routes,
             // and route() renders and mirrors the filter into the URL from there.
-            location.hash = 'issues';
+            ppHashGo('issues');
             return;
         }
         afterFilterChange();

@@ -1,0 +1,534 @@
+#!/usr/bin/env node
+// ExmentPM: an issue opened over the list it was clicked in (the panel from the right).
+//
+//   node project-management/tools/test-pm-issue-panel.js
+//
+// resources/js/issue-panel.js is run with a small fake browser: which links open the panel,
+// the order ‹ › follow, the address (the issue's hash while it is open, Back closes it), what
+// the page in the frame tells it. Then the project page's side (resources/js/src/panel.js):
+// the order of the issue list, the frame's way of changing the hash, and the places that hand
+// a click to the panel.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+const { execFileSync } = require('child_process');
+
+const PM = path.join(__dirname, '..', 'ExmentPM');
+const JS = path.join(PM, 'resources', 'js');
+const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+const src = (name) => read(path.join(JS, 'src', name));
+const PANEL = read(path.join(JS, 'issue-panel.js'));
+
+let failed = 0;
+function test(name, fn) {
+    try { fn(); console.log('ok   ' + name); } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e && e.message)); }
+}
+function functionSource(source, name) {
+    const start = source.indexOf('function ' + name + '(');
+    assert.ok(start >= 0, 'function ' + name + ' is not in the source');
+    let depth = 0;
+    for (let i = source.indexOf('{', start); i < source.length; i++) {
+        if (source[i] === '{') { depth++; }
+        if (source[i] === '}' && --depth === 0) { return source.slice(start, i + 1); }
+    }
+    throw new Error('function ' + name + ' does not end');
+}
+
+const ORIGIN = 'https://pm.example.invalid';
+const BASE = '/admin/plugins/exment_pm';
+
+/* ------------------------------------------------ a small fake browser -- */
+// Elements answer querySelector with one element per selector (made when first asked for):
+// enough for a script that builds its markup as a string and then reads parts of it back.
+function makeBrowser(opts) {
+    opts = opts || {};
+    const listeners = { window: {}, document: {} };
+    const on = (map) => (type, fn) => { (map[type] = map[type] || []).push(fn); };
+    const fire = (map, type, ev) => (map[type] || []).slice().forEach((fn) => fn(ev || { type }));
+    const doc = { readyState: 'complete', activeElement: null };
+
+    function el(tag) {
+        const parts = {};
+        const attrs = {};
+        const classes = new Set();
+        const handlers = {};
+        const node = {
+            tagName: String(tag || 'div').toUpperCase(), hidden: false, disabled: false, textContent: '', title: '', children: [], parentNode: null,
+            classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, v) => { v ? classes.add(c) : classes.delete(c); } },
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            getAttribute: (k) => (k in attrs ? attrs[k] : null),
+            hasAttribute: (k) => k in attrs,
+            addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); },
+            fire: (type, ev) => (handlers[type] || []).forEach((fn) => fn(ev)),
+            querySelector: (sel) => (parts[sel] = parts[sel] || el('span')),
+            querySelectorAll: () => [],
+            appendChild: (child) => { node.children.push(child); child.parentNode = node; return child; },
+            removeChild: (child) => { node.children = node.children.filter((c) => c !== child); child.parentNode = null; },
+            contains: (other) => other === node || node.children.some((c) => c.contains(other)) || Object.keys(parts).some((k) => parts[k] === other),
+            closest: () => null,
+            focus: () => { doc.activeElement = node; },
+            offsetParent: {},
+        };
+        Object.defineProperty(node, 'innerHTML', { set() {}, get() { return ''; } });
+        Object.defineProperty(node, 'className', { set(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); }, get() { return Array.from(classes).join(' '); } });
+        if (node.tagName === 'A') {
+            let href = '';
+            Object.defineProperty(node, 'href', { set(v) { href = new URL(String(v), ORIGIN + loc.pathname).href; }, get() { return href; } });
+            Object.defineProperty(node, 'pathname', { get() { return new URL(href).pathname; } });
+        }
+        return node;
+    }
+
+    // the address and its history: an entry is { state, url }
+    const entries = [{ state: null, url: opts.url || BASE }];
+    let at = 0;
+    const loc = {
+        origin: ORIGIN,
+        get pathname() { return entries[at].url.split(/[?#]/)[0]; },
+        get search() { const m = entries[at].url.match(/\?[^#]*/); return m ? m[0] : ''; },
+        get hash() { const i = entries[at].url.indexOf('#'); return i < 0 ? '' : entries[at].url.slice(i); },
+        assigned: [],
+        assign(u) { loc.assigned.push(u); },
+    };
+    const history = {
+        get state() { return entries[at].state; },
+        get length() { return entries.length; },
+        pushState(state, t, url) { entries.splice(at + 1); entries.push({ state, url }); at = entries.length - 1; },
+        replaceState(state, t, url) { entries[at] = { state, url }; },
+        back() { if (at > 0) { at--; fire(listeners.window, 'popstate', { type: 'popstate' }); } },
+    };
+
+    const bar = el('nav');
+    bar.setAttribute('data-search-url', ORIGIN + BASE + '/search');
+    const data = el('script');
+    data.textContent = JSON.stringify({ panel: { pos: '%s / %s', missing: 'not found' } });
+    const ids = { 'pp-top': bar, 'pp-topbar-data': data };
+    if (opts.portal) { ids.pmportal = el('div'); }
+    const events = [];
+    Object.assign(doc, {
+        body: el('body'),
+        documentElement: Object.assign(el('html'), { contains: () => true }),
+        getElementById: (id) => ids[id] || null,
+        createElement: (tag) => el(tag),
+        querySelectorAll: () => [],
+        addEventListener: on(listeners.document),
+        dispatchEvent: (ev) => { events.push(ev.detail); fire(listeners.document, ev.type, ev); },
+    });
+    const win = {
+        document: doc, location: loc, history, frameElement: opts.frameElement || null,
+        addEventListener: on(listeners.window),
+        dispatchEvent: (ev) => fire(listeners.window, ev.type, ev),
+        requestAnimationFrame: (fn) => fn(),
+        setTimeout: () => 0, clearTimeout: () => {},
+        CustomEvent: function (type, init) { this.type = type; this.detail = init.detail; },
+        HashChangeEvent: function (type) { this.type = type; },
+    };
+    win.window = win;
+    vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
+    return { win, doc, loc, history, entries, events, el, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+}
+// A list of links as a page has them, and a click on one of them.
+function makeList(b, hrefs, extra) {
+    const list = { querySelectorAll: () => links };
+    const links = hrefs.map((href, n) => {
+        const a = b.el('a');
+        a.href = href;
+        a.target = '';
+        a.textContent = 'Subject ' + (n + 1);
+        a.querySelector = () => null;
+        a.closest = (sel) => (sel === 'a[href]' ? a : (sel.indexOf('[data-body]') >= 0 ? list : null));
+        Object.assign(a, (extra && extra[n]) || {});
+        return a;
+    });
+    return links;
+}
+function clickEvent(target, more) {
+    return Object.assign({ target, button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }, more || {});
+}
+const U = (code, key) => ORIGIN + BASE + '/' + code + '#issue-' + key;
+// The page in the frame, as far as the panel looks at it.
+function frameWin(b, page) {
+    const replaced = [];
+    const w = {
+        ppPanelFrameReady: true,
+        document: { getElementById: (id) => (id === 'pmportal' ? {} : null), documentElement: { classList: { add() {} } }, head: null },
+        location: { origin: ORIGIN, pathname: page.replace(ORIGIN, ''), hash: '', replace(u) { replaced.push(u); this.hash = u.slice(u.indexOf('#')); } },
+        replaced,
+    };
+    b.api._state.frame.contentWindow = w;
+    return w;
+}
+
+/* ------------------------------------------------ the panel ------------ */
+test('node --check reads the panel\'s script', () => {
+    execFileSync(process.execPath, ['--check', path.join(JS, 'issue-panel.js')], { stdio: 'pipe' });
+});
+
+test('an address names an issue of a project: the project\'s page and the key', () => {
+    const b = makeBrowser();
+    const p = b.api._parse;
+    const hit = p(U('WEB', 'TK00012'), BASE, ORIGIN);
+    assert.deepStrictEqual([hit.page, hit.ref, hit.hash], [ORIGIN + BASE + '/WEB', 'TK00012', 'issue-TK00012']);
+    assert.strictEqual(p(U('WEB', 'TK00012') + '?c=7', BASE, ORIGIN).url, U('WEB', 'TK00012') + '?c=7', 'a link to a comment keeps the comment');
+    assert.strictEqual(p(U('WEB', 'TK00012') + '?edit', BASE, ORIGIN), null, 'the editor\'s address is not the panel\'s');
+    assert.strictEqual(p(ORIGIN + BASE + '/WEB#issues', BASE, ORIGIN), null, 'the list');
+    assert.strictEqual(p(ORIGIN + BASE + '#issue-TK00012', BASE, ORIGIN), null, 'no project');
+    assert.strictEqual(p(ORIGIN + '/admin/data/pm_issue/3#issue-1', BASE, ORIGIN), null, 'not a page of the portal');
+    assert.strictEqual(p('https://other.example.invalid' + BASE + '/WEB#issue-TK00012', BASE, ORIGIN), null, 'another site');
+});
+
+test('a plain click on a link to an issue opens the panel; the links around it are its list', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002'), U('WEB', 'TK00001'), U('WEB', 'TK00003'), ORIGIN + BASE + '/WEB#issues']);
+    const ev = clickEvent(links[1]);
+    b.click(ev);
+    assert.ok(ev.defaultPrevented, 'the link is not followed');
+    assert.ok(b.api.isOpen());
+    const s = b.api._state;
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00002', 'TK00003'], 'each issue once, in the order of the screen');
+    assert.strictEqual(s.index, 1);
+    assert.strictEqual(b.loc.hash, '#issue-TK00002', 'the address follows the issue');
+    assert.strictEqual(b.history.length, 2, 'one entry of the history');
+    assert.strictEqual(s.frame.src, U('OPS', 'TK00002'), 'the frame shows the issue\'s own page');
+    assert.strictEqual(s.frame.getAttribute('data-pp-issue-frame'), '1');
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-pos').textContent, '2 / 3');
+    const box = s.el.querySelector('.pp-ipanel-box');
+    assert.strictEqual(b.doc.activeElement, box, 'the focus moves into the panel');
+    assert.deepStrictEqual(b.events.map((e) => e.type), ['open']);
+    assert.strictEqual(b.events[0].under, '', 'the page under it is told the hash it had');
+});
+
+test('Ctrl, Cmd, Shift, the middle button, another target: left to the browser', () => {
+    [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }].forEach((more) => {
+        const b = makeBrowser();
+        const links = makeList(b, [U('WEB', 'TK00001')]);
+        const ev = clickEvent(links[0], more);
+        const was = ev.defaultPrevented;
+        b.click(ev);
+        assert.ok(!b.api.isOpen() && ev.defaultPrevented === was, JSON.stringify(more));
+    });
+    const b = makeBrowser();
+    const blank = makeList(b, [U('WEB', 'TK00001')], [{ target: '_blank' }]);
+    b.click(clickEvent(blank[0]));
+    assert.ok(!b.api.isOpen(), 'target="_blank"');
+    const off = makeList(b, [U('WEB', 'TK00001')]);
+    const closest = off[0].closest;
+    off[0].closest = (sel) => (sel === '[data-pp-panel="off"]' ? {} : closest(sel));
+    b.click(clickEvent(off[0]));
+    assert.ok(!b.api.isOpen(), 'a part of the page that keeps its links');
+});
+
+test('next and previous follow the list; the address is replaced, so Back closes at once', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002'), U('OPS', 'TK00003')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    const first = s.frame;
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'First' });
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .k').textContent, 'WEB-1', 'the issue names itself in the head');
+    assert.ok(s.el.querySelector('[data-act="prev"]').disabled && !s.el.querySelector('[data-act="next"]').disabled);
+    // the next issue is of the project in the frame: its page shows it, no new page
+    s.el.fire('click', { target: { closest: (sel) => (sel === '[data-act]' ? { getAttribute: () => 'next' } : null) }, preventDefault() {} });
+    assert.strictEqual(s.index, 1);
+    assert.strictEqual(s.frame, first, 'the same frame');
+    assert.deepStrictEqual(w.replaced, [U('WEB', 'TK00002')], 'its address is replaced (nothing added to the history)');
+    assert.strictEqual(b.loc.hash, '#issue-TK00002');
+    // the first issue drawn once more (a refresh) while the second is on its way: not a step back
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'First' });
+    assert.strictEqual(s.index, 1);
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00002'), key: 'WEB-2', subject: 'Second' });
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .k').textContent, 'WEB-2');
+    // the one after is of another project: a new frame with that project's page
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(s.index, 2);
+    assert.notStrictEqual(s.frame, first);
+    assert.strictEqual(s.frame.src, U('OPS', 'TK00003'));
+    assert.ok(s.el.querySelector('[data-act="next"]').disabled, 'the last of the list');
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(s.index, 2, 'no step past the end');
+    b.key({ key: '[', target: { tagName: 'INPUT' }, preventDefault() {} });
+    assert.strictEqual(s.index, 2, 'a key typed into a field is the field\'s');
+    assert.strictEqual(b.history.length, 2, 'still one entry: next and previous replace it');
+    b.history.back();
+    assert.ok(!b.api.isOpen(), 'Back closes the panel');
+    assert.strictEqual(b.loc.hash, '');
+    assert.strictEqual(b.events[b.events.length - 1].type, 'close');
+    assert.strictEqual(b.events[b.events.length - 1].how, 'keep');
+});
+
+test('Esc, the button and a click outside close it: the entry is left by going back, the focus returns', () => {
+    [(b, s) => b.key({ key: 'Escape', preventDefault() {} }),
+        (b, s) => s.el.fire('click', { target: { closest: (sel) => (sel === '[data-act]' ? { getAttribute: () => 'close' } : null) }, preventDefault() {} }),
+        (b, s) => s.el.fire('click', { target: { closest: (sel) => (sel === '.pp-ipanel-back' ? {} : null) }, preventDefault() {} }),
+    ].forEach((how, n) => {
+        const b = makeBrowser({ url: BASE + '#recent' });
+        const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+        b.click(clickEvent(links[1]));
+        how(b, b.api._state);
+        assert.ok(!b.api.isOpen(), 'way ' + n);
+        assert.strictEqual(b.loc.hash, '#recent', 'the address is the one before');
+        assert.strictEqual(b.doc.activeElement, links[1], 'the focus is back on the clicked row');
+        assert.ok(b.api._state.el.hidden);
+    });
+});
+
+test('the page in the frame: shown (an unread row can go), not found, Esc and [ ] from inside', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame({}, 'shown', { url: U('WEB', 'TK00002') });
+    assert.strictEqual(s.index, 0, 'only the panel\'s own frame is listened to');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'First', id: 5 });
+    const shown = b.events[b.events.length - 1];
+    assert.deepStrictEqual([shown.type, shown.page, shown.ref, shown.id], ['shown', ORIGIN + BASE + '/WEB', 'TK00001', 5]);
+    // a link inside the issue led to an issue that is not in the list: it joins after this one
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00009'), key: 'WEB-9', subject: 'Linked' });
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00009', 'TK00002']);
+    assert.strictEqual(b.loc.hash, '#issue-TK00009');
+    b.api.fromFrame(w, 'next');
+    assert.strictEqual(s.index, 2);
+    b.api.fromFrame(w, 'prev');
+    assert.strictEqual(s.index, 1);
+    // an older form of the address (the number): the page answers with the key, and it is the same row
+    b.api.fromFrame(w, 'next');
+    assert.strictEqual(s.items[s.index].ref, 'TK00002');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'WEB-2'), key: 'WEB-2', subject: 'Second' });
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00009', 'WEB-2'], 'no row is added for it');
+    assert.strictEqual(b.loc.hash, '#issue-WEB-2');
+    b.api.fromFrame(w, 'prev');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00009') });
+    b.api.fromFrame(w, 'missing');
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-msg').textContent, 'not found');
+    assert.ok(!s.el.querySelector('.pp-ipanel-msg').hidden);
+    b.api.fromFrame(w, 'close');
+    assert.ok(!b.api.isOpen(), 'Esc inside the issue');
+});
+
+test('a list hands over its own order; a page can keep a link, or answer for it', () => {
+    const b = makeBrowser();
+    assert.strictEqual(b.api.open({ items: [] }), false, 'nothing to open');
+    assert.strictEqual(b.api.open({ items: [{ url: ORIGIN + '/admin/data/x/1' }] }), false, 'not an issue');
+    const focus = b.el('a');
+    assert.strictEqual(b.api.open({ items: [{ url: U('WEB', 'A-1'), key: 'A-1', subject: 'one' }, { url: U('OPS', 'B-2'), key: 'B-2', subject: 'two' }], index: 1, from: () => focus }), true);
+    assert.strictEqual(b.api.current().key, 'B-2');
+    b.api.close();
+    assert.strictEqual(b.doc.activeElement, focus, 'the focus goes where the list says, found when the panel closes');
+
+    const c = makeBrowser();
+    const links = makeList(c, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    let answer = false;
+    c.api.addResolver(() => answer);
+    const kept = clickEvent(links[0]);
+    c.click(kept);
+    assert.ok(!c.api.isOpen() && !kept.defaultPrevented, 'the page keeps this link');
+    answer = { items: [{ url: U('WEB', 'TK00005') }, { url: U('WEB', 'TK00001') }, { url: U('WEB', 'TK00007') }], index: 1 };
+    c.click(clickEvent(links[0]));
+    assert.deepStrictEqual(Array.from(c.api._state.items, (i) => i.ref), ['TK00005', 'TK00001', 'TK00007'], 'the page\'s own order');
+    c.api.close();
+    answer = 'gone';
+    c.click(clickEvent(links[0]));
+    assert.strictEqual(c.api._state.items.length, 2, 'a page that is gone no longer answers: the links around');
+});
+
+test('a link the server leads on to an issue (a notice): the frame says which issue it is', () => {
+    const b = makeBrowser({ url: BASE + '/WEB#issues', portal: true });
+    const url = ORIGIN + '/admin/notify_navbar/rowdetail/31';
+    const list = { querySelectorAll: () => [a] };
+    const a = b.el('a');
+    a.href = url;
+    a.target = '';
+    a.setAttribute('data-pp-issue-follow', '1');
+    a.querySelector = () => null;
+    a.closest = (sel) => (sel === 'a[href]' ? a : (sel.indexOf('.pp-ntc-list') >= 0 ? list : null));
+    const plainLink = b.el('a');
+    plainLink.href = ORIGIN + '/admin/notify_navbar/32';
+    plainLink.target = '';
+    plainLink.closest = (sel) => (sel === 'a[href]' ? plainLink : null);
+    b.click(clickEvent(plainLink));
+    assert.ok(!b.api.isOpen(), 'a notice of no issue is followed as before');
+    b.click(clickEvent(a));
+    const s = b.api._state;
+    assert.ok(b.api.isOpen());
+    assert.strictEqual(s.frame.src, url);
+    assert.strictEqual(b.loc.hash, '#issues', 'the address waits for the issue');
+    const w = frameWin(b, ORIGIN + BASE + '/OPS');
+    b.api.fromFrame(w, 'shown', { url: U('OPS', 'TK00040'), key: 'OPS-40', subject: 'From a notice' });
+    assert.strictEqual(s.items.length, 1);
+    assert.strictEqual(s.items[0].url, U('OPS', 'TK00040'));
+    assert.strictEqual(b.loc.hash, '#issue-TK00040');
+    b.api.close();
+    assert.strictEqual(b.loc.hash, '#issues');
+});
+
+test('inside the panel\'s frame nothing opens a panel', () => {
+    const b = makeBrowser({ frameElement: { hasAttribute: (k) => k === 'data-pp-issue-frame' } });
+    assert.strictEqual(b.api.framed, true);
+    assert.strictEqual(b.api.open({ items: [{ url: U('WEB', 'TK00001') }] }), false);
+    const links = makeList(b, [U('WEB', 'TK00001')]);
+    const ev = clickEvent(links[0]);
+    b.click(ev);
+    assert.ok(!ev.defaultPrevented);
+});
+
+test('"open in its own page" on the project\'s page: the address stays, the page reads it again', () => {
+    const b = makeBrowser({ url: BASE + '/WEB#issues?st=open', portal: true });
+    let hashchange = 0;
+    b.win.addEventListener('hashchange', () => { hashchange++; });
+    const links = makeList(b, [U('WEB', 'TK00001')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    const own = { href: U('WEB', 'TK00001') };
+    s.el.fire('click', { target: { closest: (sel) => (sel === '.pp-ipanel-own' ? own : null) }, preventDefault() {} });
+    assert.ok(!b.api.isOpen());
+    assert.strictEqual(b.loc.hash, '#issue-TK00001');
+    assert.strictEqual(hashchange, 1, 'the page is told to read its address');
+    assert.strictEqual(b.events[b.events.length - 1].how, 'stay');
+    assert.deepStrictEqual(b.loc.assigned, []);
+    // from another page of the portal the window goes to the issue
+    const d = makeBrowser();
+    const more = makeList(d, [U('WEB', 'TK00001')]);
+    d.click(clickEvent(more[0]));
+    d.api._state.el.fire('click', { target: { closest: (sel) => (sel === '.pp-ipanel-own' ? own : null) }, preventDefault() {} });
+    assert.deepStrictEqual(d.loc.assigned, [U('WEB', 'TK00001')]);
+});
+
+/* ------------------------------------------------ the project page ----- */
+const panel = src('panel.js');
+
+test('a change of the hash: in the frame the address is replaced, on the page it is set', () => {
+    const run = (frame) => new Function('var replaced = []; var set = []; var PP_FRAME = ' + frame + ';' +
+        'var location = { replace: function (u) { replaced.push(u); }, set hash(v) { set.push(v); } };' +
+        functionSource(panel, 'ppHashGo') + '; ppHashGo("issue-A-1"); ppHashGo("#issues"); return { replaced: replaced, set: set };')();
+    assert.deepStrictEqual(run(true), { replaced: ['#issue-A-1', '#issues'], set: [] });
+    assert.deepStrictEqual(run(false), { replaced: [], set: ['issue-A-1', '#issues'] });
+    // no screen of the project writes location.hash on its own any more
+    fs.readdirSync(path.join(JS, 'src')).filter((f) => f !== 'panel.js').forEach((f) => {
+        assert.ok(!/\blocation\.hash\s*=[^=]/.test(src(f)), f + ' sets location.hash itself');
+    });
+});
+
+test('the issue list hands the panel its whole order (filtered, sorted, the tree\'s when it is on)', () => {
+    const f = new Function('opened', `
+        var PP_FRAME = false; var TREE_ON = false;
+        var rows = [{ id: 3, key: 'WEB-3', ik: 'TK00003', subject: 'c' }, { id: 1, key: 'WEB-1', ik: 'TK00001', subject: 'a' }, { id: 2, key: 'WEB-2', ik: '', subject: 'b' }];
+        var window = { PmIssuePanel: { open: function (o) { opened.push(o); return true; } } };
+        function filteredIssues() { return rows.slice(); }
+        function treeRows(list) { return list.slice().reverse().map(function (i) { return { i: i }; }); }
+        function issueById(id) { return rows.filter(function (r) { return String(r.id) === String(id); })[0] || null; }
+        function pageUrl() { return '${ORIGIN + BASE}/WEB'; }
+        function keyRef(i) { return i.ik || i.key; }
+        function resolveIssueRef() { return null; }
+        function ppPanelHook() {}
+        var document = { querySelector: function () { return null; } };
+        ${['ppPanelApi', 'ppPanelItem', 'ppPanelListOrder', 'ppPanelOpen', 'ppPanelListRow', 'ppPanelOpenFromList'].map((n) => functionSource(panel, n)).join('\n')}
+        return { open: ppPanelOpenFromList, tree: function (on) { TREE_ON = on; }, none: function () { window.PmIssuePanel = null; }, framed: function () { window.PmIssuePanel = { framed: true, open: function () { return true; } }; } };`);
+    const opened = [];
+    const api = f(opened);
+    assert.strictEqual(api.open(1), true);
+    assert.deepStrictEqual(opened[0].items.map((i) => i.url), [U('WEB', 'TK00003'), U('WEB', 'TK00001'), U('WEB', 'WEB-2')]);
+    assert.deepStrictEqual([opened[0].index, opened[0].items[1].key, opened[0].items[1].subject], [1, 'WEB-1', 'a']);
+    api.tree(true);
+    api.open(3);
+    assert.deepStrictEqual(opened[1].items.map((i) => i.key), ['WEB-2', 'WEB-1', 'WEB-3'], 'the order of the tree');
+    assert.strictEqual(opened[1].index, 2);
+    assert.strictEqual(api.open(99), false, 'an issue the page does not have');
+    api.framed();
+    assert.strictEqual(api.open(1), false, 'the page in the frame opens no panel');
+    api.none();
+    assert.strictEqual(api.open(1), false, 'no panel on the page: the caller opens the issue\'s own screen');
+});
+
+test('the board and the chart: the order of their cards', () => {
+    const f = new Function(`
+        var D = { urls: { data_base: '${ORIGIN}/admin/data' }, issue_table: 'pm_issue' };
+        function issueById(id) { return Number(id) < 90 ? { id: id } : null; }
+        ${functionSource(panel, 'ppPanelDomOrder')}
+        return ppPanelDomOrder;`)();
+    const node = (o) => Object.assign({ offsetParent: {}, tagName: 'DIV', getAttribute: (k) => (o.attrs || {})[k] || null }, o);
+    const host = { querySelectorAll: () => [
+        node({ attrs: { 'data-id': '7' } }), node({ attrs: { 'data-id': '4' } }), node({ attrs: { 'data-id': '7' } }),
+        node({ attrs: { 'data-id': '5' }, offsetParent: null }),
+        node({ tagName: 'A', href: ORIGIN + '/admin/data/pm_issue/9' }), node({ tagName: 'A', href: ORIGIN + '/admin/data/pm_issue/9/edit' }),
+        node({ tagName: 'A', href: ORIGIN + '/admin/data/other/3' }), node({ attrs: { 'data-id': '95' } }),
+    ] };
+    assert.deepStrictEqual(f(host), ['7', '4', '9'], 'once each, the ones on the screen, the issues of this project');
+    assert.deepStrictEqual(f(null), []);
+});
+
+test('under the panel the page keeps its screen: the address names the issue, the hash read is the one before', () => {
+    const routing = src('routing.js');
+    const parse = new Function('under', 'hash', 'var PP_UNDER = under; var location = { hash: hash };' + functionSource(routing, 'parseHash') + '; return parseHash();');
+    assert.deepStrictEqual(parse(null, '#issue-TK00001'), { path: 'issue-TK00001', query: '' });
+    assert.deepStrictEqual(parse('#issues?st=open', '#issue-TK00001'), { path: 'issues', query: 'st=open' });
+    assert.deepStrictEqual(parse('', '#issue-TK00001'), { path: 'home', query: '' }, 'no hash before: the first screen');
+    assert.ok(/d\.type === 'open'\) \{ PP_UNDER = /.test(panel) && /d\.type === 'close'\) \{\s*PP_UNDER = null;/.test(panel));
+});
+
+test('the places that hand a click to the panel, and what the frame tells the page above', () => {
+    const events = src('events.js');
+    const boot = src('boot.js');
+    const save = src('form-save.js');
+    const routing = src('routing.js');
+    const detail = src('issue-detail.js');
+    assert.ok(/var held = ev\.ctrlKey \|\| ev\.metaKey \|\| ev\.shiftKey \|\| ev\.altKey;/.test(events), 'a row with a key held: as before');
+    assert.ok(/if \(held \|\| !ppPanelOpenFromList\(rowId\)\) \{ ppHashGo\(hash\); \}/.test(events), 'a row of the list');
+    assert.ok(/if \(!ppPanelOpenFromList\(rows\[at\]\.getAttribute\('data-issue'\)\)\)/.test(boot), 'o on the marked row');
+    assert.ok(/if \(ppPanelOpenFromScreen\(scr, id\)\) \{ return; \}\s*goEditOver\(scr, id\);/.test(save), 'a card of the board');
+    assert.ok(/if \(ppPanelOpenFromScreen\('gantt', id\)\) \{ return; \}\s*goEditOver\('gantt', id\);/.test(save), 'a bar of the chart');
+    assert.ok(/if \(id === null && ppPanelTell\('missing'\)\)/.test(routing), 'an issue the project does not have');
+    assert.ok(/if \(PP_FRAME && !\/\^issue-\/\.test\(path\) && path !== 'new'\) \{ ppPanelTell\('leave'\); \}/.test(routing), 'a move away from the issue');
+    assert.ok(/ppPanelTell\('shown', \{ id: i\.id, key: i\.key, subject: i\.subject, url: pageUrl\(\) \+ '#issue-' \+ keyRef\(i\) \}\)/.test(detail), 'the issue on the screen');
+    assert.ok(/PP_FRAME && \(k === '\[' \|\| k === '\]'\)/.test(boot), '[ and ] in the frame are the panel\'s');
+    assert.ok(/return alive\(\) && !PP_FRAME && !document\.hidden/.test(boot) && /if \(document\.hidden \|\| PP_FRAME\) \{ return; \}/.test(boot), 'nothing is warmed up in the frame');
+    assert.ok(/if \(PP_FRAME\) \{ return; \}/.test(functionSource(src('list.js'), 'lastTabSave')), 'the frame is not a visit to the tabs');
+    // the panel's script may be read after this one (pjax): the page offers its order again later
+    assert.ok(/ppPanelHook\(\);\s*ppAfterPaint\(ppPanelHook\);\s*ppAfterSettle\(ppPanelHook\);/.test(panel));
+    // read in the frame: the row of the page under it is no longer unread
+    assert.ok(/d\.type === 'shown' && mine/.test(panel) && /row\.unread = false;\s*paintUnread\(id\);/.test(panel));
+    // the frame's Esc asks first whether the issue's screen has something of its own to close
+    const busy = new Function('target', 'open', `
+        var NED = { el: { hidden: true } }; var FM = { el: null };
+        function ppDockIsOpen() { return open === 'dock'; }
+        var document = { activeElement: null, querySelectorAll: function () { return open === 'menu' ? [{ offsetParent: {} }] : []; } };
+        ${functionSource(panel, 'ppPanelFrameBusy')}
+        return ppPanelFrameBusy(target);`);
+    assert.strictEqual(busy({ tagName: 'DIV' }, ''), false);
+    assert.strictEqual(busy({ tagName: 'TEXTAREA' }, ''), true, 'a field has the cursor');
+    assert.strictEqual(busy({ tagName: 'DIV' }, 'dock'), true, 'the comment box is open');
+    assert.strictEqual(busy({ tagName: 'DIV' }, 'menu'), true, 'a menu is open');
+});
+
+test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
+    const def = read(path.join(PM, 'PortalDefinition.php'));
+    assert.ok(/'panel_script' => \['file' => 'resources\/js\/issue-panel\.js', 'tag' => 'script'/.test(def));
+    const bar = read(path.join(PM, 'resources', 'views', '_topbar.blade.php'));
+    const at = bar.indexOf("assetUrl('panel_script')");
+    assert.ok(at > 0 && at < bar.indexOf("assetUrl('topbar_script')"));
+    assert.ok(/'panel' => \[/.test(bar) && /'missing' => strval\(PortalDefinition::trans\('panel\.missing'\)\)/.test(bar));
+    ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'].forEach((lang) => {
+        const text = read(path.join(PM, 'resources', 'lang', lang, 'pmportal.php'));
+        const block = text.match(/\n    'panel' => \[\n([\s\S]*?)\n    \],/);
+        assert.ok(block, lang + ': panel');
+        ['title', 'own', 'missing'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+',").test(block[1]), lang + ': panel.' + k));
+    });
+    const build = read(path.join(__dirname, 'build-pm-script.js'));
+    assert.ok(build.indexOf("'errors.js'") < build.indexOf("'panel.js'") && build.indexOf("'panel.js'") < build.indexOf("'attributes.js'"), 'panel.js is built in before the screens');
+    // the dashboard: an issue read in the panel leaves the 未読 tab, with the code of 既読にする
+    const dash = read(path.join(PM, 'resources', 'views', 'list.blade.php'));
+    const listen = dash.slice(dash.indexOf("document.addEventListener('pp:issue-panel'"));
+    assert.ok(/d\.type !== 'shown'/.test(listen) && /gone\(row\); less\(1\);/.test(listen.slice(0, 1500)));
+    assert.ok(/id="pp-my-body" data-pp-issue-list/.test(read(path.join(PM, 'resources', 'views', 'my-tasks.blade.php'))), 'today / upcoming: one list');
+    const top = read(path.join(JS, 'topbar.js'));
+    assert.ok(/if \(it\.issue\) \{ a\.setAttribute\('data-pp-issue-follow', '1'\); \}/.test(top), 'a notice of an issue');
+    const css = read(path.join(PM, 'resources', 'css', 'topbar.css'));
+    assert.ok(/@media \(max-width:760px\)\{\s*\.pp-ipanel-box\{width:100vw;/.test(css), 'a phone: the whole screen');
+});
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);

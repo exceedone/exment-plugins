@@ -1045,6 +1045,24 @@
             post(row.getAttribute('data-read'), 'read=1').then(function () { gone(row); less(1); })
                 .catch(function () { b.disabled = false; failed(); });
         });
+        // An issue opened from a list of this page is read in the panel that comes over the
+        // page (resources/js/issue-panel.js): its row of 未読 goes and the counts go down, as
+        // with 既読にする. The issue's own screen has told the server already.
+        document.addEventListener('pp:issue-panel', function onPanel(ev) {
+            if (document.querySelector('.pp-dash') !== root) { document.removeEventListener('pp:issue-panel', onPanel); return; }
+            var d = ev.detail || {};
+            if (d.type !== 'shown' || !d.page) { return; }
+            Array.prototype.forEach.call(root.querySelectorAll('.pp-urow:not(.done)'), function (row) {
+                var a = row.querySelector('a.pp-row');
+                var href = a ? String(a.href) : '';
+                var at = href.indexOf('#issue-');
+                if (at < 0) { return; }
+                var page = href.slice(0, at).replace(/\/+$/, '');
+                var ref = href.slice(at + 7).split('?')[0];
+                try { ref = decodeURIComponent(ref); } catch (e) { /* as it is */ }
+                if (page === d.page && ref.toUpperCase() === String(d.ref || '').toUpperCase()) { gone(row); less(1); }
+            });
+        });
         var all = document.getElementById('pp-unread-all');
         if (all) {
             all.addEventListener('click', function (ev) {

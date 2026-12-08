@@ -57,6 +57,8 @@
         // c write a comment.
         if (String(currentScreen) === 'issue') {
             var issueKey = { '[': '.bl-inav a:first-child:not(.off)', ']': '.bl-inav a:last-child:not(.off)', e: '.bl-dhead .pp-mlink' };
+            // in the panel the one before / after is the panel's (the order of the list it was opened from)
+            if (PP_FRAME && (k === '[' || k === ']')) { ev.preventDefault(); ppPanelTell(k === '[' ? 'prev' : 'next'); return; }
             if (own(issueKey, k)) {
                 var hit = document.querySelector('#pp-d-main ' + issueKey[k]);
                 if (hit) { ev.preventDefault(); hit.click(); }
@@ -83,7 +85,8 @@
         rows.forEach(function (r, n) { if (r.classList.contains('pp-kbd-cur')) { at = n; } });
         if (step === 0) {
             if (at < 0) { return false; }
-            location.hash = issueHash(rows[at].getAttribute('data-issue'));
+            // as a click on the row: over the list
+            if (!ppPanelOpenFromList(rows[at].getAttribute('data-issue'))) { ppHashGo(issueHash(rows[at].getAttribute('data-issue'))); }
             return true;
         }
         var next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + step));
@@ -253,8 +256,9 @@
     // when it is set, so landing on #settings and leaving is judged right.
     function warmAllowed() {
         var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-        // A tab nobody is looking at gets nothing warmed either.
-        return alive() && !document.hidden && scr !== 'settings';
+        // A tab nobody is looking at gets nothing warmed either - and the
+        // page in the panel's frame shows one issue: nothing there to warm.
+        return alive() && !PP_FRAME && !document.hidden && scr !== 'settings';
     }
     // The extras of this page wait for it to be drawn (ppAfterPaint) and
     // the warm-ups for the reader to stay (ppAfterSettle): see core.js.
@@ -282,8 +286,9 @@
         try { conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection; }
         catch (e) { /* Safari private mode / unsupported */ }
         if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
-        // Nothing speculative for a tab nobody is looking at.
-        if (document.hidden) { return; }
+        // Nothing speculative for a tab nobody is looking at, nor for the
+        // page in the panel's frame (it shows one issue).
+        if (document.hidden || PP_FRAME) { return; }
         // 1 (was 3) - each warm-up is a full framework boot on the server.
         var MAX = 1;
         var fired = 0;

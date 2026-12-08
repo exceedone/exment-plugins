@@ -638,6 +638,277 @@ window.PmPortalBoot = function () {
             ' data-star-type="' + esc(type) + '" data-target-type="' + esc(targetType) + '" data-target-id="' + esc(targetId) + '">' +
             '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i><span class="ct">' + (count ? ' ' + esc(count) : '') + '</span></span>';
     }
+    /* ------------------------------------------------ issue panel ------- */
+    // An issue clicked in a list opens over the list, in the panel from the
+    // right (resources/js/issue-panel.js, loaded by the top bar on every
+    // page). The panel shows this same page in a frame, so this script runs
+    // on both sides of it:
+    //   - under the panel (the page that was clicked): hands the panel the
+    //     order of its list, and keeps its own screen while the address names
+    //     the issue in the panel;
+    //   - inside the frame (PP_FRAME): shows only the issue, and tells the
+    //     page above what it shows, when it leaves the issue, and Esc / [ ].
+    var PP_FRAME = false;
+    try { PP_FRAME = !!(window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')); } catch (e) { PP_FRAME = false; }
+    // The hash of this page under the panel, while the panel is open over
+    // it: the address bar names the issue then, the screen is still this one.
+    var PP_UNDER = null;
+    // The issue whose row gets the focus once the list under the panel is
+    // drawn again (closing the panel routes back to the list).
+    var PP_REFOCUS = null;
+
+    function ppPanelApi() {
+        var api = window.PmIssuePanel;
+        return (!PP_FRAME && api && !api.framed && typeof api.open === 'function') ? api : null;
+    }
+    // Said to the page that holds the panel (same origin: called directly).
+    function ppPanelTell(type, data) {
+        if (!PP_FRAME) { return false; }
+        try {
+            var top = window.parent && window.parent.PmIssuePanel;
+            if (!top || typeof top.fromFrame !== 'function') { return false; }
+            top.fromFrame(window, type, data || {});
+            return true;
+        } catch (e) { return false; }
+    }
+    // A change of the hash. In the frame it replaces the address instead of
+    // adding to the history: the history is the window's, and Back has to
+    // close the panel, not walk through what was clicked inside it.
+    function ppHashGo(hash) {
+        var h = String(hash);
+        if (PP_FRAME) { location.replace('#' + h.replace(/^#/, '')); return; }
+        location.hash = h;
+    }
+    function ppPanelItem(i) {
+        return { url: pageUrl() + '#issue-' + keyRef(i), key: String(i.key || ''), subject: String(i.subject || '') };
+    }
+    // The issues of the list as it is on the screen: filtered and sorted,
+    // every page of it (the order ‹ › of the issue's own page follows too).
+    function ppPanelListOrder() {
+        var list = filteredIssues();
+        if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
+        return list;
+    }
+    // The issues a screen shows by their ids, in the order of its markup
+    // (the cards of the board, the bars of the chart).
+    function ppPanelDomOrder(host) {
+        var ids = [];
+        var seen = {};
+        if (!host) { return ids; }
+        var base = D.urls && D.urls.data_base ? D.urls.data_base + '/' + D.issue_table + '/' : '';
+        Array.prototype.forEach.call(host.querySelectorAll('.kb-card[data-id], [data-issue], a[href]'), function (el) {
+            if (el.offsetParent === null && !(el.getClientRects && el.getClientRects().length)) { return; }
+            var id = el.getAttribute('data-id') || el.getAttribute('data-issue') || '';
+            if (!id && base && el.tagName === 'A') {
+                var href = String(el.href || '');
+                var m = href.indexOf(base) === 0 ? href.slice(base.length).match(/^(\d+)\/?(?:[?#].*)?$/) : null;
+                id = m ? m[1] : '';
+            }
+            if (!/^\d+$/.test(id) || seen[id] || !issueById(id)) { return; }
+            seen[id] = true;
+            ids.push(id);
+        });
+        return ids;
+    }
+    // Opens the issue in the panel. rows: the issues ‹ › walk through (rows
+    // of D.issues), from: what gets the focus back. False when there is no
+    // panel on this page (the caller then opens the issue's own screen).
+    function ppPanelOpen(id, rows, from) {
+        var api = ppPanelApi();
+        var issue = issueById(id);
+        if (!api || !issue) { return false; }
+        ppPanelHook();
+        var list = (rows || []).filter(function (r) { return !!r; });
+        var index = -1;
+        list.forEach(function (r, n) { if (String(r.id) === String(id)) { index = n; } });
+        if (index < 0) { list = [issue]; index = 0; }
+        return api.open({ items: list.map(ppPanelItem), index: index, from: from || null }) === true;
+    }
+    // After the list was drawn again: the focus back on the row the panel
+    // was opened from (drawing the rows again took it away).
+    function ppPanelRefocus() {
+        if (PP_REFOCUS === null) { return; }
+        var id = PP_REFOCUS;
+        PP_REFOCUS = null;
+        var tr = currentScreen === 'issues' ? ppPanelListRow(id) : null;
+        var a = tr ? tr.querySelector('a.bl-key') : null;
+        var at = document.activeElement;
+        if (!a || (at && at !== document.body && document.documentElement.contains(at) && at.tagName !== 'IFRAME')) { return; }
+        try { a.focus({ preventScroll: true }); } catch (e) { a.focus(); }
+    }
+    function ppPanelListRow(id) {
+        return document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9]/g, '') + '"]');
+    }
+    // From a row of the issue list. The focus comes back to the row's key
+    // (the list may have been drawn again meanwhile: found again by the id).
+    function ppPanelOpenFromList(id) {
+        return ppPanelOpen(id, ppPanelListOrder(), function (item) {
+            var hit = item ? resolveIssueRef(String(item.ref || '')) : null;
+            var tr = ppPanelListRow(hit === null ? id : hit);
+            return tr ? tr.querySelector('a.bl-key') : null;
+        });
+    }
+    // From the board or the chart (their cards and bars are not links).
+    function ppPanelOpenFromScreen(scr, id) {
+        var host = document.getElementById('pp-' + scr);
+        var ids = ppPanelDomOrder(host);
+        if (ids.indexOf(String(id)) < 0) { ids = [String(id)]; }
+        var card = host ? host.querySelector('.kb-card[data-id="' + String(id).replace(/[^0-9]/g, '') + '"]') : null;
+        return ppPanelOpen(id, ids.map(issueById), function () {
+            return card && document.documentElement.contains(card) ? card : null;
+        });
+    }
+
+    // This page answers for the links to its own issues. The panel's script
+    // may be read after this one (a page that came through pjax reads a new
+    // script file in its own time), so this is tried again until it is there.
+    var PP_HOOKED = false;
+    function ppPanelHook() {
+        if (PP_HOOKED || PP_FRAME || !ppPanelApi()) { return; }
+        PP_HOOKED = true;
+        // A link to an issue of this project, clicked on this page: the list
+        // gives its whole order; the issue's own screen and the editor keep
+        // their links as they were (they lead from one issue to the next).
+        ppPanelApi().addResolver(function (a, hit) {
+            if (!alive()) { return 'gone'; }
+            if (hit.page !== pageUrl().replace(/\/+$/, '')) { return undefined; }
+            var id = resolveIssueRef(String(hit.ref));
+            if (id === null || !issueById(id)) { return false; }
+            if (root.contains(a) && !a.closest('#pp-top')) {
+                if (currentScreen === 'issue' || a.closest('#pp-issue, .pp-nedit, .pp-fmodal')) { return false; }
+                if (a.closest('#pp-issue-rows')) {
+                    var rows = ppPanelListOrder();
+                    var at = -1;
+                    rows.forEach(function (r, n) { if (String(r.id) === String(id)) { at = n; } });
+                    if (at >= 0) {
+                        return {
+                            items: rows.map(ppPanelItem), index: at,
+                            from: function (item) {
+                                var now = item ? resolveIssueRef(String(item.ref || '')) : null;
+                                var tr = ppPanelListRow(now === null ? id : now);
+                                return tr ? tr.querySelector('a.bl-key') : null;
+                            }
+                        };
+                    }
+                }
+            } else if (currentScreen === 'issue') {
+                // the bar's search on an issue's own screen: on to that issue, as before
+                return false;
+            }
+            return undefined;
+        });
+    }
+    if (!PP_FRAME) {
+        ppPanelHook();
+        ppAfterPaint(ppPanelHook);
+        ppAfterSettle(ppPanelHook);
+        document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
+            if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
+            var d = ev.detail || {};
+            if (d.type === 'open') { PP_UNDER = String(d.under || '#' + (currentScreen || 'home')); return; }
+            var mine = d.page === pageUrl().replace(/\/+$/, '') || (d.item && d.item.page === pageUrl().replace(/\/+$/, ''));
+            if (d.type === 'shown' && mine) {
+                // read in the frame: the row here is no longer bold
+                var id = resolveIssueRef(String(d.ref || ''));
+                var row = id === null ? null : issueById(id);
+                if (row) {
+                    READ_SENT[String(id)] = true;
+                    readLocal(id, true);
+                    row.unread = false;
+                    paintUnread(id);
+                }
+                return;
+            }
+            if (d.type === 'close') {
+                PP_UNDER = null;
+                if (d.how === 'stay') { return; }
+                // the issue just left, lit up in the list; and what was changed in the
+                // panel is asked for (one small request, as after any move here)
+                var last = d.item && mine ? resolveIssueRef(String(d.item.ref || '')) : null;
+                if (last !== null && currentScreen === 'issues') { BACK.flash = String(last); backFlash(); PP_REFOCUS = String(last); }
+                LIVE.checked = 0;
+                checkStamp(1);
+            }
+        });
+    }
+
+    if (PP_FRAME) {
+        // The page above hides the admin's header, the bar and the tabs of
+        // this one (its style, put into this document).
+        ppPanelTell('boot');
+        // The page above asks this before it shows another issue of the
+        // project here without loading the page again.
+        window.ppPanelFrameReady = true;
+        // The same issue asked for again: it may have changed since.
+        window.ppPanelFrameWake = function () {
+            if (!alive()) { return; }
+            LIVE.checked = 0;
+            checkStamp(1);
+        };
+        // Asked before the panel closes or shows another issue: an editor
+        // open here with unsaved work asks about it, as on the issue's own
+        // screen (false: keep editing).
+        window.ppPanelFrameLeave = function () {
+            if (!alive()) { return true; }
+            return nedClose() !== false;
+        };
+        // Esc closes the panel - unless it has something of its own to close
+        // first (a menu, the comment box, a form, a field being typed in).
+        // Asked before the other handlers run: after them the menu is gone
+        // and the same key would close the panel too.
+        window.addEventListener('keydown', function onPpFrameEsc(ev) {
+            if (!alive()) { window.removeEventListener('keydown', onPpFrameEsc, true); return; }
+            if (ev.key !== 'Escape' || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+            if (ppPanelFrameBusy(ev.target)) { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            ppPanelTell('close');
+        }, true);
+        // A link that leaves the issue for another page of the site is the
+        // window's, not the frame's: the admin's page loading would put that
+        // page into the panel.
+        if (window.jQuery) {
+            window.jQuery(document).on('pjax:click.pppanel', function (ev) {
+                var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                if (!a) { return; }
+                ev.preventDefault();
+                a.setAttribute('target', '_top');
+            });
+        }
+        // A link to another place of this page (#...): followed without a
+        // new entry in the history. After every other handler, so a link a
+        // handler answered itself is left alone.
+        window.addEventListener('click', function onPpFrameLink(ev) {
+            if (!alive()) { window.removeEventListener('click', onPpFrameLink); return; }
+            if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+            var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+            var href = a ? String(a.getAttribute('href') || '') : '';
+            if (!/^#.+/.test(href) || (a.target && a.target !== '_self')) { return; }
+            ev.preventDefault();
+            // another screen of the project (the trail's way to the list): the
+            // window goes there, the panel has only the issue
+            if (!/^#(issue-|comment-|new$)/.test(href)) { ppPanelTell('goto', { url: pageUrl() + href }); return; }
+            ppHashGo(href);
+        });
+    }
+    // The page in the frame of a panel that is closed: it stays for the next
+    // issue of the project, and asks the server nothing until then.
+    function ppPanelFrameIdle() {
+        if (!PP_FRAME) { return false; }
+        try { return !window.parent.PmIssuePanel.isOpen(); } catch (e) { return false; }
+    }
+    // Something of the issue's screen is open, or a field has the cursor.
+    function ppPanelFrameBusy(target) {
+        var t = target || document.activeElement;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return true; }
+        if ((typeof NED !== 'undefined' && NED.el && !NED.el.hidden) || (typeof FM !== 'undefined' && FM.el && !FM.el.hidden)) { return true; }
+        if (typeof ppDockIsOpen === 'function' && ppDockIsOpen()) { return true; }
+        var open = '.pp-more > .m:not([hidden]), .pp-st-menu, #pp-ctx, .pp-pal, .pp-keyhelp, .pp-mailbox, .pp-aed, #pp-pv, .pp-officebox, .pp-ib, ' +
+            '.pp-md-sheet, #pp-issue .pp-qf, .pp-fpick, .pp-rxpick, #pp-d-timeline .cedit, .pp-move:not([hidden]), .modal.in, .modal.show, .swal2-container';
+        return Array.prototype.some.call(document.querySelectorAll(open), function (el) {
+            return el.offsetParent !== null || (el.getClientRects && el.getClientRects().length > 0);
+        });
+    }
     /* ------------------------------------------------ custom attributes -- */
     // The items a project adds to its issues, as Backlog's
     // 「カスタム属性」. The definitions are D.project.attributes, each
@@ -1789,6 +2060,8 @@ window.PmPortalBoot = function () {
     var LAST_TAB_ANY_KEY = 'pmportal.tab.u' + String(D.me || 0);
     var LAST_TABS = { home: 1, board: 1, issues: 1, gantt: 1, burndown: 1, wiki: 1, files: 1 };
     function lastTabSave(scr) {
+        // an issue read in the panel is not a visit to this project's tabs
+        if (PP_FRAME) { return; }
         var tab = scr === 'issue' ? 'issues' : scr;
         if (!LAST_TABS[tab]) { return; }
         try {
@@ -2280,6 +2553,8 @@ window.PmPortalBoot = function () {
         if (parseHash().path !== 'issues') { return; }
         var q = filterToQuery();
         listLastSave(q);
+        // under the panel of an issue the address is the panel's: the list's is kept for when it closes
+        if (PP_UNDER !== null) { PP_UNDER = '#issues' + (q ? '?' + q : ''); return; }
         if (!history.replaceState) { return; }
         history.replaceState(null, '', '#issues' + (q ? '?' + q : ''));
     }
@@ -3168,12 +3443,12 @@ window.PmPortalBoot = function () {
                 if (flash) {
                     try { sessionStorage.setItem('pp-ne-saved-flash', flash); } catch (e) { /* private mode */ }
                 }
-                if (hash) { location.hash = hash; }
+                if (hash) { ppHashGo(hash); }
                 location.reload();
                 return;
             }
             if (flash) { toast(flash); }
-            if (hash && location.hash.slice(1) !== hash) { location.hash = hash; }
+            if (hash && location.hash.slice(1) !== hash) { ppHashGo(hash); }
         });
     }
     // quiet: the caller has already said something about why the data moved,
@@ -3309,6 +3584,8 @@ window.PmPortalBoot = function () {
     // floor underneath it so a burst of navigation asks it once.
     function checkStamp(gap) {
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
+        // behind a closed panel nobody is looking at this page
+        if (ppPanelFrameIdle()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;
@@ -3625,7 +3902,7 @@ window.PmPortalBoot = function () {
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
                 toast(L.post_fail, true);       // asked for an issue that is not here
-                location.hash = 'issues';
+                ppHashGo('issues');
             }
         }, function (xhr) {
             if (detailCurrent(id, epoch) && !DET[id]) {
@@ -3646,6 +3923,10 @@ window.PmPortalBoot = function () {
         // show() names the screen from what the list already knows; once the
         // detail lands it can name the ticket even if the list never had it.
         if (String(currentIssue) === String(i.id)) { setTitle(i.key + ' ' + i.subject); }
+        // in the panel: the page above names the issue in its head, and takes it as read
+        if (PP_FRAME && String(currentIssue) === String(i.id)) {
+            ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
+        }
         var next = null, seen = false;
         (D.statuses || []).forEach(function (s) {
             if (seen && !next) { next = s; }
@@ -8684,7 +8965,7 @@ window.PmPortalBoot = function () {
             // Off the deleted issue first, so the redraw does not go looking
             // for its detail; then the list again from fresh data.
             setTimeout(function () {
-                location.hash = 'issues';
+                ppHashGo('issues');
                 softReload();
             }, 400);
         }).fail(function (xhr) {
@@ -12359,7 +12640,7 @@ window.PmPortalBoot = function () {
     // the URL, so a link that reopened those would quietly drop fields.
     function goCreate() {
         if (parseHash().path === 'new') { return; }
-        location.hash = 'new';
+        ppHashGo('new');
     }
 
     // The editor has an address too: #issue-<key>?edit. Going through it is
@@ -12378,14 +12659,14 @@ window.PmPortalBoot = function () {
     function goEditOver(screen, id) {
         var want = screen + '?edit=' + id;
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     function goEdit(table, id) {
         if (table !== D.issue_table) { openNedit(table, id); return; }
         var want = issueHash(id) + '?edit';
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     // draftTag: which kind of start this is - '' for a plain new row,
@@ -12955,6 +13236,10 @@ window.PmPortalBoot = function () {
     window.openNeditOverlay = function (table, id) {
         var scr = parseHash().path;
         if (table === D.issue_table && (scr === 'board' || scr === 'gantt')) {
+            // A card opens the issue over the board (the panel from the
+            // right; its 編集 is the editor). With no panel on the page, the
+            // editor over the board as before.
+            if (ppPanelOpenFromScreen(scr, id)) { return; }
             goEditOver(scr, id);
             return;
         }
@@ -12994,10 +13279,12 @@ window.PmPortalBoot = function () {
                     // Only from the chart itself - a link inside an open panel
                     // still means the issue, which is what it says.
                     if (parseHash().path === 'gantt' && (!NED.el || NED.el.hidden)) {
+                        // the issue over the chart (the panel), else the editor
+                        if (ppPanelOpenFromScreen('gantt', id)) { return; }
                         goEditOver('gantt', id);
                         return;
                     }
-                    location.hash = 'issue-' + id;
+                    ppHashGo('issue-' + id);
                 });
             }
             if (act === 'edit') {
@@ -13007,13 +13294,13 @@ window.PmPortalBoot = function () {
         }
         if (table === D.wiki_table) {
             if (id === 'create') { return handled(function () { openNcreate(D.wiki_table); }); }
-            if (/^\d+$/.test(id) && !act) { return handled(function () { location.hash = 'wiki-' + id; }); }
+            if (/^\d+$/.test(id) && !act) { return handled(function () { ppHashGo('wiki-' + id); }); }
             if (act === 'edit') { return handled(function () { openNedit(D.wiki_table, id); }); }
             if (act === 'compare') { return handled(function () { formModal(href, L.m_history, ''); }); }
         }
         if (table === D.project_table && String(id) === String(D.project.id)) {
             if (act === 'edit') { return handled(function () { openNedit(D.project_table, id); }); }
-            if (!act) { return handled(function () { location.hash = 'home'; }); }
+            if (!act) { return handled(function () { ppHashGo('home'); }); }
         }
         return false;
     }
@@ -13481,7 +13768,9 @@ window.PmPortalBoot = function () {
         row.scrollLeft = Math.max(0, Math.min(want, row.scrollWidth - row.clientWidth));
     }
     function parseHash() {
-        var raw = (location.hash || '#home').slice(1);
+        // Under the panel of an issue the address names that issue, and the
+        // screen is still the one the panel was opened over (PP_UNDER).
+        var raw = ((PP_UNDER !== null ? PP_UNDER : location.hash) || '#home').slice(1);
         var q = raw.indexOf('?');
 
         return {
@@ -13541,7 +13830,7 @@ window.PmPortalBoot = function () {
         // nedClose() clears NED_HASH when it closes, and leaves it alone when
         // the reader keeps editing - so the address can simply go back.
         if (nedClose()) { return; }
-        location.hash = at;
+        ppHashGo(at);
     }
     function route() {
         var h = parseHash();
@@ -13558,6 +13847,11 @@ window.PmPortalBoot = function () {
         // scrolls to the comment and marks it.
         var cm = path.match(/^comment-(\d+)$/);
         if (cm) { commentRoute(cm[1]); return; }
+        // The panel shows an issue and nothing else: a move to any other
+        // screen (the list after a delete, a link of the trail) closes it.
+        // The form for a new issue (a child, a copy) stays: it ends on the
+        // issue it made.
+        if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
@@ -13584,6 +13878,11 @@ window.PmPortalBoot = function () {
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {
                 path = 'issue-' + keyRef(canon);
                 history.replaceState(null, '', '#' + path + (h.query ? '?' + h.query : ''));
+            }
+            if (id === null && ppPanelTell('missing')) {
+                // In the panel there is no list to land on: it says the issue
+                // was not found.
+                return;
             }
             if (id === null) {
                 // A key this project is not carrying: a stale bookmark, or a
@@ -13656,7 +13955,7 @@ window.PmPortalBoot = function () {
     }
     function commentRoute(cid) {
         var to = function (hash) {
-            if (history.replaceState) { history.replaceState(null, '', hash); } else { location.hash = hash; }
+            if (history.replaceState) { history.replaceState(null, '', hash); } else { ppHashGo(hash); }
             route();
         };
         var found = null;
@@ -13688,6 +13987,7 @@ window.PmPortalBoot = function () {
             : '';
         NED_BACK = nedBackFrom(from);
         route();
+        ppPanelRefocus();
         // The other moment the screen is likely to be behind. These tabs never
         // leave the page, so nothing in the browser announces the move - and
         // the board and the gantt are edited inside their own page, which
@@ -13710,7 +14010,7 @@ window.PmPortalBoot = function () {
         // Read as "show me this again" it is the same request as arriving, and
         // gets the same answer.
         if (scr === parseHash().path) { checkStamp(CHECK_GAP_NAV); }
-        location.hash = scr;
+        ppHashGo(scr);
     });
     // Pointing at the board tab is about as clear a statement of intent as
     // there is, and the widget behind it takes the best part of a second to
@@ -14271,7 +14571,7 @@ window.PmPortalBoot = function () {
             ev.preventDefault();
             var wid = wikiNode.getAttribute('data-wiki');
             if (location.hash === '#wiki-' + wid) { renderWiki(wid); }
-            else { location.hash = 'wiki-' + wid; }
+            else { ppHashGo('wiki-' + wid); }
             return;
         }
         var row = ev.target.closest('tr[data-issue]');
@@ -14283,12 +14583,18 @@ window.PmPortalBoot = function () {
             var hash = issueHash(row.getAttribute('data-issue'));
             // On an editable cell the click waits a moment: a double-click
             // there edits the cell instead of opening the issue (edCell).
+            // A plain click opens the issue over the list (the panel from
+            // the right); with no panel on the page, the issue's own screen.
+            var rowId = row.getAttribute('data-issue');
+            // With Ctrl / Cmd / Shift held, as it was: the issue's own screen.
+            var held = ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey;
+            var openRow = function () { if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); } };
             if (BULK_ON && ev.target.closest('td[data-ed]')) {
                 clearTimeout(ED_NAV_TIMER);
-                ED_NAV_TIMER = setTimeout(function () { location.hash = hash; }, 280);
+                ED_NAV_TIMER = setTimeout(openRow, 280);
                 return;
             }
-            location.hash = hash;
+            openRow();
         }
     });
     document.getElementById('pp-cmt-submit').addEventListener('click', function () { postComment(); });
@@ -14641,7 +14947,7 @@ window.PmPortalBoot = function () {
         var anyUnread = ids.some(function (k) { return !!(issueById(k) || {}).unread; });
         var items = [];
         if (ids.length === 1) {
-            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = issueHash(id); } });
+            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo(issueHash(id)); } });
         }
         items.push(anyUnread
             ? { l: L.ctx_read + (ids.length > 1 ? ' (' + ids.length + ')' : ''), i: 'fa-envelope-open-o', f: function () { ids.slice(0, 100).forEach(function (k) { markRead(k, true); }); } }
@@ -14656,7 +14962,7 @@ window.PmPortalBoot = function () {
             }
             if (row.editable !== false) {
                 // the editor lives in the issue's own screen: go there with ?edit, as the address of the editor does
-                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { location.hash = '#' + issueHash(id) + '?edit'; } });
+                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { ppHashGo('#' + issueHash(id) + '?edit'); } });
             }
             items.push({ l: L.ctx_copy_link, i: 'fa-link', f: function () { copyText(issuePageUrl(id), L.link_copied); } });
             items.push(row.my_fav
@@ -14734,7 +15040,7 @@ window.PmPortalBoot = function () {
             ev.preventDefault();
             var wid = nd.getAttribute('data-wiki');
             var below = wikiBelow(wid);
-            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = 'wiki-' + wid; } }];
+            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo('wiki-' + wid); } }];
             if (below.length) {
                 items.push(wikiFolded(wid)
                     ? { l: L.tree_ctx_open_w, i: 'fa-caret-down', f: function () { wikiSet([wid], false, wid); } }
@@ -15008,7 +15314,7 @@ window.PmPortalBoot = function () {
             if (!this.value) { return; }
             // Switching to the list from another tab: the hash change re-routes,
             // and route() renders and mirrors the filter into the URL from there.
-            location.hash = 'issues';
+            ppHashGo('issues');
             return;
         }
         afterFilterChange();
@@ -15148,7 +15454,7 @@ window.PmPortalBoot = function () {
         if (!q) { return []; }
         var rows = (D.issues || []).map(function (i) { return { label: i.subject, key: i.key, id: i.id }; });
         return taMatch(rows, q).slice(0, PAL_ISSUES).map(function (r) {
-            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { location.hash = issueHash(r.id); } };
+            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { ppHashGo(issueHash(r.id)); } };
         });
     }
     function palRender() {
@@ -15509,6 +15815,8 @@ window.PmPortalBoot = function () {
         // c write a comment.
         if (String(currentScreen) === 'issue') {
             var issueKey = { '[': '.bl-inav a:first-child:not(.off)', ']': '.bl-inav a:last-child:not(.off)', e: '.bl-dhead .pp-mlink' };
+            // in the panel the one before / after is the panel's (the order of the list it was opened from)
+            if (PP_FRAME && (k === '[' || k === ']')) { ev.preventDefault(); ppPanelTell(k === '[' ? 'prev' : 'next'); return; }
             if (own(issueKey, k)) {
                 var hit = document.querySelector('#pp-d-main ' + issueKey[k]);
                 if (hit) { ev.preventDefault(); hit.click(); }
@@ -15535,7 +15843,8 @@ window.PmPortalBoot = function () {
         rows.forEach(function (r, n) { if (r.classList.contains('pp-kbd-cur')) { at = n; } });
         if (step === 0) {
             if (at < 0) { return false; }
-            location.hash = issueHash(rows[at].getAttribute('data-issue'));
+            // as a click on the row: over the list
+            if (!ppPanelOpenFromList(rows[at].getAttribute('data-issue'))) { ppHashGo(issueHash(rows[at].getAttribute('data-issue'))); }
             return true;
         }
         var next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + step));
@@ -15705,8 +16014,9 @@ window.PmPortalBoot = function () {
     // when it is set, so landing on #settings and leaving is judged right.
     function warmAllowed() {
         var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-        // A tab nobody is looking at gets nothing warmed either.
-        return alive() && !document.hidden && scr !== 'settings';
+        // A tab nobody is looking at gets nothing warmed either - and the
+        // page in the panel's frame shows one issue: nothing there to warm.
+        return alive() && !PP_FRAME && !document.hidden && scr !== 'settings';
     }
     // The extras of this page wait for it to be drawn (ppAfterPaint) and
     // the warm-ups for the reader to stay (ppAfterSettle): see core.js.
@@ -15734,8 +16044,9 @@ window.PmPortalBoot = function () {
         try { conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection; }
         catch (e) { /* Safari private mode / unsupported */ }
         if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
-        // Nothing speculative for a tab nobody is looking at.
-        if (document.hidden) { return; }
+        // Nothing speculative for a tab nobody is looking at, nor for the
+        // page in the panel's frame (it shows one issue).
+        if (document.hidden || PP_FRAME) { return; }
         // 1 (was 3) - each warm-up is a full framework boot on the server.
         var MAX = 1;
         var fired = 0;

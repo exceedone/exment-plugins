@@ -299,3 +299,56 @@
     /* the search box at 16px: iOS zooms into a field under that */
     .pp-top .pp-top-search input{font-size:16px;}
 }
+
+/* An issue opened over the page (resources/js/issue-panel.js): a panel from the right with the
+   issue's own page in a frame; the whole screen on a phone. Above the admin's header and menu,
+   under the messages (toasts). */
+.pp-ipanel{position:fixed;inset:0;z-index:10020;}
+.pp-ipanel[hidden]{display:none;}
+.pp-ipanel-back{position:absolute;inset:0;background:rgba(23,31,37,.38);opacity:0;transition:opacity .16s ease;overscroll-behavior:contain;}
+.pp-ipanel.on .pp-ipanel-back{opacity:1;}
+.pp-ipanel-guard{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;}
+.pp-ipanel-box{position:absolute;top:0;right:0;bottom:0;width:min(1120px,calc(100vw - 72px));display:flex;flex-direction:column;
+    background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);box-shadow:-12px 0 36px rgba(23,31,37,.28);outline:0;
+    transform:translateX(24px);opacity:0;transition:transform .18s ease,opacity .18s ease;}
+.pp-ipanel.on .pp-ipanel-box{transform:none;opacity:1;}
+.pp-ipanel-head{flex:none;display:flex;align-items:center;gap:6px;height:46px;padding:0 8px 0 10px;
+    border-bottom:1px solid var(--bl-line,#dfe5ea);font-size:13px;}
+.pp-ipanel-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--bl-line,#dfe5ea);
+    border-radius:6px;background:var(--bl-box,#fff);color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0;}
+.pp-ipanel-btn:hover:not([disabled]){background:var(--bl-hover,#f2f8f5);}
+.pp-ipanel-btn[disabled]{opacity:.35;cursor:default;}
+.pp-ipanel-btn[hidden],.pp-ipanel-pos[hidden]{display:none;}
+.pp-ipanel-btn.pp-ipanel-x{border-color:transparent;font-size:17px;}
+.pp-ipanel-btn:focus-visible,.pp-ipanel-own:focus-visible{outline:2px solid var(--bl-accent,#4caf93);outline-offset:1px;}
+.pp-ipanel-pos{flex:none;min-width:46px;text-align:center;font-size:12px;color:var(--bl-sub,#6b7a88);white-space:nowrap;}
+.pp-ipanel-title{flex:1 1 auto;min-width:0;display:flex;align-items:baseline;gap:8px;margin-left:6px;overflow:hidden;white-space:nowrap;}
+.pp-ipanel-title .k{flex:none;font-family:Menlo,Consolas,monospace;font-size:12px;font-weight:700;color:var(--bl-sub,#51616f);}
+.pp-ipanel-title .s{min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700;}
+.pp-ipanel-own{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:6px;
+    color:var(--bl-accent-d,#3d9a80);font-size:12.5px;font-weight:600;text-decoration:none;white-space:nowrap;}
+.pp-ipanel-own:hover{background:var(--bl-hover,#f2f8f5);text-decoration:none;color:var(--bl-accent-d,#3d9a80);}
+.pp-ipanel-body{position:relative;flex:1 1 auto;min-height:0;background:var(--bl-bg,#f4f6f8);}
+.pp-ipanel-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;visibility:hidden;background:transparent;}
+.pp-ipanel-frame.on{visibility:visible;}
+.pp-ipanel.pp-ipanel-loading .pp-ipanel-frame{visibility:hidden;}
+.pp-ipanel-load,.pp-ipanel-msg{position:absolute;left:0;right:0;top:0;padding:28px 20px;text-align:center;color:var(--bl-sub,#6b7a88);font-size:13px;}
+.pp-ipanel-load[hidden],.pp-ipanel-msg[hidden]{display:none;}
+.pp-ipanel-msg{color:var(--bl-ink,#33434f);}
+@media (max-width:760px){
+    .pp-ipanel-box{width:100vw;box-shadow:none;}
+    .pp-ipanel-head{height:48px;padding:0 4px 0 6px;gap:4px;}
+    .pp-ipanel-btn{width:40px;height:40px;}
+    .pp-ipanel-own span{display:none;}
+    .pp-ipanel-own{width:40px;height:40px;justify-content:center;padding:0;font-size:15px;}
+    .pp-ipanel-title .k{display:none;}
+}
+@media (prefers-reduced-motion:reduce){.pp-ipanel-back,.pp-ipanel-box{transition:none;}}
+@media (prefers-color-scheme:dark){
+    body.exm-dark-auto .pp-ipanel-box,body.exm-dark .pp-ipanel-box{background:#1e2329;color:#e3e8ed;}
+    body.exm-dark-auto .pp-ipanel-head,body.exm-dark .pp-ipanel-head{border-color:#333b44;}
+    body.exm-dark-auto .pp-ipanel-btn,body.exm-dark .pp-ipanel-btn{background:#1e2329;border-color:#333b44;}
+    body.exm-dark-auto .pp-ipanel-btn.pp-ipanel-x,body.exm-dark .pp-ipanel-btn.pp-ipanel-x{border-color:transparent;}
+    body.exm-dark-auto .pp-ipanel-body,body.exm-dark .pp-ipanel-body{background:#15191e;}
+}
+@media print{.pp-ipanel{display:none !important;}}

@@ -1766,6 +1766,12 @@ return [
     'cmt_link' => 'Link',
     'cmt_link_tip' => 'Copy the URL of this comment',
     'cmt_not_found' => 'The comment was not found. It was deleted, or you may not see it.',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => 'Issue',
+        'own' => 'Open in its own page',
+        'missing' => 'The issue was not found. It was deleted, or you may not see it.',
+    ],
     'proj_settings' => 'Project settings',
     'qf_edit' => 'Change',
     'qf_save' => 'Save',

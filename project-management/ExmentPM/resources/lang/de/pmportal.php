@@ -1758,6 +1758,12 @@ return [
     'cmt_link' => 'Link',
     'cmt_link_tip' => 'URL dieses Kommentars kopieren',
     'cmt_not_found' => 'Der Kommentar wurde nicht gefunden. Er wurde gelöscht, oder Sie dürfen ihn nicht sehen.',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => 'Ticket',
+        'own' => 'Auf eigener Seite öffnen',
+        'missing' => 'Das Ticket wurde nicht gefunden. Es wurde gelöscht, oder Sie dürfen es nicht sehen.',
+    ],
     'proj_settings' => 'Projekteinstellungen',
     'qf_edit' => 'Ändern',
     'qf_save' => 'Speichern',

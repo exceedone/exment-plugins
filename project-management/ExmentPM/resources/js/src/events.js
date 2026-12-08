@@ -7,7 +7,7 @@
         // Read as "show me this again" it is the same request as arriving, and
         // gets the same answer.
         if (scr === parseHash().path) { checkStamp(CHECK_GAP_NAV); }
-        location.hash = scr;
+        ppHashGo(scr);
     });
     // Pointing at the board tab is about as clear a statement of intent as
     // there is, and the widget behind it takes the best part of a second to
@@ -568,7 +568,7 @@
             ev.preventDefault();
             var wid = wikiNode.getAttribute('data-wiki');
             if (location.hash === '#wiki-' + wid) { renderWiki(wid); }
-            else { location.hash = 'wiki-' + wid; }
+            else { ppHashGo('wiki-' + wid); }
             return;
         }
         var row = ev.target.closest('tr[data-issue]');
@@ -580,12 +580,18 @@
             var hash = issueHash(row.getAttribute('data-issue'));
             // On an editable cell the click waits a moment: a double-click
             // there edits the cell instead of opening the issue (edCell).
+            // A plain click opens the issue over the list (the panel from
+            // the right); with no panel on the page, the issue's own screen.
+            var rowId = row.getAttribute('data-issue');
+            // With Ctrl / Cmd / Shift held, as it was: the issue's own screen.
+            var held = ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey;
+            var openRow = function () { if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); } };
             if (BULK_ON && ev.target.closest('td[data-ed]')) {
                 clearTimeout(ED_NAV_TIMER);
-                ED_NAV_TIMER = setTimeout(function () { location.hash = hash; }, 280);
+                ED_NAV_TIMER = setTimeout(openRow, 280);
                 return;
             }
-            location.hash = hash;
+            openRow();
         }
     });
     document.getElementById('pp-cmt-submit').addEventListener('click', function () { postComment(); });
