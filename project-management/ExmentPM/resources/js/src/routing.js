@@ -95,6 +95,8 @@
         ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
         if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
         if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        // the list is on the screen: the screens of its rows (issue-detail.js)
+        if (scr === 'issues') { ppListWarm(); }
         // renderWiki names the page it landed on, which beats "Wiki".
         if (scr !== 'wiki') { setTitle(screenTitle(scr, issueId)); }
         var bucket = scrollBucket(scr, issueId);
@@ -326,6 +328,7 @@
         if (nedClose()) { return; }
         ppHashGo(at);
     }
+    var PP_LIGHT_ROUTED = false;
     function route() {
         var h = parseHash();
         var path = h.path;
@@ -346,6 +349,9 @@
         // The form for a new issue (a child, a copy) stays: it ends on the
         // issue it made.
         if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
+        // A light page outside the panel (the issue's own page reached from another page)
+        // has the issue and nothing else of the project: any other screen is the whole page.
+        if (!PP_FRAME && D.light && !/^issue-/.test(path) && path !== 'new') { ppLightWhole(); return; }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
@@ -363,14 +369,14 @@
                     return;
                 }
             }
-            if (!PP_FRAME && D.light && D.light.first) {
-                // The project's own page that came with one issue first (panel.js, ppFirstFull):
-                // the one its address names, under whatever name the server knew it by. Any
-                // other issue waits for the rest of the project, which is on its way.
-                var firstOwn = !D.light.routed;
-                D.light.routed = true;
-                if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }
-                else if (id === null) { D.light.again = true; return; }
+            if (!PP_FRAME && D.light) {
+                // The light page outside the panel: its own issue, under whatever name the
+                // address has for it (the server knew it by that name) - the first time. An
+                // issue this page does not hold is on the project's whole page.
+                var lightFirst = !PP_LIGHT_ROUTED;
+                PP_LIGHT_ROUTED = true;
+                if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { ppLightWhole(); return; }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its

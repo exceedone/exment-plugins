@@ -228,6 +228,46 @@ class PortalI18n
      */
     public static function masterNames(): array
     {
+        // Kept for a short time for each reader and language (the page of every project asks
+        // for them, and reading every row of four master tables and the issues' columns took
+        // longer than any other part of drawing the page). The key holds the number of rows
+        // and the newest change of each of those tables, so a renamed state is seen at once.
+        // A reader's own copy: the rows are read through that reader's rights.
+        try {
+            $stamp = [strval(\Exment::getUserId()), static::locale()];
+            $roles = PortalDefinition::tableRoles();
+            foreach (array_merge(static::MASTER_ROLES, ['issue_table']) as $role) {
+                $table = isset($roles[$role]) ? \Exceedone\Exment\Model\CustomTable::getEloquent($roles[$role]) : null;
+                if (!is_object($table)) {
+                    continue;
+                }
+                if ($role === 'issue_table') {
+                    $stamp[] = 'c' . strval(\Exceedone\Exment\Model\CustomColumn::where('custom_table_id', $table->id)->max('updated_at'))
+                        . '/' . \Exceedone\Exment\Model\CustomColumn::where('custom_table_id', $table->id)->count();
+                    continue;
+                }
+                $row = \Illuminate\Support\Facades\DB::table(getDBTableName($table))->selectRaw('count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')->first();
+                $stamp[] = $role . ':' . intval($row->pm_n ?? 0) . '/' . strval($row->pm_at ?? '') . '/' . strval($row->pm_del ?? '');
+            }
+            $cacheKey = 'pmportal_names:' . md5(\Illuminate\Support\Facades\DB::connection()->getDatabaseName() . '|' . implode('|', $stamp));
+            $kept = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_array($kept)) {
+                return $kept;
+            }
+            $out = static::readMasterNames();
+            \Illuminate\Support\Facades\Cache::put($cacheKey, $out, now()->addMinutes(10));
+
+            return $out;
+        } catch (\Throwable $e) {
+            return static::readMasterNames();
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function readMasterNames(): array
+    {
         $out = [];
         $roles = PortalDefinition::tableRoles();
         foreach (static::MASTER_ROLES as $role) {

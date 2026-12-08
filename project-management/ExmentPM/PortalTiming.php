@@ -41,6 +41,13 @@ class PortalTiming
         static::$start = static::$last = microtime(true);
         static::$queries = static::$lastQueries = 0;
         static::$marks = [];
+        // What the request cost before this page's own work began: the start of the
+        // framework, the admin's middleware (sign-in, menu, plugins). Every request of the
+        // portal pays it, the smallest too, so it is shown beside the page's parts. It is
+        // not counted in the total, which stays the page's own.
+        if (defined('LARAVEL_START')) {
+            static::$marks[] = ['boot', (static::$start - floatval(LARAVEL_START)) * 1000, 0];
+        }
         if (!static::$listening) {
             static::$listening = true;
             DB::listen(function () {

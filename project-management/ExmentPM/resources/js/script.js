@@ -961,7 +961,7 @@ window.PmPortalBoot = function () {
     // issues. What needs them all - the list # offers while a comment is written - reads them
     // then, once, and adds them to the ones here; the screen is not drawn again.
     function ppLightFull() {
-        if (!D.light || D.light.first || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
+        if (!D.light || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
         var light = D.light;
         light.busy = true;
         $.ajax({ url: D.urls.data_full, dataType: 'json', cache: false }).done(function (res) {
@@ -974,37 +974,23 @@ window.PmPortalBoot = function () {
             light.full = true;
         }).always(function () { light.busy = false; });
     }
-    // The issue's own page reached from another page of the portal (D.light.first) came with
-    // the one issue, so that it is on the screen without waiting for the whole project. The
-    // rest is read here, once the issue is drawn, and the screens are drawn from it as after
-    // any change (adoptPayload): one request, the one a page read again makes. The issue on
-    // the screen keeps the details it came with. With something half written on the screen
-    // the data waits for the next quiet moment.
-    function ppFirstFull() {
-        var light = D.light;
-        if (PP_FRAME || !light || !light.first || light.busy || !(D.urls && D.urls.data)) { return; }
-        light.busy = true;
-        var seq = ++DET_SEQ;
-        $.ajax({ url: D.urls.data, dataType: 'json', cache: false }).done(function (res) {
-            if (!alive() || D.light !== light) { return; }
-            if (!res || !res.ok || !res.payload) { light.busy = false; markStale(true); return; }
-            var land = function () {
-                if (!alive() || D.light !== light) { return; }
-                if (!safeToRefresh()) { setTimeout(land, 1500); return; }
-                // the details the page came with are as new as this data: not read a second time
-                Object.keys(DET || {}).forEach(function (key) {
-                    if (DET[key] && !(DET[key]._seq > seq)) { DET[key]._seq = seq + 0.5; }
-                });
-                try { adoptPayload(res.payload, seq); } catch (e) {
-                    if (window.console && console.error) { console.error(e); }
-                    markStale(true);
-                    return;
-                }
-                // an issue asked for meanwhile that the first data did not have
-                if (light.again) { route(); }
-            };
-            land();
-        }).fail(function () { light.busy = false; if (alive()) { markStale(true); } });
+    // A light page that is not in the panel's frame: the issue's own page reached from
+    // another page of the portal (the panel off), or a light page opened by itself. It shows
+    // its issue, the project's head and the tabs; the project's issues, wiki, files and
+    // settings pane are not in it, and nothing of them is read while the reader stays on the
+    // issue. A move to another screen of the project (a tab, the trail, the list after a
+    // delete, an issue this page does not hold) reads the project's whole page at that
+    // address - once, through the admin's page loading when it is there.
+    var PP_WHOLE = false;
+    function ppLightWhole() {
+        if (PP_WHOLE) { return; }
+        PP_WHOLE = true;
+        var url = pageUrl() + String(location.hash || '');
+        if (document.getElementById('pjax-container') && $.pjax) {
+            try { $.pjax({ url: url, container: '#pjax-container', replace: true }); return; } catch (e) { /* the document then */ }
+        }
+        if (location.origin + location.pathname + location.search === pageUrl()) { location.reload(); return; }
+        location.replace(url);
     }
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
@@ -3099,6 +3085,8 @@ window.PmPortalBoot = function () {
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
+        ppListWarm();
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);
@@ -4004,10 +3992,11 @@ window.PmPortalBoot = function () {
     // for the issue asked for and no other: it used to bring 29 of its neighbours
     // in the list as well, so the reader waited for thirty screens to see one
     // (measured on a live site: 2.7 s for that request).
-    function fetchDetails(id, low, epoch) {
+    // more: other issues for the same request (the rows the list shows, ppListWarm).
+    function fetchDetails(id, low, epoch, more) {
         if (epoch === undefined) { epoch = detailEpoch; }
         var initialPaint = !issueById(id) && !DET[id];
-        var want = [id];
+        var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
         ppQueue(function () {
             if (!alive()) { return null; }   // the page was replaced while this waited
@@ -4040,6 +4029,34 @@ window.PmPortalBoot = function () {
                 document.getElementById('pp-d-main').innerHTML = '<span style="color:#c0392b;">' + esc(xhrErr(xhr, L.post_fail)) + '</span>';
             }
         });
+    }
+    // The list shows rows the reader is about to open. An issue whose screen did not come
+    // with the page costs a request when it is opened, and the reader waits for it; so the
+    // list asks, once it has stood still for a moment, for the screens of the rows it shows
+    // that the page does not hold - one request in the background for the page of the list
+    // on the screen (at most LIST_WARM_MAX), not for rows the reader does not see. Only on
+    // the list's own screen; not in the panel's frame, not on a light page, and not with
+    // exment.pmportal.prefetch switched off. A row opened before the answer is there is
+    // read on its own, as always.
+    var LIST_WARM_MAX = 30;
+    var listWarmTimer = null;
+    var listWarmAsked = {};
+    function ppListWarm() {
+        if (listWarmTimer) { clearTimeout(listWarmTimer); listWarmTimer = null; }
+        if (PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
+        listWarmTimer = setTimeout(function () {
+            listWarmTimer = null;
+            if (!alive() || document.hidden || String(currentScreen) !== 'issues') { return; }
+            var ids = [];
+            Array.prototype.forEach.call(document.querySelectorAll('#pp-issue-rows tr[data-issue]'), function (tr) {
+                var id = String(tr.getAttribute('data-issue') || '');
+                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, id) || !issueById(id)) { return; }
+                ids.push(id);
+            });
+            if (!ids.length) { return; }
+            ids.forEach(function (id) { listWarmAsked[id] = true; });
+            fetchDetails(ids[0], true, undefined, ids.slice(1));
+        }, 700);
     }
     function buildDetail(res) {
         var i = res.issue;
@@ -5860,6 +5877,8 @@ window.PmPortalBoot = function () {
     // going back to it between issues. The order and the membership are the
     // grid's own, filters included - what the user is actually looking at.
     function issueNav(current) {
+        // a light page holds the issue and the ones it names, not the list: no place in it to show
+        if (D.light) { return ''; }
         var list = filteredIssues();
         // In tree mode the grid's order is the tree's, folded rows included.
         if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
@@ -6469,7 +6488,7 @@ window.PmPortalBoot = function () {
     // endpoint's answer, or false while it is being asked.
     var REL_FAR = {};
     function relFarText(id) {
-        var c = REL_FAR[id];
+        var c = REL_FAR[id] || (D.rel_far && own(D.rel_far, String(id)) ? D.rel_far[String(id)] : null);
         return c ? esc(c.key || ('#' + id)) + ' ' + esc(c.subject || '') : '#' + esc(id);
     }
     function relFarPaint(a) {
@@ -6489,6 +6508,8 @@ window.PmPortalBoot = function () {
     }
     function relFarFill(a) {
         var id = a.dataset.issue;
+        // it came with the page (rel_far): no request
+        if (!REL_FAR[id] && D.rel_far && own(D.rel_far, String(id))) { REL_FAR[id] = D.rel_far[String(id)]; }
         if (REL_FAR[id]) { relFarPaint(a); return; }
         if (REL_FAR[id] === false) { return; }
         REL_FAR[id] = false;
@@ -7908,6 +7929,7 @@ window.PmPortalBoot = function () {
     var READ_UNSENT = {};
     var READ_SEQ = 0;
     var READ_TIMER = null;
+    var READ_WAIT = 1200;
     function markRead(id, read) {
         if (id === null || id === undefined || !D.urls || !D.urls.base) { return; }
         var row = issueById(id);
@@ -7919,8 +7941,11 @@ window.PmPortalBoot = function () {
         paintUnread(id);
         READ_UNSENT[key] = { read: !!read, seq: ++READ_SEQ, q: false };
         // After the click's own requests (opening an issue queues its detail
-        // right after this): the reader waits for those, not for the mark.
-        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, 0); }
+        // right after this): the reader waits for those, not for the mark. A moment
+        // later, so that it does not run beside them either - on a busy server every
+        // request beside another makes both slower. A page left before that sends
+        // the mark as it goes (readBeacon).
+        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, READ_WAIT); }
     }
     // The marks of this click, grouped by read / unread: one issue goes to its
     // own address (the answer lists who has read it), several in one request.
@@ -13776,6 +13801,8 @@ window.PmPortalBoot = function () {
         ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
         if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
         if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        // the list is on the screen: the screens of its rows (issue-detail.js)
+        if (scr === 'issues') { ppListWarm(); }
         // renderWiki names the page it landed on, which beats "Wiki".
         if (scr !== 'wiki') { setTitle(screenTitle(scr, issueId)); }
         var bucket = scrollBucket(scr, issueId);
@@ -14007,6 +14034,7 @@ window.PmPortalBoot = function () {
         if (nedClose()) { return; }
         ppHashGo(at);
     }
+    var PP_LIGHT_ROUTED = false;
     function route() {
         var h = parseHash();
         var path = h.path;
@@ -14027,6 +14055,9 @@ window.PmPortalBoot = function () {
         // The form for a new issue (a child, a copy) stays: it ends on the
         // issue it made.
         if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
+        // A light page outside the panel (the issue's own page reached from another page)
+        // has the issue and nothing else of the project: any other screen is the whole page.
+        if (!PP_FRAME && D.light && !/^issue-/.test(path) && path !== 'new') { ppLightWhole(); return; }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
@@ -14044,14 +14075,14 @@ window.PmPortalBoot = function () {
                     return;
                 }
             }
-            if (!PP_FRAME && D.light && D.light.first) {
-                // The project's own page that came with one issue first (panel.js, ppFirstFull):
-                // the one its address names, under whatever name the server knew it by. Any
-                // other issue waits for the rest of the project, which is on its way.
-                var firstOwn = !D.light.routed;
-                D.light.routed = true;
-                if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }
-                else if (id === null) { D.light.again = true; return; }
+            if (!PP_FRAME && D.light) {
+                // The light page outside the panel: its own issue, under whatever name the
+                // address has for it (the server knew it by that name) - the first time. An
+                // issue this page does not hold is on the project's whole page.
+                var lightFirst = !PP_LIGHT_ROUTED;
+                PP_LIGHT_ROUTED = true;
+                if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { ppLightWhole(); return; }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
@@ -14459,18 +14490,33 @@ window.PmPortalBoot = function () {
             hcOpen(anchor, hcUserHtml(uid, res));
         });
     }
+    // The card opens for a pointer that was moved onto the link and stayed there. A link
+    // drawn under a pointer that is standing still - the row that was clicked, where the
+    // issue then appears - gets a mouseover too, with no hand behind it: that one arms
+    // nothing (it used to ask the server for a card nobody was looking for). The wait is
+    // long enough that a sweep across a paragraph of mentions opens nothing; leaving the
+    // link before it is over cancels it.
+    var HC_WAIT = 350;
     root.addEventListener('mouseover', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
+        HC.over = card;
+        HC.armed = null;
+    });
+    root.addEventListener('mousemove', function (ev) {
+        var card = HC.over && ev.target.closest ? ev.target.closest('.pp-card') : null;
+        if (!card || card !== HC.over || HC.armed === card) { return; }
+        HC.armed = card;
         clearTimeout(HC.timer);
-        // Long enough that a sweep across a paragraph of mentions opens
-        // nothing, short enough that stopping on one feels immediate.
-        HC.timer = setTimeout(function () { hcShow(card); }, 120);
+        HC.timer = setTimeout(function () { if (HC.over === card) { hcShow(card); } }, HC_WAIT);
     });
     root.addEventListener('mouseout', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
+        if (to && card.contains(to)) { return; }
+        HC.over = null;
+        HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }
         clearTimeout(HC.timer);
         HC.timer = setTimeout(hcHide, 180);
@@ -16214,9 +16260,6 @@ window.PmPortalBoot = function () {
         }
     }
     route();
-    // the page came with one issue alone (reached from another page of the portal): the rest
-    // of the project once that issue is painted
-    ppAfterPaint(ppFirstFull);
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
     ppQueue.dropLow();
