@@ -5,6 +5,9 @@
     // Opening an issue tells the server without waiting, only once per page
     // view, after the requests the opening itself makes (see markRead).
     var READ_SENT = {};
+    // a light page (the panel, the issue's own page from a list) was marked as read by the
+    // request that brought it: no request for that
+    if (D.light && D.light.read && D.light.id) { READ_SENT[String(D.light.id)] = true; }
     // What this reader just marked, for a while: the mark goes to the server
     // after the click's own requests, so a refresh of the list fetched before it got there
     // still says "unread" and would put the bold row back until the next
@@ -70,7 +73,7 @@
     var READ_UNSENT = {};
     var READ_SEQ = 0;
     var READ_TIMER = null;
-    var READ_WAIT = 1200;
+    var READ_WAIT = 300;
     function markRead(id, read) {
         if (id === null || id === undefined || !D.urls || !D.urls.base) { return; }
         var row = issueById(id);
@@ -82,10 +85,10 @@
         paintUnread(id);
         READ_UNSENT[key] = { read: !!read, seq: ++READ_SEQ, q: false };
         // After the click's own requests (opening an issue queues its detail
-        // right after this): the reader waits for those, not for the mark. A moment
-        // later, so that it does not run beside them either - on a busy server every
-        // request beside another makes both slower. A page left before that sends
-        // the mark as it goes (readBeacon).
+        // right after this): the reader waits for those, not for the mark. It goes in
+        // the background line - one request at a time, never beside one the reader waits
+        // for - as a job that is kept when the page is replaced. A page that goes away
+        // altogether sends the mark as it goes (readBeacon).
         if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, READ_WAIT); }
     }
     // The marks of this click, grouped by read / unread: one issue goes to its
@@ -110,7 +113,7 @@
                     data: one ? { read: flag } : { read: flag, ids: list.map(function (m) { return m.key; }).join(',') },
                     headers: { 'X-CSRF-TOKEN': CSRF }
                 });
-            }).then(function (res) {
+            }, true, true).then(function (res) {
                 readSettled(list);
                 if (one && res && res.ok && alive()) { readReceipts(list[0].key, res); }
             }).catch(function () {
