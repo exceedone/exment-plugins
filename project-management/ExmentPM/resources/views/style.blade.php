@@ -758,6 +758,16 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
 .pmportal .bl-btn-main{background:var(--bl-accent-fill,var(--bl-accent));color:#fff;border:0;border-radius:var(--bl-radius-s,4px);padding:7px 18px;
   font-weight:700;cursor:pointer;}
 .pmportal .bl-btn-main[disabled]{opacity:.6;}
+/* A status on its way to the server: a turning mark on the button that sent it and on the status itself. */
+@keyframes pp-turn{to{transform:rotate(360deg);}}
+.pmportal .pp-next-status[aria-busy="true"]{opacity:.85;cursor:progress;}
+.pmportal .pp-next-status[aria-busy="true"] .fa{display:none;}
+.pmportal .pp-next-status[aria-busy="true"]::before,.pmportal .pp-st-btn[aria-busy="true"]::after{content:"";display:inline-block;width:12px;height:12px;
+  border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:pp-turn .7s linear infinite;}
+.pmportal .pp-next-status[aria-busy="true"]::before{margin-right:6px;}
+.pmportal .pp-st-btn[aria-busy="true"]::after{margin-left:6px;color:var(--bl-sub,#8a97a3);}
+.pmportal .pp-st-btn[aria-busy="true"] .fa-caret-down{display:none;}
+@media (prefers-reduced-motion:reduce){.pmportal .pp-next-status[aria-busy="true"]::before,.pmportal .pp-st-btn[aria-busy="true"]::after{animation-duration:2s;}}
 .pmportal .bl-btn-sub{background:var(--bl-box);border:1px solid var(--bl-line);border-radius:var(--bl-radius-s,4px);padding:6px 12px;
   color:var(--bl-sub);cursor:pointer;text-decoration:none;display:inline-block;}
 .pmportal .bl-btn-sub.on{color:var(--bl-accent-ink,#2c6e5b);border-color:var(--bl-accent-line,#bfe3d6);background:color-mix(in srgb, var(--bl-accent) 13%, var(--bl-box));}

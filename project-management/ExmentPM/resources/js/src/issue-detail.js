@@ -28,6 +28,11 @@
             if (el) { el.inert = on; }
         });
         root.querySelectorAll('.pp-next-status').forEach(function (b) { b.disabled = on; });
+        // While the change is on its way the buttons of the status say so (a turning mark,
+        // aria-busy): a dimmed button alone looked like nothing was happening.
+        root.querySelectorAll('#pp-issue .pp-next-status, #pp-issue .pp-st-btn').forEach(function (b) {
+            if (on) { b.setAttribute('aria-busy', 'true'); } else { b.removeAttribute('aria-busy'); }
+        });
     }
     // The page carries the details of its issues, so opening one costs no
     // request at all - which is the only thing that helps here: a request
@@ -189,7 +194,7 @@
             (res.editable && D.can && D.can.alias ? '<a href="javascript:void(0);" class="pp-al-set" data-issue="' + esc(i.id) + '" data-al="' + esc(local.al || '') + '" title="' + esc(L.alias_set) + '"><i class="fa fa-tag"></i></a>' : '') +
             issueNav(i) +
             '<span style="margin-left:auto;display:flex;gap:8px;">' +
-            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '" style="padding:5px 12px;font-size:12px;">' +
+            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '"' + (cmtBusy ? ' disabled aria-busy="true"' : '') + ' style="padding:5px 12px;font-size:12px;">' +
                 '<i class="fa fa-arrow-right"></i> ' + fmt(esc(L.to_next), esc(next.l)) + '</button>' : '') +
             // Button map: the main action (the next status) and 編集 stay
             // buttons; everything else about the issue waits in its one ⋯
@@ -1405,7 +1410,7 @@
     // endpoint, which notifies people and refuses a stale move).
     function stBtn(i, res) {
         if (!res || !res.editable || !(D.statuses || []).length) { return pill(i.st); }
-        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false">' +
+        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false"' + (cmtBusy ? ' aria-busy="true"' : '') + '>' +
             pill(i.st) + '<i class="fa fa-caret-down"></i></button>';
     }
     function stMenuClose() {

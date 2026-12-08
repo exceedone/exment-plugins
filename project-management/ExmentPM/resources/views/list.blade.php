@@ -626,7 +626,7 @@
                 <div class="pp-fday">{{ $entry['day'] }}</div>
                 @php $lastDay = $entry['day']; @endphp
                 @endif
-                <a class="pp-fd" href="{{ $entry['url'] }}" @if(!empty($entry['mine'])) data-mine="1" @endif>
+                <a class="pp-fd" href="{{ $entry['url'] }}" data-pp-subject="{{ $entry['label'] }}" @if(!empty($entry['mine'])) data-mine="1" @endif>
                     <span class="av" style="background:{{ $entry['who']['c'] }}">{{ $entry['who']['i'] }}@if(!empty($entry['who']['a']))<img class="bl-avimg" src="{{ $entry['who']['a'] }}" alt="" loading="lazy" onerror="this.remove()">@endif</span>
                     <span class="bd">
                         <span class="ln1"><b>{{ $entry['who']['n'] }}</b>{{ $t('feed_' . $entry['tp']) }} · {{ $entry['at'] }} · {{ $entry['project'] }}</span>
