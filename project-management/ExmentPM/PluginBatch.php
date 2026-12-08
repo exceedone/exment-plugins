@@ -96,6 +96,38 @@ class PluginBatch extends PluginBatchBase
     /**
      * @return int|false
      */
+    /**
+     * Whether the batch has something to do now. Exment's scheduler asks it before it starts the
+     * batch from its cron (each run is a PHP process of its own), and does not start it when it
+     * says false: the nightly AI fill is not due, and the schedules are not used or did not change
+     * since the last run (PortalSchedule::batchDue: the day, a schedule, an exception or a date
+     * made; at least once in PortalSchedule::IDLE_MAX_MINUTES). Then the batch is counted as run,
+     * so that the page loads keep leaving the schedules to it. When it cannot tell, true. An older
+     * Exment does not ask, and starts it every time.
+     *
+     * @param mixed $plugin
+     */
+    public static function scheduleDue($plugin = null): bool
+    {
+        try {
+            $now = now();
+            if (PortalNightly::due(IssueAutofill::option(PortalNightly::OPTION, null), intval($now->format('G')), $now->format('Y-m-d'), PortalNightly::lastDay())) {
+                return true;
+            }
+            if (!PortalSchedule::enabled()) {
+                return false;
+            }
+            if (PortalSchedule::batchDue()) {
+                return true;
+            }
+            PortalSchedule::batchRan();
+
+            return false;
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     public function execute()
     {
         $options = (array) ($this->pluginOptions->command_options ?? []);
@@ -415,10 +447,19 @@ class PluginBatch extends PluginBatchBase
 
             return 0;
         }
+        // what the schedules were before the run: a change while it runs is seen by the next one
+        try {
+            $signature = $dry ? null : PortalSchedule::signature();
+        } catch (\Throwable $e) {
+            $signature = null;
+        }
         $made = PortalSchedule::run($dry);
         if (!$dry) {
             // only after a run that got through: a batch that keeps failing leaves the page loads on
             PortalSchedule::batchRan();
+            if ($signature !== null) {
+                PortalSchedule::batchRanWith($signature);
+            }
         }
         $this->say($dry ? 'schedule_dry' : 'schedule', ['count' => count($made)]);
 

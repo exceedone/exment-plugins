@@ -393,7 +393,7 @@ class PluginPage extends PluginPageBase
      */
     public static function ensureTables(): void
     {
-        if (Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id') && Schema::hasColumn('pmbl_links', 'backlog_path') && Schema::hasColumn('pmbl_connections', 'git_moves')) {
+        if (static::tablesCurrent()) {
             return;
         }
         // Each migration looks before it creates, so running them all again is safe.
@@ -403,6 +403,14 @@ class PluginPage extends PluginPageBase
             $migration = require $file;
             $migration->up();
         }
+    }
+
+    /**
+     * Whether the tables of the plugin are there with their latest columns (ensureTables() has nothing to do).
+     */
+    public static function tablesCurrent(): bool
+    {
+        return Schema::hasTable('pmbl_runs') && Schema::hasColumn('pmbl_links', 'parent_backlog_id') && Schema::hasColumn('pmbl_connections', 'sync_mapping_id') && Schema::hasColumn('pmbl_links', 'backlog_path') && Schema::hasColumn('pmbl_connections', 'git_moves');
     }
 
     /**
