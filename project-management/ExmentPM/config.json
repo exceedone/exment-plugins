@@ -16,7 +16,7 @@
     "description_vi": "Quản lý dự án (vấn đề, bảng Kanban, biểu đồ Gantt, Wiki, tệp, di chuyển dữ liệu), xây dựng trên các bảng của Exment.",
     "description_zh_CN": "项目管理（任务、看板、甘特图、Wiki、文件、数据迁移），构建在 Exment 的标准表之上。",
     "author": "Exceedone",
-    "version": "1.13.2",
+    "version": "1.13.3",
     "plugin_type": "page,validator,event,batch,script",
     "uri": "exment_pm",
     "event_triggers": ["saving", "saved"],

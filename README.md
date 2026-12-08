@@ -14,7 +14,7 @@ Official plugins for [Exment](https://github.com/exceedone/exment), made, tested
 
 | Folder | Name | What it does | Status |
 |---|---|---|---|
-| [`project-management/`](project-management/) | Exment Plugin Project Management | Project and ticket management (issues, board, Gantt chart, wiki, files, read receipts, mail notification, data migration) | Released: ExmentPM 1.13.2 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)); in use on Exment SaaS |
+| [`project-management/`](project-management/) | Exment Plugin Project Management | Project and ticket management (issues, board, Gantt chart, wiki, files, read receipts, mail notification, data migration) | Released: ExmentPM 1.13.3 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)); in use on Exment SaaS |
 | [`support-desk/`](support-desk/) | Exment Plugin Support Desk | IT support and inquiry desk (mail intake, no-login progress links, customer portal, SLA, knowledge base, IT assets, alert intake, reports) | Released: ExmentSupportDesk 1.3.3 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)); renamed from ExmentITSupport in 1.1.0 |
 | [`groupware/`](groupware/) | Exment Plugin Groupware | Web mail (Xserver, KAGOYA, Microsoft 365, Gmail over IMAP and SMTP), and opening the Word, Excel and PowerPoint files of the file server in a browser Office (ibisOffice); attachments of records shown and edited | Released: ExmentGroupware 0.6.4 ([releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)); Office needs the file server of Exment |
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export | The attachments of the records of a list (attachments and file/image columns) in one zip, a folder a record | In development (0.1.0, not released yet) |
@@ -179,7 +179,7 @@ cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/php
 
 | フォルダ | 名前 | できること | 状態 |
 |---|---|---|---|
-| [`project-management/`](project-management/) | Exment Plugin Project Management | プロジェクト管理・チケット管理（課題・ボード・ガントチャート・Wiki・ファイル・既読・メール通知・データ移行） | リリース済み: ExmentPM 1.12.9（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)）。Exment SaaS で利用中 |
+| [`project-management/`](project-management/) | Exment Plugin Project Management | プロジェクト管理・チケット管理（課題・ボード・ガントチャート・Wiki・ファイル・既読・メール通知・データ移行） | リリース済み: ExmentPM 1.13.3（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentPM&expanded=true)）。Exment SaaS で利用中 |
 | [`support-desk/`](support-desk/) | Exment Plugin Support Desk（サポートデスク） | IT サポートと問い合わせの窓口（メール受付・ログインなしの進み具合の共有・顧客ポータル・SLA・ナレッジ・IT 資産・監視からの起票・レポート） | リリース済み: ExmentSupportDesk 1.3.3（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentSupportDesk&expanded=true)）。1.1.0 で ExmentITSupport から名前を変えました |
 | [`groupware/`](groupware/) | Exment Plugin Groupware | Web メール（Xserver・KAGOYA・Microsoft 365・Gmail に IMAP・SMTP でつなぐ）と、ファイルサーバーの Word・Excel・PowerPoint をブラウザーの Office（ibisOffice）で開いて新しい版として保存、データの添付の表示・編集 | リリース済み: ExmentGroupware 0.6.4（[リリース](https://github.com/exceedone/exment-plugins/releases?q=ExmentGroupware&expanded=true)）。Office は Exment のファイルサーバーが必要 |
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export（添付ファイルの一括ダウンロード） | 一覧に表示しているデータの添付ファイル（添付とファイル列・画像列）を、1 つの zip にまとめる（データごとに 1 つのフォルダ） | 開発中（0.1.0。まだリリースしていません） |
