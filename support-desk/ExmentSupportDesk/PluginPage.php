@@ -61,15 +61,48 @@ class PluginPage extends PluginPageBase
         return app(Desk::class);
     }
 
+    /** The name of a page (a word of v_nav or v_settings), by its view; the others have the name of the app. */
+    protected const PAGE_TITLES = [
+        'dashboard' => 'v_nav.reports',
+        'boxes' => 'v_nav.boxes',
+        'problems' => 'v_nav.problems',
+        'problem' => 'v_nav.problems',
+        'settings' => 'v_settings.settings',
+    ];
+
     /**
-     * A view goes back as a view: PluginPageController puts it inside
-     * Exment's page, menu and all. Redirects and JSON pass through.
+     * A view goes back inside Exment's page, menu and all, with its name as
+     * the title of the page: the tab of the browser shows "<site> | <title>"
+     * (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before. Redirects and JSON
+     * pass through.
      *
      * @param mixed $result
      * @return mixed
      */
     protected function respond($result)
     {
+        if (!$result instanceof \Illuminate\Contracts\View\View) {
+            return $result;
+        }
+        $app = Lang::t('v_nav.support_desk');
+        $parts = explode('::', strval($result->name()));
+        $name = strval(end($parts));
+        $title = isset(static::PAGE_TITLES[$name]) ? Lang::t(static::PAGE_TITLES[$name]) : '';
+        if ($title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $result->render());
+
+                return response($content->header($title));
+            }
+        }
+
         return $result;
     }
 

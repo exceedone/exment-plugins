@@ -60,12 +60,12 @@ class PluginPage extends PluginPageBase
         $scope = strval(request()->get('scope', 'mine'));
         $period = strval(request()->get('period', 'month'));
 
-        return view(Crm::view('home'), [
+        return $this->page(view(Crm::view('home'), [
             'packInstalled' => $packInstalled,
             'home' => $packInstalled ? HomeData::home($scope, $period) : null,
             'links' => $this->links(),
             'isAdmin' => Crm::isAdmin(),
-        ]);
+        ]));
     }
 
     /** The page of a deal: its summary, its timeline, its quotes and contracts. */
@@ -82,10 +82,10 @@ class PluginPage extends PluginPageBase
             return response(view(Crm::view('denied'), ['message' => Crm::trans('deal.not_found')])->render(), 404);
         }
 
-        return view(Crm::view('deal'), DealData::page($deal) + [
+        return $this->page(view(Crm::view('deal'), DealData::page($deal) + [
             'flash' => session()->get('crm_flash'),
             'flashError' => session()->get('crm_flash_error'),
-        ]);
+        ]));
     }
 
     /** An activity added on the page of a deal (a form: back to the page). */
@@ -127,15 +127,15 @@ class PluginPage extends PluginPageBase
         }
         Schema::ensureCurrent();
         if (!Crm::salesPackInstalled()) {
-            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+            return $this->page(view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]));
         }
         $request = request();
 
-        return view(Crm::view('pipeline'), PipelineData::board(
+        return $this->page(view(Crm::view('pipeline'), PipelineData::board(
             strval($request->get('scope', 'mine')),
             strval($request->get('period', 'month')),
             strval($request->get('probability', ''))
-        ));
+        )), Crm::trans('pipeline.title'));
     }
 
     /** Today's visits and follow-ups: the activities of today and the next days, the deals to follow. */
@@ -149,14 +149,14 @@ class PluginPage extends PluginPageBase
         }
         Schema::ensureCurrent();
         if (!Crm::salesPackInstalled()) {
-            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+            return $this->page(view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]));
         }
 
-        return view(Crm::view('today'), [
+        return $this->page(view(Crm::view('today'), [
             'today' => TodayData::load(strval(request()->get('scope', 'mine'))),
             'flash' => session('crm_flash'),
             'flashError' => session('crm_flash_error'),
-        ]);
+        ]), Crm::trans('today.title'));
     }
 
     /** Mark an activity done from the page of today (a form; Exment checks the person may edit it). */
@@ -205,10 +205,10 @@ class PluginPage extends PluginPageBase
         }
         Schema::ensureCurrent();
         if (!Crm::salesPackInstalled()) {
-            return view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]);
+            return $this->page(view(Crm::view('home'), ['packInstalled' => false, 'home' => null, 'links' => [], 'isAdmin' => Crm::isAdmin()]));
         }
 
-        return view(Crm::view('actuals'), ['actuals' => ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')))]);
+        return $this->page(view(Crm::view('actuals'), ['actuals' => ActualsData::load(strval(request()->get('scope', 'mine')), strval(request()->get('period', 'month')))]), Crm::trans('actuals.title'));
     }
 
     /**
@@ -299,7 +299,7 @@ class PluginPage extends PluginPageBase
             return $this->denied(Crm::trans('denied.admin'));
         }
 
-        return view(Crm::view('setup'), [
+        return $this->page(view(Crm::view('setup'), [
             'installed' => Crm::isInstalled(),
             'state' => Crm::state(),
             'packInstalled' => Crm::salesPackInstalled(),
@@ -309,7 +309,7 @@ class PluginPage extends PluginPageBase
             'flash' => session()->get('crm_flash'),
             'flashError' => session()->get('crm_flash_error'),
             'featureUrl' => Feature::manageUrl(),
-        ]);
+        ]), Crm::trans('setup.title'));
     }
 
     public function postSetup()
@@ -357,5 +357,34 @@ class PluginPage extends PluginPageBase
     protected function denied(string $message)
     {
         return response(view(Crm::view('denied'), ['message' => $message])->render(), 403);
+    }
+
+    /**
+     * A page of the app, with its name as the title of the page: the tab of the browser shows
+     * "<site> | <title>" (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before.
+     *
+     * @param \Illuminate\Contracts\View\View $view
+     * @param string|null $title the name of the page, when it is not the home
+     * @return mixed
+     */
+    protected function page($view, ?string $title = null)
+    {
+        $app = Crm::trans('home.title');
+        if (!isset($title) || $title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $view->render());
+
+                return response($content->header($title));
+            }
+        }
+
+        return $view;
     }
 }

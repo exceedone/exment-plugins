@@ -55,12 +55,12 @@ class Plugin extends PluginPageBase
         $request = request();
         $search = Privacy::search($request->get('q'), $request->get('department'));
 
-        return view(HR::view('home'), HRData::home($search) + [
+        return $this->page(view(HR::view('home'), HRData::home($search) + [
             'q' => strval($request->get('q', '')),
             'department' => strval($request->get('department', '')),
             'flash' => session()->get('hr_flash'),
             'flashError' => session()->get('hr_flash_error'),
-        ]);
+        ]));
     }
 
     /** The page of an employee: the directory fields; the personal fields for self, manager and HR. */
@@ -78,7 +78,7 @@ class Plugin extends PluginPageBase
             Roster::logPersonalView(intval($employee['id']));
         }
 
-        return view(HR::view('employee'), [
+        return $this->page(view(HR::view('employee'), [
             'employee' => $employee,
             'full' => $full,
             'procedures' => $full ? HRData::proceduresOf(intval($employee['id'])) : [],
@@ -86,7 +86,7 @@ class Plugin extends PluginPageBase
             'status_labels' => HRData::labels(HR::T_EMPLOYEE, 'status'),
             'procedure_type_labels' => HRData::labels(HR::T_PROCEDURE, 'procedure_type'),
             'procedure_status_labels' => HRData::labels(HR::T_PROCEDURE, 'status'),
-        ]);
+        ]));
     }
 
     /** The column "manager" added to the staff list (an administrator; a form: back to the home). */
@@ -128,15 +128,44 @@ class Plugin extends PluginPageBase
             return response(view(HR::view('denied'), ['message' => HR::trans('denied.off')])->render(), 403);
         }
         if (!HR::packInstalled()) {
-            return view(HR::view('denied'), [
+            return $this->page(view(HR::view('denied'), [
                 'message' => HR::trans('denied.no_pack'),
                 'templateUrl' => \Exment::user() !== null && \Exment::user()->isAdministrator() ? admin_url('template') : null,
-            ]);
+            ]));
         }
         if (!HR::hasPackRole()) {
             return response(view(HR::view('denied'), ['message' => HR::trans('denied.no_role')])->render(), 403);
         }
 
         return null;
+    }
+
+    /**
+     * A page of the app, with its name as the title of the page: the tab of the browser shows
+     * "<site> | <title>" (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before.
+     *
+     * @param \Illuminate\Contracts\View\View $view
+     * @param string|null $title the name of the page, when it is not the home
+     * @return mixed
+     */
+    protected function page($view, ?string $title = null)
+    {
+        $app = HR::trans('title');
+        if (!isset($title) || $title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $view->render());
+
+                return response($content->header($title));
+            }
+        }
+
+        return $view;
     }
 }
