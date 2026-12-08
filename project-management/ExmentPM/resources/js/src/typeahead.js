@@ -31,6 +31,8 @@
                     // The bare key is what linkifyIssueRefs turns back into a
                     // link, so that is what is written - not "#KEY", which
                     // would read as a link and render as text.
+                    // on a light page (the panel) the project's issues are read now, once
+                    ppLightFull();
                     return (D.issues || []).map(function (i) {
                         return { label: i.subject, key: i.key, insert: i.key + ' ' };
                     });

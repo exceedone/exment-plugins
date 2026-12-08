@@ -48,9 +48,9 @@ const check = (name, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + name
   await shown();
   let s = await state();
   check('dashboard: a row opens the panel, the address has the hash', s.open && s.hash === '#' + rows[0].split('#')[1] && s.pos === '1 / ' + rows.length, s);
-  // the page of the issue's project; the project of the next row may be read ahead (one page more)
+  // the light page of the issue (the project's page with that issue alone), and nothing read ahead
   const framePages = requests.filter((r) => /^GET .*\[frame\]$/.test(r));
-  check('dashboard: one page for the frame (and at most one read ahead)', framePages.length >= 1 && framePages.length <= 2 && rows[0].indexOf(framePages[0].replace(/^GET | \[frame\]$/g, '')) >= 0, requests);
+  check('dashboard: one request for the frame: the light page of the issue', framePages.length === 1 && /\?pp_issue=/.test(framePages[0]) && rows[0].split('#')[0].indexOf(framePages[0].replace(/^GET | \[frame\]$/g, '').split('?')[0]) >= 0, requests);
   check('dashboard: the frame shows the issue', (await frameTitle()).length > 0, null);
   await shot('dashboard-panel');
   await page.click('.pp-ipanel [data-act="next"]');
@@ -82,7 +82,7 @@ const check = (name, ok, extra) => { console.log((ok ? 'ok   ' : 'FAIL ') + name
   await page.click('.pp-ipanel [data-act="next"]');
   await page.waitForTimeout(800);
   s = await state();
-  check('list: next is the second row, and no page is asked for', s.hash === keys[1] && requests.filter((r) => /^GET .*\[frame\]$/.test(r) && !/stamp|\/data\?/.test(r)).length === 0, [s, requests]);
+  check('list: next is the second row, with one request (the inside of its light page)', s.hash === keys[1] && requests.filter((r) => /^GET .*\[frame\]$/.test(r) && !/stamp|\/data/.test(r)).length === 1 && requests.some((r) => /pp_part=1/.test(r)), [s, requests]);
   await page.goBack();
   await page.waitForTimeout(800);
   s = await state();

@@ -11,5 +11,6 @@ with [playwright-core](https://www.npmjs.com/package/playwright-core) and an ins
   with an older copy left in the tab (as through pjax after an update) reads its own one.
 - `pm-issue-panel.e2e.js <project code> [out dir]`: an issue opened over the list it was clicked in (the
   panel from the right), from the dashboard and from the project's issue list: the address takes the
-  issue's hash, next follows the list, Esc and Back close it, a phone's width. `PM_BASE` is the site
+  issue's hash, the frame reads the light page of the issue (one request), next follows the list, Esc and
+  Back close it, a phone's width. `PM_BASE` is the site
   address (default `http://localhost:8107`).

@@ -246,7 +246,9 @@
         // A save made here (anything sent that is not a read, but for the mark of having read
         // the issue) is told to the page above once the server has answered: its list is
         // drawn from data that is now old.
-        var ppFrameSaved = function (method, url) {
+        // (through window: a light page starts this script again for the next issue, and the
+        // fetch below is wrapped once for the document)
+        var ppFrameSaved = window.ppPanelFrameSaved = function (method, url) {
             var type = String(method || 'GET').toUpperCase();
             if (!alive() || type === 'GET' || type === 'HEAD' || /\/(read|reads|read-all|lock)(\?|$)/.test(String(url || ''))) { return; }
             PP_TOLD_AT = Date.now();
@@ -264,7 +266,7 @@
                 var sent = ppFetch.apply(this, arguments);
                 var method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
                 var url = typeof input === 'string' ? input : (input && input.url) || '';
-                sent.then(function (res) { if (res && res.ok) { ppFrameSaved(method, url); } }, function () { /* the caller's own */ });
+                sent.then(function (res) { if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); } }, function () { /* the caller's own */ });
                 return sent;
             };
             window.fetch.ppPanel = true;
@@ -314,6 +316,23 @@
             if (!/^#(issue-|comment-|new$)/.test(href)) { ppPanelTell('goto', { url: pageUrl() + href }); return; }
             ppHashGo(href);
         });
+    }
+    // A light page (D.light: one issue, in the panel's frame) does not have the project's
+    // issues. What needs them all - the list # offers while a comment is written - reads them
+    // then, once, and adds them to the ones here; the screen is not drawn again.
+    function ppLightFull() {
+        if (!D.light || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
+        var light = D.light;
+        light.busy = true;
+        $.ajax({ url: D.urls.data_full, dataType: 'json', cache: false }).done(function (res) {
+            if (!alive() || D.light !== light || !res || !res.ok || !res.payload) { return; }
+            unpackRows(res.payload);
+            var have = {};
+            (D.issues || []).forEach(function (row) { have[String(row.id)] = true; });
+            (res.payload.issues || []).forEach(function (row) { if (!have[String(row.id)]) { D.issues.push(row); } });
+            $.extend(D.users, res.payload.users || {});
+            light.full = true;
+        }).always(function () { light.busy = false; });
     }
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays

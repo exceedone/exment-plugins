@@ -163,6 +163,8 @@ function clickEvent(target, more) {
     return Object.assign({ target, button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }, more || {});
 }
 const U = (code, key) => ORIGIN + BASE + '/' + code + '#issue-' + key;
+// the light page of an issue: what the frame reads
+const LU = (code, key) => ORIGIN + BASE + '/' + code + '?pp_issue=' + key + '#issue-' + key;
 // The page in the frame, as far as the panel looks at it.
 function frameWin(b, page) {
     const replaced = [];
@@ -206,7 +208,7 @@ test('a plain click on a link to an issue opens the panel; the links around it a
     assert.strictEqual(s.index, 1);
     assert.strictEqual(b.loc.hash, '#issue-TK00002', 'the address follows the issue');
     assert.strictEqual(b.history.length, 2, 'one entry of the history');
-    assert.strictEqual(s.frame.src, U('OPS', 'TK00002'), 'the frame shows the issue\'s own page');
+    assert.strictEqual(s.frame.src, LU('OPS', 'TK00002'), 'the frame reads the light page of the issue');
     assert.strictEqual(s.frame.getAttribute('data-pp-issue-frame'), '1');
     assert.strictEqual(s.el.querySelector('.pp-ipanel-pos').textContent, '2 / 3');
     const box = s.el.querySelector('.pp-ipanel-box');
@@ -295,7 +297,7 @@ test('next and previous follow the list; the address is replaced, so Back closes
     s.el.fire('click', { target: { closest: (sel) => (sel === '[data-act]' ? { getAttribute: () => 'next' } : null) }, preventDefault() {} });
     assert.strictEqual(s.index, 1);
     assert.strictEqual(s.frame, first, 'the same frame');
-    assert.deepStrictEqual(w.replaced, [U('WEB', 'TK00002')], 'its address is replaced (nothing added to the history)');
+    assert.deepStrictEqual(w.replaced, [LU('WEB', 'TK00002')], 'its address is replaced (nothing added to the history)');
     assert.strictEqual(b.loc.hash, '#issue-TK00002');
     // the first issue drawn once more (a refresh) while the second is on its way: not a step back
     b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'First' });
@@ -305,8 +307,8 @@ test('next and previous follow the list; the address is replaced, so Back closes
     // the one after is of another project: a new frame with that project's page
     b.key({ key: ']', target: {}, preventDefault() {} });
     assert.strictEqual(s.index, 2);
-    assert.notStrictEqual(s.frame, first);
-    assert.strictEqual(s.frame.src, U('OPS', 'TK00003'));
+    assert.strictEqual(s.frame, first, 'the same frame for another project too');
+    assert.deepStrictEqual(w.replaced, [LU('WEB', 'TK00002'), LU('OPS', 'TK00003')]);
     assert.ok(s.el.querySelector('[data-act="next"]').disabled, 'the last of the list');
     b.key({ key: ']', target: {}, preventDefault() {} });
     assert.strictEqual(s.index, 2, 'no step past the end');
@@ -696,7 +698,7 @@ test('a save in the panel: the page under it reads its data again at once; a pro
     const told = b.events[b.events.length - 1];
     assert.deepStrictEqual([told.type, told.page], ['changed', ORIGIN + BASE + '/WEB']);
     assert.ok(panel.indexOf("ppPanelTell('changed', { page: pageUrl()") > 0 && panel.indexOf("on('ajaxSuccess.pppanel'") > 0, 'after the server answered a save');
-    assert.ok(panel.indexOf('window.fetch = function (input, init) {') > 0 && panel.indexOf('if (res && res.ok) { ppFrameSaved(method, url); }') > 0, 'a save sent with fetch too (the fields changed in place)');
+    assert.ok(panel.indexOf('window.fetch = function (input, init) {') > 0 && panel.indexOf('if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); }') > 0, 'a save sent with fetch too (the fields changed in place)');
     assert.ok(panel.indexOf("type === 'GET' || type === 'HEAD' ||") > 0, 'a read is not a save');
     const at = panel.indexOf("if (d.type === 'changed') {");
     assert.ok(at > 0 && panel.indexOf('refreshData(true);', at) > at && panel.indexOf('refreshData(true);', at) < panel.indexOf("if (d.type === 'close') {", at), 'the data, not the question whether anything moved');
@@ -739,90 +741,96 @@ test('opened from the address (no entry of its own in the history): closing does
     assert.ok(c.history.length === 1 && c.loc.hash === '');
 });
 
-test('next / previous across projects: the project of the next issue is read ahead, then only swapped in', () => {
+test('the light page: one request for each issue shown, nothing read ahead; the next issue is swapped into the page in the frame', async () => {
     const b = makeBrowser();
-    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002'), U('WEB', 'TK00003'), U('DEV', 'TK00004'), U('HR', 'TK00005')]);
+    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002'), U('WEB', 'TK00003')]);
     b.click(clickEvent(links[0]));
     const s = b.api._state;
-    const pageWin = (f, code) => {
-        const replaced = [];
-        f.contentWindow = { ppPanelFrameReady: true, replaced,
-            document: { getElementById: (id) => (id === 'pmportal' ? {} : null), documentElement: { classList: { add() {} } }, head: null },
-            location: { origin: ORIGIN, pathname: BASE + '/' + code, hash: '', replace(u) { replaced.push(u); this.hash = u.slice(u.indexOf('#')); } } };
-        return f.contentWindow;
-    };
     const first = s.frame;
-    const w1 = pageWin(first, 'WEB');
+    assert.strictEqual(first.src, LU('WEB', 'TK00001'));
+    // the light page in the frame offers to swap the next issue in
+    const went = [];
+    let fail = false;
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    w.ppLightGo = (url) => { went.push(url); return fail ? Promise.reject(new Error('x')) : Promise.resolve(); };
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
     b.runTimers();
-    assert.strictEqual(s.pool.length, 1, 'nothing is read ahead before the issue on the screen is there');
-    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
-    assert.strictEqual(s.pool.length, 1, 'nor at once: after a quiet moment');
-    b.runTimers();
-    assert.strictEqual(s.pool.length, 2, 'the project of the next issue (there is none before the first)');
-    const pre = s.pool[1];
-    assert.strictEqual(pre.src, ORIGIN + BASE + '/OPS#issues', 'the page of the project, not the issue: nothing is marked as read');
-    assert.ok(pre.getAttribute('aria-hidden') === 'true' && !pre.classList.contains('on') && s.frame === first, 'not shown, not reachable');
-    // the step: the frame read ahead comes to the screen and is told the issue; no new frame
-    const w2 = pageWin(pre, 'OPS');
+    assert.strictEqual(b.doc.body.children.length, 1);
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-body').children.length, 1, 'one frame, nothing read ahead');
+    // next (another project): asked of the page in the frame; the head and the turning mark at once
     b.key({ key: ']', target: {}, preventDefault() {} });
-    assert.strictEqual(s.frame, pre);
-    assert.strictEqual(s.pool.length, 2);
-    assert.deepStrictEqual(w2.replaced, [U('OPS', 'TK00002')]);
-    assert.strictEqual(pre.getAttribute('aria-hidden'), null);
-    assert.strictEqual(first.getAttribute('aria-hidden'), 'true', 'the frame left stays, hidden');
-    assert.strictEqual(b.api.frameIsCurrent(w2) && !b.api.frameIsCurrent(w1), true);
-    b.api.fromFrame(w2, 'leave');
-    assert.ok(b.api.isOpen(), 'its list was not a move away from an issue');
-    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00001') });
-    assert.strictEqual(s.index, 1, 'a frame that is not on the screen is not listened to');
-    b.api.fromFrame(w2, 'shown', { url: U('OPS', 'TK00002'), key: 'OPS-2', subject: 'Two' });
-    assert.ok(pre.classList.contains('on') && !first.classList.contains('on'));
-    b.runTimers();
-    assert.strictEqual(s.pool.length, 2, 'the issue after and the one before are of a project that has its frame');
-    // on to the third (the first frame again, kept), which reads the fourth's project ahead
-    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.deepStrictEqual(went, [LU('OPS', 'TK00002')]);
+    assert.deepStrictEqual(w.replaced, [], 'the page itself is not read again');
     assert.strictEqual(s.frame, first);
-    assert.deepStrictEqual(w1.replaced, [U('WEB', 'TK00003')]);
-    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00003'), key: 'WEB-3', subject: 'Three' });
-    b.runTimers();
-    assert.deepStrictEqual(Array.from(s.pool, (f) => f.src.replace(ORIGIN + BASE + '/', '')), ['WEB#issue-TK00001', 'OPS#issues', 'DEV#issues']);
-    // asked for before its page is there: it waits in the frame (the turning mark), and shows the issue when it is
-    const dev = s.pool[2];
-    b.key({ key: ']', target: {}, preventDefault() {} });
-    assert.strictEqual(s.frame, dev);
-    assert.strictEqual(dev._want, U('DEV', 'TK00004'));
     assert.strictEqual(s.el.querySelector('.pp-ipanel-load').hidden, false);
-    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .s').textContent, 'Subject 4', 'the head already names the next issue (what its row says)');
-    const w3 = pageWin(dev, 'DEV');
-    dev.contentDocument = w3.document;
-    dev.fire('load', {});
-    assert.deepStrictEqual(w3.replaced, [U('DEV', 'TK00004')]);
-    b.api.fromFrame(w3, 'shown', { url: U('DEV', 'TK00004'), key: 'DEV-4', subject: 'Four' });
-    // three frames at most: the one not used for the longest goes for the fifth's project
-    b.runTimers();
-    assert.strictEqual(s.pool.length, 3);
-    assert.ok(s.pool.indexOf(dev) >= 0 && s.pool.some((f) => f.src === ORIGIN + BASE + '/HR#issues') && s.pool.indexOf(pre) < 0, 'OPS, used first, made room');
-    // closed: nothing more is read ahead; every frame goes with the page (pjax) or after a while
+    assert.ok(!first.classList.contains('on'), 'the issue before is not left standing');
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .s').textContent, 'Subject 2');
+    w.location.pathname = BASE + '/OPS';
+    b.api.fromFrame(w, 'shown', { url: U('OPS', 'TK00002'), key: 'OPS-2', subject: 'Two' });
+    assert.ok(first.classList.contains('on') && s.el.querySelector('.pp-ipanel-load').hidden);
+    // the swap fails: the light page itself is read into the frame
+    fail = true;
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    await new Promise((r) => setImmediate(r));
+    assert.deepStrictEqual(w.replaced, [LU('WEB', 'TK00003')]);
+    // closed and the same issue opened again: no request at all (the page looks for changes)
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00003'), key: 'WEB-3', subject: 'Three' });
+    w.location.pathname = BASE + '/WEB';
+    w.location.hash = '#issue-TK00003';
+    let woke = 0;
+    w.ppPanelFrameWake = () => { woke++; };
     b.api.close();
-    b.runTimers();
-    assert.strictEqual(s.pool.length, 0, 'the wait after closing is over: the frames are let go');
+    went.length = 0;
+    b.click(clickEvent(links[2]));
+    assert.ok(woke === 1 && went.length === 0 && w.replaced.length === 1);
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .s').textContent, 'Three');
 });
 
-test('nothing is read ahead while the tab is not looked at, nor for a link the server leads on', () => {
+test('a link inside the issue to one its light page does not hold: that issue is read as the next of the list', () => {
     const b = makeBrowser();
-    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002')]);
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
     b.click(clickEvent(links[0]));
+    const s = b.api._state;
     const w = frameWin(b, ORIGIN + BASE + '/WEB');
-    b.doc.hidden = true;
-    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001') });
-    b.runTimers();
-    assert.strictEqual(b.api._state.pool.length, 1);
-    const c = makeBrowser();
-    c.api.open({ items: [{ url: U('WEB', 'TK00001') }, { url: ORIGIN + '/admin/notify_navbar/rowdetail/5', follow: true }], index: 0 });
-    const w2 = frameWin(c, ORIGIN + BASE + '/WEB');
-    c.api.fromFrame(w2, 'shown', { url: U('WEB', 'TK00001') });
-    c.runTimers();
-    assert.strictEqual(c.api._state.pool.length, 1, 'a notice is marked read by being followed: not ahead of time');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
+    b.api.fromFrame(w, 'open', { url: U('WEB', 'TK00077') });
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00077', 'TK00002']);
+    assert.strictEqual(s.index, 1);
+    assert.strictEqual(b.loc.hash, '#issue-TK00077');
+    assert.deepStrictEqual(w.replaced, [LU('WEB', 'TK00077')]);
+    b.api.fromFrame(w, 'open', { url: ORIGIN + '/admin/data/x/1' });
+    assert.strictEqual(s.items.length, 3, 'only an issue of the portal');
+    b.api.fromFrame({}, 'open', { url: U('WEB', 'TK00099') });
+    assert.strictEqual(s.items.length, 3, 'only the panel\'s own frame is listened to');
+});
+
+test('the light page on the server: one issue and the ones it names, a plain document, the same view and script', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    assert.ok(ctl.indexOf("$lightRef = $request->query('pp_issue');") > 0 && ctl.indexOf("return $this->lightIssuePage($project, trim(strval($lightRef)), $request->query('pp_part') === '1');") > 0, 'the project\'s own address, with pp_issue');
+    const light = ctl.slice(ctl.indexOf('protected function lightIssue('), ctl.indexOf('protected function lightIssuePage('));
+    assert.ok(light.indexOf("intval($issue->parent_id) !== intval($project->id)") > 0 && light.indexOf('$issue->enableAccess() !== true') > 0, 'an issue of this project the user may read');
+    const page = ctl.slice(ctl.indexOf('protected function lightIssuePage('), ctl.indexOf('protected static function lightScripts('));
+    assert.ok(page.indexOf("view(PortalDefinition::view('index'), [") > 0 && page.indexOf("'light' => true,") > 0, 'the project\'s own view');
+    assert.ok(page.indexOf('$this->AdminContent(') < 0, 'not inside the admin\'s layout');
+    assert.ok(page.indexOf("'X-PP-Light' => '1'") > 0 && page.indexOf('if ($part) {') > 0, 'the inside alone for a page already in the frame');
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
+    assert.ok(build.indexOf('$issues = $this->lightIssues($project, $light);') > 0, 'not the project\'s issues');
+    assert.ok(build.indexOf("($features['wiki'] && $light === null)") > 0 && build.indexOf("($features['file'] && $light === null)") > 0 && build.indexOf("($features['gantt'] && $light === null)") > 0, 'no wiki, files or chart data');
+    assert.ok(build.indexOf("'light' => $light !== null ? ['id' => $light] : null,") > 0 && build.indexOf("'data_full' => PortalDefinition::url($project->id, 'data'),") > 0);
+    const index = read(path.join(PM, 'resources', 'views', 'index.blade.php'));
+    assert.ok(index.indexOf("@if($canManage && empty($light))") > 0 && index.indexOf("@if(!empty($light))") > 0, 'without the bar and the settings pane');
+    const view = read(path.join(PM, 'resources', 'views', 'light.blade.php'));
+    assert.ok(view.indexOf('{!! Admin::css() !!}') > 0 && view.indexOf('<script src="{{ Admin::jQuery() }}"></script>') > 0 && view.indexOf('{!! Admin::js() !!}') < 0, 'the admin\'s styles and jQuery, not its scripts');
+    assert.ok(view.indexOf('window.ppLightGo = function (url) {') > 0 && view.indexOf("ask.searchParams.set('pp_part', '1');") > 0 && view.indexOf("history.replaceState(null, '', to.pathname + to.search + hash);") > 0);
+    // the script of the swap reads as JavaScript
+    const js = view.slice(view.lastIndexOf('<script>') + 8, view.lastIndexOf('</script>'));
+    new vm.Script(js, { filename: 'light.blade.php (script)' });
+    // the page in the frame: an issue it does not hold is asked of the page above; none at all is "not found"
+    const routing = src('routing.js');
+    assert.ok(routing.indexOf("ppPanelTell(D.light.id ? 'open' : 'missing', { url: pageUrl() + '#issue-' + m[1] + (h.query ? '?' + h.query : '') });") > 0);
+    assert.ok(routing.indexOf("if (D.light.id && lightOwn.toUpperCase() === String(m[1]).toUpperCase()) {") > 0, 'its own issue under a name only the server knows');
+    assert.ok(src('typeahead.js').indexOf('ppLightFull();') > 0 && panel.indexOf('function ppLightFull() {') > 0, 'the list # offers reads the project\'s issues then, once');
+    assert.ok(panel.indexOf('window.ppPanelFrameSaved = function (method, url) {') > 0 && panel.indexOf('window.ppPanelFrameSaved(method, url)') > 0, 'a save is still told after the script started again');
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {

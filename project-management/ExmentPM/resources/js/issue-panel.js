@@ -2,11 +2,12 @@
 // right, instead of leaving the page. One per document (pjax keeps the document), loaded by the
 // top bar, so every page of the portal has it.
 //
-// What the panel shows is the issue's own page, in a frame: the same screen, the same requests
-// and the same checks on the server as when the issue is opened by its address. Nothing about an
-// issue is drawn a second time here. The frame is asked for when an issue is clicked, never when
-// the page loads; the next issue of the same project is shown by the page already in the frame
-// (its address changes, no request for a page).
+// What the panel shows is the issue's screen of the project's page, in a frame: the same view,
+// the same script, the same requests and the same checks on the server as when the issue is
+// opened by its address. Nothing about an issue is drawn a second time here. The frame reads the
+// light page of the issue (<project page>?pp_issue=<key>): that page with one issue alone, as a
+// plain document without the admin's menu, header and scripts. One request for each issue shown,
+// asked for when the issue is clicked - never when the page loads, and nothing read ahead.
 //
 // A list opens it in one of two ways:
 //   - a plain click on a link to an issue (<project page>#issue-<key>) is caught here; the other
@@ -27,8 +28,6 @@
     var EVENT = 'pp:issue-panel';
     var STATE_KEY = 'ppIssuePanel';
     var FRAME_IDLE_MS = 10 * 60 * 1000;
-    var FRAME_MAX = 3;
-    var PREFETCH_WAIT_MS = 400;
 
     // The page inside the panel's frame: nothing opens from there (its script talks to the page
     // that holds the panel, see src/panel.js).
@@ -194,8 +193,6 @@
         edge: null,        // the list it is in, should the row be gone by then
         under: '',         // the hash of the page before the panel
         pushed: false,     // the panel's own entry is in the history
-        pool: [],          // every frame, the one shown among them
-        preTimer: null,    // the wait before reading ahead
         asked: false,      // the frame was asked for the item and has not said "shown" yet
         loadTimer: null,
         idleTimer: null    // the frame of a closed panel is let go after a while
@@ -406,91 +403,51 @@
             doc.head.appendChild(st);
         } catch (e) { /* another origin (a login elsewhere): shown as it is */ }
     }
-    // The frames. One is shown (S.frame); a few more are kept (S.pool, FRAME_MAX in all), each
-    // with the page of one project: the frame of the project just left, and the ones read
-    // ahead for the issue before and the issue after in the list (prefetch). A step to an
-    // issue of a project that has its frame only swaps the frame and changes its address.
-    function windowOf(f) {
-        try { return f && f.contentWindow ? f.contentWindow : null; } catch (e) { return null; }
-    }
+    // The frame. It shows the light page of one issue (<project page>?pp_issue=<key>#issue-<key>):
+    // the project's page with that issue alone, as a plain document - one request for each issue
+    // shown, and nothing read ahead.
     function frameWindow() {
-        return windowOf(S.frame);
+        try { return S.frame && S.frame.contentWindow ? S.frame.contentWindow : null; } catch (e) { return null; }
     }
-    // The page in a frame, when it is a project's page that can show another of its issues.
-    function pageOf(f) {
-        var w = windowOf(f);
+    // The page in the frame, when it is a project's page.
+    function framePage() {
+        var w = frameWindow();
         try {
             if (!w || !w.document.getElementById('pmportal') || !w.ppPanelFrameReady) { return ''; }
             return w.location.origin + w.location.pathname.replace(/\/+$/, '');
         } catch (e) { return ''; }
     }
-    function framePage() {
-        return pageOf(S.frame);
-    }
-    function removeFrame(f) {
-        if (f && f.parentNode) { f.parentNode.removeChild(f); }
-        S.pool = S.pool.filter(function (x) { return x !== f; });
-        if (S.frame === f) { S.frame = null; }
-    }
-    // every frame: the panel is over another page, or was closed long enough ago
     function dropFrame() {
-        if (S.preTimer) { clearTimeout(S.preTimer); S.preTimer = null; }
-        S.pool.slice().forEach(removeFrame);
+        if (S.frame && S.frame.parentNode) { S.frame.parentNode.removeChild(S.frame); }
         S.frame = null;
     }
-    // room for one more: the frame not used for the longest goes (never the one shown)
-    function makeRoom() {
-        while (S.pool.length >= FRAME_MAX) {
-            var old = null;
-            S.pool.forEach(function (f) { if (f !== S.frame && (!old || f._used < old._used)) { old = f; } });
-            if (!old) { return; }
-            removeFrame(old);
-        }
+    // The address the frame reads for an item: the light page of its issue. A link the server
+    // leads on (a notice) is read as it is.
+    function lightUrl(item) {
+        if (!item.page) { return item.url; }
+        var hash = item.url.indexOf('#') >= 0 ? item.url.slice(item.url.indexOf('#')) : '#' + item.hash;
+        return item.page + '?pp_issue=' + encodeURIComponent(item.ref) + hash;
     }
-    // the frame that has (or is reading) the page of a project
-    function frameFor(page) {
-        var hit = null;
-        S.pool.forEach(function (f) {
-            if (hit || !page) { return; }
-            if (pageOf(f) === page || (f._page === page && !f._loaded)) { hit = f; }
-        });
-        return hit;
+    function reveal() {
+        loading(false);
+        // not over the words that say the issue was not found
+        if (S.frame && S.el.querySelector('.pp-ipanel-msg').hidden) { S.frame.classList.add('on'); }
     }
-    function newFrame(url, page, pre) {
-        makeRoom();
+    function newFrame(url) {
         var f = document.createElement('iframe');
         f.className = 'pp-ipanel-frame';
         f.setAttribute(FRAME_ATTR, '1');
         f.setAttribute('title', lang().title);
-        f._page = page || '';
-        f._pre = !!pre;        // read ahead: it has not shown an issue yet
-        f._want = '';          // the issue to show once its page is there
-        f._loaded = false;
         f._shown = null;       // the issue its page says it is showing
-        f._used = Date.now();
-        if (pre) { f.setAttribute('aria-hidden', 'true'); f.tabIndex = -1; }
         f.addEventListener('load', function () {
-            if (S.pool.indexOf(f) < 0) { return; }
-            f._loaded = true;
+            if (S.frame !== f) { return; }
             var doc = null;
             try { doc = f.contentDocument; } catch (e) { doc = null; }
             dress(doc);
-            var portal = false;
-            try { portal = !!(doc && doc.getElementById('pmportal')); } catch (e) { portal = false; }
-            if (f._pre) {
-                // read ahead, and asked for meanwhile: now it can show the issue
-                if (portal && f._want && S.frame === f) {
-                    var want = f._want;
-                    f._want = '';
-                    try { f.contentWindow.location.replace(want); return; } catch (e) { /* shown as it is */ }
-                }
-                // not a project's page after all (no right, the login): not worth keeping
-                if (!portal && S.frame !== f) { removeFrame(f); return; }
-                if (S.frame !== f) { return; }
-            }
-            if (S.frame !== f) { return; }
             // Not a project's page (not found, no right, the login): what the server says is
             // shown as it is - the same words the issue's own page gives.
+            var portal = false;
+            try { portal = !!(doc && doc.getElementById('pmportal')); } catch (e) { portal = false; }
             if (!portal) {
                 // its links (the way to the portal's top) are the window's, not the frame's
                 try {
@@ -511,121 +468,75 @@
         // history, and Back still closes the panel.
         f.src = url;
         S.el.querySelector('.pp-ipanel-body').appendChild(f);
-        S.pool.push(f);
-        return f;
-    }
-    // one frame is the one on the screen
-    function setCurrent(f) {
-        S.pool.forEach(function (x) {
-            if (x !== f) { x.classList.remove('on'); x.setAttribute('aria-hidden', 'true'); x.tabIndex = -1; }
-        });
-        f.removeAttribute('aria-hidden');
-        f.removeAttribute('tabindex');
-        f._used = Date.now();
         S.frame = f;
-    }
-    function reveal() {
-        loading(false);
-        // not over the words that say the issue was not found
-        if (S.frame && S.el.querySelector('.pp-ipanel-msg').hidden) { S.frame.classList.add('on'); }
+        return f;
     }
     function load(item) {
         message('');
         S.asked = true;
-        if (S.preTimer) { clearTimeout(S.preTimer); S.preTimer = null; }
-        var f = item.page ? frameFor(item.page) : null;
-        if (f) {
-            var w = windowOf(f);
-            var was = S.frame;
-            setCurrent(f);
+        var f = S.frame;
+        var w = frameWindow();
+        if (f && w) {
             try {
-                if (pageOf(f) !== item.page) {
-                    // read ahead and not there yet: it shows the issue as soon as it is
-                    f._want = item.url;
-                    loading(true);
-                    return;
-                }
-                if (was === f && f._shown && sameIssue(f._shown, item) && w.location.hash.slice(1).split('?')[0] === item.hash) {
-                    // the same issue again: it may have changed since
+                if (f._shown && item.page && sameIssue(f._shown, item) && framePage() === item.page && w.location.hash.slice(1).split('?')[0] === item.hash) {
+                    // the same issue again (the panel was closed and opened on it): it may have changed since
                     if (w.ppPanelFrameWake) { w.ppPanelFrameWake(); }
                     S.asked = false;
                     // the page will not say "shown" again: the name it gave this issue before
                     if (f._shown.key) { item.key = f._shown.key; }
                     if (f._shown.subject !== undefined) { item.subject = f._shown.subject; }
                     paintHead();
-                    f.classList.add('on');
-                    loading(false);
-                    return;
-                }
-                if (was === f) {
-                    // the project already on the screen: its own page shows the other issue
-                    f.classList.add('on');
-                    loading(false);
-                } else {
-                    // another frame (kept, or read ahead): on the screen when it says "shown" - a
-                    // moment; the turning mark only if it takes longer
-                    loading(false);
-                    S.loadTimer = setTimeout(function () { S.loadTimer = null; if (S.frame === f && S.asked) { loading(true); } }, 250);
-                }
-                if (f._shown && sameIssue(f._shown, item) && w.location.hash.slice(1).split('?')[0] === item.hash) {
-                    // a kept frame that still shows this very issue
-                    if (w.ppPanelFrameWake) { w.ppPanelFrameWake(); }
-                    S.asked = false;
-                    if (S.loadTimer) { clearTimeout(S.loadTimer); S.loadTimer = null; }
-                    if (f._shown.key) { item.key = f._shown.key; }
-                    if (f._shown.subject !== undefined) { item.subject = f._shown.subject; }
-                    paintHead();
                     reveal();
-                    // it will not say "shown": the reading ahead from here is started by hand
-                    prefetch();
                     return;
                 }
-                w.location.replace(item.url);
+                // Another issue. The head already names it and the body says it is on its way.
+                f.classList.remove('on');
+                f._shown = null;
+                loading(true);
+                // A light page is in the frame: it reads the inside of the next issue's light
+                // page and puts it in place of its own (one request; the styles and the script
+                // stay). Should that fail, the page itself is read.
+                if (item.page && typeof w.ppLightGo === 'function') {
+                    var url = lightUrl(item);
+                    w.ppLightGo(url).then(null, function () {
+                        if (S.frame === f && S.items[S.index] === item) { try { w.location.replace(url); } catch (e) { dropFrame(); newFrame(url); } }
+                    });
+                    return;
+                }
+                // not a light page in the frame (a notice was followed): the light page itself, read
+                // into the same frame (the address is replaced: nothing is added to the history)
+                w.location.replace(lightUrl(item));
                 return;
-            } catch (e) {
-                // a frame that cannot be told: a new one
-                removeFrame(f);
-            }
+            } catch (e) { /* a frame that cannot be told: a new one */ }
         }
-        // a project with no frame yet: its page is read; the head already names the issue and
-        // the body says it is on its way
+        dropFrame();
         loading(true);
-        setCurrent(newFrame(item.url, item.page, false));
-    }
-    // Reads ahead, once the issue on the screen is there and the browser has a quiet moment:
-    // the page of the project of the next issue of the list, then of the one before, when it
-    // is another project that has no frame. One step each way, nothing while the tab is not
-    // looked at, and never the issue itself (it would be marked as read): the project's list,
-    // from which the frame shows the issue at once when asked.
-    function prefetch() {
-        if (S.preTimer) { clearTimeout(S.preTimer); }
-        S.preTimer = setTimeout(function () {
-            S.preTimer = null;
-            // a quiet moment, but not for ever: a page that draws nothing may never be given one
-            var idle = window.requestIdleCallback
-                ? function (fn) { return window.requestIdleCallback(fn, { timeout: 1200 }); }
-                : function (fn) { return setTimeout(fn, 50); };
-            idle(function () {
-                if (!S.open || S.asked || document.hidden) { return; }
-                [S.index + 1, S.index - 1].forEach(function (n) {
-                    var it = S.items[n];
-                    if (!it || !it.page || frameFor(it.page)) { return; }
-                    newFrame(it.page + '#issues', it.page, true);
-                });
-            });
-        }, PREFETCH_WAIT_MS);
+        newFrame(lightUrl(item));
     }
     // Called by the page in the frame (src/panel.js).
     function fromFrame(win, type, data) {
-        var from = null;
-        S.pool.forEach(function (f) { if (windowOf(f) === win) { from = f; } });
-        if (!from) { return; }
+        if (!S.frame || win !== frameWindow()) { return; }
+        var from = S.frame;
         data = data || {};
         if (type === 'boot') { dress(win.document); return; }
-        // only the frame on the screen is listened to (one read ahead shows the project's list)
-        if (!S.open || from !== S.frame) { return; }
-        // read ahead: its list is not a move away from an issue
-        if (from._pre && type !== 'shown' && type !== 'missing') { return; }
+        if (!S.open) { return; }
+        if (type === 'open') {
+            // A link inside the issue to an issue its page does not hold (another one of the
+            // project, a copy just made): that issue's own light page, as the next of the list.
+            var want = parseIssueUrl(data.url, portalBase(), location.origin);
+            if (!want) { return; }
+            var pos = -1;
+            S.items.forEach(function (it, n) { if (pos < 0 && it.page && sameIssue(it, want)) { pos = n; } });
+            if (pos < 0) {
+                S.items.splice(S.index + 1, 0, { url: want.url, page: want.page, ref: want.ref, hash: want.hash, key: '', subject: '', el: null });
+                pos = S.index + 1;
+            }
+            S.index = pos;
+            paintHead();
+            setHash(S.items[pos].hash, true);
+            load(S.items[pos]);
+            return;
+        }
         if (type === 'shown') {
             var base = portalBase();
             var hit = parseIssueUrl(data.url, base, location.origin);
@@ -650,8 +561,6 @@
                 if (at < 0 && cur && S.asked && cur.page === hit.page) { adopt(); }
             }
             from._shown = { page: hit.page, ref: hit.ref };
-            from._pre = false;
-            from._want = '';
             S.asked = false;
             if (at < 0) {
                 // a link inside the issue led to another one: it joins the list after this one
@@ -669,7 +578,6 @@
             message('');
             reveal();
             emit('shown', { page: hit.page, ref: hit.ref, id: data.id === undefined ? null : data.id });
-            prefetch();
             return;
         }
         if (type === 'missing') {
@@ -982,8 +890,8 @@
         current: function () { return S.open ? (S.items[S.index] || null) : null; },
         addResolver: addResolver,
         fromFrame: fromFrame,
-        // for the page in a frame: whether it is the one on the screen (the others ask nothing)
-        frameIsCurrent: function (win) { return S.open && windowOf(S.frame) === win; },
+        // for the page in the frame: whether it is on the screen (a closed panel's asks nothing)
+        frameIsCurrent: function (win) { return S.open && frameWindow() === win; },
         dress: dress,
         EVENT: EVENT,
         // for the tests
