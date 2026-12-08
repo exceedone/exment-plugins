@@ -585,6 +585,7 @@
     // last answer is kept for this tab (sessionStorage, 10 minutes) and drawn
     // straight away; the fetch still runs and redraws only if it differs.
     var PJ_CACHE_MS = 10 * 60 * 1000;
+    var PJ_FRESH_MS = 60 * 1000;
     function pjCacheKey(url) { return 'pp_pjm:' + url; }
     function pjCacheRead(url) {
         try {
@@ -604,6 +605,13 @@
         if (!url) { return; }
         var cached = pjState.painted ? null : pjCacheRead(url);
         if (cached) { pjApply(cached.j); pjState.painted = JSON.stringify(cached.j); }
+        // Switching projects is a page each time, and each page used to ask for the list again
+        // as soon as the pointer reached the menu. An answer younger than PJ_FRESH_MS is used as it
+        // is; an older one is drawn and asked again, as before.
+        if (cached && Date.now() - cached.t >= 0 && Date.now() - cached.t < PJ_FRESH_MS) {
+            pjState.done = true;
+            return;
+        }
         pjState.busy = true;
         fetch(url, {
             credentials: 'same-origin',
@@ -845,6 +853,8 @@
             if (r.getAttribute('data-parent') === parentId) { ids.push(Number(r.getAttribute('data-id'))); }
         });
         var token = document.querySelector('meta[name="csrf-token"]');
+        // the kept list has the old order: the next page asks again
+        try { sessionStorage.removeItem(pjCacheKey(bar.getAttribute('data-projects-url'))); } catch (e) { /* ignore */ }
         fetch(pjState.reorderUrl, {
             method: 'POST',
             credentials: 'same-origin',

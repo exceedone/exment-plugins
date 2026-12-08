@@ -169,5 +169,22 @@ test('top bar: the bell count from Exment\'s bell, else once a minute; push stat
     assert.ok(/'pp-push-on:' \+ url \+ ':' \+ sub\.endpoint/.test(tb));
 });
 
+test('the board / gantt warm-up wants the pointer to rest on the tab, after the paint', () => {
+    const ev = read('events.js');
+    const at = ev.indexOf('TAB_WARM.timer = setTimeout(');
+    assert.ok(at > 0, 'a timer');
+    const body = ev.slice(at, ev.indexOf('}, 250);', at));
+    assert.ok(body.indexOf('ppAfterPaint(') >= 0 && body.indexOf('ensureEmbed(scr)') >= 0, body);
+    assert.ok(ev.indexOf("if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }") < 0, 'no warm-up on the mere passing');
+});
+
+test('top bar: a project list younger than a minute is used without asking again', () => {
+    const tb = fs.readFileSync(path.join(JS, 'topbar.js'), 'utf8');
+    assert.ok(tb.indexOf('var PJ_FRESH_MS = 60 * 1000;') >= 0);
+    const load = functionSource(tb, 'loadProjects');
+    assert.ok(/Date\.now\(\) - cached\.t < PJ_FRESH_MS\) \{\s+pjState\.done = true;\s+return;/.test(load), load);
+    assert.ok(functionSource(tb, 'saveOrder').indexOf("sessionStorage.removeItem(pjCacheKey(bar.getAttribute('data-projects-url')))") >= 0, 'a new order forgets the kept list');
+});
+
 console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
 process.exit(failed ? 1 : 0);
