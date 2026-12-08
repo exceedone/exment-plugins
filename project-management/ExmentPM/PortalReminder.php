@@ -53,8 +53,8 @@ class PortalReminder
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('remind.feature')),
-                'description' => strval(PortalDefinition::trans('remind.feature_help')),
+                'label' => PortalDefinition::featureWord('remind.feature'),
+                'description' => PortalDefinition::featureWord('remind.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

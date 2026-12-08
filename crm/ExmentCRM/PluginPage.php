@@ -22,6 +22,9 @@ class PluginPage extends PluginPageBase
         return false;
     }
 
+    /** @var bool the feature and the menu were seen to in this request */
+    protected static $registered = false;
+
     /**
      * Exment builds this class on every boot to read its views (ExmentServiceProvider::load),
      * which makes it the place to register the feature and the menu entry.
@@ -32,6 +35,12 @@ class PluginPage extends PluginPageBase
     {
         parent::__construct($plugin);
 
+        // Exment builds this class on every request, and more than once in one on some
+        // versions: the feature and the menu are the same each time, so once is enough.
+        if (static::$registered) {
+            return;
+        }
+        static::$registered = true;
         try {
             Feature::register($plugin);
         } catch (\Throwable $e) {
@@ -40,7 +49,8 @@ class PluginPage extends PluginPageBase
         // the entry in the left menu, once the app is turned on
         try {
             if (Feature::available() && Feature::on()) {
-                Menu::ensure();
+                // kept between requests (Menu::ensureOnce): no query here
+                Menu::ensureOnce($plugin);
             }
         } catch (\Throwable $e) {
             \Log::error('ExmentCRM could not add its menu: ' . $e->getMessage());

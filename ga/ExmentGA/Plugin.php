@@ -10,6 +10,9 @@ use Exceedone\Exment\Services\Plugin\PluginPageBase;
  */
 class Plugin extends PluginPageBase
 {
+    /** @var bool the feature and the menu were seen to in this request */
+    protected static $registered = false;
+
     /**
      * @param \Exceedone\Exment\Model\Plugin $plugin
      */
@@ -17,6 +20,12 @@ class Plugin extends PluginPageBase
     {
         parent::__construct($plugin);
 
+        // Exment builds this class on every request, and more than once in one on some
+        // versions: the feature and the menu are the same each time, so once is enough.
+        if (static::$registered) {
+            return;
+        }
+        static::$registered = true;
         try {
             Feature::register($plugin);
         } catch (\Throwable $e) {
@@ -24,7 +33,8 @@ class Plugin extends PluginPageBase
         }
         try {
             if (Feature::available() && Feature::on()) {
-                Menu::ensure();
+                // kept between requests (Menu::ensureOnce): no query here
+                Menu::ensureOnce($plugin);
             }
         } catch (\Throwable $e) {
             \Log::error('ExmentGA could not add its menu: ' . $e->getMessage());

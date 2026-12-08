@@ -590,6 +590,56 @@ class PortalDefinition
         return $text;
     }
 
+    /** The names and the explanations of the features in Feature management (featureWord). */
+    const FEATURE_WORDS = [
+        'fileserver.feature',
+        'fileserver.feature_help',
+        'channels.feature',
+        'channels.feature_help',
+        'attach.feature',
+        'attach.feature_help',
+        'sched.feature',
+        'sched.feature_help',
+        'gitlink.feature',
+        'gitlink.feature_help',
+        'pwa.feature',
+        'pwa.feature_help',
+        'push.feature',
+        'push.feature_help',
+        'remind.feature',
+        'remind.feature_help',
+        'deal_project.feature',
+        'deal_project.feature_help',
+        'digest.feature',
+        'digest.feature_help',
+        'quick.feature',
+        'quick.feature_help',
+    ];
+
+    /** @var array<string, mixed>|null the words of the features, read in this request */
+    protected static $featureWords = null;
+
+    /**
+     * The name or the explanation of a feature, for its registration. The features are
+     * registered while Exment builds the plugin - on every request, whatever page is asked for -
+     * and each word was looked up in up to three languages there: twenty-two lookups for a list
+     * only the Feature management screen shows. They are read together and kept (transMany: by
+     * language and by the time the lang files were written), one read of the cache a request.
+     */
+    public static function featureWord(string $key): string
+    {
+        if (static::$featureWords === null) {
+            try {
+                static::$featureWords = static::transMany(static::FEATURE_WORDS);
+            } catch (\Throwable $e) {
+                static::$featureWords = [];
+            }
+        }
+        $word = static::$featureWords[$key] ?? null;
+
+        return is_string($word) ? $word : strval(static::trans($key));
+    }
+
     /**
      * Many lines at once, by key: what a page hands its script. The same for every reader of a
      * language, so it is read once and kept for a day - under a key that holds the language, its

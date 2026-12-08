@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Log;
  */
 class PluginPage extends PluginPageBase
 {
+    /** @var bool the features, the guards and the routes were registered in this request */
+    protected static $registered = false;
+
     /**
      * Exment builds this class on every boot - ExmentServiceProvider::load()
      * asks each page plugin for its views - which makes the constructor the
@@ -34,6 +37,13 @@ class PluginPage extends PluginPageBase
     {
         parent::__construct($plugin);
 
+        // Exment builds this class on every request, and more than once in one on some
+        // versions. What follows registers the same things each time (the features, the guards,
+        // the route, the manual): once in a request is enough.
+        if (static::$registered) {
+            return;
+        }
+        static::$registered = true;
         PluginEvent::registerGuards();
         // the Files tab with the file server: a feature of Feature management
         PortalFiles::registerFeature();

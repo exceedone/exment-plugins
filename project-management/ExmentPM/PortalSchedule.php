@@ -51,8 +51,8 @@ class PortalSchedule
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('sched.feature')),
-                'description' => strval(PortalDefinition::trans('sched.feature_help')),
+                'label' => PortalDefinition::featureWord('sched.feature'),
+                'description' => PortalDefinition::featureWord('sched.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

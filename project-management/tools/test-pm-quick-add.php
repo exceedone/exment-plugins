@@ -495,7 +495,7 @@ $topbar = file_get_contents($dir . 'PortalTopbarTrait.php');
 $ctrl = file_get_contents($dir . 'PmPortalController.php');
 $trait = file_get_contents($dir . 'PortalTodayTrait.php');
 $config = json_decode(file_get_contents($dir . 'config.json'), true);
-ok(strpos($page, 'PortalQuickAdd::registerFeature($plugin);') !== false, 'the feature is registered on every request');
+ok(strpos($page, 'PortalQuickAdd::registerFeature($plugin);') !== false, 'the feature is registered in every request (once)');
 ok(strpos($quick, "const FEATURE = 'exment_pm.quick_add';") !== false, 'the feature key');
 ok(strpos($quick, "'default'") === false && strpos($quick, "'existing'") === false, 'off at first (no default, not existing)');
 ok(strpos($quick, "'allowed'") !== false, 'who may use it is asked (role groups of Feature management)');

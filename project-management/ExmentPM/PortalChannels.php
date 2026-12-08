@@ -73,8 +73,8 @@ class PortalChannels
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('channels.feature')),
-                'description' => strval(PortalDefinition::trans('channels.feature_help')),
+                'label' => PortalDefinition::featureWord('channels.feature'),
+                'description' => PortalDefinition::featureWord('channels.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

@@ -26,8 +26,8 @@ class PortalPwa
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('pwa.feature')),
-                'description' => strval(PortalDefinition::trans('pwa.feature_help')),
+                'label' => PortalDefinition::featureWord('pwa.feature'),
+                'description' => PortalDefinition::featureWord('pwa.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
