@@ -349,6 +349,20 @@
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
+            if (id === null && PP_FRAME && D.light) {
+                // A light page (the panel) holds one issue and the ones it names. The page's
+                // own issue under a name only the server knows (an older key) is that issue.
+                // Any other issue is asked of the page above: it reads that issue's own light
+                // page. No issue at all: it may not be read, or is not there.
+                var lightOwn = '';
+                try { lightOwn = new URLSearchParams(location.search).get('pp_issue') || ''; } catch (e) { lightOwn = ''; }
+                if (D.light.id && lightOwn.toUpperCase() === String(m[1]).toUpperCase()) {
+                    id = String(D.light.id);
+                } else {
+                    ppPanelTell(D.light.id ? 'open' : 'missing', { url: pageUrl() + '#issue-' + m[1] + (h.query ? '?' + h.query : '') });
+                    return;
+                }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the

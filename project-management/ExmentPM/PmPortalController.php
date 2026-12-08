@@ -600,6 +600,11 @@ class PmPortalController extends AdminControllerBase
 
             return redirect(PortalDefinition::projectUrl($project) . ($query !== '' ? '?' . $query : ''));
         }
+        // One issue alone, for the panel an issue opens in (issue-panel.js): the light page.
+        $lightRef = $request->query('pp_issue');
+        if (is_scalar($lightRef) && trim(strval($lightRef)) !== '') {
+            return $this->lightIssuePage($project, trim(strval($lightRef)), $request->query('pp_part') === '1');
+        }
         // the time of each part of the page, for the browser (Server-Timing)
         PortalTiming::start();
         PortalRecurrence::tick();
@@ -2754,6 +2759,15 @@ class PmPortalController extends AdminControllerBase
             return $this->messageError(409, 'setup_required');
         }
         $project = $this->findProject($id);
+        // The data of a light page (one issue), as light as the page was: read again after a
+        // change, or for the next issue of the same project (by its key or its id), which the
+        // page then shows without being read again itself.
+        $light = $request->query('pp_issue');
+        if (is_scalar($light) && trim(strval($light)) !== '') {
+            $issue = $this->lightIssue($project, trim(strval($light)));
+
+            return response()->json(['ok' => true, 'payload' => $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0)]);
+        }
 
         return response()->json(['ok' => true, 'payload' => $this->buildPayload($project)]);
     }
@@ -3089,7 +3103,171 @@ class PmPortalController extends AdminControllerBase
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @return array<string, mixed>
      */
-    protected function buildPayload($project)
+    /** The issues beside the one of a light page (its children and theirs, the related ones), at most. */
+    const LIGHT_MAX = 200;
+
+    /**
+     * One issue of a project by what an address calls it (its key, an older key, its id): the
+     * one the user may read, of this project; null otherwise.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return \Exceedone\Exment\Model\CustomValue|null
+     */
+    protected function lightIssue($project, string $ref)
+    {
+        if ($ref === '' || strlen($ref) > 200) {
+            return null;
+        }
+        $issue = ctype_digit($ref) ? $this->issue_table->getValueModel()->find(intval($ref)) : $this->issueByKey($ref);
+        if (!isset($issue) || intval($issue->parent_id) !== intval($project->id)
+            || $issue->parent_type != $this->project_table->table_name || $issue->enableAccess() !== true) {
+            return null;
+        }
+
+        return $issue;
+    }
+
+    /**
+     * The light page: the project's page with one issue alone, as a plain document (no menu, no
+     * header of the admin, only the scripts the issue's screen needs). The panel an issue opens
+     * in shows it in its frame. The same view and the same script as the project's page, so the
+     * issue's screen is the one implementation; what differs is how much is read and sent: the
+     * issue, the issues it names (parents, children, related ones), and the lists a form needs
+     * (states, people, milestones) - not the project's issues, wiki, files or charts.
+     *
+     * $part: the inside alone (the project's view), for a light page already in the frame: it
+     * puts that in place of its own and starts it, as the admin's page loading does between
+     * projects - the styles and the script are not read a second time.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function lightIssuePage($project, string $ref, bool $part = false)
+    {
+        PortalTiming::start();
+        $issue = $this->lightIssue($project, $ref);
+        $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
+        PortalTiming::mark('payload');
+        $html = view(PortalDefinition::view('index'), [
+            'payload' => $payload,
+            'light' => true,
+            'schedule_url' => null,
+            'reminder_url' => null,
+            'topbar' => null,
+            'lazy_widgets' => true,
+            'board_available' => false,
+            'gantt_available' => false,
+            'board_html' => null,
+            'gantt_html' => null,
+        ])->render();
+        if ($part) {
+            PortalTiming::mark('render');
+            PortalTiming::send();
+
+            return response($html, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+        }
+        $page = view(PortalDefinition::view('light'), [
+            'body' => $html,
+            'title' => (isset($issue) ? $this->issueKey($project, $issue->id) . ' ' : '') . strval($project->getLabel()),
+            'scripts' => static::lightScripts(),
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return response($page, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+    }
+
+    /**
+     * The scripts of the admin's layout the issue's screen needs, by their own addresses (the
+     * ones the browser already has): the date picker. jQuery comes apart (Admin::jQuery()).
+     *
+     * @return array<int, string>
+     */
+    protected static function lightScripts(): array
+    {
+        try {
+            $view = \ExmentAdminCore\Admin\Facades\Admin::js();
+            $tags = $view instanceof \Illuminate\Contracts\Support\Renderable ? strval($view->render()) : '';
+        } catch (\Throwable $e) {
+            return [];
+        }
+        if (!preg_match_all('/<script[^>]+src="([^"]+)"/i', $tags, $m)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter($m[1], function ($src) {
+            return preg_match('~/(flatpickr|moment|bootstrap-datetimepicker|eonasdan)[^?]*\.js~i', $src) === 1;
+        })));
+    }
+
+    /**
+     * The issues of a light page: the one asked for, the ones above it, the ones under it, and
+     * the related ones of this project - without their bodies.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    protected function lightIssues($project, int $issueId)
+    {
+        $model = $this->issue_table->getValueModel();
+        $lean = function () use ($project) {
+            return $this->dashboardLean($this->projectIssueQuery($project));
+        };
+        $target = $issueId > 0 ? $lean()->where('id', $issueId)->first() : null;
+        if (!isset($target)) {
+            return $model->newCollection();
+        }
+        $parent = strval(array_get($this->def['issue'], 'parent'));
+        $set = [intval($target->id) => $target];
+        // above: the parents, for the trail
+        $at = $target;
+        for ($n = 0; $n < 8 && $parent !== ''; $n++) {
+            $pid = intval(array_get($at->value, $parent));
+            if ($pid <= 0 || isset($set[$pid])) {
+                break;
+            }
+            $at = $lean()->where('id', $pid)->first();
+            if (!isset($at)) {
+                break;
+            }
+            $set[$pid] = $at;
+        }
+        // under: the children and theirs (the list of children, the progress they add up to)
+        $front = [intval($target->id)];
+        for ($n = 0; $n < 5 && !empty($front) && $parent !== '' && count($set) < static::LIGHT_MAX; $n++) {
+            $kids = $lean()->whereIn($this->dashboardQueryKey($parent), array_map('strval', $front))
+                ->take(static::LIGHT_MAX - count($set) + 1)->get();
+            $front = [];
+            foreach ($kids as $kid) {
+                if (!isset($set[intval($kid->id)]) && count($set) < static::LIGHT_MAX) {
+                    $set[intval($kid->id)] = $kid;
+                    $front[] = intval($kid->id);
+                }
+            }
+        }
+        // beside: the related issues of this project
+        list($links) = $this->buildRelations($project, $model->newCollection([$target]));
+        $others = [];
+        foreach ($links as $link) {
+            foreach ([intval($link['f']), intval($link['t'])] as $end) {
+                if ($end > 0 && !isset($set[$end])) {
+                    $others[$end] = true;
+                }
+            }
+        }
+        if (!empty($others)) {
+            foreach ($lean()->whereIn('id', array_slice(array_keys($others), 0, static::LIGHT_MAX))->get() as $other) {
+                $set[intval($other->id)] = $other;
+            }
+        }
+
+        return $model->newCollection(array_values($set));
+    }
+
+    /**
+     * @param int|null $light the id of the one issue of a light page (0: none that may be read);
+     *     null for the whole project
+     */
+    protected function buildPayload($project, ?int $light = null)
     {
         $pj = $this->def['project'];
         $is = $this->def['issue'];
@@ -3102,11 +3280,16 @@ class PmPortalController extends AdminControllerBase
         // issues finished long ago are left out (see archiveScope)
         // and come only when the list asks for them.
         $archive = $this->archiveScope($project);
-        $query = $this->dashboardLean($this->projectIssueQuery($project));
-        if ($archive !== null) {
-            $query->whereRaw($archive['active_sql'], $archive['bindings']);
+        if ($light !== null) {
+            // one issue and the ones it names, archived or not
+            $issues = $this->lightIssues($project, $light);
+        } else {
+            $query = $this->dashboardLean($this->projectIssueQuery($project));
+            if ($archive !== null) {
+                $query->whereRaw($archive['active_sql'], $archive['bindings']);
+            }
+            $issues = $query->get();
         }
-        $issues = $query->get();
         PortalTiming::mark('issues');
         $issue_ids = $issues->pluck('id')->toArray();
         // read shares once - all of this project's issues, and every
@@ -3152,10 +3335,11 @@ class PmPortalController extends AdminControllerBase
         // the data behind it is not read. Nothing is deleted either - turning
         // it back on brings every page and file straight back.
         $features = $this->projectFeatures($project);
-        $wiki = $features['wiki']
+        // (a light page shows neither: not read)
+        $wiki = ($features['wiki'] && $light === null)
             ? $this->buildWiki($project, $me)
             : ['enabled' => false, 'pages' => [], 'create_url' => null];
-        $files = $features['file']
+        $files = ($features['file'] && $light === null)
             ? $this->buildFiles($project, $issues, $rows, $wiki)
             : ['rows' => [], 'partial' => false];
         // 「最近の更新」 is read after the page, ten at a time (projectFeed).
@@ -3168,11 +3352,18 @@ class PmPortalController extends AdminControllerBase
         // 30 costs ~100ms and ~80KB on a heavy project, and covers the rows
         // people actually open; the background top-up fetches the next batch.
         $embed_limit = intval(config('exment.pmportal.embed_details', 30));
-        $embedded = $embed_limit > 0
-            ? $issues->sortByDesc(function ($issue) {
-                return strval($issue->updated_at ?? $issue->created_at);
-            })->take($embed_limit)->values()
-            : collect();
+        if ($light !== null) {
+            // the one issue of the page; the others are fetched when one is opened
+            $embedded = $issues->filter(function ($issue) use ($light) {
+                return intval($issue->id) === $light;
+            })->values();
+        } else {
+            $embedded = $embed_limit > 0
+                ? $issues->sortByDesc(function ($issue) {
+                    return strval($issue->updated_at ?? $issue->created_at);
+                })->take($embed_limit)->values()
+                : collect();
+        }
         if ($embedded->isNotEmpty()) {
             // The list was read without bodies; these need theirs.
             $full = $this->issue_table->getValueModel()->whereIn('id', $embedded->pluck('id')->all())->get()->keyBy('id');
@@ -3312,7 +3503,10 @@ class PmPortalController extends AdminControllerBase
             'feed' => $feed,
             // Issues plus their revision history: kept until an issue of the
             // project changes, or the day does (0.16s on a large site).
-            'burndown' => $features['gantt'] ? $this->pmCached('burndown', [
+            // The page is of one issue alone (the panel): which one, and that the lists of the
+            // project's issues are not here.
+            'light' => $light !== null ? ['id' => $light] : null,
+            'burndown' => ($features['gantt'] && $light === null) ? $this->pmCached('burndown', [
                 intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
             ], function () use ($project, $issues, $archive, $milestones) {
                 return $this->buildBurndown($project, $this->withArchivedOf($project, $issues, $archive, $milestones), $milestones);
@@ -3401,7 +3595,10 @@ class PmPortalController extends AdminControllerBase
                 'ai_test' => PortalDefinition::url($project->id, 'ai', 'test'),
                 'delete_project' => PortalDefinition::url($project->id, 'delete'),
                 'dashboard' => PortalDefinition::url(),
-                'data' => PortalDefinition::url($project->id, 'data'),
+                // read again as it was read: a light page stays light
+                'data' => PortalDefinition::url($project->id, 'data') . ($light !== null ? '?pp_issue=' . $light : ''),
+                // every issue of the project (a light page reads them when something needs them)
+                'data_full' => PortalDefinition::url($project->id, 'data'),
                 'stamp' => PortalDefinition::url($project->id, 'stamp'),
                 'bulk' => PortalDefinition::url($project->id, 'issues', 'bulk'),
             ],

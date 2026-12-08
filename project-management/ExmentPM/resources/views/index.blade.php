@@ -143,7 +143,13 @@
 
     {{-- The portal menu (ダッシュボード / プロジェクト / 最近見た課題) stays at
          the very top, the project's name right under it. --}}
+    {{-- A light page (one issue, in the frame of the panel an issue opens in) has no bar:
+         only Exment's messages and the bar of an expired page, which the bar brings otherwise. --}}
+    @if(!empty($light))
+    @include(\App\Plugins\ExmentPM\PortalDefinition::view('_flash'))
+    @else
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_topbar'))
+    @endif
 
     {{-- project header + tabs + screens; the header is filled by the script --}}
     <div class="bl-app">
@@ -584,7 +590,8 @@
             </div>
         </section>
 
-        @if($canManage)
+        {{-- the settings pane (its markup and script) is not part of a light page --}}
+        @if($canManage && empty($light))
         @include(\App\Plugins\ExmentPM\PortalDefinition::view('_settings'))
         @endif
 
