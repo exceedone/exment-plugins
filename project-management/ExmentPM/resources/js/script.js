@@ -15673,6 +15673,19 @@ window.PmPortalBoot = function () {
     renderFiles();
     syncUploadUi();
     nedDraftPurge();
+    // The projects opened lately, per person: the short project list of the dashboard reads them
+    // (no request; ids only).
+    try {
+        var recentPjKey = 'pp_recent_pj.u' + String(D.me || 0);
+        var recentPj = JSON.parse(localStorage.getItem(recentPjKey) || '[]');
+        var thisPj = String((D.project && D.project.id) || '');
+        if (!Array.isArray(recentPj)) { recentPj = []; }
+        if (thisPj !== '') {
+            recentPj = recentPj.filter(function (x) { return String(x) !== thisPj; });
+            recentPj.unshift(thisPj);
+            localStorage.setItem(recentPjKey, JSON.stringify(recentPj.slice(0, 8)));
+        }
+    } catch (e) { /* full or blocked */ }
     // A bare address (the project list, the dashboard, the top bar) opens the
     // tab last used. A hash is a link to somewhere and is followed as it is.
     if (!location.hash || location.hash === '#') {

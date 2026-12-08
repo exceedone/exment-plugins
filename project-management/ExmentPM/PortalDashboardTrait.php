@@ -59,11 +59,16 @@ trait PortalDashboardTrait
         $this->dashboardStars($cards);
 
         // the "my issues" tabs also list the issues of the user's own inbox (not the project cards)
-        $tabs = $this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(), $status_meta, $priority_meta, $today);
+        $rowCards = $cards + $this->ownInboxCards();
+        $tabs = $this->dashboardTabs($me, $done_ids, $rowCards, $status_meta, $priority_meta, $today);
+        // 未読: first of the tabs, read with the page (no request of its own)
+        list($unread, $unreadCount, $involved) = $this->dashboardUnread($me, $rowCards, $status_meta, $priority_meta, $today);
+        $tabs = ['unread' => $unread] + $tabs;
 
         return [
             'me' => $me,
             'kpi' => [
+                'unread' => $unreadCount,
                 'open' => count($tabs['assigned']),
                 'overdue' => count($tabs['overdue']),
                 'soon' => count($tabs['soon']),
@@ -72,9 +77,9 @@ trait PortalDashboardTrait
             'tabs' => $tabs,
             // Kept until an issue, a comment, a file or a history line is
             // added (UX S15): it was read again on every visit.
-            'feed' => $this->pmCached('dashfeed', [$this->issueStamp(), $this->feedChangeStamp(), array_keys($cards)], function () use ($cards) {
+            'feed' => $this->dashboardFeedMine($this->pmCached('dashfeed', ['iid', $this->issueStamp(), $this->feedChangeStamp(), array_keys($cards)], function () use ($cards) {
                 return $this->dashboardFeed($cards);
-            }),
+            }), $me, $involved),
             // So the view can say "there are more of these" rather than
             // quietly showing the first forty as if they were all of them.
             'limit' => static::$dash_list_limit,
@@ -438,6 +443,7 @@ trait PortalDashboardTrait
             $created = strval($issue->created_at);
             $updated = strval($issue->updated_at ?: $issue->created_at);
             $feed[] = [
+                'iid' => intval($issue->id),
                 'tp' => $updated === $created ? 'add' : 'chg',
                 'by' => intval($issue->updated_user_id ?: $issue->created_user_id),
                 'ts' => $updated,
@@ -462,6 +468,7 @@ trait PortalDashboardTrait
                     continue;
                 }
                 $feed[] = [
+                    'iid' => intval($comment->parent_id),
                     'tp' => 'cmt',
                     'by' => intval($comment->created_user_id),
                     'ts' => strval($comment->created_at),
@@ -494,6 +501,182 @@ trait PortalDashboardTrait
             } catch (\Exception $e) {
                 $feed[$i]['day'] = '';
             }
+        }
+
+        return $feed;
+    }
+
+    /** Changes older than this many days do not make an issue unread. */
+    protected static $dash_unread_days = 30;
+
+    /**
+     * The 未読 tab: the issues that involve this user (assignee, creator, watcher, or a notice
+     * about it) that somebody else changed or commented on since the user last opened them
+     * (PortalUnread::pick), with one line of what happened (PortalUnread::summary).
+     *
+     * By indexes, as the switch of the project does (#365): the ids of the issues first, then
+     * everything else by those ids - the reads (exment_stars, its unique key), the comments
+     * (parent_type, parent_id), the history (revisionable_id). The one scan, the issues the user
+     * is assigned to or wrote (the assignee column, created_user_id), reads three small columns
+     * and is kept until an issue changes (issueStamp), like the other tabs.
+     *
+     * @param array<string, array<string, mixed>> $cards
+     * @param array<string, array<string, string>> $status_meta
+     * @param array<string, array<string, string>> $priority_meta
+     * @return array{0: array<int, array<string, mixed>>, 1: int, 2: array<int, true>}
+     *         rows (at most the list limit), how many are unread, the ids of the issues the user is involved in
+     */
+    protected function dashboardUnread(int $me, array $cards, array $status_meta, array $priority_meta, string $today): array
+    {
+        if ($me <= 0) {
+            return [[], 0, []];
+        }
+        $is = $this->def['issue'];
+        $issue_name = $this->issue_table->table_name;
+        $parent_type = $this->project_table->table_name;
+        $assignee_key = $this->dashboardQueryKey(array_get($is, 'assignees'));
+        $since = \Carbon\Carbon::now()->subDays(static::$dash_unread_days)->format('Y-m-d H:i:s');
+
+        // assigned or written by the user, open or done: id, last change, by whom
+        $mine = $this->pmCached('unread_mine', [$this->issueStamp()], function () use ($parent_type, $assignee_key, $me) {
+            $out = [];
+            $rows = $this->issue_table->getValueModel()->query()
+                ->where('parent_type', $parent_type)
+                ->where(function ($q) use ($assignee_key, $me) {
+                    $q->whereInArrayString($assignee_key, $me)->orWhere('created_user_id', $me);
+                })
+                ->orderBy('id', 'desc')->limit(5000)
+                ->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+            foreach ($rows as $row) {
+                $out[intval($row->id)] = [
+                    'at' => strval($row->updated_at ?: $row->created_at),
+                    'by' => intval($row->updated_user_id ?: $row->created_user_id),
+                ];
+            }
+            return $out;
+        });
+
+        // watched, told about (a notice: a mention, a notification), marked unread by hand
+        $byId = Star::where('star_type', Star::TYPE_WATCH)->where('target_type', $issue_name)->where('user_id', $me)
+            ->pluck('target_id')->all();
+        try {
+            $byId = array_merge($byId, \Exceedone\Exment\Model\NotifyNavbar::withoutGlobalScopes()
+                ->where('target_user_id', $me)->where('parent_type', $issue_name)->where('created_at', '>=', $since)
+                ->orderBy('id', 'desc')->limit(500)->pluck('parent_id')->all());
+        } catch (\Throwable $e) {
+            // no notices table: the other ways in still count
+        }
+        $byId = array_merge($byId, Star::where('star_type', Star::TYPE_READ)->where('target_type', $issue_name)
+            ->where('user_id', $me)->whereNull('updated_at')->limit(500)->pluck('target_id')->all());
+        $byId = array_values(array_diff(array_unique(array_filter(array_map(function ($v) {
+            return intval($v);
+        }, $byId))), array_keys($mine)));
+        $issues = $mine;
+        foreach (array_chunk($byId, 1000) as $chunk) {
+            // through the row scope: an issue the user may not open is not theirs to read
+            $rows = $this->issue_table->getValueModel()->query()->where('parent_type', $parent_type)->whereIn('id', $chunk)
+                ->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+            foreach ($rows as $row) {
+                $issues[intval($row->id)] = [
+                    'at' => strval($row->updated_at ?: $row->created_at),
+                    'by' => intval($row->updated_user_id ?: $row->created_user_id),
+                ];
+            }
+        }
+        $involved = array_fill_keys(array_keys($issues), true);
+        if (empty($issues)) {
+            return [[], 0, $involved];
+        }
+
+        // the newest comment of somebody else on each, in the window; and the user's reads
+        $comment_model = getModelName(\Exceedone\Exment\Enums\SystemTableName::COMMENT);
+        $comments = [];
+        $reads = [];
+        foreach (array_chunk(array_keys($issues), 1000) as $chunk) {
+            // the ids above went through the row scope already
+            $comments += $comment_model::withoutGlobalScopes()
+                ->where('parent_type', $issue_name)->whereIn('parent_id', $chunk)
+                ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+                ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
+                ->pluck('last_at', 'parent_id')->all();
+            $reads += Star::readTimes($issue_name, $chunk, $me);
+        }
+        $picked = PortalUnread::pick($issues, $comments, $reads, $me, $since);
+        $count = count($picked);
+        $picked = array_slice($picked, 0, static::$dash_list_limit, true);
+        if (empty($picked)) {
+            return [[], 0, $involved];
+        }
+        $ids = array_keys($picked);
+
+        // what happened to each: the comments and the history of others, in the window
+        $events = [];
+        foreach ($comment_model::withoutGlobalScopes()->where('parent_type', $issue_name)->whereIn('parent_id', $ids)
+            ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+            ->orderBy('id', 'desc')->limit(500)->get(['parent_id', 'created_at', 'created_user_id']) as $c) {
+            $events[intval($c->parent_id)][] = ['tp' => 'cmt', 'at' => strval($c->created_at), 'by' => intval($c->created_user_id)];
+        }
+        $revs = \DB::table('revisions')->where('revisionable_type', $issue_name)->whereIn('revisionable_id', $ids)
+            ->whereNull('deleted_at')->where('created_at', '>=', $since)->where('create_user_id', '<>', $me)
+            ->orderBy('id', 'desc')->limit(200)->get()->all();
+        $this->primeLabels($this->issue_table, $revs);
+        foreach ($revs as $rev) {
+            $add = intval($rev->revision_no) <= 1;
+            $events[intval($rev->revisionable_id)][] = [
+                'tp' => $add ? 'add' : 'chg',
+                'at' => strval($rev->created_at),
+                'by' => intval($rev->create_user_id),
+                'changes' => $add ? [] : $this->diffRevision($this->issue_table, $rev),
+            ];
+        }
+
+        $words = [
+            'comments' => strval(PortalDefinition::trans('dash.unread_comments')),
+            'created' => strval(PortalDefinition::trans('dash.unread_created')),
+            'more' => strval(PortalDefinition::trans('dash.unread_more')),
+        ];
+        $rows = [];
+        $who = [];
+        $lean = $this->dashboardLean($this->issue_table->getValueModel()->query())->where('parent_type', $parent_type)->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($picked as $id => $last) {
+            $issue = $lean->get($id);
+            if (!$issue) {
+                continue;
+            }
+            $row = $this->dashboardRow($issue, $cards, $status_meta, $priority_meta, $is, $today);
+            if ($row === null) {
+                continue;
+            }
+            $read = array_key_exists(strval($id), $reads) ? strval($reads[strval($id)]) : null;
+            $sum = PortalUnread::summary($events[$id] ?? [], $read, $me, $words);
+            $row['chg'] = $sum['line'];
+            $row['by'] = $sum['by'] > 0 ? $sum['by'] : intval($issues[$id]['by'] ?? 0);
+            $row['at'] = $this->fmtAt($sum['at'] !== '' ? $sum['at'] : $last);
+            $row['read_url'] = PortalDefinition::url($row['project_id'], 'issue', $id, 'read');
+            $row['reads_url'] = PortalDefinition::url($row['project_id'], 'reads');
+            $who[] = $row['by'];
+            $rows[] = $row;
+        }
+        $users = $this->usersFor($who);
+        foreach ($rows as $i => $row) {
+            $rows[$i]['who'] = strval(array_get($users, strval($row['by']) . '.n', ''));
+        }
+
+        return [$rows, $count, $involved];
+    }
+
+    /**
+     * Each entry of 最近の更新 says whether its issue involves the user (the 「自分に関係」
+     * switch of the panel): by the ids dashboardUnread found, read with the page.
+     *
+     * @param array<int, array<string, mixed>> $feed
+     * @param array<int, true> $involved
+     * @return array<int, array<string, mixed>>
+     */
+    protected function dashboardFeedMine(array $feed, int $me, array $involved): array
+    {
+        foreach ($feed as $i => $entry) {
+            $feed[$i]['mine'] = intval($entry['by'] ?? 0) === $me || isset($involved[intval($entry['iid'] ?? 0)]);
         }
 
         return $feed;

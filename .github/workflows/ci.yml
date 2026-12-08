@@ -184,6 +184,8 @@ jobs:
 
       - name: Recent updates pages (ExmentPM)
         run: php project-management/tools/test-pm-feed.php
+      - name: Dashboard unread tab (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-unread.php
       # Exment's messages for the next page (an expired form) drawn on the portal's screens.
       - name: Exment messages on the portal (ExmentPM)
         run: php project-management/tools/test-pm-flash.php
