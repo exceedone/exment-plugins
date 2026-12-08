@@ -2100,6 +2100,12 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal .bl-projhead .bl-projttl .bl-projset,.pmportal .bl-projhead .bl-projttl .bl-projmore,.pmportal .bl-projhead .pp-projadd,.pmportal .bl-projhead .bl-dback-proj{flex:none;}
   .pmportal .bl-projhead .bl-projkey{padding:0 4px;font-size:10.5px;}
   .pmportal .bl-tabs .pp-tab-set{margin-left:0;}
+  /* the name has a line of its own (two lines at most, then …; the whole name in its title), the key,
+     the status and the settings below it: at 390 the buttons left the name one letter */
+  .pmportal .bl-projhead .bl-projttl{flex-wrap:wrap;row-gap:2px;}
+  .pmportal .bl-projhead .bl-projttl .pp-pjswitch{flex:1 1 100%;max-width:100%;}
+  .pmportal .bl-projhead .bl-projttl .pp-pjswitch .nm{min-width:0;white-space:normal;overflow:hidden;overflow-wrap:anywhere;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3;text-align:left;}
 }
 /* BC-1: the parents in the trail; the middle folds into 「…」; a phone shows the direct parent */
 .pmportal .pp-crumbs .pp-crumb-ancs{display:contents;}

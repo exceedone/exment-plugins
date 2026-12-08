@@ -17,7 +17,7 @@
             // M3: the name opens the list of projects (the top bar's), to
             // go to another one on the same tab.
             '<div class="bl-projinfo"><span class="bl-projttl"><button type="button" class="bl-projname pp-pjswitch" title="' + esc(L.pj_switch) + '" aria-haspopup="true">' +
-                '<span class="nm">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
+                '<span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
             // the project's settings, where they are looked for -
