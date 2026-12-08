@@ -315,11 +315,15 @@
             ppHashGo(href);
         });
     }
-    // The page in the frame of a panel that is closed: it stays for the next
-    // issue of the project, and asks the server nothing until then.
+    // The page in a frame nobody is looking at - the panel is closed, or this
+    // frame is one kept or read ahead beside the one on the screen: it stays
+    // for the next issue of the project, and asks the server nothing until then.
     function ppPanelFrameIdle() {
         if (!PP_FRAME) { return false; }
-        try { return !window.parent.PmIssuePanel.isOpen(); } catch (e) { return false; }
+        try {
+            var top = window.parent.PmIssuePanel;
+            return !top.isOpen() || (typeof top.frameIsCurrent === 'function' && !top.frameIsCurrent(window));
+        } catch (e) { return false; }
     }
     // The data of the page in the frame was read again because something moved (a save
     // through the editor, somebody else's change): the page above is told, unless a save

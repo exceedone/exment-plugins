@@ -2456,6 +2456,7 @@ return [
     'hint_saved' => 'Bộ lọc hay dùng có thể giữ lại với một tên trong "Điều kiện đã lưu".',
     'hint_saved_go' => 'Mở điều kiện đã lưu',
     // BACK-1
+    'back_btn' => 'Quay lại',
     'back_list' => 'Danh sách vấn đề',
     'back_board' => 'Bảng Kanban',
     'back_gantt' => 'Gantt',

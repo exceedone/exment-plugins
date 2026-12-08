@@ -2471,6 +2471,7 @@ return [
     'mdx_img' => '画像の貼り付け',
     'mdx_img_how' => '画像をコピーして、この欄に貼り付ける（Ctrl+V）か、ドロップします',
     // BACK-1
+    'back_btn' => '戻る',
     'back_list' => '課題一覧',
     'back_board' => 'ボード',
     'back_gantt' => 'ガント',
