@@ -41,6 +41,7 @@ class PortalTiming
         static::$start = static::$last = microtime(true);
         static::$queries = static::$lastQueries = 0;
         static::$marks = [];
+        static::$notes = [];
         // What the request cost before this page's own work began: the start of the
         // framework, the admin's middleware (sign-in, menu, plugins). Every request of the
         // portal pays it, the smallest too, so it is shown beside the page's parts. It is
@@ -53,6 +54,20 @@ class PortalTiming
             DB::listen(function () {
                 static::$queries++;
             });
+        }
+    }
+
+    /** @var array<string, string> */
+    protected static $notes = [];
+
+    /**
+     * A word beside the times (no time of its own): what happened, for whoever reads the header
+     * - pm-cache;desc="hit" or "miss:key-changed:records".
+     */
+    public static function note(string $name, string $text): void
+    {
+        if (isset(static::$start)) {
+            static::$notes[$name] = $text;
         }
     }
 
@@ -79,6 +94,9 @@ class PortalTiming
             $parts[] = sprintf('pm-%s;dur=%.1f;desc="%d queries"', preg_replace('/[^a-z0-9_-]/', '', strtolower($mark[0])), $mark[1], $mark[2]);
         }
         $parts[] = sprintf('pm-total;dur=%.1f;desc="%d queries"', (microtime(true) - static::$start) * 1000, static::$queries);
+        foreach (static::$notes as $name => $text) {
+            $parts[] = sprintf('pm-%s;desc="%s"', preg_replace('/[^a-z0-9_-]/', '', strtolower($name)), preg_replace('/[^A-Za-z0-9_:,.-]/', '', $text));
+        }
 
         return implode(', ', $parts);
     }

@@ -186,8 +186,9 @@ class PluginEvent extends PluginEventBase
             $model = $data[0] ?? null;
             if ($model instanceof CustomValue) {
                 PortalIssueGen::changed($model);
-                // any record saved: the kept data of the projects' pages is not used again
-                PortalPayloadCache::anyChanged();
+                // a record of a project (a comment, a milestone, a wiki page ...), a person, a
+                // row of all projects: the kept data of the pages that show it is not used again
+                PortalPayloadCache::recordChanged($model);
             }
         });
 

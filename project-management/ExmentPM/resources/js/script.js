@@ -866,7 +866,13 @@ window.PmPortalBoot = function () {
                 PP_CHANGED_TIMER = setTimeout(function () {
                     PP_CHANGED_TIMER = null;
                     if (!alive()) { return; }
-                    refreshData(true);
+                    // In the background line: the whole project is built for this, and the reader is
+                    // in the panel - the next issue asked for there does not run beside it (on a
+                    // small server the two made each other several times slower).
+                    ppQueue(function () {
+                        if (!alive()) { return null; }
+                        return new Promise(function (resolve) { refreshData(true, function () { resolve(); }); });
+                    }, true).catch(function () { /* dropped with its page */ });
                 }, 250);
                 return;
             }

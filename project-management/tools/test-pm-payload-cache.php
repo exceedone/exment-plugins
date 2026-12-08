@@ -5,25 +5,32 @@
 //   php project-management/tools/test-pm-payload-cache.php
 //
 // Against stand-ins of the cache and the database:
-//   - the word that names the data (the ETag) is the same while nothing changed, and another
-//     after each thing that changes what the person sees: an issue, the project's row (its
-//     members), a share, a role, any record saved, a mark of the person, the day, the language
-//   - a person's copy is that person's: another person has another word and gets no copy
-//   - the kept text comes back as it was; an empty map stays a map for the view
-//   - nothing is kept when switched off, without a person, without a working cache
+//   - what the copy depends on has names; it is used while none of them moved, and says which
+//     moved when it is not (for the Server-Timing header: pm-cache)
+//   - a save moves the number of the project it belongs to - a comment on one of its issues, a
+//     milestone or wiki page of it, a relation that touches it, an issue elsewhere put under one
+//     of its issues - and not the numbers of the other projects; people and rows of no one
+//     project move numbers of their own; a table the page does not show moves nothing
+//   - a mark of a person moves that person's number of that project only
+//   - a copy that shows issues of other projects is not used once one of those projects moved
+//   - a person's copy is that person's; an empty map stays a map; nothing is kept when switched
+//     off, without a person, without a working store, or too large
 // and the places that use it (the controller, the page's script).
 
-// The stand-ins carry the names of the real classes, so they are made from text: a tool that
-// reads this folder for the plugin's classes must not take them for the real ones.
+// The stand-ins carry the names of the real classes and helpers, so they are made from text: a
+// tool that reads this folder for the plugin's classes must not take them for the real ones.
 namespace {
     // what the stand-ins answer with, and what they were asked
-    $GLOBALS['t'] = ['cache' => [], 'fails' => false, 'asked' => [], 'today' => '2026-12-08', 'gen' => 5, 'user' => 1,
-        'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y']];
+    $GLOBALS['t'] = [
+        'cache' => [], 'fails' => false, 'today' => '2026-12-08', 'user' => 1, 'seconds' => 60, 'locale' => 'ja', 'saves' => [],
+        'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y'],
+        // issue id => its project; comment id => its issue
+        'issues' => [101 => 20, 102 => 20, 201 => 21, 202 => 21], 'comments' => [501 => 101, 502 => 201],
+    ];
     eval(<<<'STUBS'
 namespace Illuminate\Support\Facades {
     class Cache
     {
-
         public static function get($key, $default = null)
         {
             if ($GLOBALS['t']['fails']) {
@@ -60,7 +67,6 @@ namespace Illuminate\Support\Facades {
     }
     class DB
     {
-
         public static function connection()
         {
             return new class () {
@@ -75,6 +81,7 @@ namespace Illuminate\Support\Facades {
         {
             return new class ($name) {
                 public $name;
+                public $id;
 
                 public function __construct($name)
                 {
@@ -83,7 +90,12 @@ namespace Illuminate\Support\Facades {
 
                 public function whereIn($column, $values)
                 {
-                    $GLOBALS['t']['asked'][] = [$this->name, $column, $values];
+                    return $this;
+                }
+
+                public function where($column, $value)
+                {
+                    $this->id = $value;
 
                     return $this;
                 }
@@ -93,8 +105,18 @@ namespace Illuminate\Support\Facades {
                     return $this;
                 }
 
-                public function first()
+                public function value($column)
                 {
+                    return $GLOBALS['t']['issues'][$this->id] ?? null;
+                }
+
+                public function first($columns = null)
+                {
+                    if ($this->name === 'db_comment') {
+                        $issue = $GLOBALS['t']['comments'][$this->id] ?? null;
+
+                        return $issue === null ? null : (object) ['parent_type' => 'pm_issue', 'parent_id' => $issue];
+                    }
                     list($n, $id, $at) = explode('/', $GLOBALS['t']['rows'][$this->name]);
 
                     return (object) ['pm_n' => $n, 'pm_id' => $id, 'pm_at' => $at];
@@ -104,10 +126,40 @@ namespace Illuminate\Support\Facades {
     }
 }
 
+namespace Exceedone\Exment\Enums {
+    class SystemTableName
+    {
+        const USER = 'user';
+        const ORGANIZATION = 'organization';
+        const COMMENT = 'comment';
+    }
+}
+
+namespace Exceedone\Exment\Model {
+    class CustomTable
+    {
+        public $table_name;
+
+        public static function getEloquent($name)
+        {
+            $t = new static();
+            $t->table_name = $name;
+
+            return $t;
+        }
+    }
+    class CustomValue
+    {
+        public $custom_table;
+        public $parent_type;
+        public $parent_id;
+        public $value = [];
+    }
+}
+
 namespace App\Plugins\ExmentPM {
     class PortalTime
     {
-
         public static function today()
         {
             return $GLOBALS['t']['today'];
@@ -125,10 +177,22 @@ namespace App\Plugins\ExmentPM {
     }
     class PortalIssueGen
     {
-
         public static function get($projectId = null)
         {
-            return $GLOBALS['t']['gen'];
+            return intval($GLOBALS['t']['saves'][$projectId ?? 'all'] ?? 0);
+        }
+    }
+    class PortalDefinition
+    {
+        public static function config()
+        {
+            return ['issue_table' => 'pm_issue', 'project_table' => 'project', 'wiki_table' => 'pm_wiki', 'related_table' => 'pm_related_issue',
+                'issue' => ['parent' => 'parent_issue'], 'related_row' => ['from' => 'from_issue', 'to' => 'to_issue']];
+        }
+
+        public static function tableRoles()
+        {
+            return ['status_table' => 'pm_status', 'milestone_table' => 'pm_milestone', 'issue_table' => 'pm_issue'];
         }
     }
 }
@@ -136,28 +200,21 @@ namespace App\Plugins\ExmentPM {
 namespace {
     class Exment
     {
-
         public static function getUserId()
         {
             return $GLOBALS['t']['user'];
         }
     }
-}
-STUBS
-    );
-    $GLOBALS['cfg'] = ['seconds' => 60, 'locale' => 'ja'];
-    // (the helpers of the framework too: made from text for the same reason)
-    eval(<<<'HELPERS'
     function config($key, $default = null)
     {
-        return $key === 'exment.pmportal.payload_cache_seconds' ? $GLOBALS['cfg']['seconds'] : $default;
+        return $key === 'exment.pmportal.payload_cache_seconds' ? $GLOBALS['t']['seconds'] : $default;
     }
     function app()
     {
         return new class () {
             public function getLocale()
             {
-                return $GLOBALS['cfg']['locale'];
+                return $GLOBALS['t']['locale'];
             }
         };
     }
@@ -165,131 +222,221 @@ STUBS
     {
         return $v === null || $v === '';
     }
-HELPERS
+    function array_get($array, $key, $default = null)
+    {
+        foreach (explode('.', strval($key)) as $part) {
+            if (!is_array($array) || !array_key_exists($part, $array)) {
+                return $default;
+            }
+            $array = $array[$part];
+        }
+
+        return $array;
+    }
+    function getDBTableName($table)
+    {
+        return 'db_' . $table->table_name;
+    }
+    $GLOBALS['t']['record'] = function ($table, $parentType, $parentId, array $value) {
+        $m = new \Exceedone\Exment\Model\CustomValue();
+        $m->custom_table = \Exceedone\Exment\Model\CustomTable::getEloquent($table);
+        $m->parent_type = $parentType;
+        $m->parent_id = $parentId;
+        $m->value = $value;
+
+        return $m;
+    };
+}
+STUBS
     );
 
     require __DIR__ . '/../ExmentPM/PortalPayloadCache.php';
 
-    use App\Plugins\ExmentPM\PortalPayloadCache as C;
-
     $fail = 0;
-    function ok($cond, $label)
-    {
-        global $fail;
+    $check = function ($cond, $label) use (&$fail) {
         echo($cond ? 'ok   ' : 'FAIL ') . $label . "\n";
         if (!$cond) {
             $fail++;
         }
-    }
+    };
+    $cache = 'App\\Plugins\\ExmentPM\\PortalPayloadCache';
     $project = (object) ['id' => 20];
     $other = (object) ['id' => 21];
-    $v = function ($p = null, $stamp = '2000/2026-12-08 10:00:00/7/2026-12-01') use ($project) {
-        return C::validator($p ?? $project, $stamp, ['pm_issue', 'project']);
+    $stamp = '2000/2026-12-08 10:00:00/7/2026-12-01';
+    $parts = function ($p = null, $s = null) use ($cache, $project, $stamp) {
+        return $cache::parts($p ?? $project, $s ?? $stamp, ['pm_issue', 'project']);
+    };
+    $json = '{"project":{"id":20,"features":{"wiki":true}},"issues":[[1,"a"],[2,"b"]],"details":{},"users":{"1":{"n":"A"}},"empty_list":[],"can":{"manage":true},"rel_far":{}}';
+    // a record as the listener hands it over
+    $record = function ($table, $parentType = null, $parentId = null, array $value = []) {
+        return call_user_func($GLOBALS['t']['record'], $table, $parentType, $parentId, $value);
+    };
+    // the copy of project 20 and of project 21 are kept; what a change leaves of them
+    $keep = function () use ($cache, $parts, $project, $other, $json) {
+        $cache::put($project, $parts(), $json);
+        $cache::put($other, $parts($other), $json);
+    };
+    $state = function () use ($cache, $parts, $project, $other) {
+        $a = $cache::get($project, $parts()) !== null ? 'hit' : $cache::$why;
+        $b = $cache::get($other, $parts($other)) !== null ? 'hit' : $cache::$why;
+
+        return [$a, $b];
     };
 
-    // ---- the word
-    $a = $v();
-    ok(is_string($a) && strlen($a) === 32, 'a word names the data');
-    ok($v() === $a, 'the same while nothing changed');
-    ok($GLOBALS['t']['asked'][0] === ['custom_value_authoritables', 'parent_type', ['pm_issue', 'project']], 'the shares of the issues and the projects are looked at');
-    $changes = [
-        'an issue of the project (its stamp)' => function () use ($v) { return $v(null, '2000/2026-12-08 10:00:05/8/2026-12-01'); },
-        'the project\'s own row: its members, its switches (its stamp)' => function () use ($v) { return $v(null, '2000/2026-12-08 10:00:00/7/2026-12-08'); },
-        'another project' => function () use ($v, $other) { return $v($other); },
+    // ---- the parts and the copy
+    $p = $parts();
+    $check(is_array($p) && $p['user'] === '1' && $p['project'] === '20' && $p['stamp'] === $stamp && $p['shares'] === '10/10/2026-01-01', 'what the copy depends on has names');
+    $check(strlen($cache::word($p)) === 32 && $cache::word($parts()) === $cache::word($p), 'and one word (the ETag), the same while nothing moved');
+    $check($cache::get($project, $p) === null && $cache::$why === 'no-copy', 'nothing kept yet: no-copy');
+    $keep();
+    $check($cache::get($project, $parts()) === $json && $cache::$why === 'hit', 'kept: the text comes back as it was (hit)');
+    $check($cache::get($project, $parts(null, '2001/2026-12-08 10:00:05/8/2026-12-01')) === null && $cache::$why === 'key-changed:stamp', 'an issue of the project or its own row moved: key-changed:stamp');
+
+    // ---- a save moves the number of the project it belongs to
+    $saves = [
+        'a comment on an issue of the project' => [$record('comment', 'pm_issue', 101), ['key-changed:records', 'hit']],
+        'a comment on an issue of the other project' => [$record('comment', 'pm_issue', 201), ['hit', 'key-changed:records']],
+        'a milestone under the project' => [$record('pm_milestone', 'project', 20), ['key-changed:records', 'hit']],
+        'a wiki page that names the other project in its column' => [$record('pm_wiki', null, null, ['project' => '21']), ['hit', 'key-changed:records']],
+        'a relation between an issue of each' => [$record('pm_related_issue', null, null, ['from_issue' => '101', 'to_issue' => '201']), ['key-changed:records', 'key-changed:records']],
+        'an issue of the other project put under an issue of this one' => [$record('pm_issue', 'project', 21, ['parent_issue' => '102']), ['key-changed:records', 'hit']],
+        'an issue under an issue of its own project (the stamp tells of it)' => [$record('pm_issue', 'project', 20, ['parent_issue' => '102']), ['hit', 'hit']],
+        'the project\'s own row (the stamp tells of it)' => [$record('project'), ['hit', 'hit']],
+        'a state that belongs to no one project' => [$record('pm_status'), ['key-changed:masters', 'key-changed:masters']],
+        'a person' => [$record('user'), ['key-changed:people', 'key-changed:people']],
+        'a team' => [$record('organization'), ['key-changed:people', 'key-changed:people']],
+        'a record of a table the page does not show (another app, a log)' => [$record('sales_deal', 'project', 20), ['hit', 'hit']],
+        'a comment on a record of another table' => [$record('comment', 'sales_deal', 7), ['hit', 'hit']],
     ];
-    foreach ($changes as $name => $fn) {
-        ok($fn() !== $a, 'another word after: ' . $name);
+    foreach ($saves as $name => list($model, $expect)) {
+        $keep();
+        $cache::recordChanged($model);
+        $got = $state();
+        $check($got === $expect, 'saved: ' . $name . ' -> this project ' . $expect[0] . ', the other ' . $expect[1] . ($got === $expect ? '' : ' (got ' . implode(' / ', $got) . ')'));
     }
-    $step = function ($name, $change, $undo = null) use ($v, &$a) {
+
+    // ---- a mark of the person: that person's number of that project
+    $marks = [
+        'a read mark on an issue of the project' => [['pm_issue', 101], ['key-changed:mine-here', 'hit']],
+        'a star on an issue of the other project' => [['pm_issue', 202], ['hit', 'key-changed:mine-here']],
+        'a reaction on a comment of the project' => [['comment', 501], ['key-changed:mine-here', 'hit']],
+        'the other project as a favourite' => [['project', 21], ['hit', 'key-changed:mine-here']],
+        'a mark on something of no project' => [['pm_wiki', 9], ['key-changed:mine', 'key-changed:mine']],
+    ];
+    foreach ($marks as $name => list($args, $expect)) {
+        $keep();
+        $cache::markChanged($args[0], $args[1]);
+        $got = $state();
+        $check($got === $expect, 'marked: ' . $name . ' -> ' . implode(' / ', $expect) . ($got === $expect ? '' : ' (got ' . implode(' / ', $got) . ')'));
+    }
+    $keep();
+    $cache::userChanged(20);
+    $check($state() === ['key-changed:mine-here', 'hit'], 'a change through the portal under the project\'s address: that project');
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::markChanged('pm_issue', 101);
+    $cache::userChanged(20);
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['hit', 'hit'], 'what another person marks is theirs: this person\'s copies stay (seen when they end)');
+
+    // ---- shares, roles, the day, the language
+    foreach ([
+        'shares' => function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '11/11/2026-12-08'; },
+        'roles' => function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '5/5/x'; },
+        'role-rights' => function () { $GLOBALS['t']['rows']['role_group_permissions'] = '91/91/y'; },
+        'day' => function () { $GLOBALS['t']['today'] = '2026-12-09'; },
+        'locale' => function () { $GLOBALS['t']['locale'] = 'en'; },
+    ] as $name => $change) {
+        $keep();
         $change();
-        $b = $v();
-        ok($b !== $a, 'another word after: ' . $name);
-        if ($undo) {
-            $undo();
-            ok($v() === $a, '  and the first word again when it is as it was');
-        } else {
-            $a = $b;
-        }
-    };
-    $step('an issue of another project saved (children, related issues)', function () { $GLOBALS['t']['gen']++; });
-    $step('any record of the site saved (a comment, a wiki page, a milestone, a person)', function () { C::anyChanged(); });
-    $step('a mark or a setting the person changed through the portal', function () { C::userChanged(); });
-    $before = $v();
-    C::userChanged(2);
-    ok($v() === $before, 'what another person marks is theirs: this person\'s word stays (seen when the copy ends)');
-    $step('a share added or taken away', function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '11/11/2026-12-08'; }, function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '10/10/2026-01-01'; });
-    $step('someone put in or taken out of a role group', function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '5/5/x'; }, function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '4/4/x'; });
-    $step('what a role group may do', function () { $GLOBALS['t']['rows']['role_group_permissions'] = '91/91/y'; }, function () { $GLOBALS['t']['rows']['role_group_permissions'] = '90/90/y'; });
-    $step('the day', function () { $GLOBALS['t']['today'] = '2026-12-09'; }, function () { $GLOBALS['t']['today'] = '2026-12-08'; });
-    $step('the language', function () { $GLOBALS['cfg']['locale'] = 'en'; }, function () { $GLOBALS['cfg']['locale'] = 'ja'; });
+        $check($state() === ['key-changed:' . $name, 'key-changed:' . $name], 'moved: ' . $name);
+    }
+
+    // ---- issues of other projects in the copy
+    $cache::put($project, $parts(), $json, [21, 21, 20, 0]);
+    $check($cache::get($project, $parts()) === $json, 'a copy that shows issues of another project is used while that project\'s issues stand');
+    $GLOBALS['t']['saves'][21] = 1;
+    $check($cache::get($project, $parts()) === null && $cache::$why === 'key-changed:other-project', 'and not once one of them was saved: key-changed:other-project');
+    $GLOBALS['t']['saves'][22] = 5;
+    $cache::put($project, $parts(), $json, [21]);
+    $check($cache::get($project, $parts()) === $json, 'a project the copy shows nothing of does not matter');
 
     // ---- a person's copy
-    $json = '{"project":{"id":20,"features":{"wiki":true}},"issues":[[1,"a"],[2,"b"]],"details":{},"users":{"1":{"n":"A"}},"empty_list":[],"can":{"manage":true},"rel_far":{}}';
-    C::put($project, $a, $json);
-    ok(C::get($project, $a) === $json, 'the kept text comes back as it was');
-    ok(C::get($project, md5('other')) === null, 'not under another word (something changed)');
-    ok(C::get($other, $a) === null, 'not for another project');
+    $keep();
     $GLOBALS['t']['user'] = 2;
-    $theirs = $v();
-    ok($theirs !== $a, 'another person has another word');
-    ok(C::get($project, $a) === null && C::get($project, $theirs) === null, 'and gets no copy of this person\'s, under either word');
-    C::put($project, $theirs, '{"me":2}');
+    $theirs = $parts();
+    $check($cache::word($theirs) !== $cache::word($p) && $cache::get($project, $theirs) === null && $cache::$why === 'no-copy', 'another person: another word, and no copy of this person\'s');
+    $cache::put($project, $theirs, '{"me":2}');
     $GLOBALS['t']['user'] = 1;
-    ok(C::get($project, $a) === $json, 'their copy does not take this person\'s place');
+    $check($cache::get($project, $parts()) === $json, 'their copy does not take this person\'s place');
 
     // ---- as the view reads it
-    $data = C::decode($json);
-    ok($data['project']['features']['wiki'] === true && $data['can']['manage'] === true && $data['users']['1']['n'] === 'A', 'maps are arrays for the view');
-    ok($data['issues'] === [[1, 'a'], [2, 'b']] && $data['empty_list'] === [], 'lists stay lists');
-    ok(is_object($data['details']) && is_object($data['rel_far']) && json_encode($data['details']) === '{}', 'an empty map stays a map (not a list) when it is handed on');
-    ok(C::decode('[1,2]') === null && C::decode('broken') === null, 'what is not the data is not used');
+    $data = $cache::decode($json);
+    $check($data['project']['features']['wiki'] === true && $data['can']['manage'] === true && $data['users']['1']['n'] === 'A', 'maps are arrays for the view');
+    $check($data['issues'] === [[1, 'a'], [2, 'b']] && $data['empty_list'] === [], 'lists stay lists');
+    $check(is_object($data['details']) && is_object($data['rel_far']) && json_encode($data['details']) === '{}', 'an empty map stays a map (not a list) when it is handed on');
+    $check($cache::decode('[1,2]') === null && $cache::decode('broken') === null, 'what is not the data is not used');
 
     // ---- nothing kept
-    $GLOBALS['cfg']['seconds'] = 0;
-    ok($v() === null, 'switched off (0 seconds): no word, nothing kept');
-    $GLOBALS['cfg']['seconds'] = 60;
+    $GLOBALS['t']['seconds'] = 0;
+    $check($parts() === null && $cache::$why === 'off', 'switched off (0 seconds): off');
+    $GLOBALS['t']['seconds'] = 60;
     $GLOBALS['t']['user'] = null;
-    ok($v() === null, 'nobody signed in: nothing kept');
+    $check($parts() === null && $cache::$why === 'no-user', 'nobody signed in: no-user');
     $GLOBALS['t']['user'] = 1;
+    $good = $parts();
     $GLOBALS['t']['fails'] = true;
-    ok($v() === null && C::get($project, $a) === null, 'no working cache: nothing kept, nothing breaks');
-    C::put($project, $a, $json);
-    C::anyChanged();
-    C::userChanged();
+    $check($parts() === null && $cache::$why === 'store-failed', 'no working store: store-failed, nothing breaks');
+    $check($cache::get($project, $good) === null && $cache::$why === 'store-failed' && $cache::put($project, $good, $json) === false && $cache::$why === 'store-failed', 'reading and keeping say so too');
+    $cache::recordChanged($record('comment', 'pm_issue', 101));
+    $cache::markChanged('pm_issue', 101);
+    $cache::userChanged();
     $GLOBALS['t']['fails'] = false;
-    ok(true, 'and the writes are quiet');
+    $check(true, 'and what moves the numbers is quiet');
     $big = '"' . base64_encode(random_bytes(4000000)) . '"';
-    C::put($other, $a, $big);
-    ok(C::get($other, $a) === null, 'a copy too large is not kept');
+    $check($cache::put($other, $parts($other), $big) === false && $cache::$why === 'too-large', 'a copy too large is not kept: too-large');
 
     // ---- where it is used
     $dir = __DIR__ . '/../ExmentPM/';
+    $self = str_replace("\r\n", "\n", file_get_contents($dir . 'PortalPayloadCache.php'));
+    $check(strpos($self, '__DIR__ . \'|\'') === false && strpos($self, 'filemtime') === false, 'neither the key nor the parts hold where the plugin\'s files are or when they were written');
     $ctl = str_replace("\r\n", "\n", file_get_contents($dir . 'PmPortalController.php'));
     $data = substr($ctl, strpos($ctl, 'public function projectData(Request $request, $id)'));
     $data = substr($data, 0, strpos($data, "\n    }\n"));
-    ok(strpos($data, "if (\$etag !== null && trim(strval(\$request->header('If-None-Match'))) === '\"' . \$etag . '\"') {") !== false
-        && strpos($data, "return response('', 304,") < strpos($data, '$this->wholePayload($project, $fresh)'), 'the data: "not modified" before anything is built');
-    ok(strpos($data, "\$fresh = \$request->query('fresh') === '1';") !== false && strpos($data, '$etag = $fresh ? null : $this->payloadValidator($project);') !== false, 'fresh=1 is never "not modified" and never a kept copy');
-    ok(strpos($data, "'Cache-Control' => 'private, no-cache'") !== false, 'the answer is the person\'s own, checked each time');
+    $check(strpos($data, "\$asked === '\"' . PortalPayloadCache::word(\$parts) . '\"' && PortalPayloadCache::get(\$project, \$parts) !== null") !== false
+        && strpos($data, "return response('', 304,") < strpos($data, '$this->wholePayload($project, $fresh)'), 'the data: "not modified" before anything is built, only while the copy is good');
+    $check(strpos($data, "\$fresh = \$request->query('fresh') === '1';") !== false && strpos($data, "if (!\$fresh && \$asked !== '') {") !== false, 'fresh=1 is never "not modified" and never a kept copy');
     $whole = substr($ctl, strpos($ctl, 'protected function wholePayload($project, bool $fresh = false): array'));
     $whole = substr($whole, 0, strpos($whole, "\n    }\n"));
-    ok(strpos($whole, 'if ($validator !== null && !$fresh) {') !== false && strpos($whole, 'PortalPayloadCache::get($project, $validator)') !== false && strpos($whole, 'PortalPayloadCache::put($project, $validator, $json);') !== false, 'the whole project\'s data: the kept copy, else built and kept');
+    $check(strpos($whole, 'if ($parts !== null && !$fresh) {') !== false && strpos($whole, 'PortalPayloadCache::get($project, $parts)') !== false
+        && strpos($whole, 'PortalPayloadCache::put($project, $parts, $json, $this->payloadOthers)') !== false, 'the whole project\'s data: the kept copy, else built and kept with the other projects it shows');
+    $check(strpos($whole, "PortalTiming::note('cache', 'hit');") !== false && strpos($whole, "PortalTiming::note('cache', 'miss:' . \$why);") !== false, 'and the answer says which: pm-cache hit, or miss and why');
+    $check(substr_count($ctl, '$this->payloadOthers[] = intval(') === 2, 'the children and the related issues of other projects are noted while the data is built');
+    $timing = file_get_contents($dir . 'PortalTiming.php');
+    $check(strpos($timing, "sprintf('pm-%s;desc=\"%s\"'") !== false, 'a note is an entry of the Server-Timing header');
     $show = substr($ctl, strpos($ctl, 'public function show(Request $request, Content $content, $id = null)'));
     $show = substr($show, 0, strpos($show, 'public function embed('));
-    ok(strpos($show, 'list($payload, $payloadJson, $payloadEtag) = $this->wholePayload($project);') !== false && strpos($show, '$this->findProject($id)') < strpos($show, '$this->wholePayload($project)'), 'the page: after the person\'s right to the project is checked, as on every request');
+    $check(strpos($show, 'list($payload, $payloadJson, $payloadEtag) = $this->wholePayload($project);') !== false && strpos($show, '$this->findProject($id)') < strpos($show, '$this->wholePayload($project)'), 'the page: after the person\'s right to the project is checked, as on every request');
     $light = substr($ctl, strpos($ctl, 'protected function ownLightPage('));
     $light = substr($light, 0, strpos($light, 'protected static function lightScripts('));
-    ok(strpos($light, 'wholePayload') === false && strpos($light, 'PortalPayloadCache') === false, 'a light page is built each time');
+    $check(strpos($light, 'wholePayload') === false && strpos($light, 'PortalPayloadCache') === false, 'a light page is built each time');
     $view = file_get_contents($dir . 'resources/views/index.blade.php');
-    ok(strpos($view, 'id="pmportal-data" data-etag="{{ $payload_etag ?? \'\' }}">@if(isset($payload_json) && is_string($payload_json)){!! $payload_json !!}@else') !== false, 'the page carries the text as it was made, and its word');
-    ok(strpos(file_get_contents($dir . 'PluginEvent.php'), 'PortalPayloadCache::anyChanged();') !== false, 'every save, delete or restore of a record tells');
-    $page = file_get_contents($dir . 'PluginPage.php');
-    ok(substr_count($page, '$this->noteWrite();') === 3 && strpos($page, "['GET', 'HEAD', 'OPTIONS']") !== false && strpos($page, 'PortalPayloadCache::userChanged();') !== false, 'every request through the portal that is not a reading tells for its person');
-    ok(substr_count(file_get_contents($dir . 'Star.php'), 'PortalPayloadCache::userChanged();') === 7, 'so does every mark (read, star, watch, reaction, review)');
+    $check(strpos($view, 'id="pmportal-data" data-etag="{{ $payload_etag ?? \'\' }}">@if(isset($payload_json) && is_string($payload_json)){!! $payload_json !!}@else') !== false, 'the page carries the text as it was made, and its word');
+    $event = file_get_contents($dir . 'PluginEvent.php');
+    $check(strpos($event, 'PortalPayloadCache::recordChanged($model);') !== false && strpos($event, 'anyChanged') === false, 'every save, delete or restore of a record is sorted by what it belongs to');
+    $page = str_replace("\r\n", "\n", file_get_contents($dir . 'PluginPage.php'));
+    $note = substr($page, strpos($page, 'protected function noteWrite(): void'));
+    $note = substr($note, 0, strpos($note, "\n    }\n"));
+    $check(substr_count($page, '$this->noteWrite();') === 3 && strpos($note, "['GET', 'HEAD', 'OPTIONS']") !== false && strpos($note, 'PortalPayloadCache::userChanged(intval($m[1]));') !== false
+        && strpos($note, "strpos(\$rest, 'lightapi/') === 0") !== false, 'a request that is not a reading tells for its person: of the project in its address, or of none through the API');
+    $star = file_get_contents($dir . 'Star.php');
+    $check(substr_count($star, 'PortalPayloadCache::markChanged($target_type, ') === 7 && strpos($star, 'PortalPayloadCache::userChanged(') === false, 'so does every mark, for the project of what was marked');
     $list = str_replace("\r\n", "\n", file_get_contents($dir . 'resources/js/src/list.js'));
-    ok(strpos($list, "headers: conditional ? { 'If-None-Match': '\"' + LIVE.etag + '\"' } : {}") !== false && strpos($list, "if (xhr && xhr.status === 304) { ok = true; return; }") !== false, 'the page sends the word it holds, and keeps its data on "not modified"');
-    ok(strpos($list, "if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }") !== false && strpos($list, 'refreshData(false, undefined, true);') !== false
+    $check(strpos($list, "headers: conditional ? { 'If-None-Match': '\"' + LIVE.etag + '\"' } : {}") !== false && strpos($list, 'if (xhr && xhr.status === 304) { ok = true; return; }') !== false, 'the page sends the word it holds, and keeps its data on "not modified"');
+    $check(strpos($list, "if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }") !== false && strpos($list, 'refreshData(false, undefined, true);') !== false
         && substr_count($list, ', undefined, true)') === 1, 'only the reading after the stamp moved is conditional; every other is built afresh');
+    $panel = str_replace("\r\n", "\n", file_get_contents($dir . 'resources/js/src/panel.js'));
+    $check(preg_match('/ppQueue\(function \(\) \{\s+if \(!alive\(\)\) \{ return null; \}\s+return new Promise\(function \(resolve\) \{ refreshData\(true, function \(\) \{ resolve\(\); \}\); \}\);\s+\}, true\)/', $panel) === 1, 'after a save in the panel the page under it reads its data in the background line');
 
     echo $fail === 0 ? "all ok\n" : "$fail failed\n";
     exit($fail === 0 ? 0 : 1);

@@ -643,9 +643,10 @@ class PortalDefinition
     /**
      * Many lines at once, by key: what a page hands its script. The same for every reader of a
      * language, so it is read once and kept for a day - under a key that holds the language, its
-     * fallbacks and the time each of their lang files was last written, so an update of the
-     * plugin (or an edited file) is seen at once. Without a working cache the lines are simply
-     * read, as before.
+     * fallbacks, the size of each of their lang files and the plugin's config.json, so an update
+     * of the plugin is seen at once (not where the files are or when they were written: a site
+     * that copies its plugins in from elsewhere changes both on every copy). Without a working
+     * cache the lines are simply read, as before.
      *
      * @param array<int, string> $keys
      * @return array<string, mixed>
@@ -664,9 +665,11 @@ class PortalDefinition
             $stamp = [];
             foreach (static::localesFor('') as $locale) {
                 $file = __DIR__ . '/resources/lang/' . $locale . '/' . static::LANG_FILE . '.php';
-                $stamp[] = $locale . ':' . (is_file($file) ? intval(filemtime($file)) : 0);
+                // (its size, not when it was written: a site that copies its plugins in from
+                // elsewhere writes them again and again)
+                $stamp[] = $locale . ':' . (is_file($file) ? intval(filesize($file)) : 0);
             }
-            $cacheKey = 'pmportal_lang:' . md5(__DIR__ . '|' . implode(',', $stamp) . '|' . implode(',', $keys));
+            $cacheKey = 'pmportal_lang:' . md5(PortalPayloadCache::version() . '|' . implode(',', $stamp) . '|' . implode(',', $keys));
             $kept = \Illuminate\Support\Facades\Cache::get($cacheKey);
             if (is_array($kept) && count($kept) === count($keys)) {
                 return $kept;
