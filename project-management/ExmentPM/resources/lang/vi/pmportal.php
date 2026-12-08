@@ -1763,6 +1763,7 @@ return [
         'back' => 'Quay lại',
         'mode' => 'Mở trong bảng bên',
         'mode_menu' => 'Mở vấn đề trong bảng bên (tắt: mở trang riêng)',
+        'mode_list' => 'Mở vấn đề trong bảng bên',
         'title' => 'Vấn đề',
         'own' => 'Mở trong trang riêng',
         'missing' => 'Không tìm thấy vấn đề. Vấn đề đã bị xóa hoặc bạn không có quyền xem.',

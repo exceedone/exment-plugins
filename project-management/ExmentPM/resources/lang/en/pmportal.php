@@ -1771,6 +1771,7 @@ return [
         'back' => 'Back',
         'mode' => 'Open in the panel',
         'mode_menu' => 'Open issues in the panel (off: on their own page)',
+        'mode_list' => 'Open issues in the panel',
         'title' => 'Issue',
         'own' => 'Open in its own page',
         'missing' => 'The issue was not found. It was deleted, or you may not see it.',

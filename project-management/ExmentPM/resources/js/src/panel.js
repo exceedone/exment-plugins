@@ -96,6 +96,22 @@
         if (!a || (at && at !== document.body && document.documentElement.contains(at) && at.tagName !== 'IFRAME')) { return; }
         try { a.focus({ preventScroll: true }); } catch (e) { a.focus(); }
     }
+    // The switch between the panel and the issue's own page, where it is seen when the panel is
+    // off: on the issue's own screen and in the toolbar of the list (the bar's settings menu has
+    // it too, but nobody looks there). The panel's script keeps every such box in step and
+    // saves the choice with the user's settings.
+    function ppPanelSwitch(kind) {
+        var api = ppPanelApi();
+        if (!api || typeof api.words !== 'function' || typeof api.mode !== 'function') { return ''; }
+        var words = api.words();
+        var text = kind === 'list' ? words.list : words.mode;
+        if (!text) { return ''; }
+        return '<label class="pp-open-switch"><input type="checkbox" class="pp-issue-open-check"' + (api.mode() === 'panel' ? ' checked' : '') + '> ' + esc(text) + '</label>';
+    }
+    function ppPanelListSwitch() {
+        var slot = document.getElementById('pp-open-switch');
+        if (slot && !slot.firstChild) { slot.innerHTML = ppPanelSwitch('list'); }
+    }
     function ppPanelListRow(id) {
         return document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9]/g, '') + '"]');
     }
@@ -162,6 +178,9 @@
         ppPanelHook();
         ppAfterPaint(ppPanelHook);
         ppAfterSettle(ppPanelHook);
+        ppPanelListSwitch();
+        ppAfterPaint(ppPanelListSwitch);
+        ppAfterSettle(ppPanelListSwitch);
         document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
             if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
             var d = ev.detail || {};

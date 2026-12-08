@@ -1763,6 +1763,7 @@ return [
         'back' => 'Zurück',
         'mode' => 'Im Panel öffnen',
         'mode_menu' => 'Tickets im Panel öffnen (aus: auf eigener Seite)',
+        'mode_list' => 'Tickets im Panel öffnen',
         'title' => 'Ticket',
         'own' => 'Auf eigener Seite öffnen',
         'missing' => 'Das Ticket wurde nicht gefunden. Es wurde gelöscht, oder Sie dürfen es nicht sehen.',
