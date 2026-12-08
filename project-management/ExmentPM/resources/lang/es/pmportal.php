@@ -1819,6 +1819,10 @@ return [
         'more' => 'Se muestran las primeras :n. Acote los filtros.',
         'late' => ':n vencidas',
         'remove' => 'Quitar',
+        'days_left' => 'faltan :n días',
+        'pick_all' => 'Elegir a todos',
+        'pick_none' => 'Quitar la selección',
+        'pick_limit' => 'Como máximo :n personas a la vez. Se eligieron las primeras :n.',
     ],
     'all' => [
         'title' => 'Incidencias de todos los proyectos',

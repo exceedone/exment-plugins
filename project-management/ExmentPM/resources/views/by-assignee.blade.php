@@ -3,7 +3,7 @@
     use App\Plugins\ExmentPM\PortalDefinition;
 
     $texts = [];
-    foreach (['title', 'help', 'pick', 'group', 'group_pj', 'group_as', 'meeting', 'meeting_off', 'print', 'csv', 'more', 'late', 'remove'] as $k) {
+    foreach (['title', 'help', 'pick', 'group', 'group_pj', 'group_as', 'meeting', 'meeting_off', 'print', 'csv', 'more', 'late', 'remove', 'pick_all', 'pick_none', 'pick_limit'] as $k) {
         $texts[$k] = strval(PortalDefinition::trans('asg.' . $k));
     }
     foreach (['me', 'status', 'due', 'due_any', 'due_overdue', 'due_week', 'count', 'none', 'loading', 'fail', 'all', 'pick', 'col_key', 'col_subject', 'col_project', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up'] as $k) {
@@ -29,6 +29,9 @@
 .pp-asg .pp-g-pop input[type=search]{width:100%;margin-bottom:6px;padding:4px 6px;border:1px solid var(--g-line);border-radius:4px;}
 .pp-asg .pp-g-pop label{display:flex;align-items:center;gap:6px;padding:4px 6px;font-weight:400;font-size:12.5px;margin:0;cursor:pointer;border-radius:4px;}
 .pp-asg .pp-g-pop label:hover{background:var(--g-soft);}
+.pp-asg .pp-g-popall{display:flex;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px solid var(--g-line);}
+.pp-asg .pp-g-popall button{flex:1;border:1px solid var(--g-line);background:var(--g-box);border-radius:4px;padding:4px 8px;font-size:12px;cursor:pointer;min-height:30px;}
+.pp-asg .pp-g-popall button:hover{background:var(--g-soft);}
 .pp-asg .pp-g-bar select{border:1px solid var(--g-line);border-radius:5px;padding:4px 6px;font-size:12.5px;min-height:32px;background:var(--g-box);}
 .pp-asg .pp-g-seg{display:inline-flex;border:1px solid var(--g-line);border-radius:5px;overflow:hidden;}
 .pp-asg .pp-g-seg button{border:0;background:var(--g-box);padding:5px 10px;font-size:12.5px;cursor:pointer;min-height:30px;}
@@ -157,6 +160,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     var list = D.list;
     var seq = 0;
     var openPop = null;
+    // said once after 「全員を選ぶ」 took only the first of more people than may be listed at once
+    var limitNote = false;
     S.meeting = new URLSearchParams(location.search).get('meeting') === '1';
 
     function query(forFile) {
@@ -209,10 +214,12 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     function drawList() {
         var groups = (list && list.groups) || [];
         var late = groups.reduce(function (n, g) { return n + g.late; }, 0);
-        // by assignee, an issue of two of the people is under both: the count is of the issues
+        // by assignee, an issue of two of the people is under both: the counts are of the issues
+        late = typeof list.late === 'number' ? list.late : late;
         sumEl.innerHTML = '<span>' + esc(String(L.a_count).replace(':n', list.total)) + '</span>' +
-            (late && S.group === 'pj' ? '<span class="late"><i class="fa fa-exclamation-circle"></i> ' + esc(String(L.late).replace(':n', late)) + '</span>' : '') +
-            (list.more ? '<span class="pp-g-more"><i class="fa fa-info-circle"></i> ' + esc(String(L.more).replace(':n', list.total)) + '</span>' : '');
+            (late ? '<span class="late"><i class="fa fa-exclamation-circle"></i> ' + esc(String(L.late).replace(':n', late)) + '</span>' : '') +
+            (list.more ? '<span class="pp-g-more"><i class="fa fa-info-circle"></i> ' + esc(String(L.more).replace(':n', list.total)) + '</span>' : '') +
+            (limitNote ? '<span class="pp-g-more"><i class="fa fa-info-circle"></i> ' + esc(String(L.pick_limit).replace(/:n/g, D.max)) + '</span>' : '');
         if (!groups.length) {
             listEl.innerHTML = '<div class="pp-g-none">' + esc(L.a_none) + '</div>';
             return;
@@ -224,7 +231,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             return '<section class="pp-g-group"><div class="pp-g-gh"><i class="fa ' + (S.group === 'as' ? 'fa-user' : 'fa-folder-open-o') + '"></i><span>' + esc(g.name) + '</span>' +
                 '<span class="n">' + esc(String(L.a_count).replace(':n', g.count)) + '</span>' +
                 (g.late ? '<span class="late"><i class="fa fa-exclamation-circle"></i> ' + esc(String(L.late).replace(':n', g.late)) + '</span>' : '') + '</div>' +
-                '<table><colgroup>' + (withPj ? '<col class="c-pj">' : '') + '<col class="c-key"><col>' + (withAs ? '<col class="c-as">' : '') +
+                // a person with nothing open: the heading and its 0 alone
+                (!g.rows.length ? '</section>' : '<table><colgroup>' + (withPj ? '<col class="c-pj">' : '') + '<col class="c-key"><col>' + (withAs ? '<col class="c-as">' : '') +
                 '<col class="c-st"><col class="c-due"><col class="c-pr"><col class="c-up"></colgroup><thead><tr>' + (withPj ? '<th>' + esc(L.a_col_project) + '</th>' : '') + '<th>' + esc(L.a_col_key) + '</th><th>' + esc(L.a_col_subject) + '</th>' +
                 (withAs ? '<th>' + esc(L.a_col_as) + '</th>' : '') + '<th>' + esc(L.a_col_status) + '</th><th>' + esc(L.a_col_due) + '</th><th>' + esc(L.a_col_priority) + '</th><th>' + esc(L.a_col_up) + '</th></tr></thead><tbody>' +
                 g.rows.map(function (r) {
@@ -235,7 +243,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
                         '<td>' + chip(r.status) + '</td>' +
                         '<td class="due"><span class="d">' + esc(r.due || '') + '</span>' + (r.due_label ? ' <span class="w">' + (r.late ? '<i class="fa fa-exclamation-circle"></i> ' : '') + esc(r.due_label) + '</span>' : '') + '</td>' +
                         '<td>' + chip(r.priority) + '</td><td class="up">' + esc(r.up || '') + '</td></tr>';
-                }).join('') + '</tbody></table></section>';
+                }).join('') + '</tbody></table></section>');
         }).join('');
     }
     function draw() { drawBar(); drawList(); }
@@ -278,7 +286,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
         el.setAttribute('role', 'dialog');
         el.setAttribute('data-kind', kind);
         el.innerHTML = (items.length > 8 ? '<input type="search" placeholder="' + esc(L.a_pick) + '" aria-label="' + esc(L.a_pick) + '">' : '') +
-            (kind === 'st' ? '<label><input type="checkbox" data-all="1"' + (now.length ? '' : ' checked') + '> ' + esc(L.a_all) + '</label>' : '') +
+            (kind === 'st' ? '<label><input type="checkbox" data-all="1"' + (now.length ? '' : ' checked') + '> ' + esc(L.a_all) + '</label>'
+                : '<div class="pp-g-popall"><button type="button" data-pick="all">' + esc(L.pick_all) + '</button><button type="button" data-pick="none">' + esc(L.pick_none) + '</button></div>') +
             items.map(function (it) {
                 return '<label data-l="' + esc(String(it.l).toLowerCase()) + '"><input type="checkbox" value="' + esc(it.v) + '"' + (now.indexOf(String(it.v)) >= 0 ? ' checked' : '') + '> ' + esc(it.l) + '</label>';
             }).join('');
@@ -292,9 +301,21 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
                 el.querySelectorAll('label[data-l]').forEach(function (l) { l.hidden = w !== '' && l.getAttribute('data-l').indexOf(w) < 0; });
             });
         }
+        // everyone (the first of them when there are more than may be listed at once), or the
+        // viewer alone again: the list is never of nobody
+        el.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-pick]');
+            if (!b) { return; }
+            var ids = items.map(function (it) { return it.v; });
+            limitNote = b.getAttribute('data-pick') === 'all' && ids.length > D.max;
+            S.as = b.getAttribute('data-pick') === 'all' ? ids.slice(0, D.max) : [String(D.me)];
+            el.querySelectorAll('input[type=checkbox][value]').forEach(function (c) { c.checked = S.as.indexOf(c.value) >= 0; });
+            load();
+        });
         el.addEventListener('change', function (ev) {
             var t = ev.target;
             if (t.type !== 'checkbox') { return; }
+            limitNote = false;
             if (t.hasAttribute('data-all')) {
                 S.st = [];
             } else {
@@ -318,6 +339,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     bar.addEventListener('click', function (ev) {
         var drop = ev.target.closest('[data-drop]');
         if (drop) {
+            limitNote = false;
             S.as = S.as.filter(function (id) { return id !== drop.getAttribute('data-drop'); });
             closePop();
             load();

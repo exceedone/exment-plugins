@@ -68,8 +68,15 @@ pm_asg_check('another order of the projects is followed', array_column($g, 'name
 $g = A::arrange($rows, ['10', '20', '30'], $people, 'as');
 pm_asg_check('by assignee: one group per chosen person, in the order chosen', array_column($g, 'name') === ['Hana', 'Ken'] && array_column($g, 'key') === ['u8', 'u3']);
 pm_asg_check('an issue of two of them is under both; the rows by project, then the due date', $ids($g[0]) === [3, 2, 4] && $ids($g[1]) === [5, 2, 4, 1], [$ids($g[0]), $ids($g[1])]);
-pm_asg_check('a person with no row has no group', count(A::arrange($rows, ['10'], [5 => 'Nobody', 3 => 'Ken'], 'as')) === 1);
-pm_asg_check('no rows: no groups', A::arrange([], ['10'], $people, 'pj') === [] && A::arrange([], ['10'], $people, 'as') === []);
+$g = A::arrange($rows, ['10'], [5 => 'Nobody', 3 => 'Ken'], 'as');
+pm_asg_check('by assignee: a chosen person with nothing open has a group too, of no rows', count($g) === 2 && $g[0]['name'] === 'Nobody' && $g[0]['count'] === 0 && $g[0]['late'] === 0 && $g[0]['rows'] === [] && $g[1]['count'] === 4, $g[0]);
+pm_asg_check('no rows: by project no groups, by assignee the people with 0', A::arrange([], ['10'], $people, 'pj') === [] && array_column(A::arrange([], ['10'], $people, 'as'), 'count') === [0, 0]);
+
+// the days to a due date (the line under the date says them, not the date again)
+pm_asg_check('today 0, tomorrow 1, later the days', A::daysLeft('2026-12-08', '2026-12-08') === 0 && A::daysLeft('2026-12-09', '2026-12-08') === 1 && A::daysLeft('2026-12-31', '2026-12-08') === 23);
+pm_asg_check('across a year, and a leap day', A::daysLeft('2027-01-01', '2026-12-31') === 1 && A::daysLeft('2028-03-01', '2028-02-28') === 2);
+pm_asg_check('a date that has passed is negative', A::daysLeft('2026-12-05', '2026-12-08') === -3);
+pm_asg_check('no date, or not a date: none', A::daysLeft(null, '2026-12-08') === null && A::daysLeft('', '2026-12-08') === null && A::daysLeft('soon', '2026-12-08') === null);
 
 // the file: the columns of the screen
 $lines = A::lines(A::arrange($rows, ['10', '20', '30'], $people, 'pj'), [3 => 'Ken', 8 => 'Hana']);
@@ -90,7 +97,9 @@ foreach (['issues/assignees' => 'assigneeIssues', 'issues/assignees/data' => 'as
 $trait = file_get_contents($dir . 'PortalAssigneeTrait.php');
 pm_asg_check('the projects the viewer can open, the archived ones left out', strpos($trait, '$this->topbarCards()') !== false && strpos($trait, "empty(\$c['archived'])") !== false);
 pm_asg_check('read through the table\'s own model (Exment\'s row permissions), open issues only', strpos($trait, '$this->issue_table->getValueModel()->query()') !== false && strpos($trait, '$this->dashboardWhereOpen($query, $status_key, $done_ids)') !== false);
-pm_asg_check('the ids first, then the rows; kept until an issue changes', strpos($trait, 'static::takeSorted($query, PortalAssigneeList::MAX_ROWS + 1)') !== false && strpos($trait, "\$this->pmCached('asg_rows', [\$this->issueStamp()") !== false);
+pm_asg_check('the ids first, then the rows; kept until an issue changes', strpos($trait, 'static::takeSorted($query, PortalAssigneeList::MAX_ROWS + 1)') !== false && strpos($trait, "\$this->pmCached('asg_rows2', [\$this->issueStamp()") !== false);
+pm_asg_check('later than tomorrow the row says the days left', strpos($trait, "if (\$days !== null && \$days >= 2) {") !== false && strpos($trait, "PortalDefinition::trans('asg.days_left', ['n' => \$days])") !== false);
+pm_asg_check('the overdue count of the whole list is of the issues, each once', strpos($trait, "'late' => count(array_filter(\$read['rows']") !== false);
 pm_asg_check('the file is the CSV of the other downloads (UTF-8 with the byte order mark)', strpos($trait, '$this->exportCsv($heads, PortalAssigneeList::lines(') !== false
     && strpos(file_get_contents($dir . 'PortalExportTrait.php'), 'fwrite($out, "\xEF\xBB\xBF");') !== false);
 $view = file_get_contents($dir . 'resources/views/by-assignee.blade.php');

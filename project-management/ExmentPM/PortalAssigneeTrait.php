@@ -45,6 +45,7 @@ trait PortalAssigneeTrait
             'status' => array_values(array_filter($this->allLabels('status', true), function ($s) {
                 return empty($s['done']);
             })),
+            'max' => PortalAssigneeList::MAX_PEOPLE,
             'list' => $this->assigneeRead($request, $cards),
         ];
 
@@ -155,7 +156,7 @@ trait PortalAssigneeTrait
             return empty($c['archived']);
         });
         $today = PortalTime::today();
-        $read = $this->pmCached('asg_rows', [$this->issueStamp(), $chosen, $labels, $due, $today, md5(json_encode($open))], function () use ($open, $chosen, $labels, $due, $today) {
+        $read = $this->pmCached('asg_rows2', [$this->issueStamp(), $chosen, $labels, $due, $today, md5(json_encode($open))], function () use ($open, $chosen, $labels, $due, $today) {
             return $this->assigneeRows($open, $chosen, $labels, $due, $today);
         });
 
@@ -186,6 +187,10 @@ trait PortalAssigneeTrait
             'names' => $names + $read['names'],
             'groups' => PortalAssigneeList::arrange($read['rows'], array_map('strval', array_keys($open)), $names, $by),
             'total' => count($read['rows']),
+            // of the issues, each once (by assignee an issue of two of the people is in two groups)
+            'late' => count(array_filter($read['rows'], function ($r) {
+                return !empty($r['late']);
+            })),
             'more' => $read['more'],
             'today' => $today,
         ];
@@ -247,6 +252,11 @@ trait PortalAssigneeTrait
             $row = $this->dashboardRow($issue, $cards, $status_meta, $priority_meta, $is, $today);
             if ($row === null) {
                 continue;
+            }
+            // further than tomorrow: the days left, not the date once more under the date
+            $days = PortalAssigneeList::daysLeft($row['due'], $today);
+            if ($days !== null && $days >= 2) {
+                $row['due_label'] = strval(PortalDefinition::trans('asg.days_left', ['n' => $days]));
             }
             $row['as'] = PortalMembership::ids(array_get($issue->value, array_get($is, 'assignees')));
             $row['up'] = $this->fmtAt($issue->updated_at ?? $issue->created_at);
