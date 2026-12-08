@@ -112,11 +112,12 @@ class PluginPage extends PluginPageBase
 
     /**
      * A request that changes something (anything but a reading) under a project's address, or
-     * through the portal's own API: the data of that project's page kept for this person - of
-     * the projects' pages, when the address names none - is not used again
-     * (PortalPayloadCache). What was changed may be something no save of a record tells of (a
-     * setting, a mark). A request of the portal as a whole (the bell, the web app's push, the
-     * choice of the panel) changes nothing a project's page shows and is not noted.
+     * through the portal's own API for a record of a project: everybody's kept data of that
+     * project's page is not used again (PortalPayloadCache). What was changed may be something
+     * no save of a record tells of (a setting of the project, a file). Through the API with no
+     * project named: the person's own kept data; the portal's settings: every project's. A
+     * request of the portal as a whole (the bell, the web app's push, the choice of the panel)
+     * changes nothing a project's page shows and is not noted.
      */
     protected function noteWrite(): void
     {
@@ -129,10 +130,17 @@ class PluginPage extends PluginPageBase
             $uri = '/' . trim(strval($this->plugin->getRouteUri()), '/') . '/';
             $at = strpos($path, $uri);
             $rest = $at === false ? '' : substr($path, $at + strlen($uri));
-            if (preg_match('~^(\d+)/~', $rest, $m)) {
-                PortalPayloadCache::userChanged(intval($m[1]));
-            } elseif (strpos($rest, 'lightapi/') === 0 || strpos($rest, 'settings') === 0) {
-                PortalPayloadCache::userChanged();
+            if (preg_match('~^(\d+)/(.*)$~', $rest, $m)) {
+                // a mark (read, star, watch, reaction) is told of where it is written (Star):
+                // only there is it known whether it changed anything for anybody else
+                if (preg_match('~^(issue/\d+/read|reads|read-all|star)/?$~', $m[2]) !== 1) {
+                    PortalPayloadCache::projectChanged(intval($m[1]));
+                }
+            } elseif (strpos($rest, 'lightapi/') === 0) {
+                // the project of the record the API was asked to write, when it names one
+                PortalPayloadCache::apiChanged($rest, (array) $request->all());
+            } elseif (strpos($rest, 'settings') === 0) {
+                PortalPayloadCache::portalChanged();
             }
         } catch (\Throwable $e) {
             // not noted: the kept copy ends within its minute

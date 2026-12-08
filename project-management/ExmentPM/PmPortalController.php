@@ -3505,6 +3505,15 @@ class PmPortalController extends AdminControllerBase
             $kept = PortalPayloadCache::get($project, $parts);
             $data = $kept !== null ? PortalPayloadCache::decode($kept) : null;
             if ($data !== null) {
+                // "as of": the copy was just found to be the project's data as it is now
+                $now = PortalTime::now()->format('H:i');
+                if (isset($data['now']) && is_string($data['now']) && $data['now'] !== $now) {
+                    $swapped = preg_replace('/"now":"' . preg_quote($data['now'], '/') . '"/', '"now":"' . $now . '"', $kept, 1, $count);
+                    if (is_string($swapped) && $count === 1) {
+                        $kept = $swapped;
+                        $data['now'] = $now;
+                    }
+                }
                 PortalTiming::note('cache', 'hit');
                 PortalTiming::mark('kept');
 

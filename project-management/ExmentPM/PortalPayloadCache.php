@@ -30,25 +30,34 @@ use Illuminate\Support\Facades\DB;
  *  - people: a number grown when a person or a team is saved;
  *  - masters: a number grown when a row that belongs to no one project is saved (a state, a
  *    kind or a priority shared by all projects);
- *  - mine, mine-here: numbers grown by what this person changes through the portal that is not
- *    a record (userChanged(), markChanged()): a read mark, a star, a watch, a reaction, a
- *    setting - in this project, or not of one project;
+ *  - marks: a number of THIS project, grown when anybody puts or takes a mark on something of
+ *    it (markChanged()): a star, a watch, a reaction, a review, a first reading of an issue -
+ *    everybody's page of the project shows the counts and who has read;
+ *  - changes: a number of THIS project, grown by every request that is not a reading under
+ *    the project's address or through the portal's API for one of its records
+ *    (projectChanged()): a setting of the project, a file - what no save of a record tells of;
+ *  - mine, mine-here: numbers of this person: a reading again of an issue already read (only
+ *    their own "unread" can change), a write through the portal that names no project;
  *  - shares, roles, role-rights: the shares of the issues and the projects, who is in which
- *    role group and what a group may do (their count and newest row), read each time.
+ *    role group and what a group may do (their count and newest row), read each time;
+ *  - site-settings, plugins, columns: the settings and feature switches of the site, the
+ *    plugins and their settings, the columns of the tables (count and newest row), read each time.
  * A copy also notes the other projects it shows issues of (children and related issues
  * elsewhere) with the number of saves of each: it is not used once one of them has moved.
  *
- * What none of these sees - a star, a read mark or a setting changed by somebody else, a
- * setting of the site, a row written past Exment's own saving - is seen when the kept copy
- * ends: seconds() (a minute; exment.pmportal.payload_cache_seconds, 0 keeps nothing). The
- * "refresh" button and the reading that follows a person's own change never use a kept copy.
+ * What none of these sees is seen when the kept copy ends: seconds() after it was built (ten
+ * minutes; exment.pmportal.payload_cache_seconds, 0 keeps nothing) - a copy is not kept longer
+ * for being used. That is: a row written past Exment's own saving (SQL, a tool that does not
+ * save through the models), the time shown beside somebody's reading when they read an issue
+ * again, a person's picture or their own notice settings, a view of a table. The "refresh"
+ * button and the reading that follows a person's own change never use a kept copy.
  *
  * A copy is one person's, under a key that holds the person and the site: it is never given to
  * anybody else. It is kept as the text the page sends (JSON), compressed.
  */
 class PortalPayloadCache
 {
-    const SECONDS = 60;
+    const SECONDS = 600;
 
     /** A copy larger than this (compressed) is not kept. */
     const MAX_BYTES = 3000000;
@@ -140,8 +149,27 @@ class PortalPayloadCache
     }
 
     /**
-     * The person changed something through the portal that is not a record: of one project
-     * (a request under that project's address), or of none.
+     * Something of a project was changed through the portal that no save of a record tells of
+     * (a setting of the project, a file, whatever a request that is not a reading did under
+     * the project's address): everybody's kept data of that project is not used again.
+     *
+     * @param mixed $projectId
+     */
+    public static function projectChanged($projectId): void
+    {
+        if (is_numeric($projectId)) {
+            static::bump(static::genKey('project-changes:' . intval($projectId)));
+        }
+    }
+
+    /** A setting of the portal as a whole was changed: every project's kept data. */
+    public static function portalChanged(): void
+    {
+        static::bump(static::genKey('masters'));
+    }
+
+    /**
+     * Only this person's own view can have changed: of one project, or of none in particular.
      *
      * @param mixed $projectId
      */
@@ -159,12 +187,66 @@ class PortalPayloadCache
     }
 
     /**
-     * The person put or took a mark (read, star, watch, reaction, review) on an issue, a
-     * comment or a project: the number of that project for this person - not of every project.
+     * The person wrote through the portal's API (lightapi/data/<table>[/<id>] ...): the number
+     * of the project of what was written - an issue (by its id, or the project it is made
+     * under), a project, a comment (by its issue), a row made under a project or naming one.
+     * Saving an issue of one project used to move the person's number of no one project, and
+     * with it the kept data of every other project they had open. Only a write that names no
+     * project moves that number.
+     *
+     * @param string $rest the address after the plugin's own (lightapi/...)
+     * @param array<string, mixed> $input what the request carries
+     */
+    public static function apiChanged(string $rest, array $input): void
+    {
+        try {
+            $def = PortalDefinition::config();
+            $issues = strval(array_get($def, 'issue_table'));
+            $projects = strval(array_get($def, 'project_table'));
+            $project = null;
+            $num = function ($key) use ($input) {
+                $v = $input[$key] ?? null;
+
+                return is_numeric($v) ? intval($v) : null;
+            };
+            if (preg_match('~^lightapi/data/([^/?]+)(?:/(\d+))?~', $rest, $m)) {
+                $table = $m[1];
+                $id = isset($m[2]) ? intval($m[2]) : null;
+                if ($table === $issues) {
+                    $project = $id !== null ? static::projectOfIssue($id) : ($num('parent_id') ?? $num('project'));
+                } elseif ($table === $projects) {
+                    $project = $id;
+                } elseif ($table === SystemTableName::COMMENT) {
+                    if ($id !== null) {
+                        $project = static::projectOfComment($id);
+                    } elseif (strval($input['parent_type'] ?? $issues) === $issues && $num('parent_id') !== null) {
+                        $project = static::projectOfIssue($num('parent_id'));
+                    }
+                } elseif (strval($input['parent_type'] ?? $projects) === $projects && $num('parent_id') !== null) {
+                    // a row made under a project (a milestone, a wiki page ...)
+                    $project = $num('parent_id');
+                }
+            }
+            $project = $project ?? $num('project');
+            if ($project !== null) {
+                static::projectChanged($project);
+            } else {
+                static::userChanged();
+            }
+        } catch (\Throwable $e) {
+            static::userChanged();
+        }
+    }
+
+    /**
+     * A mark (read, star, watch, reaction, review) was put on or taken from an issue, a comment
+     * or a project: the number of that project - not of every project. For everybody, whose
+     * pages show the counts and who has read; $everyone false when only the person's own view
+     * can have changed (an issue already read, read again).
      *
      * @param mixed $targetId
      */
-    public static function markChanged(string $targetType, $targetId): void
+    public static function markChanged(string $targetType, $targetId, bool $everyone = true): void
     {
         try {
             $def = PortalDefinition::config();
@@ -173,14 +255,14 @@ class PortalPayloadCache
                 $project = static::projectOfIssue($targetId);
             } elseif ($targetType === strval(array_get($def, 'project_table'))) {
                 $project = is_numeric($targetId) ? intval($targetId) : null;
-            } elseif ($targetType === 'comment' && is_numeric($targetId)) {
-                $comments = CustomTable::getEloquent(SystemTableName::COMMENT);
-                $row = $comments ? DB::table(getDBTableName($comments))->where('id', intval($targetId))->first(['parent_type', 'parent_id']) : null;
-                if ($row && strval($row->parent_type) === strval(array_get($def, 'issue_table'))) {
-                    $project = static::projectOfIssue($row->parent_id);
-                }
+            } elseif ($targetType === 'comment') {
+                $project = static::projectOfComment($targetId);
             }
-            static::userChanged($project);
+            if ($project !== null && $everyone) {
+                static::bump(static::genKey('project-marks:' . $project));
+            } else {
+                static::userChanged($project);
+            }
         } catch (\Throwable $e) {
             static::userChanged();
         }
@@ -228,6 +310,8 @@ class PortalPayloadCache
                 'day' => strval(PortalTime::today()),
                 'stamp' => $projectStamp,
                 'records' => strval(Cache::get(static::genKey('project:' . $pid), 0)),
+                'marks' => strval(Cache::get(static::genKey('project-marks:' . $pid), 0)),
+                'changes' => strval(Cache::get(static::genKey('project-changes:' . $pid), 0)),
                 'people' => strval(Cache::get(static::genKey('people'), 0)),
                 'masters' => strval(Cache::get(static::genKey('masters'), 0)),
                 'mine' => strval(Cache::get(static::genKey('user:' . $me), 0)),
@@ -235,6 +319,11 @@ class PortalPayloadCache
                 'shares' => static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes),
                 'roles' => static::rowsStamp('role_group_user_organizations'),
                 'role-rights' => static::rowsStamp('role_group_permissions'),
+                // the settings and feature switches of the site (no id on its rows), the plugins
+                // and their settings, the columns of the tables
+                'site-settings' => static::rowsStamp('systems', null, [], false),
+                'plugins' => static::rowsStamp('plugins'),
+                'columns' => static::rowsStamp('custom_columns'),
             ];
         } catch (\Throwable $e) {
             static::$why = 'store-failed';
@@ -432,6 +521,25 @@ class PortalPayloadCache
     }
 
     /**
+     * The project of the issue a comment is on.
+     *
+     * @param mixed $commentId
+     */
+    protected static function projectOfComment($commentId): ?int
+    {
+        if (!is_numeric($commentId)) {
+            return null;
+        }
+        $comments = CustomTable::getEloquent(SystemTableName::COMMENT);
+        $row = $comments ? DB::table(getDBTableName($comments))->where('id', intval($commentId))->first(['parent_type', 'parent_id']) : null;
+        if ($row && strval($row->parent_type) === strval(array_get(PortalDefinition::config(), 'issue_table'))) {
+            return static::projectOfIssue($row->parent_id);
+        }
+
+        return null;
+    }
+
+    /**
      * @param mixed $issueId
      */
     protected static function projectOfIssue($issueId): ?int
@@ -450,14 +558,14 @@ class PortalPayloadCache
     }
 
     /** The count and the newest row of a table (of some kinds of rows), or '' when it cannot be read. */
-    protected static function rowsStamp(string $table, ?string $column = null, array $values = []): string
+    protected static function rowsStamp(string $table, ?string $column = null, array $values = [], bool $hasId = true): string
     {
         try {
             $query = DB::table($table);
             if ($column !== null) {
                 $query->whereIn($column, $values);
             }
-            $row = $query->selectRaw('count(*) as pm_n, max(id) as pm_id, max(updated_at) as pm_at')->first();
+            $row = $query->selectRaw('count(*) as pm_n, ' . ($hasId ? 'max(id)' : '0') . ' as pm_id, max(updated_at) as pm_at')->first();
 
             return intval($row->pm_n ?? 0) . '/' . intval($row->pm_id ?? 0) . '/' . strval($row->pm_at ?? '');
         } catch (\Throwable $e) {
