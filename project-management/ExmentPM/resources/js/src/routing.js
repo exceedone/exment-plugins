@@ -72,6 +72,9 @@
         el.classList.add('on');
         currentScreen = scr;
         lastTabSave(scr);
+        // the feed of ホーム, if it was left for when ホーム is shown
+        if (scr === 'home') { ppAfterPaint(feedPendingRun); }
+        avRelease();
         if (scr !== 'issue') { detailEpoch++; cmtSetBusy(false); }
         // Read-only while archived: the comment, status and upload routes all
         // refuse, so the composer is not offered rather than offered and

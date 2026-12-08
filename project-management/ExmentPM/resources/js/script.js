@@ -175,6 +175,60 @@ window.PmPortalBoot = function () {
     }
     var ppQueue = window.ppQueue;
 
+    /* ------------------------------------------------ after the first paint */
+    // Opening a project (or switching to another one) is one page; what the
+    // screen shows first comes inside it (#pmportal-data). Every other request
+    // costs a whole framework boot on the server, and on a server of a few
+    // PHP workers the ones fired together wait for each other: switching used
+    // to fire about fifteen at once. So the extras come in two steps:
+    //   ppAfterPaint  - what is on the screen but below the fold or decoration
+    //                   (the feed of 最近の動き, the avatars): once the browser
+    //                   is idle after drawing the page;
+    //   ppAfterSettle - what only warms things up for a later click (edit and
+    //                   create forms, issue details): once the reader has
+    //                   stayed on the project a moment. Someone clicking
+    //                   through projects sends none of it.
+    // Both run once per page and not at all for a page that has been replaced.
+    var PP_SETTLE_MS = 2500;
+    var PP_PHASE = { painted: false, settled: false, paint: [], settle: [] };
+    function ppPhaseRun(list) {
+        list.splice(0, list.length).forEach(function (fn) {
+            if (!alive()) { return; }
+            try { fn(); } catch (e) { if (window.console) { window.console.warn('pmportal:', e && e.message); } }
+        });
+    }
+    function ppAfterPaint(fn) {
+        if (PP_PHASE.painted) { if (alive()) { fn(); } return; }
+        PP_PHASE.paint.push(fn);
+    }
+    function ppAfterSettle(fn) {
+        if (PP_PHASE.settled) { if (alive()) { fn(); } return; }
+        PP_PHASE.settle.push(fn);
+    }
+    // Called by boot.js once the first screen is drawn.
+    function ppPhaseStart() {
+        var idle = window.requestIdleCallback
+            ? function (fn, ms) { return window.requestIdleCallback(fn, { timeout: ms }); }
+            : function (fn) { return setTimeout(fn, 50); };
+        // a frame for the browser to paint what boot drew, then the first quiet moment
+        window.requestAnimationFrame(function () {
+            idle(function () {
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+            }, 800);
+        });
+        setTimeout(function () {
+            if (!alive()) { return; }
+            idle(function () {
+                // the paint step first, should the browser have been too busy for it
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+                PP_PHASE.settled = true;
+                ppPhaseRun(PP_PHASE.settle);
+            }, 1000);
+        }, PP_SETTLE_MS);
+    }
+
     /* ------------------------------------------------ page title -------- */
     // Every screen here shares one URL path and differs only by the hash, so
     // the title is the only thing a bookmark, a history entry or a crowded tab
@@ -385,9 +439,33 @@ window.PmPortalBoot = function () {
     }
     // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
+    //
+    // Each picture is a request to Exment (/files), a framework boot of its
+    // own, so the ones of a page just opened wait until it is drawn
+    // (ppAfterPaint): until then the initial shows, as it does while any
+    // picture loads. A picture this window has shown already (an earlier
+    // project, before a pjax switch) is in the browser and goes in at once.
+    var AV_SEEN = window.ppAvSeen || (window.ppAvSeen = {});
     function avImg(u) {
-        return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        if (!(u && u.a)) { return ''; }
+        if (PP_PHASE.painted || own(AV_SEEN, u.a)) {
+            AV_SEEN[u.a] = true;
+            return '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">';
+        }
+        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="this.remove()">';
     }
+    // also run by show(), for a piece of markup drawn early and put in later
+    function avRelease() {
+        if (!PP_PHASE.painted) { return; }
+        document.querySelectorAll('img.bl-avimg[data-pp-src]').forEach(function (img) {
+            var src = img.getAttribute('data-pp-src');
+            img.removeAttribute('data-pp-src');
+            AV_SEEN[src] = true;
+            img.src = src;
+            img.hidden = false;
+        });
+    }
+    ppAfterPaint(avRelease);
     function av(id, lg) {
         var u = user(id);
         return '<span class="bl-av' + (lg ? ' lg' : '') + '" style="background:' + ppColor(u.c) + '" title="' + esc(u.n) + '">' + esc(u.i) + avImg(u) + '</span>';
@@ -1517,7 +1595,20 @@ window.PmPortalBoot = function () {
         }
         FEED.local = false;
         if (!FEED.loaded) { box.innerHTML = skel(3); }
-        if (fresh || !FEED.loaded) { feedLoad(false); }
+        if (fresh || !FEED.loaded) { feedWant(); }
+    }
+    // The feed sits on ホーム only, below the numbers: it is asked for once
+    // ホーム is on the screen and the page has been drawn (ppAfterPaint), not
+    // with the page itself. A switch that lands on 課題 or the board asks for
+    // no feed at all until ホーム is opened (show() calls feedPendingRun).
+    function feedWant() {
+        FEED.pending = true;
+        ppAfterPaint(feedPendingRun);
+    }
+    function feedPendingRun() {
+        if (!FEED.pending || !alive() || currentScreen !== 'home') { return; }
+        FEED.pending = false;
+        feedLoad(false);
     }
     function feedLoad(older) {
         if (!(D.urls && D.urls.base)) { return; }
@@ -1530,6 +1621,8 @@ window.PmPortalBoot = function () {
         // In the normal lane: it is on the screen (the slow lane is dropped
         // when the page boots, and this is asked for while it does).
         ppQueue(function () {
+            // still waiting in the line when this page was replaced: not asked
+            if (!alive()) { return null; }
             return $.getJSON(D.urls.base + '/feed', params);
         }).then(function (res) {
             if (!alive() || seq !== FEED.seq) { return; }
@@ -2995,7 +3088,10 @@ window.PmPortalBoot = function () {
     // reader was standing on, so the filter rewriting the address bar is not
     // mistaken for a move between tabs. When the data on screen was fetched is
     // D.now, which the server stamps into the payload it builds.
-    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: 0, path: parseHash().path };
+    // The page brought its data and its stamp just now, so the first
+    // question waits its floor like any other (it used to count from 0: the
+    // first tab click or alt-tab after a switch asked at once).
+    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path };
     // How old the last answer has to be before asking again. Returning to the
     // window fires on every alt-tab and gets the long floor; clicking a tab
     // inside the page is a deliberate "show me this" and gets the short one.
@@ -3476,6 +3572,7 @@ window.PmPortalBoot = function () {
             if (!DET[id].partial) { return; }
             var seq = ++DET_SEQ;
             ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
                 return $.getJSON(D.urls.base + '/issue/' + id);
             }).then(function (res) {
                 if (!alive() || !res || !res.ok) { return; }
@@ -3505,6 +3602,7 @@ window.PmPortalBoot = function () {
         });
         var seq = ++DET_SEQ;
         ppQueue(function () {
+            if (!alive()) { return null; }   // the page was replaced while this waited
             return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
         }, low).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
@@ -13239,6 +13337,9 @@ window.PmPortalBoot = function () {
         el.classList.add('on');
         currentScreen = scr;
         lastTabSave(scr);
+        // the feed of ホーム, if it was left for when ホーム is shown
+        if (scr === 'home') { ppAfterPaint(feedPendingRun); }
+        avRelease();
         if (scr !== 'issue') { detailEpoch++; cmtSetBusy(false); }
         // Read-only while archived: the comment, status and upload routes all
         // refuse, so the composer is not offered rather than offered and
@@ -13805,7 +13906,13 @@ window.PmPortalBoot = function () {
         if (own(HC_CACHE, key)) { HC_CACHE[key].then(done); return; }
         var url = D.urls.lightapi_base + '/card/' + kind + '/' + encodeURIComponent(id) +
             '?project=' + encodeURIComponent(D.project.id);
-        HC_CACHE[key] = fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        // A pointer resting where the previous page had a link hovers over
+        // this one as soon as it is drawn: the card is asked for once the
+        // page's own drawing is done (ppAfterPaint), not in the middle of it.
+        HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
+            .then(function () {
+                return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+            })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res || !res.ok) { delete HC_CACHE[key]; }   // a failure may be asked again
@@ -15573,14 +15680,17 @@ window.PmPortalBoot = function () {
         // A tab nobody is looking at gets nothing warmed either.
         return alive() && !document.hidden && scr !== 'settings';
     }
-    setTimeout(function () { if (warmAllowed()) { prefetchDetails(); } }, 600);
+    // The extras of this page wait for it to be drawn (ppAfterPaint) and
+    // the warm-ups for the reader to stay (ppAfterSettle): see core.js.
+    ppPhaseStart();
+    ppAfterSettle(function () { if (warmAllowed()) { prefetchDetails(); } });
     // Warm the create-form schema so the first click on 課題の追加 / Wiki
     // 新規 renders instantly. Subsequent opens read straight from cache.
-    setTimeout(function () {
+    ppAfterSettle(function () {
         if (!warmAllowed()) { return; }
         nedPrewarmCreateForm(D.issue_table);
         // the wiki create form is warmed on hover instead.
-    }, 1200);
+    });
     // First-click accelerator: warm the edit forms the user is most
     // likely to touch next so the very first 編集 / プロジェクト設定 click
     // is a cache hit instead of a 1-2s cold round-trip. Priority order:
@@ -15625,10 +15735,12 @@ window.PmPortalBoot = function () {
         // it, and the board is not what they asked for.
         // the board is no longer embedded in advance (the heaviest
         // server-rendered page); ensureEmbed loads it when its tab is opened.
-        if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
-        var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
-        idle(function () {
-            if (!alive()) { return; }
+        // The project's own form and the top rows only once the reader has
+        // stayed on the project (ppAfterSettle): a switch that moves on at
+        // once costs no warm-up.
+        ppAfterSettle(function () {
+            if (document.hidden) { return; }
+            if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
             // Only the rows the user can actually see are worth warming: on
             // the settings or wiki screen the issue list is not even drawn.
             var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';

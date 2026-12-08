@@ -183,7 +183,20 @@
         }
         FEED.local = false;
         if (!FEED.loaded) { box.innerHTML = skel(3); }
-        if (fresh || !FEED.loaded) { feedLoad(false); }
+        if (fresh || !FEED.loaded) { feedWant(); }
+    }
+    // The feed sits on ホーム only, below the numbers: it is asked for once
+    // ホーム is on the screen and the page has been drawn (ppAfterPaint), not
+    // with the page itself. A switch that lands on 課題 or the board asks for
+    // no feed at all until ホーム is opened (show() calls feedPendingRun).
+    function feedWant() {
+        FEED.pending = true;
+        ppAfterPaint(feedPendingRun);
+    }
+    function feedPendingRun() {
+        if (!FEED.pending || !alive() || currentScreen !== 'home') { return; }
+        FEED.pending = false;
+        feedLoad(false);
     }
     function feedLoad(older) {
         if (!(D.urls && D.urls.base)) { return; }
@@ -196,6 +209,8 @@
         // In the normal lane: it is on the screen (the slow lane is dropped
         // when the page boots, and this is asked for while it does).
         ppQueue(function () {
+            // still waiting in the line when this page was replaced: not asked
+            if (!alive()) { return null; }
             return $.getJSON(D.urls.base + '/feed', params);
         }).then(function (res) {
             if (!alive() || seq !== FEED.seq) { return; }

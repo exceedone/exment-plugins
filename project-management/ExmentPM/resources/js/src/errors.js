@@ -109,9 +109,33 @@
     }
     // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
+    //
+    // Each picture is a request to Exment (/files), a framework boot of its
+    // own, so the ones of a page just opened wait until it is drawn
+    // (ppAfterPaint): until then the initial shows, as it does while any
+    // picture loads. A picture this window has shown already (an earlier
+    // project, before a pjax switch) is in the browser and goes in at once.
+    var AV_SEEN = window.ppAvSeen || (window.ppAvSeen = {});
     function avImg(u) {
-        return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        if (!(u && u.a)) { return ''; }
+        if (PP_PHASE.painted || own(AV_SEEN, u.a)) {
+            AV_SEEN[u.a] = true;
+            return '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">';
+        }
+        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="this.remove()">';
     }
+    // also run by show(), for a piece of markup drawn early and put in later
+    function avRelease() {
+        if (!PP_PHASE.painted) { return; }
+        document.querySelectorAll('img.bl-avimg[data-pp-src]').forEach(function (img) {
+            var src = img.getAttribute('data-pp-src');
+            img.removeAttribute('data-pp-src');
+            AV_SEEN[src] = true;
+            img.src = src;
+            img.hidden = false;
+        });
+    }
+    ppAfterPaint(avRelease);
     function av(id, lg) {
         var u = user(id);
         return '<span class="bl-av' + (lg ? ' lg' : '') + '" style="background:' + ppColor(u.c) + '" title="' + esc(u.n) + '">' + esc(u.i) + avImg(u) + '</span>';

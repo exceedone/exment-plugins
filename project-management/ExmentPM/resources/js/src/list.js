@@ -1337,7 +1337,10 @@
     // reader was standing on, so the filter rewriting the address bar is not
     // mistaken for a move between tabs. When the data on screen was fetched is
     // D.now, which the server stamps into the payload it builds.
-    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: 0, path: parseHash().path };
+    // The page brought its data and its stamp just now, so the first
+    // question waits its floor like any other (it used to count from 0: the
+    // first tab click or alt-tab after a switch asked at once).
+    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path };
     // How old the last answer has to be before asking again. Returning to the
     // window fires on every alt-tab and gets the long floor; clicking a tab
     // inside the page is a deliberate "show me this" and gets the short one.

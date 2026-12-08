@@ -243,14 +243,17 @@
         // A tab nobody is looking at gets nothing warmed either.
         return alive() && !document.hidden && scr !== 'settings';
     }
-    setTimeout(function () { if (warmAllowed()) { prefetchDetails(); } }, 600);
+    // The extras of this page wait for it to be drawn (ppAfterPaint) and
+    // the warm-ups for the reader to stay (ppAfterSettle): see core.js.
+    ppPhaseStart();
+    ppAfterSettle(function () { if (warmAllowed()) { prefetchDetails(); } });
     // Warm the create-form schema so the first click on 課題の追加 / Wiki
     // 新規 renders instantly. Subsequent opens read straight from cache.
-    setTimeout(function () {
+    ppAfterSettle(function () {
         if (!warmAllowed()) { return; }
         nedPrewarmCreateForm(D.issue_table);
         // the wiki create form is warmed on hover instead.
-    }, 1200);
+    });
     // First-click accelerator: warm the edit forms the user is most
     // likely to touch next so the very first 編集 / プロジェクト設定 click
     // is a cache hit instead of a 1-2s cold round-trip. Priority order:
@@ -295,10 +298,12 @@
         // it, and the board is not what they asked for.
         // the board is no longer embedded in advance (the heaviest
         // server-rendered page); ensureEmbed loads it when its tab is opened.
-        if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
-        var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
-        idle(function () {
-            if (!alive()) { return; }
+        // The project's own form and the top rows only once the reader has
+        // stayed on the project (ppAfterSettle): a switch that moves on at
+        // once costs no warm-up.
+        ppAfterSettle(function () {
+            if (document.hidden) { return; }
+            if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
             // Only the rows the user can actually see are worth warming: on
             // the settings or wiki screen the issue list is not even drawn.
             var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';

@@ -161,6 +161,60 @@
     }
     var ppQueue = window.ppQueue;
 
+    /* ------------------------------------------------ after the first paint */
+    // Opening a project (or switching to another one) is one page; what the
+    // screen shows first comes inside it (#pmportal-data). Every other request
+    // costs a whole framework boot on the server, and on a server of a few
+    // PHP workers the ones fired together wait for each other: switching used
+    // to fire about fifteen at once. So the extras come in two steps:
+    //   ppAfterPaint  - what is on the screen but below the fold or decoration
+    //                   (the feed of 最近の動き, the avatars): once the browser
+    //                   is idle after drawing the page;
+    //   ppAfterSettle - what only warms things up for a later click (edit and
+    //                   create forms, issue details): once the reader has
+    //                   stayed on the project a moment. Someone clicking
+    //                   through projects sends none of it.
+    // Both run once per page and not at all for a page that has been replaced.
+    var PP_SETTLE_MS = 2500;
+    var PP_PHASE = { painted: false, settled: false, paint: [], settle: [] };
+    function ppPhaseRun(list) {
+        list.splice(0, list.length).forEach(function (fn) {
+            if (!alive()) { return; }
+            try { fn(); } catch (e) { if (window.console) { window.console.warn('pmportal:', e && e.message); } }
+        });
+    }
+    function ppAfterPaint(fn) {
+        if (PP_PHASE.painted) { if (alive()) { fn(); } return; }
+        PP_PHASE.paint.push(fn);
+    }
+    function ppAfterSettle(fn) {
+        if (PP_PHASE.settled) { if (alive()) { fn(); } return; }
+        PP_PHASE.settle.push(fn);
+    }
+    // Called by boot.js once the first screen is drawn.
+    function ppPhaseStart() {
+        var idle = window.requestIdleCallback
+            ? function (fn, ms) { return window.requestIdleCallback(fn, { timeout: ms }); }
+            : function (fn) { return setTimeout(fn, 50); };
+        // a frame for the browser to paint what boot drew, then the first quiet moment
+        window.requestAnimationFrame(function () {
+            idle(function () {
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+            }, 800);
+        });
+        setTimeout(function () {
+            if (!alive()) { return; }
+            idle(function () {
+                // the paint step first, should the browser have been too busy for it
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+                PP_PHASE.settled = true;
+                ppPhaseRun(PP_PHASE.settle);
+            }, 1000);
+        }, PP_SETTLE_MS);
+    }
+
     /* ------------------------------------------------ page title -------- */
     // Every screen here shares one URL path and differs only by the hash, so
     // the title is the only thing a bookmark, a history entry or a crowded tab

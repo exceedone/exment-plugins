@@ -143,6 +143,9 @@ jobs:
       # The list after a refresh and after a save in the form (packed rows).
       - name: Refresh check (ExmentPM list rows)
         run: node project-management/tools/test-pm-refresh.js
+      # What a project page asks for when it opens (switching projects): extras after the paint, warm-ups after a stay.
+      - name: Project switch requests (ExmentPM)
+        run: node project-management/tools/test-pm-switch.js
       - name: ExmentPM web app service worker (offline page, assets, nothing else)
         run: node project-management/tools/test-pm-pwa.js
       - name: ExmentPM Web Push menu item (this device on and off, a shared browser)
