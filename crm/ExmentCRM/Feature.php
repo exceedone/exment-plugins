@@ -5,9 +5,12 @@ namespace App\Plugins\ExmentCRM;
 /**
  * The sales app in Exment's feature management (Admin setting → Feature management).
  *
- * - app: the screens of the plugin (the home, and the setup) and its batch. It needs the row
- *   "Sales (CRM / SFA)" of Exment (key "sales"), which installs the sales pack: the customers,
- *   deals, quotes, contracts and activities the app works on. Off at first.
+ * - app: the screens of the plugin (the home, and the setup) and its batch. Off at first. It
+ *   works on the tables of the sales pack (the customers, deals, quotes, contracts and activities),
+ *   which the row "Sales (CRM / SFA)" of Exment (key "sales") installs. The app does not require
+ *   that row: a site may have the tables from the template with the row off, and without the
+ *   tables the pages of the app say so (Crm::salesPackInstalled). With "requires" the pages
+ *   answered 404 while the row "sales" was off, even with the app turned on.
  *
  * Who may use it is not chosen on the row ("who" false): the app shows what the tables of the
  * sales pack let each person see, so the permissions of those tables (the role group of the
@@ -16,9 +19,6 @@ namespace App\Plugins\ExmentCRM;
 class Feature
 {
     const APP = 'exment_crm.app';
-
-    /** The row of Exment that installs the sales pack. */
-    const SALES = 'sales';
 
     const CORE = '\\Exceedone\\Exment\\Services\\Features';
 
@@ -46,13 +46,12 @@ class Feature
             'description' => $lang . 'app_help',
             'endpoints' => [$plugin->getRouteUri()],
             'plugin' => $plugin->plugin_name,
-            'requires' => static::SALES,
             'who' => false,
             'existing' => false,
         ]);
     }
 
-    /** Whether the app is on (with the sales row it needs). */
+    /** Whether the app is on. */
     public static function on(string $key = self::APP): bool
     {
         if (!static::available()) {

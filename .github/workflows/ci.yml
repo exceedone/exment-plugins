@@ -322,6 +322,9 @@ jobs:
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
       - name: Plugin names (CRM)
         run: php crm/tools/test-plugin-name.php
+      # the row of the app in Feature management: on, the pages open (the row "sales" of Exment not required)
+      - name: Feature of the app (CRM)
+        run: php crm/tools/test-feature.php
       - name: Sales pack columns (CRM)
         run: php crm/tools/test-schema.php
       # the numbers of the home: won by won_date, the forecast, the target counted once (CRM)
