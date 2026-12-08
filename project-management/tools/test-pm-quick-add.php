@@ -544,7 +544,9 @@ foreach (['quickParse', 'quickAdd'] as $fn) {
 // the inbox: in the bar's search and the dashboard's "my issues", for its owner only
 ok(strpos($topbar, '$cards = $this->topbarCards() + $this->ownInboxCards();') !== false, "the bar's search finds the user's own inbox issues");
 $dash = file_get_contents($dir . 'PortalDashboardTrait.php');
-ok(strpos($dash, '$this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(),') !== false, "the dashboard's my-issues tabs list the user's own inbox issues");
+ok(strpos($dash, '$rowCards = $cards + $this->ownInboxCards();') !== false
+    && strpos($dash, '$this->dashboardTabs($me, $done_ids, $rowCards,') !== false
+    && strpos($dash, '$this->dashboardUnread($me, $rowCards,') !== false, "the dashboard's my-issues tabs (and 未読) list the user's own inbox issues");
 ok(strpos($dash, 'dashboardProjectCounts($cards,') !== false && strpos($dash, 'dashboardProjectCounts($cards + ') === false, 'the inbox is not a project card of the dashboard');
 $own = substr($trait, strpos($trait, 'protected function ownInboxCards()'), 700);
 ok(strpos($own, 'PortalInbox::of($me)') !== false && strpos($own, 'hasPermissionData($row)') !== false, "only the login user's own inbox, and only when they may read it");
