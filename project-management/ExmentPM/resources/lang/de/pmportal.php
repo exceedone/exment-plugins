@@ -1819,6 +1819,10 @@ return [
         'more' => 'Die ersten :n werden angezeigt. Bitte die Filter eingrenzen.',
         'late' => ':n überfällig',
         'remove' => 'Entfernen',
+        'days_left' => 'noch :n Tage',
+        'pick_all' => 'Alle wählen',
+        'pick_none' => 'Auswahl aufheben',
+        'pick_limit' => 'Höchstens :n Personen gleichzeitig. Die ersten :n wurden gewählt.',
     ],
     'all' => [
         'title' => 'Vorgänge aller Projekte',

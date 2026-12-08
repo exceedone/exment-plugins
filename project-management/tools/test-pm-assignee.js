@@ -43,6 +43,12 @@ test('the address carries who, the filters, the grouping and the meeting view; t
     assert.ok(script.indexOf("D.export_url + '?' + query(true)") > 0 && script.indexOf("D.data_url + '?' + query(true)") > 0);
     assert.ok(script.indexOf("history.replaceState(history.state, '', location.pathname + '?' + query() + location.hash)") > 0, 'the panel\'s hash and state are kept');
 });
+test('everyone / nobody in the list of people; the overdue count whatever the grouping; a group of no rows', () => {
+    assert.ok(script.indexOf("S.as = b.getAttribute('data-pick') === 'all' ? ids.slice(0, D.max) : [String(D.me)];") > 0, 'at most the limit; never nobody (the viewer)');
+    assert.ok(script.indexOf("limitNote = b.getAttribute('data-pick') === 'all' && ids.length > D.max;") > 0 && script.indexOf('L.pick_limit') > 0, 'said when only the first were taken');
+    assert.ok(script.indexOf("late = typeof list.late === 'number' ? list.late : late;") > 0 && script.indexOf("(late ? '<span class=\"late\">") > 0);
+    assert.ok(script.indexOf("(!g.rows.length ? '</section>' : '<table>") > 0);
+});
 test('Esc leaves the meeting view only when no issue is open over the list', () => {
     assert.ok(/if \(S\.meeting && !\(window\.PmIssuePanel && window\.PmIssuePanel\.isOpen\(\)\)\) \{ meeting\(false\); \}/.test(script));
 });

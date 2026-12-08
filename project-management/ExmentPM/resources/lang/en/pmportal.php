@@ -1827,6 +1827,10 @@ return [
         'more' => 'The first :n are shown. Narrow the filters.',
         'late' => ':n overdue',
         'remove' => 'Remove',
+        'days_left' => ':n days left',
+        'pick_all' => 'Choose everyone',
+        'pick_none' => 'Clear the choice',
+        'pick_limit' => 'At most :n people at once. The first :n were chosen.',
     ],
     'all' => [
         'title' => 'Issues of all projects',

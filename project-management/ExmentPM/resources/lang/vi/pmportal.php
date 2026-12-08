@@ -1819,6 +1819,10 @@ return [
         'more' => 'Đang hiển thị :n mục đầu tiên. Hãy thu hẹp điều kiện.',
         'late' => ':n quá hạn',
         'remove' => 'Bỏ',
+        'days_left' => 'còn :n ngày',
+        'pick_all' => 'Chọn tất cả',
+        'pick_none' => 'Bỏ chọn tất cả',
+        'pick_limit' => 'Mỗi lần chọn tối đa :n người. Đã chọn :n người đầu tiên.',
     ],
     'all' => [
         'title' => 'Vấn đề của tất cả dự án',

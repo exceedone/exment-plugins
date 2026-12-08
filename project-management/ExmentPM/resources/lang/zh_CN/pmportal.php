@@ -1819,6 +1819,10 @@ return [
         'more' => '正在显示前 :n 条。请缩小条件。',
         'late' => '逾期 :n 条',
         'remove' => '移除',
+        'days_left' => '还有 :n 天',
+        'pick_all' => '全选',
+        'pick_none' => '全部取消',
+        'pick_limit' => '一次最多可选 :n 人。已选择前 :n 人。',
     ],
     'all' => [
         'title' => '所有项目的问题',

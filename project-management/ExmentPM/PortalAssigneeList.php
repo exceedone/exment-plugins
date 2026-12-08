@@ -58,8 +58,24 @@ class PortalAssigneeList
     }
 
     /**
+     * The days from today to a due date: 0 today, 1 tomorrow, negative when it has passed;
+     * null for no date (or one that is not a date).
+     */
+    public static function daysLeft(?string $due, string $today): ?int
+    {
+        $from = strtotime($today . ' 00:00:00 UTC');
+        $to = is_string($due) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) ? strtotime($due . ' 00:00:00 UTC') : false;
+        if ($from === false || $to === false) {
+            return null;
+        }
+
+        return intval(round(($to - $from) / 86400));
+    }
+
+    /**
      * The rows in groups. By project: one group per project, in the order of $projects. By
-     * assignee: one group per chosen person (an issue of two of them is under both), the rows
+     * assignee: one group per chosen person (an issue of two of them is under both; a person
+     * with no open issue has a group too, with no rows - a meeting sees that as well), the rows
      * by project. Inside a group: the due date first, none last, then the newest issue.
      *
      * @param array<int, array<string, mixed>> $rows each with id, project_id, due, as (user ids)
@@ -103,9 +119,6 @@ class PortalAssigneeList
                 $list = array_values(array_filter($rows, function ($r) use ($id) {
                     return in_array(intval($id), array_map('intval', (array) ($r['as'] ?? [])), true);
                 }));
-                if (empty($list)) {
-                    continue;
-                }
                 usort($list, $byProject);
                 $out[] = $group('u' . intval($id), strval($name), $list);
             }
