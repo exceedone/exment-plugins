@@ -111,14 +111,27 @@ class PluginPage extends PluginPageBase
     }
 
     /**
-     * A request that changes something (anything but a reading) through the portal: the data of
-     * the projects' pages kept for this person is not used again (PortalPayloadCache) - what
-     * was changed may be something no save of a record tells of (a setting, a mark).
+     * A request that changes something (anything but a reading) under a project's address, or
+     * through the portal's own API: the data of that project's page kept for this person - of
+     * the projects' pages, when the address names none - is not used again
+     * (PortalPayloadCache). What was changed may be something no save of a record tells of (a
+     * setting, a mark). A request of the portal as a whole (the bell, the web app's push, the
+     * choice of the panel) changes nothing a project's page shows and is not noted.
      */
     protected function noteWrite(): void
     {
         try {
-            if (!in_array(strtoupper(strval(request()->method())), ['GET', 'HEAD', 'OPTIONS'], true)) {
+            $request = request();
+            if (in_array(strtoupper(strval($request->method())), ['GET', 'HEAD', 'OPTIONS'], true)) {
+                return;
+            }
+            $path = '/' . trim(strval($request->path()), '/') . '/';
+            $uri = '/' . trim(strval($this->plugin->getRouteUri()), '/') . '/';
+            $at = strpos($path, $uri);
+            $rest = $at === false ? '' : substr($path, $at + strlen($uri));
+            if (preg_match('~^(\d+)/~', $rest, $m)) {
+                PortalPayloadCache::userChanged(intval($m[1]));
+            } elseif (strpos($rest, 'lightapi/') === 0 || strpos($rest, 'settings') === 0) {
                 PortalPayloadCache::userChanged();
             }
         } catch (\Throwable $e) {

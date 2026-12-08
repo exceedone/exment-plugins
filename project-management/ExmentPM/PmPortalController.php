@@ -2097,6 +2097,10 @@ class PmPortalController extends AdminControllerBase
         if ($kids->isEmpty()) {
             return [];
         }
+        // (for the kept copy of the data: it is not used once one of these projects' issues moved)
+        foreach ($kids as $kid) {
+            $this->payloadOthers[] = intval($kid->parent_id);
+        }
         $cards = $this->topbarCards();
         $done = PortalReminder::doneStatusIds($this->def);
         $statusColumn = strval(array_get($is, 'status'));
@@ -2862,12 +2866,18 @@ class PmPortalController extends AdminControllerBase
         // answer is "not modified" - no data is built or sent. fresh=1 (the "refresh" button,
         // the reading after a person's own change) never uses a kept copy.
         $fresh = $request->query('fresh') === '1';
-        $etag = $fresh ? null : $this->payloadValidator($project);
-        if ($etag !== null && trim(strval($request->header('If-None-Match'))) === '"' . $etag . '"') {
-            PortalTiming::mark('unchanged');
-            PortalTiming::send();
+        $asked = trim(strval($request->header('If-None-Match')));
+        if (!$fresh && $asked !== '') {
+            $parts = $this->payloadParts($project);
+            // "not modified" only while the copy that word names is still good (it also knows
+            // of the other projects it shows issues of)
+            if ($parts !== null && $asked === '"' . PortalPayloadCache::word($parts) . '"' && PortalPayloadCache::get($project, $parts) !== null) {
+                PortalTiming::note('cache', 'hit');
+                PortalTiming::mark('unchanged');
+                PortalTiming::send();
 
-            return response('', 304, ['ETag' => '"' . $etag . '"', 'Cache-Control' => 'private, no-cache']);
+                return response('', 304, ['ETag' => $asked, 'Cache-Control' => 'private, no-cache']);
+            }
         }
         list($payload, $json, $etag) = $this->wholePayload($project, $fresh);
         PortalTiming::mark('payload');
@@ -3461,21 +3471,26 @@ class PmPortalController extends AdminControllerBase
     const PAYLOAD_JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 
     /**
-     * The word that names the project's data for this person as it is now (PortalPayloadCache:
-     * what it depends on); null when nothing is kept.
+     * What the kept copy of the project's data depends on for this person, by name
+     * (PortalPayloadCache::parts); null when nothing is kept.
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return array<string, string>|null
      */
-    protected function payloadValidator($project): ?string
+    protected function payloadParts($project): ?array
     {
-        return PortalPayloadCache::validator($project, $this->projectStampValue($project), [
+        return PortalPayloadCache::parts($project, $this->projectStampValue($project), [
             $this->issue_table->table_name, $this->project_table->table_name,
         ]);
     }
 
+    /** @var array<int, int> the other projects the data being built shows issues of (children, related issues) */
+    protected $payloadOthers = [];
+
     /**
      * The whole project's data: the copy kept for this person while nothing it shows changed
-     * (PortalPayloadCache), else built and kept.
+     * (PortalPayloadCache), else built and kept. Says which in the Server-Timing header
+     * (pm-cache: hit, or miss and why).
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @param bool $fresh built whatever is kept (and kept in its place)
@@ -3484,26 +3499,34 @@ class PmPortalController extends AdminControllerBase
      */
     protected function wholePayload($project, bool $fresh = false): array
     {
-        $validator = $this->payloadValidator($project);
-        if ($validator !== null && !$fresh) {
-            $kept = PortalPayloadCache::get($project, $validator);
+        $parts = $this->payloadParts($project);
+        $why = $parts === null ? PortalPayloadCache::$why : ($fresh ? 'fresh' : '');
+        if ($parts !== null && !$fresh) {
+            $kept = PortalPayloadCache::get($project, $parts);
             $data = $kept !== null ? PortalPayloadCache::decode($kept) : null;
             if ($data !== null) {
+                PortalTiming::note('cache', 'hit');
                 PortalTiming::mark('kept');
 
-                return [$data, $kept, $validator];
+                return [$data, $kept, PortalPayloadCache::word($parts)];
             }
+            $why = $kept !== null ? 'store-failed' : PortalPayloadCache::$why;
         }
+        $this->payloadOthers = [];
         $payload = $this->buildPayload($project);
         $json = json_encode($payload, static::PAYLOAD_JSON);
         if (!is_string($json)) {
+            PortalTiming::note('cache', 'miss:store-failed');
+
             return [$payload, null, null];
         }
-        if ($validator !== null) {
-            PortalPayloadCache::put($project, $validator, $json);
+        if ($parts !== null && !PortalPayloadCache::put($project, $parts, $json, $this->payloadOthers)) {
+            // not kept: said in place of why the copy was not used
+            $why = PortalPayloadCache::$why;
         }
+        PortalTiming::note('cache', 'miss:' . $why);
 
-        return [$payload, $json, $validator];
+        return [$payload, $json, $parts !== null ? PortalPayloadCache::word($parts) : null];
     }
 
     /**
@@ -3952,6 +3975,9 @@ class PmPortalController extends AdminControllerBase
             return intval($v);
         })->all());
         $meta['far'] = $this->relationFarCards($far_rows);
+        foreach ($far_rows as $far_row) {
+            $this->payloadOthers[] = intval($far_row->parent_id);
+        }
 
         $out = [];
         foreach ($links as $row) {

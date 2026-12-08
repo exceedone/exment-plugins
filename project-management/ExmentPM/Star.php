@@ -74,8 +74,8 @@ class Star extends ModelBase
      */
     public static function askReview(string $target_type, $target_id, array $user_ids): void
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $have = static::where('target_type', $target_type)
             ->where('target_id', strval($target_id))
             ->whereIn('star_type', [self::TYPE_REVIEW, self::TYPE_REVIEW_OK])
@@ -110,8 +110,8 @@ class Star extends ModelBase
      */
     public static function setReview(string $target_type, $target_id, $user_id, bool $ok): bool
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $from = $ok ? self::TYPE_REVIEW : self::TYPE_REVIEW_OK;
         $to = $ok ? self::TYPE_REVIEW_OK : self::TYPE_REVIEW;
         // updated_at moves with the flip: it is the time of the confirmation.
@@ -132,8 +132,8 @@ class Star extends ModelBase
      */
     public static function noticeLog(string $target_type, $target_id, array $mail_ids, array $teams_ids): void
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         foreach ([self::TYPE_NOTICE_MAIL => $mail_ids, self::TYPE_NOTICE_TEAMS => $teams_ids] as $type => $ids) {
             foreach (array_unique(array_map('intval', $ids)) as $user_id) {
                 if ($user_id <= 0) {
@@ -296,8 +296,8 @@ class Star extends ModelBase
      */
     public static function toggle(string $star_type, string $target_type, $target_id, $user_id): array
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $query = static::target($star_type, $target_type, $target_id)->where('user_id', $user_id);
         if ($query->exists()) {
             $query->delete();
@@ -331,8 +331,8 @@ class Star extends ModelBase
      */
     public static function purge(string $target_type, $target_id): int
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         return static::where('target_type', $target_type)
             ->where('target_id', strval($target_id))
             ->delete();
@@ -421,8 +421,8 @@ class Star extends ModelBase
      */
     public static function markRead(string $target_type, $target_id, $user_id, bool $read = true): void
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $query = static::target(self::TYPE_READ, $target_type, $target_id)->where('user_id', $user_id);
         $at = $read ? \Carbon\Carbon::now() : null;
         if ($query->update(['updated_at' => $at]) > 0) {
@@ -458,8 +458,8 @@ class Star extends ModelBase
      */
     public static function markReadMany(string $target_type, array $target_ids, $user_id, bool $read = true): int
     {
-        // a mark changes what the person's pages show: their kept data is not used again
-        PortalPayloadCache::userChanged();
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, !empty($target_ids) ? reset($target_ids) : null);
         $ids = array_values(array_unique(array_map('strval', $target_ids)));
         $now = \Carbon\Carbon::now();
         $at = $read ? $now : null;

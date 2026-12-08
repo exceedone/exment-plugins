@@ -707,7 +707,7 @@ test('a save in the panel: the page under it reads its data again at once; a pro
     assert.ok(panel.indexOf('window.fetch = function (input, init) {') > 0 && panel.indexOf('if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); }') > 0, 'a save sent with fetch too (the fields changed in place)');
     assert.ok(panel.indexOf("type === 'GET' || type === 'HEAD' ||") > 0, 'a read is not a save');
     const at = panel.indexOf("if (d.type === 'changed') {");
-    assert.ok(at > 0 && panel.indexOf('refreshData(true);', at) > at && panel.indexOf('refreshData(true);', at) < panel.indexOf("if (d.type === 'close') {", at), 'the data, not the question whether anything moved');
+    assert.ok(at > 0 && panel.indexOf('refreshData(true, function () { resolve(); });', at) > at && panel.indexOf('refreshData(true, function () { resolve(); });', at) < panel.indexOf("if (d.type === 'close') {", at), 'the data, not the question whether anything moved (in the background line)');
     assert.ok(panel.indexOf('if (PP_CHANGED_TIMER !== null) { return; }') > 0, 'not asked a second time while that is on its way');
     assert.ok(src('list.js').indexOf("if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }") > 0, 'a save through the editor (the data read again) tells it too');
     // the progress
@@ -1051,7 +1051,7 @@ test('what a request costs before its own work is in the Server-Timing header; t
     });
     const def = read(path.join(PM, 'PortalDefinition.php'));
     const many = def.slice(def.indexOf('public static function transMany(array $keys): array'), def.indexOf('public static function localesFor('));
-    assert.ok(many.indexOf('filemtime($file)') > 0 && many.indexOf("'pmportal_lang:'") > 0 && many.indexOf('return $read();') > 0, 'by language and the time its file was written; read as before without a cache');
+    assert.ok(many.indexOf('filesize($file)') > 0 && many.indexOf('filemtime') < 0 && many.indexOf("__DIR__ . '|'") < 0 && many.indexOf("'pmportal_lang:'") > 0 && many.indexOf('return $read();') > 0, 'by language, the plugin and the size of its lang file - not where or when the file was written; read as before without a cache');
     assert.ok(read(path.join(PM, 'resources', 'views', 'index.blade.php')).indexOf('$lang = \\App\\Plugins\\ExmentPM\\PortalDefinition::transMany([') > 0);
     const i18n = read(path.join(PM, 'PortalI18n.php'));
     const names = i18n.slice(i18n.indexOf('public static function masterNames(): array'), i18n.indexOf('protected static function readMasterNames(): array'));
