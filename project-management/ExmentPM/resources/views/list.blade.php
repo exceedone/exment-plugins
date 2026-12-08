@@ -6,10 +6,16 @@
     };
     $kpi = $dashboard['kpi'];
     $tabs = $dashboard['tabs'];
+    $firstTab = intval($kpi['unread'] ?? 0) > 0 ? 'unread' : 'assigned';
+    $meId = intval($dashboard['me'] ?? 0);
+    // the buttons of each panel (the script puts them in)
+    $panelWords = ['fold' => $t('panel_fold'), 'up' => $t('panel_up'), 'down' => $t('panel_down'), 'hide' => $t('panel_hide')];
 
     // Tab order is the reading order of the screen: what is mine, what is
     // late, what I started, what I am watching, what I finished, where I was.
     $tabList = [
+        // what others changed since I looked: first, and open when there is any
+        'unread' => $t('tab_unread'),
         'assigned' => $t('tab_assigned'),
         'overdue' => $t('tab_overdue'),
         'soon' => $t('tab_soon'),
@@ -193,8 +199,10 @@
 /* KPI ------------------------------------------------------------------ */
 /* Four in a row, or two by two when the column is narrow - never three and
    one left over. */
-.pp-dash .pp-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px;}
-@container ppl (max-width:620px){.pp-dash .pp-kpi{grid-template-columns:repeat(2,minmax(0,1fr));}}
+/* One row of five across the page, above both columns; three and two on narrower screens. */
+.pp-dash .pp-kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px;}
+@media (max-width:900px){.pp-dash .pp-kpi{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (max-width:560px){.pp-dash .pp-kpi{grid-template-columns:repeat(2,minmax(0,1fr));}}
 .pp-dash .pp-kpi button{display:flex;flex-direction:column;gap:1px;text-align:left;background:#fff;
     border:1px solid var(--d-line);border-left:4px solid var(--d-accent);border-radius:8px;padding:9px 13px;
     cursor:pointer;font:inherit;color:inherit;width:100%;transition:box-shadow .12s,transform .12s;}
@@ -208,6 +216,8 @@
 .pp-dash .pp-kpi .k-soon{border-left-color:var(--d-amber);}
 .pp-dash .pp-kpi .k-soon .n{color:#b9791a;}
 .pp-dash .pp-kpi .k-closed{border-left-color:#7f8c8d;}
+.pp-dash .pp-kpi .k-unread{border-left-color:#3c8dbc;}
+.pp-dash .pp-kpi .k-unread .n{color:#2f79a8;}
 
 /* my issues ------------------------------------------------------------ */
 /* Wraps rather than scrolls: the strip showed no scrollbar, so at 1440px the
@@ -310,42 +320,189 @@
     .pp-dash .pp-pjlist .mi{width:40px;}
     .pp-dash .pp-row .sub{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
 }
+/* the 未読 tab: the row as in the other tabs, and under it who, when and what changed */
+.pp-dash .pp-ubar{display:flex;justify-content:flex-end;padding:5px 16px;border-bottom:1px solid var(--d-line2);background:#fbfcfd;font-size:12px;}
+.pp-dash .pp-ubar a{color:var(--d-accent-d);font-weight:700;}
+.pp-dash .pp-ubar a:hover{text-decoration:underline;}
+.pp-dash .pp-urow{border-bottom:1px solid var(--d-line2);border-left:3px solid #3c8dbc;}
+.pp-dash .pp-urow:last-child{border-bottom:0;}
+.pp-dash .pp-urow .pp-row{border-bottom:0;padding-left:13px;}
+.pp-dash .pp-uline{display:flex;align-items:center;gap:8px;padding:0 16px 7px 13px;margin-top:-4px;font-size:11.5px;color:var(--d-mute);min-width:0;}
+.pp-dash .pp-uline .w{font-weight:700;color:var(--d-ink2);white-space:nowrap;}
+.pp-dash .pp-uline .at{white-space:nowrap;}
+.pp-dash .pp-uline .chg{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--d-text);}
+.pp-dash .pp-uread{margin-left:auto;flex:none;border:1px solid var(--d-line);background:#fff;border-radius:5px;padding:1px 8px;font:inherit;font-size:11px;color:var(--d-ink2);cursor:pointer;}
+.pp-dash .pp-uread:hover{background:var(--d-hover);color:var(--d-accent-d);}
+.pp-dash .pp-urow.done{opacity:.45;}
+
+/* 最近の更新: 自分に関係 / すべて */
+.pp-dash .pp-fseg{margin-left:auto;display:inline-flex;border:1px solid var(--d-line);border-radius:6px;overflow:hidden;font-weight:400;}
+.pp-dash .pp-fseg button{border:0;background:#fff;font:inherit;font-size:11.5px;padding:2px 9px;cursor:pointer;color:var(--d-ink2);}
+.pp-dash .pp-fseg button+button{border-left:1px solid var(--d-line);}
+.pp-dash .pp-fseg button[aria-pressed="true"]{background:var(--d-accent);color:#fff;font-weight:700;}
+.pp-dash .pp-feedbody.only-mine .pp-fd:not([data-mine]){display:none;}
+.pp-dash .pp-fday[hidden]{display:none;}
+
+/* favorite projects */
+.pp-dash .pp-fav{display:flex;align-items:center;gap:8px;padding:0 16px;min-height:34px;border-bottom:1px solid var(--d-line2);}
+.pp-dash .pp-fav:last-child{border-bottom:0;}
+.pp-dash .pp-fav:hover{background:var(--d-hover);}
+.pp-dash .pp-fav .fa-star{color:var(--d-amber);flex:none;}
+.pp-dash .pp-fav .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;}
+.pp-dash .pp-fav:hover .nm{text-decoration:underline;color:var(--d-accent-d);}
+.pp-dash .pp-fav .k{flex:none;background:var(--d-chip);border-radius:3px;padding:0 6px;font-size:10.5px;font-weight:700;color:var(--d-ink2);font-family:Menlo,Consolas,monospace;}
+.pp-dash .pp-fav .op,.pp-dash .pp-fav .od,.pp-dash .pp-fav .mi{flex:none;width:30px;text-align:right;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;}
+.pp-dash .pp-fav .op{color:var(--d-ink2);}
+.pp-dash .pp-fav .od{color:var(--d-red);}
+.pp-dash .pp-fav .mi{color:var(--d-accent-d);}
+
+/* the project panel: the short list or the whole tree */
+.pp-dash .pp-pjmode{font-size:11.5px;font-weight:700;color:var(--d-accent-d);white-space:nowrap;}
+.pp-dash .pp-pjmode:hover{text-decoration:underline;}
+
+/* each panel: fold, move, hide (the buttons are put in by the script) */
+.pp-dash .pp-ptools{display:inline-flex;gap:2px;margin-left:auto;}
+.pp-dash .pp-ph>.pp-ph-right~.pp-ptools,.pp-dash .pp-ph>.pp-fseg~.pp-ptools{margin-left:6px;}
+.pp-dash .pp-ptools button{border:0;background:none;width:22px;height:22px;border-radius:4px;padding:0;cursor:pointer;color:#b3bec7;font-size:11px;line-height:1;}
+.pp-dash .pp-ptools button:hover{background:#e3ece8;color:var(--d-accent-d);}
+.pp-dash .pp-panel.folded>:not(.pp-ph){display:none !important;}
+.pp-dash .pp-panel.folded>.pp-ph{border-bottom:0;}
+.pp-dash .pp-panel[hidden]{display:none;}
+.pp-dash .pp-layoutbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:-6px 0 12px;font-size:12px;color:var(--d-mute);}
+.pp-dash .pp-layoutbar[hidden]{display:none;}
+.pp-dash .pp-layoutbar .chips button{border:1px dashed var(--d-line);background:#fff;border-radius:12px;padding:1px 10px;font:inherit;font-size:11.5px;cursor:pointer;color:var(--d-ink2);margin-right:4px;}
+.pp-dash .pp-layoutbar .chips button:hover{border-style:solid;color:var(--d-accent-d);}
+.pp-dash .pp-layoutbar a{color:var(--d-accent-d);font-weight:700;}
+@media (max-width:760px){
+    /* one column on a phone: fold and hide stay, the moving is for the wide screen */
+    .pp-dash .pp-ptools button{width:36px;height:36px;}
+    .pp-dash .pp-ptools [data-ptool="up"],.pp-dash .pp-ptools [data-ptool="down"]{display:none;}
+    .pp-dash .pp-uread{min-height:32px;}
+    .pp-dash .pp-fseg button{min-height:32px;}
+}
 </style>
 
 <div class="pp-dash">
     @include(PortalDefinition::view('_topbar'))
-    <div class="pp-wrap">
-        <div class="pp-left">
-            {{-- M10: the first three steps, for someone who may make projects
-                 and has not got far yet. Closed for good with もう出さない
-                 (kept per browser). --}}
-            @php
-                $fsProject = count($projects) > 0;
-                $fsIssue = collect($projects)->contains(function ($p) { return intval($p['open'] ?? 0) + intval($p['done'] ?? 0) > 0; });
-                $fsFirst = $fsProject ? $projects[array_key_first($projects)] : null;
-            @endphp
-            @if(!empty($create['can']) && !($fsProject && $fsIssue))
-            <section class="pp-panel pp-first" id="pp-first" hidden>
-                <div class="pp-ph"><i class="fa fa-flag-o"></i> {{ PortalDefinition::trans('first_steps') }}
-                    <span class="pp-ph-right"><a href="javascript:void(0);" id="pp-first-hide">{{ PortalDefinition::trans('fs_hide') }}</a></span></div>
-                <ol class="pp-first-steps">
-                    <li class="{{ $fsProject ? 'done' : '' }}"><i class="fa {{ $fsProject ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
-                        @if($fsProject){{ PortalDefinition::trans('fs_new_project') }}@else<a href="javascript:void(0);" class="pp-first-newpj">{{ PortalDefinition::trans('fs_new_project') }}</a>@endif</li>
-                    <li><i class="fa fa-circle-o"></i>
-                        @if($fsFirst)<a href="{{ $fsFirst['url'] }}#settings">{{ PortalDefinition::trans('fs_invite') }}</a>@else{{ PortalDefinition::trans('fs_invite') }}@endif</li>
-                    <li class="{{ $fsIssue ? 'done' : '' }}"><i class="fa {{ $fsIssue ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
-                        @if($fsFirst && !$fsIssue)<a href="{{ $fsFirst['url'] }}#new">{{ PortalDefinition::trans('fs_first_issue') }}</a>@else{{ PortalDefinition::trans('fs_first_issue') }}@endif</li>
-                </ol>
-            </section>
-            @endif
+    <div class="pp-dtop">
+        {{-- M10: the first three steps, for someone who may make projects
+             and has not got far yet. Closed for good with もう出さない
+             (kept per browser). --}}
+        @php
+            $fsProject = count($projects) > 0;
+            $fsIssue = collect($projects)->contains(function ($p) { return intval($p['open'] ?? 0) + intval($p['done'] ?? 0) > 0; });
+            $fsFirst = $fsProject ? $projects[array_key_first($projects)] : null;
+        @endphp
+        @if(!empty($create['can']) && !($fsProject && $fsIssue))
+        <section class="pp-panel pp-first" id="pp-first" hidden>
+            <div class="pp-ph"><i class="fa fa-flag-o"></i> {{ PortalDefinition::trans('first_steps') }}
+                <span class="pp-ph-right"><a href="javascript:void(0);" id="pp-first-hide">{{ PortalDefinition::trans('fs_hide') }}</a></span></div>
+            <ol class="pp-first-steps">
+                <li class="{{ $fsProject ? 'done' : '' }}"><i class="fa {{ $fsProject ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
+                    @if($fsProject){{ PortalDefinition::trans('fs_new_project') }}@else<a href="javascript:void(0);" class="pp-first-newpj">{{ PortalDefinition::trans('fs_new_project') }}</a>@endif</li>
+                <li><i class="fa fa-circle-o"></i>
+                    @if($fsFirst)<a href="{{ $fsFirst['url'] }}#settings">{{ PortalDefinition::trans('fs_invite') }}</a>@else{{ PortalDefinition::trans('fs_invite') }}@endif</li>
+                <li class="{{ $fsIssue ? 'done' : '' }}"><i class="fa {{ $fsIssue ? 'fa-check-circle' : 'fa-circle-o' }}"></i>
+                    @if($fsFirst && !$fsIssue)<a href="{{ $fsFirst['url'] }}#new">{{ PortalDefinition::trans('fs_first_issue') }}</a>@else{{ PortalDefinition::trans('fs_first_issue') }}@endif</li>
+            </ol>
+        </section>
+        @endif
 
-            {{-- Projects, in the top-left corner where Backlog keeps them.
-                 Hovering a row swaps its numbers for the launch menu. --}}
-            <section class="pp-panel pp-pjpanel">
+    </div>
+    {{-- What needs attention. Clicking a card opens the tab behind it. --}}
+    <div class="pp-kpi">
+        @foreach([
+            ['unread', 'unread', 'k-unread'],
+            ['assigned', 'open', 'k-open'],
+            ['overdue', 'overdue', 'k-overdue'],
+            ['soon', 'soon', 'k-soon'],
+            ['closed', 'closed', 'k-closed'],
+        ] as $card)
+        <button type="button" class="{{ $card[2] }}" data-goto="{{ $card[0] }}">
+            <span class="n" @if($card[0] === 'unread') id="pp-kpi-unread" @endif>{{ $kpi[$card[1]] }}</span>
+            <span class="l">{{ $t('kpi_' . $card[1]) }}</span>
+            <span class="h">{{ $t('kpi_hint_' . $card[1]) }}</span>
+        </button>
+        @endforeach
+    </div>
+    {{-- The panels can be folded, moved and hidden (kept per person in this browser); what was
+         hidden comes back from here. --}}
+    <div class="pp-layoutbar" id="pp-layoutbar" hidden>
+        <span class="lb"><i class="fa fa-th-large"></i> {{ $t('panel_hidden') }}:</span>
+        <span class="chips" id="pp-layout-hidden"></span>
+        <a href="javascript:void(0);" id="pp-layout-reset">{{ $t('panels_reset') }}</a>
+    </div>
+    <div class="pp-wrap">
+        <div class="pp-left" data-pcol="left">
+            <section class="pp-panel" data-panel="mine">
+                <div class="pp-ph"><i class="fa fa-user-circle-o"></i> {{ $t('mine') }}
+                    <span class="pp-ph-right"><a href="{{ PortalDefinition::url('issues') }}"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
+                        <a href="{{ PortalDefinition::url('issues') }}?fav=1" style="margin-left:12px;"><i class="fa fa-bookmark"></i> {{ PortalDefinition::trans('all.fav_link') }}</a>
+                        {{-- every project in one gantt (Exment 7.3, exment#2298) --}}
+                        @if(\App\Plugins\ExmentPM\PmPortalController::allGanttSupported())
+                        <a href="{{ PortalDefinition::url('issues', 'gantt') }}" style="margin-left:12px;"><i class="fa fa-align-left"></i> {{ PortalDefinition::trans('ag_link') }}</a>
+                        @endif</span>
+                </div>
+                <div class="pp-tabs" role="tablist">
+                    @foreach($tabList as $key => $label)
+                    <button type="button" role="tab" data-tab="{{ $key }}"
+                            aria-selected="{{ $key === $firstTab ? 'true' : 'false' }}">{{ $label }}<span class="c" @if($key === 'unread') id="pp-unread-count" @endif>{{ $key === 'unread' ? $kpi['unread'] : count($tabs[$key]) }}</span></button>
+                    @endforeach
+                    {{-- Filled from localStorage: what this browser looked at
+                         lately, so the server neither knows nor cares. --}}
+                    <button type="button" role="tab" data-tab="recent"
+                            aria-selected="false">{{ $t('tab_recent') }}<span class="c" id="pp-recent-count">0</span></button>
+                </div>
+                @foreach($tabList as $key => $label)
+                <div data-body="{{ $key }}" @if($key !== $firstTab) hidden @endif>
+                    @if($key === 'unread' && count($tabs[$key]) > 0)
+                    <div class="pp-ubar"><a href="javascript:void(0);" id="pp-unread-all"><i class="fa fa-check"></i> {{ $t('read_all') }}</a></div>
+                    @endif
+                    @forelse($tabs[$key] as $row)
+                    @if($key === 'unread')
+                    <div class="pp-urow" data-id="{{ $row['id'] }}" data-read="{{ $row['read_url'] }}" data-reads="{{ $row['reads_url'] }}">
+                    @endif
+                    <a class="pp-row" href="{{ $row['url'] }}">
+                        <span class="pj" title="{{ $row['project'] }}">{{ $row['project'] }}</span>
+                        <span class="key" title="{{ $row['key'] }}">{{ $row['key'] }}</span>
+                        <span class="sub" title="{{ $row['subject'] }}">{{ $row['subject'] }}</span>
+                        {{-- slots, filled or not, so the columns hold --}}
+                        <span class="prs">@if($row['priority'])<span class="pr" style="background:{{ $row['priority']['c'] }}">{{ $row['priority']['l'] }}</span>@endif</span>
+                        <span class="sts">@if($row['status'])<span class="st" style="background:{{ $row['status']['c'] }}">{{ $row['status']['l'] }}</span>@endif</span>
+                        <span class="due {{ $row['late'] ? 'late' : ($row['soon'] ? 'soon' : '') }}">{{ $row['due_label'] }}</span>
+                    </a>
+                    @if($key === 'unread')
+                        {{-- what happened since the last visit: who, when, what --}}
+                        <div class="pp-uline">
+                            <span class="w">{{ $row['who'] }}</span><span class="at">{{ $row['at'] }}</span>
+                            @if($row['chg'] !== '')<span class="chg" title="{{ $row['chg'] }}">{{ $row['chg'] }}</span>@endif
+                            <button type="button" class="pp-uread" title="{{ $t('read_one') }}"><i class="fa fa-check"></i> {{ $t('read_one') }}</button>
+                        </div>
+                    </div>
+                    @endif
+                    @empty
+                    <div class="pp-empty">{{ $t('empty_' . $key) }}</div>
+                    @endforelse
+                    @if(count($tabs[$key]) >= $dashboard['limit'])
+                    <div class="pp-more"><i class="fa fa-ellipsis-h"></i> {{ $t('more') }}</div>
+                    @endif
+                </div>
+                @endforeach
+                <div data-body="recent" hidden>
+                    <div class="pp-empty">{{ $t('empty_recent') }}</div>
+                </div>
+            </section>
+
+            {{-- The projects. Short by default: the favorites and the ones opened lately
+                 (「すべてのプロジェクト」 opens the whole tree). The launch menu is behind "…". --}}
+            <section class="pp-panel pp-pjpanel" data-panel="projects">
                 <div class="pp-ph">
                     <i class="fa fa-folder-open-o"></i> {{ $t('projects') }}
                     @if(count($projects) > 0)
                     <span class="pp-ph-n">{{ count($projects) }}</span>
+                    {{-- the short list or the whole tree (kept per person, in this browser) --}}
+                    <a href="javascript:void(0);" class="pp-pjmode" id="pp-pjmode" hidden
+                       data-all="{{ $t('pj_show_all') }} ({{ count($projects) }})" data-short="{{ $t('pj_show_short') }}"></a>
                     @endif
                     {{-- fold the project tree --}}
                     <span class="pp-dfold" id="pp-dfold" hidden>
@@ -370,6 +527,7 @@
                     </span>
                     @endif
                 </div>
+                <div class="pp-empty" id="pp-pjshort-empty" hidden>{{ $t('pj_short_empty') }}</div>
                 <div class="pp-pjlist">
                 @if(count($projects) > 0)
                 {{-- Caption row: the same cells as a project row, so each word
@@ -447,70 +605,15 @@
                 </div>
             </section>
 
-            {{-- What needs attention. Clicking a card opens the tab behind it. --}}
-            <div class="pp-kpi">
-                @foreach([
-                    ['assigned', 'open', 'k-open'],
-                    ['overdue', 'overdue', 'k-overdue'],
-                    ['soon', 'soon', 'k-soon'],
-                    ['closed', 'closed', 'k-closed'],
-                ] as $card)
-                <button type="button" class="{{ $card[2] }}" data-goto="{{ $card[0] }}">
-                    <span class="n">{{ $kpi[$card[1]] }}</span>
-                    <span class="l">{{ $t('kpi_' . $card[1]) }}</span>
-                    <span class="h">{{ $t('kpi_hint_' . $card[1]) }}</span>
-                </button>
-                @endforeach
-            </div>
-
-            <section class="pp-panel">
-                <div class="pp-ph"><i class="fa fa-user-circle-o"></i> {{ $t('mine') }}
-                    <span class="pp-ph-right"><a href="{{ PortalDefinition::url('issues') }}"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
-                        <a href="{{ PortalDefinition::url('issues') }}?fav=1" style="margin-left:12px;"><i class="fa fa-bookmark"></i> {{ PortalDefinition::trans('all.fav_link') }}</a>
-                        {{-- every project in one gantt (Exment 7.3, exment#2298) --}}
-                        @if(\App\Plugins\ExmentPM\PmPortalController::allGanttSupported())
-                        <a href="{{ PortalDefinition::url('issues', 'gantt') }}" style="margin-left:12px;"><i class="fa fa-align-left"></i> {{ PortalDefinition::trans('ag_link') }}</a>
-                        @endif</span>
-                </div>
-                <div class="pp-tabs" role="tablist">
-                    @foreach($tabList as $key => $label)
-                    <button type="button" role="tab" data-tab="{{ $key }}"
-                            aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $label }}<span class="c">{{ count($tabs[$key]) }}</span></button>
-                    @endforeach
-                    {{-- Filled from localStorage: what this browser looked at
-                         lately, so the server neither knows nor cares. --}}
-                    <button type="button" role="tab" data-tab="recent"
-                            aria-selected="false">{{ $t('tab_recent') }}<span class="c" id="pp-recent-count">0</span></button>
-                </div>
-                @foreach($tabList as $key => $label)
-                <div data-body="{{ $key }}" @if(!$loop->first) hidden @endif>
-                    @forelse($tabs[$key] as $row)
-                    <a class="pp-row" href="{{ $row['url'] }}">
-                        <span class="pj" title="{{ $row['project'] }}">{{ $row['project'] }}</span>
-                        <span class="key" title="{{ $row['key'] }}">{{ $row['key'] }}</span>
-                        <span class="sub" title="{{ $row['subject'] }}">{{ $row['subject'] }}</span>
-                        {{-- slots, filled or not, so the columns hold --}}
-                        <span class="prs">@if($row['priority'])<span class="pr" style="background:{{ $row['priority']['c'] }}">{{ $row['priority']['l'] }}</span>@endif</span>
-                        <span class="sts">@if($row['status'])<span class="st" style="background:{{ $row['status']['c'] }}">{{ $row['status']['l'] }}</span>@endif</span>
-                        <span class="due {{ $row['late'] ? 'late' : ($row['soon'] ? 'soon' : '') }}">{{ $row['due_label'] }}</span>
-                    </a>
-                    @empty
-                    <div class="pp-empty">{{ $t('empty_' . $key) }}</div>
-                    @endforelse
-                    @if(count($tabs[$key]) >= $dashboard['limit'])
-                    <div class="pp-more"><i class="fa fa-ellipsis-h"></i> {{ $t('more') }}</div>
-                    @endif
-                </div>
-                @endforeach
-                <div data-body="recent" hidden>
-                    <div class="pp-empty">{{ $t('empty_recent') }}</div>
-                </div>
-            </section>
         </div>
 
-        <div class="pp-right">
-            <section class="pp-panel">
-                <div class="pp-ph"><i class="fa fa-clock-o"></i> {{ $t('feed') }}</div>
+        <div class="pp-right" data-pcol="right">
+            <section class="pp-panel" data-panel="feed">
+                <div class="pp-ph"><i class="fa fa-clock-o"></i> {{ $t('feed') }}
+                    <span class="pp-fseg" role="group">
+                        <button type="button" data-feed="mine" aria-pressed="false">{{ $t('feed_mine') }}</button><button type="button" data-feed="all" aria-pressed="true">{{ $t('feed_all') }}</button>
+                    </span>
+                </div>
                 <div class="pp-feedbody">
                 @php $lastDay = null; @endphp
                 @forelse($dashboard['feed'] as $entry)
@@ -522,7 +625,7 @@
                 <div class="pp-fday">{{ $entry['day'] }}</div>
                 @php $lastDay = $entry['day']; @endphp
                 @endif
-                <a class="pp-fd" href="{{ $entry['url'] }}">
+                <a class="pp-fd" href="{{ $entry['url'] }}" @if(!empty($entry['mine'])) data-mine="1" @endif>
                     <span class="av" style="background:{{ $entry['who']['c'] }}">{{ $entry['who']['i'] }}@if(!empty($entry['who']['a']))<img class="bl-avimg" src="{{ $entry['who']['a'] }}" alt="" loading="lazy" onerror="this.remove()">@endif</span>
                     <span class="bd">
                         <span class="ln1"><b>{{ $entry['who']['n'] }}</b>{{ $t('feed_' . $entry['tp']) }} · {{ $entry['at'] }} · {{ $entry['project'] }}</span>
@@ -538,7 +641,26 @@
                 @if(count($dashboard['feed']) > 10)
                 </details>
                 @endif
+                <div class="pp-empty" id="pp-feed-none" hidden>{{ $t('feed_empty') }}</div>
                 </div>
+            </section>
+
+            <section class="pp-panel" data-panel="fav">
+                <div class="pp-ph"><i class="fa fa-star"></i> {{ $t('fav_projects') }}</div>
+                @php $favs = array_values(array_filter($projects, function ($p) { return !empty($p['starred']); })); @endphp
+                <div class="pp-favlist" id="pp-favlist">
+                    @foreach($favs as $project)
+                    <a class="pp-fav" href="{{ $project['url'] }}" data-id="{{ $project['id'] }}">
+                        <i class="fa fa-star"></i>
+                        <span class="nm" title="{{ $project['name'] }}">{{ $project['name'] }}</span>
+                        @if($project['key'] !== '')<span class="k">{{ $project['key'] }}</span>@endif
+                        <span class="op" title="{{ $t('card_open', ['count' => $project['open']]) }}">{{ $project['open'] }}</span>
+                        <span class="od" @if($project['overdue'] > 0) title="{{ $t('card_overdue', ['count' => $project['overdue']]) }}" @endif>{{ $project['overdue'] > 0 ? $project['overdue'] : '' }}</span>
+                        <span class="mi" @if($project['mine'] > 0) title="{{ $t('card_mine', ['count' => $project['mine']]) }}" @endif>{{ $project['mine'] > 0 ? $project['mine'] : '' }}</span>
+                    </a>
+                    @endforeach
+                </div>
+                <div class="pp-empty" id="pp-fav-none" @if(count($favs) > 0) hidden @endif>{{ $t('fav_empty') }}</div>
             </section>
         </div>
     </div>
@@ -620,6 +742,23 @@
 (function () {
     var root = document.querySelector('.pp-dash');
     if (!root) { return; }
+    var ME = @json($meId);
+    // How this person arranged the dashboard (panels, the feed switch, the project list), kept
+    // in this browser per person: nothing is asked of the server for it.
+    var PREFS = (function () {
+        var key = 'pp_dash.u' + String(ME);
+        var data = {};
+        try { data = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { data = {}; }
+        if (typeof data !== 'object' || Array.isArray(data)) { data = {}; }
+        return {
+            get: function (k) { return data[k]; },
+            set: function (k, v) {
+                if (v === undefined || v === null) { delete data[k]; } else { data[k] = v; }
+                try { localStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* full or blocked */ }
+            },
+            clear: function () { data = {}; try { localStorage.removeItem(key); } catch (e) { /* none */ } }
+        };
+    })();
 
     // ---- project tree: fold (▼/▶, すべて開く・閉じる, double-click) and
     //      drag & drop order for administrators ----------
@@ -639,8 +778,56 @@
             b.title = shut ? FOLD_T[0] : FOLD_T[1];
             b.setAttribute('aria-expanded', shut ? 'false' : 'true');
         }
+        // The short list: the favorites and the projects opened lately (the portal keeps their
+        // ids, pp_recent_pj, and the issues opened, pp_recent), flat; or the whole tree.
+        var SHORT = { on: PREFS.get('pjAll') !== true, ids: {} };
+        (function () {
+            rows().forEach(function (r) {
+                var star = r.querySelector('.pp-star');
+                if (star && star.getAttribute('aria-pressed') === 'true') { SHORT.ids[r.getAttribute('data-id')] = true; }
+            });
+            var me = String(ME);
+            var read = function (key) {
+                try { var v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+            };
+            read('pp_recent_pj.u' + me).slice(0, 8).forEach(function (id) { SHORT.ids[String(id)] = true; });
+            // the issues opened lately name their project by its address
+            var paths = {};
+            read('pp_recent.u' + me).slice(0, 20).forEach(function (e) {
+                if (e && e.u) { paths[String(e.u).split('#')[0].replace(/\/+$/, '')] = true; }
+            });
+            rows().forEach(function (r) {
+                var a = r.querySelector('.pp-pj-name');
+                var href = a ? String(a.getAttribute('href') || '').replace(/^https?:\/\/[^\/]+/, '').split('#')[0].replace(/\/+$/, '') : '';
+                if (href && paths[href]) { SHORT.ids[r.getAttribute('data-id')] = true; }
+            });
+        })();
+        function shortPaint() {
+            var mode = document.getElementById('pp-pjmode');
+            var any = Object.keys(SHORT.ids).length > 0;
+            // nothing to put in the short list: the whole tree, as before
+            var on = SHORT.on && any;
+            if (mode) {
+                mode.hidden = !any;
+                mode.textContent = on ? mode.getAttribute('data-all') : mode.getAttribute('data-short');
+            }
+            var ctl = document.getElementById('pp-dfold');
+            if (ctl && on) { ctl.hidden = true; }
+            return on;
+        }
         function apply() {
             var cut = -1;
+            if (shortPaint()) {
+                rows().forEach(function (r) {
+                    r.hidden = !SHORT.ids[r.getAttribute('data-id')];
+                    r.style.paddingLeft = r.hidden ? '' : '14px';
+                });
+                return;
+            }
+            rows().forEach(function (r) {
+                var dd = Number(r.getAttribute('data-depth') || 0);
+                r.style.paddingLeft = dd > 0 ? (14 + 22 * Math.min(dd, 4)) + 'px' : '';
+            });
             rows().forEach(function (r) {
                 var d = Number(r.getAttribute('data-depth') || 0);
                 if (cut >= 0 && d > cut) { r.hidden = true; return; }
@@ -671,6 +858,16 @@
             var ctl = document.getElementById('pp-dfold');
             if (ctl) { ctl.hidden = !any; }
             apply();
+            var mode = document.getElementById('pp-pjmode');
+            if (mode) {
+                mode.addEventListener('click', function (ev) {
+                    ev.preventDefault();
+                    SHORT.on = !SHORT.on;
+                    PREFS.set('pjAll', !SHORT.on);
+                    if (ctl) { ctl.hidden = !any; }
+                    apply();
+                });
+            }
         }
         function all(close) {
             fold = {};
@@ -810,6 +1007,219 @@
     root.querySelectorAll('[data-goto]').forEach(function (b) {
         b.addEventListener('click', function () { showTab(b.getAttribute('data-goto')); });
     });
+
+    // ---- 未読: mark one or all read -------------------------------------
+    // Through the routes the project screen uses (issue/{id}/read, reads), which check the
+    // project and the issue as they always do.
+    (function () {
+        var token = document.querySelector('meta[name="csrf-token"]');
+        token = token ? token.getAttribute('content') : '';
+        var tabCount = document.getElementById('pp-unread-count');
+        var kpiCount = document.getElementById('pp-kpi-unread');
+        var FAIL = @json($t('read_fail'));
+        function post(url, body) {
+            return fetch(url, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                body: body
+            }).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
+              .then(function (j) { if (!j || !j.ok) { throw new Error('not ok'); } return j; });
+        }
+        function less(n) {
+            [tabCount, kpiCount].forEach(function (el) {
+                if (el) { el.textContent = String(Math.max(0, Number(el.textContent || 0) - n)); }
+            });
+        }
+        function gone(row) {
+            row.classList.add('done');
+            setTimeout(function () { if (row.parentNode) { row.parentNode.removeChild(row); } }, 250);
+        }
+        function failed() { if (window.toastr) { window.toastr.error(FAIL); } else { window.alert(FAIL); } }
+        root.addEventListener('click', function (ev) {
+            var b = ev.target.closest('.pp-uread');
+            if (!b) { return; }
+            ev.preventDefault();
+            var row = b.closest('.pp-urow');
+            if (!row || b.disabled) { return; }
+            b.disabled = true;
+            post(row.getAttribute('data-read'), 'read=1').then(function () { gone(row); less(1); })
+                .catch(function () { b.disabled = false; failed(); });
+        });
+        var all = document.getElementById('pp-unread-all');
+        if (all) {
+            all.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                var rows = Array.prototype.slice.call(root.querySelectorAll('.pp-urow:not(.done)'));
+                if (!rows.length) { return; }
+                // one request per project, the ids of its rows
+                var by = {};
+                rows.forEach(function (r) {
+                    var u = r.getAttribute('data-reads');
+                    (by[u] = by[u] || []).push(r);
+                });
+                var total = Number((tabCount && tabCount.textContent) || 0);
+                Promise.all(Object.keys(by).map(function (u) {
+                    return post(u, 'read=1&ids=' + encodeURIComponent(by[u].map(function (r) { return r.getAttribute('data-id'); }).join(',')))
+                        .then(function () { by[u].forEach(gone); less(by[u].length); return true; }, function () { return false; });
+                })).then(function (oks) {
+                    if (oks.indexOf(false) >= 0) { failed(); return; }
+                    // more than the list showed: the next ones come with the page
+                    if (total > rows.length) { location.reload(); }
+                });
+            });
+        }
+    })();
+
+    // ---- 最近の更新: 自分に関係 / すべて ------------------------------------
+    (function () {
+        var body = root.querySelector('.pp-feedbody');
+        var seg = root.querySelector('.pp-fseg');
+        if (!body || !seg) { return; }
+        function paint(mode) {
+            seg.querySelectorAll('[data-feed]').forEach(function (b) {
+                b.setAttribute('aria-pressed', b.getAttribute('data-feed') === mode ? 'true' : 'false');
+            });
+            body.classList.toggle('only-mine', mode === 'mine');
+            // a day with nothing left under it loses its header
+            var head = null, shown = 0, any = 0;
+            var close = function () { if (head) { head.hidden = shown === 0; } };
+            body.querySelectorAll('.pp-fday, .pp-fd').forEach(function (el) {
+                if (el.classList.contains('pp-fday')) { close(); head = el; shown = 0; return; }
+                if (mode !== 'mine' || el.hasAttribute('data-mine')) { shown++; any++; }
+            });
+            close();
+            var none = document.getElementById('pp-feed-none');
+            if (none) { none.hidden = !(mode === 'mine' && any === 0 && body.querySelector('.pp-fd')); }
+            var more = body.querySelector('.pp-fmore');
+            if (more && mode === 'mine') { more.open = true; }
+        }
+        seg.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-feed]');
+            if (!b) { return; }
+            var mode = b.getAttribute('data-feed');
+            PREFS.set('feed', mode === 'mine' ? 'mine' : null);
+            paint(mode);
+        });
+        paint(PREFS.get('feed') === 'mine' ? 'mine' : 'all');
+    })();
+
+    // ---- the panels: fold, move up / down in their column, hide ------------
+    (function () {
+        var W = @json($panelWords);
+        var cols = {};
+        root.querySelectorAll('[data-pcol]').forEach(function (c) { cols[c.getAttribute('data-pcol')] = c; });
+        var panels = function (col) { return Array.prototype.slice.call(col.querySelectorAll(':scope > [data-panel]')); };
+        var names = {};
+        root.querySelectorAll('[data-panel]').forEach(function (p) {
+            var h = p.querySelector('.pp-ph');
+            names[p.getAttribute('data-panel')] = h ? h.textContent.replace(/\s+/g, ' ').trim().split(' (')[0].slice(0, 30) : p.getAttribute('data-panel');
+        });
+        function save() {
+            var order = {};
+            Object.keys(cols).forEach(function (k) { order[k] = panels(cols[k]).map(function (p) { return p.getAttribute('data-panel'); }); });
+            PREFS.set('order', order);
+        }
+        function paintHidden() {
+            var hide = PREFS.get('hide') || {};
+            var fold = PREFS.get('fold') || {};
+            var chips = document.getElementById('pp-layout-hidden');
+            var bar = document.getElementById('pp-layoutbar');
+            if (chips) { chips.textContent = ''; }
+            var n = 0;
+            root.querySelectorAll('[data-panel]').forEach(function (p) {
+                var id = p.getAttribute('data-panel');
+                p.hidden = !!hide[id];
+                p.classList.toggle('folded', !!fold[id]);
+                if (hide[id] && chips) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.setAttribute('data-unhide', id);
+                    b.textContent = '+ ' + names[id];
+                    chips.appendChild(b);
+                    n++;
+                }
+            });
+            var custom = !!(PREFS.get('order') || n || Object.keys(fold).length);
+            if (bar) {
+                bar.hidden = !custom;
+                bar.querySelector('.lb').hidden = n === 0;
+            }
+        }
+        // the order kept, panels unknown to it (new ones) stay where the page put them
+        var order = PREFS.get('order');
+        if (order && typeof order === 'object') {
+            Object.keys(order).forEach(function (k) {
+                if (!cols[k] || !Array.isArray(order[k])) { return; }
+                order[k].forEach(function (id) {
+                    var p = root.querySelector('[data-panel="' + String(id).replace(/[^a-z]/g, '') + '"]');
+                    if (p) { cols[k].appendChild(p); }
+                });
+            });
+        }
+        root.querySelectorAll('[data-panel]').forEach(function (p) {
+            var h = p.querySelector('.pp-ph');
+            if (!h) { return; }
+            var tools = document.createElement('span');
+            tools.className = 'pp-ptools';
+            [['fold', 'fa-minus'], ['up', 'fa-chevron-up'], ['down', 'fa-chevron-down'], ['hide', 'fa-times']].forEach(function (t) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.setAttribute('data-ptool', t[0]);
+                b.title = W[t[0]];
+                b.setAttribute('aria-label', W[t[0]]);
+                b.innerHTML = '<i class="fa ' + t[1] + '"></i>';
+                tools.appendChild(b);
+            });
+            h.appendChild(tools);
+        });
+        root.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-ptool]');
+            if (b) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                var p = b.closest('[data-panel]');
+                var id = p.getAttribute('data-panel');
+                var tool = b.getAttribute('data-ptool');
+                if (tool === 'fold' || tool === 'hide') {
+                    var map = PREFS.get(tool) || {};
+                    if (map[id]) { delete map[id]; } else { map[id] = true; }
+                    PREFS.set(tool, Object.keys(map).length ? map : null);
+                } else {
+                    var sib = tool === 'up' ? p.previousElementSibling : p.nextElementSibling;
+                    while (sib && !sib.hasAttribute('data-panel')) { sib = tool === 'up' ? sib.previousElementSibling : sib.nextElementSibling; }
+                    if (sib) {
+                        p.parentNode.insertBefore(p, tool === 'up' ? sib : sib.nextElementSibling);
+                    } else {
+                        // past the end of its column: into the other one
+                        var other = p.parentNode.getAttribute('data-pcol') === 'left' ? cols.right : cols.left;
+                        if (other) {
+                            var list = panels(other);
+                            if (tool === 'up') { other.appendChild(p); } else { other.insertBefore(p, list[0] || null); }
+                        }
+                    }
+                    save();
+                }
+                paintHidden();
+                return;
+            }
+            var u = ev.target.closest('[data-unhide]');
+            if (u) {
+                var hide = PREFS.get('hide') || {};
+                delete hide[u.getAttribute('data-unhide')];
+                PREFS.set('hide', Object.keys(hide).length ? hide : null);
+                paintHidden();
+            }
+        });
+        var reset = document.getElementById('pp-layout-reset');
+        if (reset) {
+            reset.addEventListener('click', function (ev) {
+                ev.preventDefault();
+                ['order', 'hide', 'fold'].forEach(function (k) { PREFS.set(k, null); });
+                location.reload();
+            });
+        }
+        paintHidden();
+    })();
 
     // ---- recently viewed ---------------------------------------------
     // Written by the portal page whenever an issue detail opens; read here.
