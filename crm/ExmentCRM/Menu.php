@@ -18,11 +18,44 @@ class Menu
 
     const GROUP = 'sales';
 
-    public static function ensure(): void
+    /**
+     * ensure(), asked once for an installation of the plugin instead of on every request: Exment
+     * builds the page class of every plugin on every request (more than once on some versions),
+     * and the look at the plugin and the menu was two queries each time. The answer is kept for
+     * a day under a key that holds the plugin's row - its id, its version and when it was last
+     * written - so a plugin installed, updated or switched on again is looked at afresh, and the
+     * entry is still made on the first request after that. Without a working cache it is looked
+     * at as before.
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    public static function ensureOnce($plugin): void
+    {
+        $key = null;
+        try {
+            $key = static::MENU_NAME . '_menu:' . md5(\DB::connection()->getDatabaseName() . '|' . $plugin->id . '|' . $plugin->version
+                . '|' . strval($plugin->updated_at) . '|' . strval($plugin->active_flg));
+            if (\Cache::get($key)) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            $key = null;
+        }
+        if (static::ensure() && $key !== null) {
+            try {
+                \Cache::put($key, 1, now()->addDay());
+            } catch (\Throwable $e) {
+                // not kept: looked at again on the next request
+            }
+        }
+    }
+
+    /** @return bool whether the entry is there now (false: it could not be looked at) */
+    public static function ensure(): bool
     {
         $plugin = Crm::plugin();
         if (!isset($plugin) || !hasTable('admin_menu')) {
-            return;
+            return false;
         }
         // Exment reads the translations of the plugin after it builds the plugin, and this runs while it
         // builds it: read them here, or the title of the menu is the key of the word
@@ -35,7 +68,7 @@ class Menu
                 \DB::table('admin_menu')->where('id', $menu->id)->update(['title' => $title, 'updated_at' => now()]);
                 System::clearCache();
             }
-            return;
+            return true;
         }
         // the groups of the feature map (Exment 7.2.1 and later)
         $group = method_exists(\Exceedone\Exment\Model\Menu::class, 'groupParentId')
@@ -56,6 +89,8 @@ class Menu
             'updated_at' => $now,
         ]);
         System::clearCache();
+
+        return true;
     }
 
     /**

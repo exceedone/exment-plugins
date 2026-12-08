@@ -34,8 +34,8 @@ class PortalGitHooks
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('gitlink.feature')),
-                'description' => strval(PortalDefinition::trans('gitlink.feature_help')),
+                'label' => PortalDefinition::featureWord('gitlink.feature'),
+                'description' => PortalDefinition::featureWord('gitlink.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
@@ -64,6 +64,16 @@ class PortalGitHooks
     {
         if (static::$routed || app()->routesAreCached()) {
             return;
+        }
+        // Only a delivery of a Git host comes to this route: it is added for a request to its
+        // own address (and on the command line, where the routes are listed), not to the routes
+        // of every other request.
+        try {
+            if (!app()->runningInConsole() && !request()->is(static::PREFIX . '/hook/*')) {
+                return;
+            }
+        } catch (\Throwable $e) {
+            // no request to look at: registered, as before
         }
         static::$routed = true;
         Route::post(static::PREFIX . '/hook/{key}', function (Request $request, $key) {

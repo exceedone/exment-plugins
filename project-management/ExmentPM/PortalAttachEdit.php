@@ -45,8 +45,8 @@ class PortalAttachEdit
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('attach.feature')),
-                'description' => strval(PortalDefinition::trans('attach.feature_help')),
+                'label' => PortalDefinition::featureWord('attach.feature'),
+                'description' => PortalDefinition::featureWord('attach.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

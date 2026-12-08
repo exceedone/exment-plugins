@@ -37,8 +37,8 @@ class PortalDealProject
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('deal_project.feature')),
-                'description' => strval(PortalDefinition::trans('deal_project.feature_help')),
+                'label' => PortalDefinition::featureWord('deal_project.feature'),
+                'description' => PortalDefinition::featureWord('deal_project.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

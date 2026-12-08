@@ -56,8 +56,8 @@ class PortalDigest
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('digest.feature')),
-                'description' => strval(PortalDefinition::trans('digest.feature_help')),
+                'label' => PortalDefinition::featureWord('digest.feature'),
+                'description' => PortalDefinition::featureWord('digest.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

@@ -53,8 +53,8 @@ class PortalQuickAdd
                 }
             }
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('quick.feature')),
-                'description' => strval(PortalDefinition::trans('quick.feature_help')),
+                'label' => PortalDefinition::featureWord('quick.feature'),
+                'description' => PortalDefinition::featureWord('quick.feature_help'),
                 'endpoints' => $endpoints,
             ]);
         } catch (\Throwable $e) {

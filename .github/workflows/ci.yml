@@ -306,6 +306,11 @@ jobs:
       - name: freee (API, mapping)
         run: php freee/tools/test-freee.php
 
+      # The menu entry of the apps (Assets, CRM, GA, HR, Requests) is looked at once for an
+      # installation of the plugin, not by a query on every request; made after an install or update.
+      - name: Menu entry of the apps, once
+        run: php .github/ci/test-menu-once.php
+
       # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
       - name: Plugin names (CRM)
