@@ -1991,17 +1991,32 @@ class PmPortalController extends AdminControllerBase
         if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
             return [];
         }
-        $db = getDBTableName($this->issue_table);
         $projectName = $this->project_table->table_name;
-        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+        // ISS00166: the ids of this project's issues first, then the children by the index of the
+        // parent column. As one query with "in (select id ...)", MySQL compared the indexed column
+        // (a string) with the ids (numbers) and read the whole issue table: 1.7 s on every switch
+        // of the project in ex1task (one query of about 140; the rest took 0.3 s together).
+        $parentIds = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
             ->whereNull('deleted_at')
-            ->where('parent_type', $projectName)
-            ->where('parent_id', '<>', $project->id)
-            ->whereIn($this->dashboardQueryKey($parentColumn), function ($q) use ($db, $projectName, $project) {
-                $q->select('id')->from($db)->whereNull('deleted_at')
-                    ->where('parent_type', $projectName)->where('parent_id', $project->id);
-            })
-            ->orderBy('id')->limit(2000)->get();
+            ->where('parent_type', $projectName)->where('parent_id', $project->id)
+            ->pluck('id')->map(function ($id) {
+                // as strings, the type of the indexed column, so that its index is used
+                return strval($id);
+            })->all();
+        if (empty($parentIds)) {
+            return [];
+        }
+        $key = $this->dashboardQueryKey($parentColumn);
+        $kids = collect();
+        foreach (array_chunk($parentIds, 1000) as $chunk) {
+            $kids = $kids->merge($this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+                ->whereNull('deleted_at')
+                ->where('parent_type', $projectName)
+                ->where('parent_id', '<>', $project->id)
+                ->whereIn($key, $chunk)
+                ->orderBy('id')->limit(2000)->get());
+        }
+        $kids = $kids->sortBy('id')->take(2000)->values();
         if ($kids->isEmpty()) {
             return [];
         }
