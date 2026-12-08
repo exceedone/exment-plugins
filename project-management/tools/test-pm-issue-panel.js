@@ -86,6 +86,7 @@ function makeBrowser(opts) {
             let href = '';
             Object.defineProperty(node, 'href', { set(v) { href = new URL(String(v), ORIGIN + loc.pathname).href; }, get() { return href; } });
             Object.defineProperty(node, 'pathname', { get() { return new URL(href).pathname; } });
+            Object.defineProperty(node, 'origin', { get() { return new URL(href).origin; } });
         }
         return node;
     }
@@ -141,8 +142,13 @@ function makeBrowser(opts) {
         fetch: (url, init) => { posted.push([url, JSON.parse(init.body)]); return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true }); },
     };
     win.window = win;
+    const pjaxOn = {};
+    if (opts.jquery) {
+        const chain = { on: (type, fn) => { (pjaxOn[String(type).split('.')[0]] = pjaxOn[String(type).split('.')[0]] || []).push(fn); return chain; } };
+        win.jQuery = () => chain;
+    }
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, posted, runTimers, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, runTimers, pjax: (type, ...args) => (pjaxOn[type] || []).forEach((fn) => fn({ type }, ...args)), api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -813,10 +819,10 @@ test('the light page on the server: one issue and the ones it names, a plain doc
     assert.ok(page.indexOf("view(PortalDefinition::view('index'), [") > 0 && page.indexOf("'light' => true,") > 0, 'the project\'s own view');
     assert.ok(page.indexOf('$this->AdminContent(') < 0, 'not inside the admin\'s layout');
     assert.ok(page.indexOf("'X-PP-Light' => '1'") > 0 && page.indexOf('if ($part) {') > 0, 'the inside alone for a page already in the frame');
-    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
     assert.ok(build.indexOf('$issues = $this->lightIssues($project, $light);') > 0, 'not the project\'s issues');
     assert.ok(build.indexOf("($features['wiki'] && $light === null)") > 0 && build.indexOf("($features['file'] && $light === null)") > 0 && build.indexOf("($features['gantt'] && $light === null)") > 0, 'no wiki, files or chart data');
-    assert.ok(build.indexOf("'light' => $light !== null ? ['id' => $light] : null,") > 0 && build.indexOf("'data_full' => PortalDefinition::url($project->id, 'data'),") > 0);
+    assert.ok(build.indexOf("'light' => $light !== null ? ['id' => $light] + ($first ? ['first' => true] : []) : null,") > 0 && build.indexOf("'data_full' => PortalDefinition::url($project->id, 'data'),") > 0);
     const index = read(path.join(PM, 'resources', 'views', 'index.blade.php'));
     assert.ok(index.indexOf("@if($canManage && empty($light))") > 0 && index.indexOf("@if(!empty($light))") > 0, 'without the bar and the settings pane');
     const view = read(path.join(PM, 'resources', 'views', 'light.blade.php'));
@@ -831,6 +837,83 @@ test('the light page on the server: one issue and the ones it names, a plain doc
     assert.ok(routing.indexOf("if (D.light.id && lightOwn.toUpperCase() === String(m[1]).toUpperCase()) {") > 0, 'its own issue under a name only the server knows');
     assert.ok(src('typeahead.js').indexOf('ppLightFull();') > 0 && panel.indexOf('function ppLightFull() {') > 0, 'the list # offers reads the project\'s issues then, once');
     assert.ok(panel.indexOf('window.ppPanelFrameSaved = function (method, url) {') > 0 && panel.indexOf('window.ppPanelFrameSaved(method, url)') > 0, 'a save is still told after the script started again');
+});
+
+test('the issue\'s own page (the panel off): the page loading names the issue in a header, nothing in the address, nothing ahead', () => {
+    const b = makeBrowser({ mode: 'page', jquery: true });
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002'), ORIGIN + BASE + '/WEB#issues']);
+    const sent = (url) => { const heads = {}; b.pjax('pjax:beforeSend', { setRequestHeader: (k, v) => { heads[k] = v; } }, { url: url }); return heads; };
+    // nothing is said before a click
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB?_pjax=%23pjax-container'), {});
+    const ev = clickEvent(links[0]);
+    b.click(ev);
+    assert.ok(!ev.defaultPrevented && !b.api.isOpen(), 'the link is followed as it is: its address is the real one');
+    assert.strictEqual(b.api._state.frame, null, 'no frame, nothing read by the click itself');
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB?_pjax=%23pjax-container'), { 'X-PP-First': 'TK00001' });
+    // once: the next page loading (Back, another link) says nothing
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB?_pjax=%23pjax-container'), {});
+    // the page loading of another address is not this issue's
+    b.click(clickEvent(links[1]));
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/OTHER'), {});
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB'), {}, 'and the note is gone with it');
+    // a link that names no issue; Ctrl+click (a new tab: the whole page)
+    b.click(clickEvent(links[2]));
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB'), {});
+    b.click(clickEvent(links[0], { ctrlKey: true }));
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB'), {});
+    // a key with letters of another script travels encoded
+    const ja = makeList(b, [ORIGIN + BASE + '/WEB#issue-' + encodeURIComponent('課題-1')]);
+    b.click(clickEvent(ja[0]));
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB'), { 'X-PP-First': encodeURIComponent('課題-1') });
+    // a link the admin's page loading does not follow (the whole document is read)
+    const whole = makeList(b, [U('WEB', 'TK00001')], [{ hasAttribute: (k) => k === 'data-nopjax' }]);
+    b.click(clickEvent(whole[0]));
+    assert.deepStrictEqual(sent(ORIGIN + BASE + '/WEB'), {});
+
+    // on the project's own page an issue of that project is a change of the hash: no page is read
+    const own = makeBrowser({ mode: 'page', jquery: true, portal: true, url: BASE + '/WEB#issues' });
+    const mine = makeList(own, [U('WEB', 'TK00001'), U('APP', 'TK00009')]);
+    const heads = (url) => { const h = {}; own.pjax('pjax:beforeSend', { setRequestHeader: (k, v) => { h[k] = v; } }, { url: url }); return h; };
+    own.click(clickEvent(mine[0]));
+    assert.deepStrictEqual(heads(ORIGIN + BASE + '/WEB'), {});
+    // another project's issue from there is
+    own.click(clickEvent(mine[1]));
+    assert.deepStrictEqual(heads(ORIGIN + BASE + '/APP'), { 'X-PP-First': 'TK00009' });
+
+    // the panel on: the click is the panel's, no header
+    const on = makeBrowser({ jquery: true });
+    const rows = makeList(on, [U('WEB', 'TK00001')]);
+    on.click(clickEvent(rows[0]));
+    assert.ok(on.api.isOpen());
+    const none = {};
+    on.pjax('pjax:beforeSend', { setRequestHeader: (k, v) => { none[k] = v; } }, { url: ORIGIN + BASE + '/WEB' });
+    assert.deepStrictEqual(none, {});
+});
+
+test('the own page that came with one issue first: the server\'s side and the page\'s', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    const show = ctl.slice(ctl.indexOf('public function show(Request $request, Content $content, $id = null)'), ctl.indexOf('public function embed('));
+    assert.ok(show.indexOf('$first = $this->firstIssue($request, $project);') > 0 && show.indexOf('$payload = $this->buildPayload($project, $first, $first !== null);') > 0);
+    assert.ok(show.indexOf("'topbar' => $topbar,") > 0 && show.indexOf('return $this->AdminContent($content)->body($html);') > 0, 'the project\'s whole page, in the admin\'s layout');
+    const first = ctl.slice(ctl.indexOf('protected function firstIssue('), ctl.indexOf('protected function lightIssuePage('));
+    assert.ok(first.indexOf("$request->header('X-PP-First')") > 0 && first.indexOf('!$request->pjax()') > 0, 'only for a page loading of the admin that names an issue');
+    assert.ok(first.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0, 'the same check as the light page: an issue of this project the user may read');
+    assert.ok(first.indexOf("config('exment.pmportal.first_issue_min', static::FIRST_MIN)") > 0 && first.indexOf('$this->projectIssueQuery($project)->count() < $min') > 0, 'a small project comes whole, in one request');
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
+    assert.ok(build.indexOf("'data' => PortalDefinition::url($project->id, 'data') . (($light !== null && !$first) ? '?pp_issue=' . $light : ''),") > 0, 'what the page reads next is the whole project');
+
+    const panel = read(path.join(PM, 'resources', 'js', 'src', 'panel.js'));
+    const full = panel.slice(panel.indexOf('function ppFirstFull() {'), panel.indexOf('function ppPanelFrameIdle() {'));
+    assert.ok(full.indexOf('if (PP_FRAME || !light || !light.first || light.busy || !(D.urls && D.urls.data)) { return; }') > 0, 'once, on the page itself (not the panel\'s light page)');
+    assert.ok(full.indexOf('$.ajax({ url: D.urls.data,') > 0 && full.indexOf('adoptPayload(res.payload, seq);') > 0, 'one request, drawn as after any change');
+    assert.ok(full.indexOf('if (!safeToRefresh()) { setTimeout(land, 1500); return; }') > 0, 'not over something half written');
+    assert.ok(full.indexOf('DET[key]._seq = seq + 0.5;') > 0, 'the details the page came with are kept');
+    assert.ok(full.indexOf('markStale(true);') > 0, 'not read: the page says it is not up to date');
+    assert.ok(panel.indexOf('if (!D.light || D.light.first || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }') > 0);
+    const boot = read(path.join(PM, 'resources', 'js', 'src', 'boot.js'));
+    assert.ok(boot.indexOf('ppAfterPaint(ppFirstFull);') > boot.indexOf('\n    route();\n'), 'after the issue is drawn');
+    const routing = read(path.join(PM, 'resources', 'js', 'src', 'routing.js'));
+    assert.ok(routing.indexOf('if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }') > 0 && routing.indexOf('else if (id === null) { D.light.again = true; return; }') > 0, 'the issue under the name the server knew; another one waits for the project');
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {

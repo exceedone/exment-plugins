@@ -623,7 +623,15 @@ class PmPortalController extends AdminControllerBase
             'fa-folder-open'
         );
 
-        $payload = $this->buildPayload($project);
+        // The issue's own page, reached from another page of the portal: the address names the
+        // issue after its #, which is not sent - the portal's script says it in a header of the
+        // page loading (issue-panel.js). The page then comes with that issue alone, as the
+        // light page does, so that the issue is on the screen without waiting for the whole
+        // project; its script reads the rest right after (urls.data) and draws the screens
+        // from it. An address opened by itself (a new tab, a reload, Back) has no such header
+        // and is the whole page, as it always was.
+        $first = $this->firstIssue($request, $project);
+        $payload = $this->buildPayload($project, $first, $first !== null);
         PortalTiming::mark('payload');
         $topbar = $this->topbarData(strval($project->id));
         PortalTiming::mark('topbar');
@@ -3106,6 +3114,9 @@ class PmPortalController extends AdminControllerBase
     /** The issues beside the one of a light page (its children and theirs, the related ones), at most. */
     const LIGHT_MAX = 200;
 
+    /** The issues a project has before its own page, reached from another page, comes with one issue first. */
+    const FIRST_MIN = 300;
+
     /**
      * One issue of a project by what an address calls it (its key, an older key, its id): the
      * one the user may read, of this project; null otherwise.
@@ -3125,6 +3136,34 @@ class PmPortalController extends AdminControllerBase
         }
 
         return $issue;
+    }
+
+    /**
+     * The issue a page loading of the portal asks to be shown first (the header X-PP-First:
+     * its key or id, as an address writes it), when it is one of this project the user may
+     * read: its id. Null otherwise - the page is then the whole one.
+     *
+     * Only for a project with many issues (FIRST_MIN, or the setting
+     * exment.pmportal.first_issue_min; 0 switches it off). Reading one issue first saves what
+     * reading all of them costs, and costs a second request for the rest: on a small project
+     * that is no faster (measured: the same half second, and the list a fifth of a second
+     * later), so a small project's page comes whole, in one request, as before.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function firstIssue(Request $request, $project): ?int
+    {
+        $ref = $request->header('X-PP-First');
+        if (!$request->pjax() || !is_string($ref) || trim($ref) === '') {
+            return null;
+        }
+        $min = intval(config('exment.pmportal.first_issue_min', static::FIRST_MIN));
+        if ($min <= 0 || $this->projectIssueQuery($project)->count() < $min) {
+            return null;
+        }
+        $issue = $this->lightIssue($project, trim(rawurldecode($ref)));
+
+        return isset($issue) ? intval($issue->id) : null;
     }
 
     /**
@@ -3266,8 +3305,10 @@ class PmPortalController extends AdminControllerBase
     /**
      * @param int|null $light the id of the one issue of a light page (0: none that may be read);
      *     null for the whole project
+     * @param bool $first the one issue is only what the project's own page starts with: the
+     *     page reads the whole project next (urls.data is the whole one's)
      */
-    protected function buildPayload($project, ?int $light = null)
+    protected function buildPayload($project, ?int $light = null, bool $first = false)
     {
         $pj = $this->def['project'];
         $is = $this->def['issue'];
@@ -3505,7 +3546,7 @@ class PmPortalController extends AdminControllerBase
             // project changes, or the day does (0.16s on a large site).
             // The page is of one issue alone (the panel): which one, and that the lists of the
             // project's issues are not here.
-            'light' => $light !== null ? ['id' => $light] : null,
+            'light' => $light !== null ? ['id' => $light] + ($first ? ['first' => true] : []) : null,
             'burndown' => ($features['gantt'] && $light === null) ? $this->pmCached('burndown', [
                 intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
             ], function () use ($project, $issues, $archive, $milestones) {
@@ -3596,7 +3637,7 @@ class PmPortalController extends AdminControllerBase
                 'delete_project' => PortalDefinition::url($project->id, 'delete'),
                 'dashboard' => PortalDefinition::url(),
                 // read again as it was read: a light page stays light
-                'data' => PortalDefinition::url($project->id, 'data') . ($light !== null ? '?pp_issue=' . $light : ''),
+                'data' => PortalDefinition::url($project->id, 'data') . (($light !== null && !$first) ? '?pp_issue=' . $light : ''),
                 // every issue of the project (a light page reads them when something needs them)
                 'data_full' => PortalDefinition::url($project->id, 'data'),
                 'stamp' => PortalDefinition::url($project->id, 'stamp'),

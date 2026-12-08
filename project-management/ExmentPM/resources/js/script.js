@@ -961,7 +961,7 @@ window.PmPortalBoot = function () {
     // issues. What needs them all - the list # offers while a comment is written - reads them
     // then, once, and adds them to the ones here; the screen is not drawn again.
     function ppLightFull() {
-        if (!D.light || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
+        if (!D.light || D.light.first || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
         var light = D.light;
         light.busy = true;
         $.ajax({ url: D.urls.data_full, dataType: 'json', cache: false }).done(function (res) {
@@ -973,6 +973,38 @@ window.PmPortalBoot = function () {
             $.extend(D.users, res.payload.users || {});
             light.full = true;
         }).always(function () { light.busy = false; });
+    }
+    // The issue's own page reached from another page of the portal (D.light.first) came with
+    // the one issue, so that it is on the screen without waiting for the whole project. The
+    // rest is read here, once the issue is drawn, and the screens are drawn from it as after
+    // any change (adoptPayload): one request, the one a page read again makes. The issue on
+    // the screen keeps the details it came with. With something half written on the screen
+    // the data waits for the next quiet moment.
+    function ppFirstFull() {
+        var light = D.light;
+        if (PP_FRAME || !light || !light.first || light.busy || !(D.urls && D.urls.data)) { return; }
+        light.busy = true;
+        var seq = ++DET_SEQ;
+        $.ajax({ url: D.urls.data, dataType: 'json', cache: false }).done(function (res) {
+            if (!alive() || D.light !== light) { return; }
+            if (!res || !res.ok || !res.payload) { light.busy = false; markStale(true); return; }
+            var land = function () {
+                if (!alive() || D.light !== light) { return; }
+                if (!safeToRefresh()) { setTimeout(land, 1500); return; }
+                // the details the page came with are as new as this data: not read a second time
+                Object.keys(DET || {}).forEach(function (key) {
+                    if (DET[key] && !(DET[key]._seq > seq)) { DET[key]._seq = seq + 0.5; }
+                });
+                try { adoptPayload(res.payload, seq); } catch (e) {
+                    if (window.console && console.error) { console.error(e); }
+                    markStale(true);
+                    return;
+                }
+                // an issue asked for meanwhile that the first data did not have
+                if (light.again) { route(); }
+            };
+            land();
+        }).fail(function () { light.busy = false; if (alive()) { markStale(true); } });
     }
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
@@ -14021,6 +14053,15 @@ window.PmPortalBoot = function () {
                     return;
                 }
             }
+            if (!PP_FRAME && D.light && D.light.first) {
+                // The project's own page that came with one issue first (panel.js, ppFirstFull):
+                // the one its address names, under whatever name the server knew it by. Any
+                // other issue waits for the rest of the project, which is on its way.
+                var firstOwn = !D.light.routed;
+                D.light.routed = true;
+                if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { D.light.again = true; return; }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the
@@ -16171,6 +16212,9 @@ window.PmPortalBoot = function () {
         }
     }
     route();
+    // the page came with one issue alone (reached from another page of the portal): the rest
+    // of the project once that issue is painted
+    ppAfterPaint(ppFirstFull);
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
     ppQueue.dropLow();
