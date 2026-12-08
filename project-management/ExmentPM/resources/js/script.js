@@ -13718,11 +13718,26 @@ window.PmPortalBoot = function () {
     // the cursor arriving and the click - and if the warm-up is already in
     // the background queue, waiting its turn behind a pause, this is what
     // takes it out and runs it now.
+    //
+    // Pointing, not passing: the pointer has to rest on the tab a moment, and
+    // the page has to be drawn first. On a switch of the project the pointer
+    // crosses the tab row on its way from the project menu, and that alone
+    // asked for the gantt (half a second on the server) on every switch.
+    var TAB_WARM = { timer: null, scr: '' };
     document.getElementById('pp-tabs').addEventListener('mouseover', function (ev) {
         var t = ev.target.closest('.bl-tab');
-        if (!t) { return; }
-        var scr = t.getAttribute('data-scr');
-        if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        var scr = t ? t.getAttribute('data-scr') : '';
+        if (scr !== 'board' && scr !== 'gantt') { clearTimeout(TAB_WARM.timer); TAB_WARM.scr = ''; return; }
+        if (TAB_WARM.scr === scr) { return; }
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = scr;
+        TAB_WARM.timer = setTimeout(function () {
+            ppAfterPaint(function () { if (TAB_WARM.scr === scr) { ensureEmbed(scr); } });
+        }, 250);
+    });
+    document.getElementById('pp-tabs').addEventListener('mouseleave', function () {
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = '';
     });
     /* ---- hovercard: who that @ is, what that #123 is -------------------
        Two kinds, one panel. An issue card is drawn straight out of the rows
