@@ -590,6 +590,56 @@ test('ROW-1: child rows are white, unread is ● + bold + edge, hover and ticked
     assert.ok(ja('row_unread') && index.indexOf("'row_unread'") > 0);
 });
 
+test('the issue screen says "Back": one step of the history when that is where it was opened from, else the list', () => {
+    const routing = read('routing.js');
+    const make = (o) => new Function('o', `
+        var PP_FRAME = !!o.frame; var D = { urls: { projects: 'https://pm.example.invalid/admin/plugins/exment_pm' } };
+        var window = { history: { length: o.length }, ppPrevPm: o.prev };
+        var history = window.history; var location = { host: 'pm.example.invalid' };
+        var document = { referrer: o.referrer || '', createElement: function () { var a = { set href(v) { var u = v ? new URL(v) : null; a.host = u ? u.host : ''; a.pathname = u ? u.pathname : ''; } }; return a; } };
+        var L = { back_btn: 'Back', back_list: 'Issues', back_tip: 'Back to %s' };
+        function esc(s) { return String(s); } function backListQuery() { return ''; }
+        ${functionSource(routing, 'ppCameFromPortal')}
+        var BACK = { from: 'issues', flash: null, step: false, came: ppCameFromPortal() };
+        ${functionSource(routing, 'backFrom')}
+        ${functionSource(routing, 'backTarget')}
+        ${functionSource(routing, 'backByHistory')}
+        ${functionSource(routing, 'backButton')}
+        return { BACK: BACK, by: backByHistory, button: backButton, left: window };`)(o);
+    const P = 'https://pm.example.invalid/admin/plugins/exment_pm';
+    // read whole: where it came from decides
+    assert.strictEqual(make({ length: 3, referrer: P }).BACK.came, true, 'from the dashboard');
+    assert.strictEqual(make({ length: 3, referrer: P + '/issues/assignees?as=3' }).BACK.came, true, 'from a list of the portal');
+    assert.strictEqual(make({ length: 3, referrer: 'https://pm.example.invalid/admin/data/user' }).BACK.came, false, 'from the admin outside the portal');
+    assert.strictEqual(make({ length: 3, referrer: 'https://pm.example.invalid/admin/plugins/exment_pmx' }).BACK.came, false, 'a path that only starts alike');
+    assert.strictEqual(make({ length: 3, referrer: 'https://other.example.invalid/admin/plugins/exment_pm' }).BACK.came, false, 'another site');
+    assert.strictEqual(make({ length: 3, referrer: '' }).BACK.came, false, 'an address typed, a bookmark');
+    assert.strictEqual(make({ length: 1, referrer: P }).BACK.came, false, 'a new tab: nothing to go back to');
+    assert.strictEqual(make({ length: 3, referrer: P, frame: true }).BACK.came, false, 'the frame of the panel');
+    // through the admin's page loading: the page left says whether it was the portal's
+    const viaPjax = make({ length: 3, prev: true });
+    assert.strictEqual(viaPjax.BACK.came, true);
+    assert.strictEqual(viaPjax.left.ppPrevPm, null, 'said once');
+    assert.strictEqual(make({ length: 3, prev: false, referrer: P }).BACK.came, false, 'the page left was not of the portal');
+    // the button
+    const direct = make({ length: 3, referrer: '' });
+    assert.ok(!direct.by() && /href="#issues" title="Back to Issues"/.test(direct.button('')) && /<span class="tx"> Back<\/span>/.test(direct.button('')), 'to the list, its tip says so');
+    direct.BACK.step = true;
+    assert.ok(direct.by() && /title="Back to Issues"/.test(direct.button('')), 'opened from the list of this page: a step back, to the list');
+    const came = make({ length: 3, referrer: P });
+    assert.ok(came.by() && /title="Back" aria-label="Back"/.test(came.button('')), 'from another page of the portal: just "Back"');
+    // which state the screens leave
+    const show = functionSource(routing, 'show');
+    assert.ok(/if \(currentScreen !== null && currentScreen !== 'issue'\) \{ BACK\.step = true; BACK\.came = false; \}/.test(show), 'from a screen of this page');
+    assert.ok(/else if \(currentScreen === 'issue'\) \{ BACK\.step = false; BACK\.came = false; \}/.test(show), 'on from the issue: the list again');
+    assert.ok(/if \(!backByHistory\(\)\) \{ return; \}\s*ev\.preventDefault\(\);\s*history\.back\(\);/.test(routing));
+    assert.ok(/back\.classList\.contains\('pp-wback'\) \|\| ev\.defaultPrevented \|\| ev\.button \|\| ev\.ctrlKey/.test(routing), 'a plain click only; the wiki has its own');
+    ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'].forEach((lang) => {
+        assert.ok(fs.readFileSync(path.join(PM, 'resources', 'lang', lang, 'pmportal.php'), 'utf8').indexOf("    'back_btn' => '") > 0, lang);
+    });
+    assert.ok(index.indexOf("'back_btn'") > 0);
+});
+
 test('BACK-1: an issue goes back where it was opened from', () => {
     const routing = read('routing.js');
     const f = new Function("var L = { back_list: '課題一覧', back_board: 'ボード', back_gantt: 'ガント', back_home: 'ホーム', back_tip: '%s に戻る' }; function backListQuery() { return ''; }" +

@@ -2469,6 +2469,7 @@ return [
     'hint_saved' => 'A filter you use often can be kept under a name in "Saved conditions".',
     'hint_saved_go' => 'Open saved conditions',
     // BACK-1
+    'back_btn' => 'Back',
     'back_list' => 'Issues',
     'back_board' => 'Board',
     'back_gantt' => 'Gantt',

@@ -59,6 +59,18 @@
         // BACK-1: the screen an issue was opened from, for its 「←」 button
         // (another issue keeps the one it had: ‹ › and links between issues).
         if (scr === 'issue' && currentScreen !== 'issue') { BACK.from = backFrom(currentScreen); }
+        // Whether one step back in the history is where the issue was opened from: a screen of
+        // this page (step), or the page of the portal this one was reached from (came). A move
+        // on from the issue ends both: the button then leads to the list, as it always did.
+        if (scr === 'issue') {
+            if (currentScreen !== null && currentScreen !== 'issue') { BACK.step = true; BACK.came = false; }
+            // shown again from the issue's screen (another issue, the editor's address, a
+            // comment's): another entry of the history is between here and the list
+            else if (currentScreen === 'issue') { BACK.step = false; BACK.came = false; }
+        } else if (currentScreen !== null) {
+            BACK.step = false;
+            BACK.came = false;
+        }
         if (scr === 'issues' && currentScreen === 'issue' && currentIssue !== null) { BACK.flash = String(currentIssue); }
         // Park where this screen was before leaving it.
         if (scrollKey !== null) { SCROLL_POS[scrollKey] = window.scrollY; }
@@ -118,7 +130,30 @@
     var scrollKey = null;
     // BACK-1: where an issue's 「←」 goes back to, and the issue to light up
     // in the list on the way back.
-    var BACK = { from: 'issues', flash: null };
+    var BACK = { from: 'issues', flash: null, step: false, came: ppCameFromPortal() };
+    // This page was reached from a page of the portal in this tab: through the admin's page
+    // loading (the page left says so, issue-panel.js), or read whole with that page as where it
+    // came from. Not a new tab (nothing to go back to), not the panel's frame.
+    function ppCameFromPortal() {
+        try {
+            if (PP_FRAME || !window.history || history.length < 2) { return false; }
+            if (window.ppPrevPm === true) { window.ppPrevPm = null; return true; }
+            if (window.ppPrevPm === false) { return false; }
+            var portal = document.createElement('a');
+            portal.href = String((D.urls && D.urls.projects) || '');
+            var from = document.createElement('a');
+            from.href = String(document.referrer || '');
+            if (!document.referrer || !portal.pathname || from.host !== location.host) { return false; }
+            var base = portal.pathname.replace(/\/+$/, '');
+            return from.pathname === base || from.pathname.indexOf(base + '/') === 0;
+        } catch (e) { return false; }
+    }
+    // The button of an issue's own screen goes one step back in the history when that is
+    // where the issue was opened from (the list comes back as it was: its conditions, its
+    // order, its place), else to the list.
+    function backByHistory() {
+        return !PP_FRAME && (BACK.step || BACK.came) && !!window.history && history.length > 1;
+    }
     // A screen that has a list or a view of the issues to go back to; any
     // other (an issue opened from a link, the search, another page) goes back
     // to the list.
@@ -142,9 +177,20 @@
     }
     function backButton(cls) {
         var t = backTarget(BACK.from);
-        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(t.tip) + '" aria-label="' + esc(t.tip) + '">' +
-            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(t.label) + '</span></a>';
+        // "Back" whichever way it goes; the tip says where to when that is known (the list, the board ...)
+        var word = L.back_btn || t.label;
+        var tip = backByHistory() && BACK.came && !BACK.step ? word : t.tip;
+        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(word) + '</span></a>';
     }
+    // A plain click on it: one step back when that is where the issue was opened from.
+    root.addEventListener('click', function (ev) {
+        var back = ev.target.closest ? ev.target.closest('.pp-back') : null;
+        if (!back || back.classList.contains('pp-wback') || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        if (!backByHistory()) { return; }
+        ev.preventDefault();
+        history.back();
+    });
     // Back in the list: the issue just left, lit up for a moment and in view.
     // Called by show() once the list is on screen (BACK-3: it used to wait
     // for the list's next render, which going back does not do).

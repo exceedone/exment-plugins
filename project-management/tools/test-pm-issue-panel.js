@@ -68,6 +68,7 @@ function makeBrowser(opts) {
             setAttribute: (k, v) => { attrs[k] = String(v); },
             getAttribute: (k) => (k in attrs ? attrs[k] : null),
             hasAttribute: (k) => k in attrs,
+            removeAttribute: (k) => { delete attrs[k]; },
             addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); },
             fire: (type, ev) => (handlers[type] || []).forEach((fn) => fn(ev)),
             querySelector: (sel) => (parts[sel] = parts[sel] || el('span')),
@@ -113,6 +114,9 @@ function makeBrowser(opts) {
     const data = el('script');
     data.textContent = JSON.stringify({ panel: { pos: '%s / %s', missing: 'not found', mode: opts.mode || 'panel', mode_url: ORIGIN + BASE + '/issue-open' } });
     const posted = [];
+    const timers = [];
+    // what waits for a moment (reading ahead waits, then waits for a quiet one): run when a test says so
+    const runTimers = () => { for (let n = 0; n < 3; n++) { timers.splice(0).forEach((fn) => { if (fn) { fn(); } }); } };
     const ids = { 'pp-top': bar, 'pp-topbar-data': data };
     if (opts.portal) { ids.pmportal = el('div'); }
     const events = [];
@@ -131,14 +135,14 @@ function makeBrowser(opts) {
         addEventListener: on(listeners.window),
         dispatchEvent: (ev) => fire(listeners.window, ev.type, ev),
         requestAnimationFrame: (fn) => fn(),
-        setTimeout: () => 0, clearTimeout: () => {},
+        setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) { timers[id - 1] = null; } },
         CustomEvent: function (type, init) { this.type = type; this.detail = init.detail; },
         HashChangeEvent: function (type) { this.type = type; },
         fetch: (url, init) => { posted.push([url, JSON.parse(init.body)]); return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true }); },
     };
     win.window = win;
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, posted, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, runTimers, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -705,6 +709,120 @@ test('a save in the panel: the page under it reads its data again at once; a pro
         ${shown}
         return function (pg) { var out = propsShown([['pg', 'Progress', 'bar']], { pg: pg }, {}); return out.rows.length ? 'row' : 'unset'; };`)();
     assert.deepStrictEqual([f(0), f('0'), f(40), f(null), f(''), f(undefined)], ['row', 'row', 'row', 'unset', 'unset', 'unset']);
+});
+
+test('opened from the address (no entry of its own in the history): closing does not go back', () => {
+    [(b) => b.key({ key: 'Escape', preventDefault() {} }),
+        (b) => b.api._state.el.fire('click', { target: { closest: (sel) => (sel === '[data-act]' ? { getAttribute: () => 'close' } : null) }, preventDefault() {} }),
+        (b) => b.api.close(),
+    ].forEach((how) => {
+        const b = makeBrowser({ url: BASE + '#issue-TK00001' });
+        assert.strictEqual(b.api.open({ items: [{ url: U('WEB', 'TK00001') }], index: 0, replace: true }), true);
+        assert.strictEqual(b.history.length, 1, 'no entry added: the address already names the issue');
+        assert.strictEqual(b.api._state.pushed, false);
+        let popped = 0;
+        b.win.addEventListener('popstate', () => { popped++; });
+        how(b);
+        assert.ok(!b.api.isOpen());
+        assert.strictEqual(popped, 0, 'no step back in the history (that would leave the page, or read it again)');
+        assert.strictEqual(b.history.length, 1);
+        assert.strictEqual(b.loc.hash, '', 'the hash is taken off in place');
+        assert.strictEqual(b.loc.pathname, BASE);
+        assert.deepStrictEqual(b.loc.assigned, []);
+    });
+    // next / previous after such an open still replace, and closing is still in place
+    const c = makeBrowser({ url: BASE + '#issue-TK00001' });
+    c.api.open({ items: [{ url: U('WEB', 'TK00001') }, { url: U('WEB', 'TK00002') }], index: 0, replace: true });
+    c.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(c.loc.hash, '#issue-TK00002');
+    c.api.close();
+    assert.ok(c.history.length === 1 && c.loc.hash === '');
+});
+
+test('next / previous across projects: the project of the next issue is read ahead, then only swapped in', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002'), U('WEB', 'TK00003'), U('DEV', 'TK00004'), U('HR', 'TK00005')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    const pageWin = (f, code) => {
+        const replaced = [];
+        f.contentWindow = { ppPanelFrameReady: true, replaced,
+            document: { getElementById: (id) => (id === 'pmportal' ? {} : null), documentElement: { classList: { add() {} } }, head: null },
+            location: { origin: ORIGIN, pathname: BASE + '/' + code, hash: '', replace(u) { replaced.push(u); this.hash = u.slice(u.indexOf('#')); } } };
+        return f.contentWindow;
+    };
+    const first = s.frame;
+    const w1 = pageWin(first, 'WEB');
+    b.runTimers();
+    assert.strictEqual(s.pool.length, 1, 'nothing is read ahead before the issue on the screen is there');
+    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
+    assert.strictEqual(s.pool.length, 1, 'nor at once: after a quiet moment');
+    b.runTimers();
+    assert.strictEqual(s.pool.length, 2, 'the project of the next issue (there is none before the first)');
+    const pre = s.pool[1];
+    assert.strictEqual(pre.src, ORIGIN + BASE + '/OPS#issues', 'the page of the project, not the issue: nothing is marked as read');
+    assert.ok(pre.getAttribute('aria-hidden') === 'true' && !pre.classList.contains('on') && s.frame === first, 'not shown, not reachable');
+    // the step: the frame read ahead comes to the screen and is told the issue; no new frame
+    const w2 = pageWin(pre, 'OPS');
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(s.frame, pre);
+    assert.strictEqual(s.pool.length, 2);
+    assert.deepStrictEqual(w2.replaced, [U('OPS', 'TK00002')]);
+    assert.strictEqual(pre.getAttribute('aria-hidden'), null);
+    assert.strictEqual(first.getAttribute('aria-hidden'), 'true', 'the frame left stays, hidden');
+    assert.strictEqual(b.api.frameIsCurrent(w2) && !b.api.frameIsCurrent(w1), true);
+    b.api.fromFrame(w2, 'leave');
+    assert.ok(b.api.isOpen(), 'its list was not a move away from an issue');
+    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00001') });
+    assert.strictEqual(s.index, 1, 'a frame that is not on the screen is not listened to');
+    b.api.fromFrame(w2, 'shown', { url: U('OPS', 'TK00002'), key: 'OPS-2', subject: 'Two' });
+    assert.ok(pre.classList.contains('on') && !first.classList.contains('on'));
+    b.runTimers();
+    assert.strictEqual(s.pool.length, 2, 'the issue after and the one before are of a project that has its frame');
+    // on to the third (the first frame again, kept), which reads the fourth's project ahead
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(s.frame, first);
+    assert.deepStrictEqual(w1.replaced, [U('WEB', 'TK00003')]);
+    b.api.fromFrame(w1, 'shown', { url: U('WEB', 'TK00003'), key: 'WEB-3', subject: 'Three' });
+    b.runTimers();
+    assert.deepStrictEqual(Array.from(s.pool, (f) => f.src.replace(ORIGIN + BASE + '/', '')), ['WEB#issue-TK00001', 'OPS#issues', 'DEV#issues']);
+    // asked for before its page is there: it waits in the frame (the turning mark), and shows the issue when it is
+    const dev = s.pool[2];
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(s.frame, dev);
+    assert.strictEqual(dev._want, U('DEV', 'TK00004'));
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-load').hidden, false);
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .s').textContent, 'Subject 4', 'the head already names the next issue (what its row says)');
+    const w3 = pageWin(dev, 'DEV');
+    dev.contentDocument = w3.document;
+    dev.fire('load', {});
+    assert.deepStrictEqual(w3.replaced, [U('DEV', 'TK00004')]);
+    b.api.fromFrame(w3, 'shown', { url: U('DEV', 'TK00004'), key: 'DEV-4', subject: 'Four' });
+    // three frames at most: the one not used for the longest goes for the fifth's project
+    b.runTimers();
+    assert.strictEqual(s.pool.length, 3);
+    assert.ok(s.pool.indexOf(dev) >= 0 && s.pool.some((f) => f.src === ORIGIN + BASE + '/HR#issues') && s.pool.indexOf(pre) < 0, 'OPS, used first, made room');
+    // closed: nothing more is read ahead; every frame goes with the page (pjax) or after a while
+    b.api.close();
+    b.runTimers();
+    assert.strictEqual(s.pool.length, 0, 'the wait after closing is over: the frames are let go');
+});
+
+test('nothing is read ahead while the tab is not looked at, nor for a link the server leads on', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002')]);
+    b.click(clickEvent(links[0]));
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.doc.hidden = true;
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001') });
+    b.runTimers();
+    assert.strictEqual(b.api._state.pool.length, 1);
+    const c = makeBrowser();
+    c.api.open({ items: [{ url: U('WEB', 'TK00001') }, { url: ORIGIN + '/admin/notify_navbar/rowdetail/5', follow: true }], index: 0 });
+    const w2 = frameWin(c, ORIGIN + BASE + '/WEB');
+    c.api.fromFrame(w2, 'shown', { url: U('WEB', 'TK00001') });
+    c.runTimers();
+    assert.strictEqual(c.api._state.pool.length, 1, 'a notice is marked read by being followed: not ahead of time');
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {

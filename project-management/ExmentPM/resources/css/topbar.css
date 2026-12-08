@@ -342,6 +342,9 @@
 .pp-ipanel-frame.on{visibility:visible;}
 .pp-ipanel.pp-ipanel-loading .pp-ipanel-frame{visibility:hidden;}
 .pp-ipanel-load,.pp-ipanel-msg{position:absolute;left:0;right:0;top:0;padding:28px 20px;text-align:center;color:var(--bl-sub,#6b7a88);font-size:13px;}
+/* a project's page on its way: seen at once that the click was taken */
+.pp-ipanel-load{top:18%;font-size:15px;}
+.pp-ipanel-load .fa{display:block;margin:0 auto 12px;font-size:34px;color:var(--bl-accent,var(--exm-ui-accent,#2563eb));}
 .pp-ipanel-load[hidden],.pp-ipanel-msg[hidden]{display:none;}
 .pp-ipanel-msg{color:var(--bl-ink,#33434f);}
 @media (max-width:760px){

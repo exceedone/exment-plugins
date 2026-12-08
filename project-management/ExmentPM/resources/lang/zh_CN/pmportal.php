@@ -2456,6 +2456,7 @@ return [
     'hint_saved' => '常用的筛选可以在"已保存的条件"中起名保存。',
     'hint_saved_go' => '打开已保存的条件',
     // BACK-1
+    'back_btn' => '返回',
     'back_list' => '任务列表',
     'back_board' => '看板',
     'back_gantt' => '甘特图',
