@@ -24,7 +24,11 @@ namespace {
     $GLOBALS['t'] = [
         'cache' => [], 'fails' => false, 'today' => '2026-12-08', 'user' => 1, 'seconds' => 60, 'locale' => 'ja', 'saves' => [],
         'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y',
-            'systems' => '15/0/2026-12-01', 'plugins' => '39/39/2026-12-01', 'custom_columns' => '862/862/2026-12-01'],
+            'custom_columns' => '120/862/2026-12-01'],
+        // the settings of the site (name => value) and the plugins (id => version, on, written, options)
+        'systems' => ['features' => '{"a":1}', 'system_admin_users' => '[1]', 'db_maintenance_log' => '[]', 'admin_notices_sent' => '[]'],
+        'plugins' => [33 => ['1.13.2', 1, '2026-12-04', '{"set":1}'], 37 => ['1.3.3', 1, '2026-12-08 22:40:22', '{"state":{"batch_at":"22:40"}}']],
+        'asked' => [],
         // issue id => its project; comment id => its issue
         'issues' => [101 => 20, 102 => 20, 201 => 21, 202 => 21], 'comments' => [501 => 101, 502 => 201],
     ];
@@ -89,8 +93,13 @@ namespace Illuminate\Support\Facades {
                     $this->name = $name;
                 }
 
+                public $in = null;
+
                 public function whereIn($column, $values)
                 {
+                    $this->in = $values;
+                    $GLOBALS['t']['asked'][] = [$this->name, $column, $values];
+
                     return $this;
                 }
 
@@ -99,6 +108,30 @@ namespace Illuminate\Support\Facades {
                     $this->id = $value;
 
                     return $this;
+                }
+
+                public function orderBy($column)
+                {
+                    return $this;
+                }
+
+                public function get($columns = null)
+                {
+                    $out = [];
+                    if ($this->name === 'systems') {
+                        foreach ($GLOBALS['t']['systems'] as $name => $value) {
+                            if (in_array($name, (array) $this->in, true)) {
+                                $out[] = (object) ['system_name' => $name, 'system_value' => $value];
+                            }
+                        }
+                    }
+                    if ($this->name === 'plugins') {
+                        foreach ($GLOBALS['t']['plugins'] as $id => $row) {
+                            $out[] = (object) ['id' => $id, 'version' => $row[0], 'active_flg' => $row[1]];
+                        }
+                    }
+
+                    return $out;
                 }
 
                 public function selectRaw($sql)
@@ -117,6 +150,11 @@ namespace Illuminate\Support\Facades {
                         $issue = $GLOBALS['t']['comments'][$this->id] ?? null;
 
                         return $issue === null ? null : (object) ['parent_type' => 'pm_issue', 'parent_id' => $issue];
+                    }
+                    if ($this->name === 'plugins') {
+                        $row = $GLOBALS['t']['plugins'][$this->id] ?? null;
+
+                        return $row === null ? null : (object) ['options' => $row[3], 'custom_options' => null];
                     }
                     list($n, $id, $at) = explode('/', $GLOBALS['t']['rows'][$this->name]);
 
@@ -141,10 +179,13 @@ namespace Exceedone\Exment\Model {
     {
         public $table_name;
 
+        public $id;
+
         public static function getEloquent($name)
         {
             $t = new static();
             $t->table_name = $name;
+            $t->id = ['pm_issue' => 44, 'project' => 42][$name] ?? 99;
 
             return $t;
         }
@@ -189,6 +230,11 @@ namespace App\Plugins\ExmentPM {
         {
             return ['issue_table' => 'pm_issue', 'project_table' => 'project', 'wiki_table' => 'pm_wiki', 'related_table' => 'pm_related_issue',
                 'issue' => ['parent' => 'parent_issue'], 'related_row' => ['from' => 'from_issue', 'to' => 'to_issue']];
+        }
+
+        public static function plugin()
+        {
+            return (object) ['id' => 33];
         }
 
         public static function tableRoles()
@@ -377,9 +423,9 @@ STUBS
         'shares' => function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '11/11/2026-12-08'; },
         'roles' => function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '5/5/x'; },
         'role-rights' => function () { $GLOBALS['t']['rows']['role_group_permissions'] = '91/91/y'; },
-        'site-settings' => function () { $GLOBALS['t']['rows']['systems'] = '15/0/2026-12-08'; },
-        'plugins' => function () { $GLOBALS['t']['rows']['plugins'] = '39/39/2026-12-08'; },
-        'columns' => function () { $GLOBALS['t']['rows']['custom_columns'] = '863/863/2026-12-08'; },
+        'site-settings' => function () { $GLOBALS['t']['systems']['features'] = '{"a":2}'; },
+        'plugins' => function () { $GLOBALS['t']['plugins'][37][0] = '1.3.4'; },
+        'columns' => function () { $GLOBALS['t']['rows']['custom_columns'] = '121/863/2026-12-08'; },
         'day' => function () { $GLOBALS['t']['today'] = '2026-12-09'; },
         'locale' => function () { $GLOBALS['t']['locale'] = 'en'; },
     ] as $name => $change) {
@@ -387,6 +433,37 @@ STUBS
         $change();
         $check($state() === ['key-changed:' . $name, 'key-changed:' . $name], 'moved: ' . $name);
     }
+
+    // ---- the plugins, the site, the columns: what a page depends on, not when a row was written
+    $still = function ($name, $change) use ($keep, $state, $check) {
+        $keep();
+        $change();
+        $check($state() === ['hit', 'hit'], 'does not move the copies: ' . $name);
+    };
+    $still('another plugin writes its own notes into its row (its time, its options)', function () {
+        $GLOBALS['t']['plugins'][37][2] = '2026-12-08 22:45:22';
+        $GLOBALS['t']['plugins'][37][3] = '{"state":{"batch_at":"22:45"}}';
+    });
+    $still('this plugin\'s row is written again with the same settings', function () { $GLOBALS['t']['plugins'][33][2] = '2026-12-09'; });
+    $still('the site writes a row of its own (the log of its maintenance, the notices it sent)', function () {
+        $GLOBALS['t']['systems']['db_maintenance_log'] = '[{"at":"22:45"}]';
+        $GLOBALS['t']['systems']['admin_notices_sent'] = '["x"]';
+    });
+    foreach ([
+        'another plugin switched off' => function () { $GLOBALS['t']['plugins'][37][1] = 0; },
+        'a plugin installed' => function () { $GLOBALS['t']['plugins'][40] = ['0.1.0', 1, '2026-12-09', null]; },
+        'this plugin\'s own settings' => function () { $GLOBALS['t']['plugins'][33][3] = '{"set":2}'; },
+    ] as $name => $change) {
+        $keep();
+        $change();
+        $check($state() === ['key-changed:plugins', 'key-changed:plugins'], 'moved: plugins - ' . $name);
+    }
+    $keep();
+    $GLOBALS['t']['systems']['system_admin_users'] = '[1,2]';
+    $check($state() === ['key-changed:site-settings', 'key-changed:site-settings'], 'moved: site-settings - who the administrators are');
+    $GLOBALS['t']['asked'] = [];
+    $parts();
+    $check(in_array(['custom_columns', 'custom_table_id', [44, 42]], $GLOBALS['t']['asked'], true), 'the columns looked at are those of the issues\' and the projects\' tables');
 
     // ---- issues of other projects in the copy
     $cache::put($project, $parts(), $json, [21, 21, 20, 0]);
@@ -435,6 +512,7 @@ STUBS
     // ---- where it is used
     $dir = __DIR__ . '/../ExmentPM/';
     $self = str_replace("\r\n", "\n", file_get_contents($dir . 'PortalPayloadCache.php'));
+    $check(strpos($self, "rowsStamp('plugins')") === false && strpos($self, "rowsStamp('systems'") === false, 'neither the plugins nor the site\'s settings by their newest row');
     $check(strpos($self, '__DIR__ . \'|\'') === false && strpos($self, 'filemtime') === false, 'neither the key nor the parts hold where the plugin\'s files are or when they were written');
     $ctl = str_replace("\r\n", "\n", file_get_contents($dir . 'PmPortalController.php'));
     $data = substr($ctl, strpos($ctl, 'public function projectData(Request $request, $id)'));

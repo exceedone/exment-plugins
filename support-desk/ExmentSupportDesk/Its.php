@@ -319,11 +319,34 @@ class Its
         if (!isset($plugin)) {
             return;
         }
+        $before = static::state();
+        $after = array_merge($before, $values);
+        if ($after == $before) {
+            return;
+        }
         $options = (array) $plugin->options;
-        $options[static::STATE_KEY] = array_merge(static::state(), $values);
+        $options[static::STATE_KEY] = $after;
         $plugin->options = $options;
-        $plugin->save();
-        static::forget();
+        // The state is the plugin's own notes (when the batch last ran, the last mail read ...),
+        // written every few minutes. Written quietly and without moving the row's updated_at:
+        // Exment takes the time a plugin's row was written for "the plugin was updated" - a site
+        // that keeps its plugins elsewhere copies their files in again, and what is kept by that
+        // time is dropped - and emptying Exment's cache (forget()) made the next request of
+        // everybody start cold. The settings (saveSettings) are a change of the plugin and are
+        // saved as before. The state is read from the row itself, never from Exment's cache.
+        $stamps = $plugin->timestamps;
+        $plugin->timestamps = false;
+        try {
+            if (method_exists($plugin, 'saveQuietly')) {
+                $plugin->saveQuietly();
+            } else {
+                $plugin->save();
+            }
+        } finally {
+            $plugin->timestamps = $stamps;
+        }
+        static::$plugin = false;
+        static::$settings = null;
     }
 
     protected static function decrypt(string $value): string
