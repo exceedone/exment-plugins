@@ -1992,10 +1992,10 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $projectName = $this->project_table->table_name;
-        // ISS00166: the ids of this project's issues first, then the children by the index of the
+        // The ids of this project's issues first, then the children by the index of the
         // parent column. As one query with "in (select id ...)", MySQL compared the indexed column
         // (a string) with the ids (numbers) and read the whole issue table: 1.7 s on every switch
-        // of the project in ex1task (one query of about 140; the rest took 0.3 s together).
+        // of the project on a test site (one query of about 140; the rest took 0.3 s together).
         $parentIds = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
             ->whereNull('deleted_at')
             ->where('parent_type', $projectName)->where('parent_id', $project->id)
