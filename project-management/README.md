@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.13.3 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.14.0 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,33 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.14.0 / 1.14.0 で変わったこと**
+
+- An issue clicked in a list opens over the list, in a panel from the right, without leaving the page: from the dashboard, the lists of all projects, a project's issue list, board, chart and home, the search and the bell (a card of the board and a bar of the chart too). Previous / next follow the order of the list and read one issue each. Esc, a click outside, Back or the "Back" button at the left of its head closes it; "Open in its own page" shows the issue as before; Ctrl / Cmd / Shift + click and the middle button open the issue's own page.
+  一覧でクリックした課題が、ページを離れずに、右から出るパネルで一覧の上に開きます。ダッシュボード、全プロジェクトの一覧、プロジェクトの課題一覧・ボード・チャート・ホーム、検索、ベルから開けます（ボードのカード、チャートのバーも）。前・次は一覧の順で、1 件ずつ読みます。Esc、外のクリック、ブラウザーの戻る、見出しの左の「戻る」で閉じます。「単独のページで開く」で今までどおりの画面です。Ctrl / Cmd / Shift + クリックと中ボタンは、課題のページを開きます。
+- The panel is wider; the issue's fields (status, assignees, due date, priority, ...) are beside the text and can be changed in place; the head always shows the subject; changing the status shows progress on the button; a site's help chat button no longer covers the comment box. After a change in the panel the list behind is up to date. A progress of 0 shows as 0%.
+  パネルを広くし、課題の項目（状態・担当者・期日・優先度など）を本文の横に出して、その場で変えられます。見出しにはいつも件名を出します。状態を変えている間はボタンに進み具合を出します。サイトのヘルプのチャットのボタンが、コメントの欄にかぶらなくなりました。パネルで変えたあと、後ろの一覧はすぐ新しくなります。進捗の 0 は 0% と出ます。
+- Each person chooses whether a click on an issue opens the panel or the issue's own page: a switch in the panel's head and in the bar's settings menu. While the panel is off, "Open in the panel" is on the issue's own screen and in the toolbar of the issue list, to switch it on again.
+  課題のクリックでパネルを開くか、課題のページを開くかを、人ごとに選べます（パネルの見出しと、上のバーの設定のメニューのスイッチ）。パネルを使わないときは、課題の画面と課題一覧のツールバーの「パネルで開く」で、また使うようにできます。
+- The issue's own page: the button at its top left is "Back" (to where the issue was opened from, the list as it was; to the issue list when it was opened by its address). Opened from a list or the dashboard, it is the issue alone under the portal's bar (one request); another screen of the project reads the whole page.
+  課題のページの左上のボタンは「戻る」です（開いた元の一覧に、そのままの形で戻ります。アドレスで開いたときは課題一覧へ）。一覧やダッシュボードから開いたときは、ポータルのバーの下に課題だけを出します（リクエスト 1 回）。プロジェクトのほかの画面に行くと、ページ全体を読みます。
+- Dashboard: a new **Unread** tab in "My issues" (the issues involving you that someone else changed or commented on since you last opened them, with what changed, who and when; mark one or all as read), and a new layout: one row of five numbers, My issues on the wide left with a short project list (favorites and recently opened), Recent updates and favorite projects on the right. Panels can be folded, moved and hidden (kept in the browser).
+  ダッシュボード：「自分の課題」に **未読** のタブを足しました（自分に関わる課題で、最後に開いたあとにほかの人が変えたりコメントしたりしたもの。何が・だれが・いつ変えたかを出し、1 件ずつ、または全部を既読にできます）。並びも新しくしました。上に数字 5 つを 1 行、左に広く自分の課題とその下に短いプロジェクトの一覧（お気に入りと最近開いたもの）、右に最近の更新とお気に入りのプロジェクトです。パネルは、たたむ・動かす・隠すができます（ブラウザーが覚えます）。
+- Issues by assignee: a new page (the dashboard and the bar, "By assignee") lists the open issues of the chosen people across every project you can open, by project or by assignee, with the overdue ones and their count, the days left under a due date, and a person with no open issue as 0. "Choose everyone" / "Clear the choice", filters for status and due date, a meeting view (full width, larger text), print and CSV. A row opens the issue over the list.
+  担当者別の課題：新しいページ（ダッシュボードと上のバーの「担当者別」）で、選んだ人の終わっていない課題を、開けるすべてのプロジェクトから、プロジェクト別か担当者別に出します。期日を過ぎたものとその数、期日の下に残りの日数を出し、終わっていない課題がない人は 0 件と出します。「全員を選ぶ」「選択を外す」、状態と期日の絞り込み、会議用の表示（全幅・大きな文字）、印刷、CSV があります。行をクリックすると一覧の上に課題が開きます。
+- Opening or switching projects sends fewer requests: nothing of other issues or forms is read ahead (a form is read when its button is pointed at); the feed, pictures and hover cards wait until the page is drawn, the feed until Home is shown; the project list is not asked again within a minute; the Gantt and the board are not loaded when the pointer only passes over their tabs; the bell count is taken from Exment's bell when it is on the page; the Web Push state is not checked on every page; related issues of other projects come with the page; a hover card needs the pointer moved onto the link; the read mark is sent a moment after the issue is shown. Opening an issue in the panel, or on its own page from a list, is one request, which also marks it as read. The background requests run one at a time and not beside a request the reader waits for. A project's list reads the screens of the rows it shows in one request (`exment.pmportal.prefetch`); a project's whole page carries the ten issues changed last (`exment.pmportal.embed_details`, 30 before). The timed work of the portal (recurring issues, schedules, reminders, digests) runs after the page is sent.
+  プロジェクトを開く・切りかえるときのリクエストを減らしました。ほかの課題の画面やフォームを先に読みません（フォームはボタンにポインターを置いたときに読みます）。フィード・人の画像・ホバーのカードはページを描いたあと、フィードはホームを出したときに読みます。プロジェクトの一覧は 1 分の間はもう一度読みません。ガントチャートとボードは、タブの上をポインターが通っただけでは読みません。ベルの数は、ページに Exment のベルがあればそれを使います。Web Push の状態はページごとには確かめません。ほかのプロジェクトの関連する課題はページと一緒に届きます。ホバーのカードは、ポインターをリンクの上に動かしたときだけ出ます。既読は課題を出した少しあとに送ります。パネルで課題を開くとき、一覧から課題のページを開くときは、リクエスト 1 回です（そのリクエストで既読にします）。裏のリクエストは 1 つずつ、読む人が待っているリクエストと重ならないように送ります。プロジェクトの一覧は、出している行の画面を 1 回のリクエストで読みます（`exment.pmportal.prefetch`）。プロジェクトのページ全体には、最後に変わった 10 件の課題の画面を入れます（`exment.pmportal.embed_details`、前は 30 件）。ポータルの決まった時間の仕事（繰り返しの課題・予定・リマインダー・まとめのメール）は、ページを返したあとに動きます。
+- The data of a project's page is kept for each person for up to ten minutes (`exment.pmportal.payload_cache_seconds`, 0 to switch off) and built again at once when something of that project changes (its records, a star, watch, reaction or read mark by anybody, its settings) or a setting of the site, the plugins or the columns; a row another plugin keeps for itself does not end it. A page that already holds the data gets 304. `Server-Timing: pm-cache` says hit, or miss and why; `Server-Timing: pm-boot` shows what a request cost before the portal's own work. A row written past Exment's saving (SQL, a tool) shows within ten minutes or with the refresh button.
+  プロジェクトのページのデータを、人ごとに 10 分まで取っておきます（`exment.pmportal.payload_cache_seconds`、0 で止めます）。そのプロジェクトのもの（データ、だれかのスター・ウォッチ・リアクション・既読、設定）や、サイトの設定・プラグイン・列が変わると、すぐに作りなおします。ほかのプラグインが自分の行を書いただけでは作りなおしません。データを持っているページには 304 を返します。`Server-Timing: pm-cache` で、使えたか、使えなかったときはその理由がわかります。`Server-Timing: pm-boot` で、ポータルの仕事の前にかかった時間がわかります。Exment の保存を通らずに書いた行（SQL・ツール）は、10 分のうちか、更新のボタンで出ます。
+- The issue panel and the issue's page find an issue by its key through the column's index (seconds on a large site on MariaDB before).
+  課題のパネルとページが、課題をキーの列の索引で探します（MariaDB の大きなサイトで数秒かかっていました）。
+- Nothing is asked of the database while Exment builds the plugin on each request.
+  Exment がリクエストごとにプラグインを作るとき、データベースに問い合わせなくなりました。
+- The batch tells Exment's scheduler when it has nothing to do (no schedule changed and no nightly fill due; at least once an hour), so it is not started every five minutes for nothing. This takes effect with Exment 7.3.6 or later on 7.3, or 7.4.0 or later; an older Exment starts the batch as before.
+  することがないとき（予定が変わらず、夜の自動入力の時間でもないとき。1 時間に 1 回は動きます）、バッチがそれを Exment のスケジューラーに伝えるので、5 分ごとにむだに動きません。Exment 7.3.6 以降（7.3）または 7.4.0 以降で効きます。それより前の Exment では、今までどおりバッチが動きます。
+- With Exment's dark mode, the portal keeps its light colors inside the dark frame, so its text is readable (the project's name, the top bar, the users on the board cards, the issue panel). On a phone, the project's name in the header has a line of its own instead of being cut to its first letter.
+  Exment のダークモードでも、ポータルは明るい色のままにして、文字を読めるようにしました（プロジェクト名・上のバー・ボードのカードの人・課題のパネル）。スマートフォンで、見出しのプロジェクト名が 1 文字目で切れず、1 行に出ます。
 
 **Changed in 1.13.3 / 1.13.3 で変わったこと**
 
