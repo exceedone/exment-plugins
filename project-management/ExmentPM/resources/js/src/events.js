@@ -223,7 +223,10 @@
         // page's own drawing is done (ppAfterPaint), not in the middle of it.
         HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
             .then(function () {
-                return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                // in the line of the reader's own requests: one at a time
+                return ppQueue(function () {
+                    return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                });
             })
             .then(function (r) { return r.json(); })
             .then(function (res) {

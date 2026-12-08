@@ -249,7 +249,8 @@
     route();
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
-    ppQueue.dropLow();
+    // (not from the panel's frame: the line is the page's above, and its work is its own)
+    if (!PP_FRAME) { ppQueue.dropLow(); }
     // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
     ppPhaseStart();
     // Nothing is asked of the server on the chance that it will be wanted. Opening a

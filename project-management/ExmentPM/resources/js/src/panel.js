@@ -355,6 +355,12 @@
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
     // for the next issue of the project, and asks the server nothing until then.
+    // This page has the panel open over it (not the page inside the panel).
+    function ppPanelOver() {
+        if (PP_FRAME) { return false; }
+        var api = ppPanelApi();
+        try { return !!(api && typeof api.isOpen === 'function' && api.isOpen()); } catch (e) { return false; }
+    }
     function ppPanelFrameIdle() {
         if (!PP_FRAME) { return false; }
         try {

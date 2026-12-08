@@ -975,7 +975,70 @@ test('the related issues of other projects come with the page; the card is for a
     assert.ok(over.indexOf('setTimeout') < 0 && over.indexOf('hcShow') < 0, 'a mouseover alone (a link drawn under a still pointer) opens nothing');
     assert.ok(hover.indexOf('HC.over = null;') > hover.indexOf("root.addEventListener('mouseout'"), 'leaving cancels');
     const reads = read(path.join(PM, 'resources', 'js', 'src', 'read-receipts.js'));
-    assert.ok(reads.indexOf('var READ_WAIT = 1200;') > 0 && reads.indexOf('READ_TIMER = setTimeout(readFlush, READ_WAIT);') > 0 && reads.indexOf("window.addEventListener('pagehide', readBeacon);") > 0, 'after the issue\'s own requests; sent as the page goes if it goes first');
+    assert.ok(reads.indexOf('READ_TIMER = setTimeout(readFlush, READ_WAIT);') > 0 && reads.indexOf('}, true, true).then(function (res) {') > 0 && reads.indexOf("window.addEventListener('pagehide', readBeacon);") > 0, 'in the background line, kept when the page is replaced; sent as the page goes if it goes first');
+});
+
+test('one line of requests for a page and the panel over it; what is not waited for goes one at a time', async () => {
+    const core = read(path.join(PM, 'resources', 'js', 'src', 'core.js'));
+    // the queue itself, as the page builds it
+    const from = core.indexOf('window.ppQueue = (function () {');
+    const body = core.slice(from, core.indexOf('})();', from) + 5);
+    const timers = [];
+    const win = { setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) { timers[id - 1] = null; } } };
+    const run = () => { for (let n = 0; n < 4; n++) { timers.splice(0).forEach((fn) => { if (fn) { fn(); } }); } };
+    vm.runInNewContext(body, Object.assign(win, { window: win, Promise, Error, console }));
+    const q = win.ppQueue;
+    const started = [];
+    const ends = {};
+    const job = (name) => () => { started.push(name); return new Promise((resolve) => { ends[name] = resolve; }); };
+    const settle = () => new Promise((r) => setImmediate(r));
+    // two the reader waits for: one at a time
+    q(job('a')); q(job('b'));
+    assert.deepStrictEqual(started, ['a']);
+    // background work: not beside a request the reader waits for, and one at a time
+    const dropped = q(job('bg1'), true); dropped.catch(() => {});
+    q(job('mark'), true, true);
+    run();
+    assert.deepStrictEqual(started, ['a']);
+    ends.a(); await settle(); run();
+    assert.deepStrictEqual(started, ['a', 'b'], 'the next of the reader\'s first');
+    ends.b(); await settle(); run();
+    assert.deepStrictEqual(started, ['a', 'b', 'bg1'], 'then one of the background');
+    run();
+    assert.deepStrictEqual(started, ['a', 'b', 'bg1'], 'the second waits for the first');
+    // the page is replaced: what was only worth it for that page is dropped, a kept job (a read mark) is not
+    const gone = q(job('bg2'), true); let rejected = false; gone.catch(() => { rejected = true; });
+    q.dropLow();
+    await settle();
+    assert.ok(rejected, 'dropped');
+    ends.bg1(); await settle(); run();
+    assert.deepStrictEqual(started, ['a', 'b', 'bg1', 'mark'], 'the kept job still goes');
+
+    // the page in the panel's frame uses the line of the page above
+    assert.ok(core.indexOf("window.frameElement.hasAttribute('data-pp-issue-frame')") > 0 && core.indexOf('window.ppQueue = window.parent.ppQueue;') > 0 && core.indexOf('window.ppQueue = window.parent.ppQueue;') < from);
+    assert.ok(read(path.join(PM, 'resources', 'js', 'src', 'boot.js')).indexOf('if (!PP_FRAME) { ppQueue.dropLow(); }') > 0, 'and leaves that page\'s work alone');
+    // "did anything change?" in the background line; not from a page with the panel open over it
+    const list = read(path.join(PM, 'resources', 'js', 'src', 'list.js'));
+    const stamp = list.slice(list.indexOf('function checkStamp(gap) {'), list.indexOf('function listMoreItems() {'));
+    assert.ok(stamp.indexOf('if (ppPanelOver()) { return; }') > 0 && /ppQueue\(function \(\) \{[\s\S]{0,200}url: D\.urls\.stamp[\s\S]{0,80}\}, true\)\.then\(/.test(stamp));
+    // the card of a hovered link in the line of the reader's requests
+    const events = read(path.join(PM, 'resources', 'js', 'src', 'events.js'));
+    assert.ok(/return ppQueue\(function \(\) \{\s+return fetch\(url, \{ credentials: 'same-origin', headers: \{ 'Accept': 'application\/json' \} \}\);\s+\}\);/.test(events));
+});
+
+test('a light page is marked as read by the request that brings it: no request for that after', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    const light = ctl.slice(ctl.indexOf('protected function lightIssuePage('), ctl.indexOf('protected function markLightRead('));
+    assert.ok(light.indexOf('$this->markLightRead(intval($issue->id));') > 0 && light.indexOf('$this->markLightRead(intval($issue->id));') < light.indexOf('$payload = $this->buildPayload('), 'before its data is read, which then says so');
+    assert.ok(light.indexOf("$payload['light']['read'] = true;") > 0);
+    const own = ctl.slice(ctl.indexOf('protected function ownLightPage('), ctl.indexOf('protected function lightIssuePage('));
+    assert.ok(own.indexOf('$this->markLightRead($issueId);') > 0 && own.indexOf("$payload['light']['read'] = true;") > 0);
+    const mark = ctl.slice(ctl.indexOf('protected function markLightRead('), ctl.indexOf('protected static function lightScripts('));
+    assert.ok(mark.indexOf('Star::markRead($this->issue_table->table_name, $issueId, \\Exment::getUserId(), true);') > 0 && mark.indexOf('catch (\\Throwable $e)') > 0);
+    const data = ctl.slice(ctl.indexOf('public function projectData(Request $request, $id)'), ctl.indexOf('public function bulkUpdate('));
+    assert.ok(data.indexOf('markLightRead') < 0, 'the data of a light page read again marks nothing');
+    const reads = read(path.join(PM, 'resources', 'js', 'src', 'read-receipts.js'));
+    assert.ok(reads.indexOf('if (D.light && D.light.read && D.light.id) { READ_SENT[String(D.light.id)] = true; }') > 0);
 });
 
 test('what a request costs before its own work is in the Server-Timing header; the words and the names are kept', () => {

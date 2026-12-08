@@ -1568,14 +1568,23 @@
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
         // behind a closed panel nobody is looking at this page
         if (ppPanelFrameIdle()) { return; }
+        // under an open panel the issue in it asks for itself and tells this page of a change
+        if (ppPanelOver()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;
-        $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false }).done(function (res) {
+        // In the background line, one at a time and never beside a request the reader is
+        // waiting for: opening an issue from the list used to send this beside the issue's
+        // screen and its read mark - three requests at once, each slower for the others on
+        // a small server.
+        ppQueue(function () {
+            if (!alive() || ppPanelFrameIdle()) { return null; }
+            return $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false });
+        }, true).then(function (res) {
             if (!alive()) { return; }
             if (!res || !res.ok || String(res.stamp) === LIVE.stamp) { return; }
             if (safeToRefresh()) { refreshData(false); } else { markStale(true); }
-        });
+        }, function () { /* dropped with its page, or not answered: the next look asks again */ });
     }
     /* ------------------------------------------------ the list's ⋯ ------ */
     // Button map: what the list does as a whole, in one menu - the downloads

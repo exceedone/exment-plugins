@@ -62,6 +62,16 @@
     // stands aside the moment real work appears. Published on window so the
     // settings pane and the top bar queue into the same line, and built once
     // per document so a pjax swap does not start a second queue beside it.
+    // The page in the panel's frame queues into the line of the page above it: a frame is a
+    // document of its own, and with a line of its own its requests ran beside that page's.
+    if (!window.ppQueue) {
+        try {
+            if (window.parent !== window && window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')
+                && typeof window.parent.ppQueue === 'function') {
+                window.ppQueue = window.parent.ppQueue;
+            }
+        } catch (e) { /* another origin above: a line of its own */ }
+    }
     if (!window.ppQueue) {
         window.ppQueue = (function () {
             var hi = [];
@@ -107,8 +117,10 @@
                     if (bg) { start(bg); }
                 }, GAP_MS);
             }
-            function queue(task, low) {
-                var job = { task: task, started: false, low: !!low };
+            // keep: a background job that is not dropped when the page is replaced (a read
+            // mark: the issue was read, whatever page comes next).
+            function queue(task, low, keep) {
+                var job = { task: task, started: false, low: !!low, keep: !!keep };
                 var p = new Promise(function (resolve, reject) {
                     job.resolve = resolve;
                     job.reject = reject;
@@ -130,9 +142,12 @@
             // A pjax swap replaced the page: nothing the old one wanted to
             // warm up is worth a request now.
             queue.dropLow = function () {
+                var kept = [];
                 lo.splice(0, lo.length).forEach(function (job) {
+                    if (job.keep) { kept.push(job); return; }
                     job.reject(new Error('pp-queue-dropped'));
                 });
+                kept.forEach(function (job) { lo.push(job); });
             };
             queue.waiting = function () { return hi.length + lo.length + runHi + runLo; };
             // While the next page is on its way (a pjax click), nothing

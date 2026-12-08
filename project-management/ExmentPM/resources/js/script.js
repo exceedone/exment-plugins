@@ -76,6 +76,16 @@ window.PmPortalBoot = function () {
     // stands aside the moment real work appears. Published on window so the
     // settings pane and the top bar queue into the same line, and built once
     // per document so a pjax swap does not start a second queue beside it.
+    // The page in the panel's frame queues into the line of the page above it: a frame is a
+    // document of its own, and with a line of its own its requests ran beside that page's.
+    if (!window.ppQueue) {
+        try {
+            if (window.parent !== window && window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')
+                && typeof window.parent.ppQueue === 'function') {
+                window.ppQueue = window.parent.ppQueue;
+            }
+        } catch (e) { /* another origin above: a line of its own */ }
+    }
     if (!window.ppQueue) {
         window.ppQueue = (function () {
             var hi = [];
@@ -121,8 +131,10 @@ window.PmPortalBoot = function () {
                     if (bg) { start(bg); }
                 }, GAP_MS);
             }
-            function queue(task, low) {
-                var job = { task: task, started: false, low: !!low };
+            // keep: a background job that is not dropped when the page is replaced (a read
+            // mark: the issue was read, whatever page comes next).
+            function queue(task, low, keep) {
+                var job = { task: task, started: false, low: !!low, keep: !!keep };
                 var p = new Promise(function (resolve, reject) {
                     job.resolve = resolve;
                     job.reject = reject;
@@ -144,9 +156,12 @@ window.PmPortalBoot = function () {
             // A pjax swap replaced the page: nothing the old one wanted to
             // warm up is worth a request now.
             queue.dropLow = function () {
+                var kept = [];
                 lo.splice(0, lo.length).forEach(function (job) {
+                    if (job.keep) { kept.push(job); return; }
                     job.reject(new Error('pp-queue-dropped'));
                 });
+                kept.forEach(function (job) { lo.push(job); });
             };
             queue.waiting = function () { return hi.length + lo.length + runHi + runLo; };
             // While the next page is on its way (a pjax click), nothing
@@ -995,6 +1010,12 @@ window.PmPortalBoot = function () {
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
     // for the next issue of the project, and asks the server nothing until then.
+    // This page has the panel open over it (not the page inside the panel).
+    function ppPanelOver() {
+        if (PP_FRAME) { return false; }
+        var api = ppPanelApi();
+        try { return !!(api && typeof api.isOpen === 'function' && api.isOpen()); } catch (e) { return false; }
+    }
     function ppPanelFrameIdle() {
         if (!PP_FRAME) { return false; }
         try {
@@ -3702,14 +3723,23 @@ window.PmPortalBoot = function () {
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
         // behind a closed panel nobody is looking at this page
         if (ppPanelFrameIdle()) { return; }
+        // under an open panel the issue in it asks for itself and tells this page of a change
+        if (ppPanelOver()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;
-        $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false }).done(function (res) {
+        // In the background line, one at a time and never beside a request the reader is
+        // waiting for: opening an issue from the list used to send this beside the issue's
+        // screen and its read mark - three requests at once, each slower for the others on
+        // a small server.
+        ppQueue(function () {
+            if (!alive() || ppPanelFrameIdle()) { return null; }
+            return $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false });
+        }, true).then(function (res) {
             if (!alive()) { return; }
             if (!res || !res.ok || String(res.stamp) === LIVE.stamp) { return; }
             if (safeToRefresh()) { refreshData(false); } else { markStale(true); }
-        });
+        }, function () { /* dropped with its page, or not answered: the next look asks again */ });
     }
     /* ------------------------------------------------ the list's ⋯ ------ */
     // Button map: what the list does as a whole, in one menu - the downloads
@@ -7864,6 +7894,9 @@ window.PmPortalBoot = function () {
     // Opening an issue tells the server without waiting, only once per page
     // view, after the requests the opening itself makes (see markRead).
     var READ_SENT = {};
+    // a light page (the panel, the issue's own page from a list) was marked as read by the
+    // request that brought it: no request for that
+    if (D.light && D.light.read && D.light.id) { READ_SENT[String(D.light.id)] = true; }
     // What this reader just marked, for a while: the mark goes to the server
     // after the click's own requests, so a refresh of the list fetched before it got there
     // still says "unread" and would put the bold row back until the next
@@ -7929,7 +7962,7 @@ window.PmPortalBoot = function () {
     var READ_UNSENT = {};
     var READ_SEQ = 0;
     var READ_TIMER = null;
-    var READ_WAIT = 1200;
+    var READ_WAIT = 300;
     function markRead(id, read) {
         if (id === null || id === undefined || !D.urls || !D.urls.base) { return; }
         var row = issueById(id);
@@ -7941,10 +7974,10 @@ window.PmPortalBoot = function () {
         paintUnread(id);
         READ_UNSENT[key] = { read: !!read, seq: ++READ_SEQ, q: false };
         // After the click's own requests (opening an issue queues its detail
-        // right after this): the reader waits for those, not for the mark. A moment
-        // later, so that it does not run beside them either - on a busy server every
-        // request beside another makes both slower. A page left before that sends
-        // the mark as it goes (readBeacon).
+        // right after this): the reader waits for those, not for the mark. It goes in
+        // the background line - one request at a time, never beside one the reader waits
+        // for - as a job that is kept when the page is replaced. A page that goes away
+        // altogether sends the mark as it goes (readBeacon).
         if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, READ_WAIT); }
     }
     // The marks of this click, grouped by read / unread: one issue goes to its
@@ -7969,7 +8002,7 @@ window.PmPortalBoot = function () {
                     data: one ? { read: flag } : { read: flag, ids: list.map(function (m) { return m.key; }).join(',') },
                     headers: { 'X-CSRF-TOKEN': CSRF }
                 });
-            }).then(function (res) {
+            }, true, true).then(function (res) {
                 readSettled(list);
                 if (one && res && res.ok && alive()) { readReceipts(list[0].key, res); }
             }).catch(function () {
@@ -14455,7 +14488,10 @@ window.PmPortalBoot = function () {
         // page's own drawing is done (ppAfterPaint), not in the middle of it.
         HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
             .then(function () {
-                return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                // in the line of the reader's own requests: one at a time
+                return ppQueue(function () {
+                    return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                });
             })
             .then(function (r) { return r.json(); })
             .then(function (res) {
@@ -16262,7 +16298,8 @@ window.PmPortalBoot = function () {
     route();
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
-    ppQueue.dropLow();
+    // (not from the panel's frame: the line is the page's above, and its work is its own)
+    if (!PP_FRAME) { ppQueue.dropLow(); }
     // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
     ppPhaseStart();
     // Nothing is asked of the server on the chance that it will be wanted. Opening a

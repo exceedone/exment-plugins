@@ -3251,7 +3251,9 @@ class PmPortalController extends AdminControllerBase
             strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
             'fa-folder-open'
         );
+        $this->markLightRead($issueId);
         $payload = $this->buildPayload($project, $issueId);
+        $payload['light']['read'] = true;
         PortalTiming::mark('payload');
         $topbar = $this->topbarData(strval($project->id));
         PortalTiming::mark('topbar');
@@ -3292,7 +3294,13 @@ class PmPortalController extends AdminControllerBase
     {
         PortalTiming::start();
         $issue = $this->lightIssue($project, $ref);
+        if (isset($issue)) {
+            $this->markLightRead(intval($issue->id));
+        }
         $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
+        if (isset($issue)) {
+            $payload['light']['read'] = true;
+        }
         PortalTiming::mark('payload');
         $html = view(PortalDefinition::view('index'), [
             'payload' => $payload,
@@ -3321,6 +3329,22 @@ class PmPortalController extends AdminControllerBase
         PortalTiming::send();
 
         return response($page, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+    }
+
+    /**
+     * A light page is asked for when its issue is shown - a click on a row, the panel's next
+     * and previous; nothing reads one ahead - so the request that brings it marks the issue as
+     * read by the user, as the request the page sent for that right after used to (one request
+     * less for every issue opened). Before the page's data is read, which then says so. The
+     * data of a light page read again (projectData) marks nothing.
+     */
+    protected function markLightRead(int $issueId): void
+    {
+        try {
+            Star::markRead($this->issue_table->table_name, $issueId, \Exment::getUserId(), true);
+        } catch (\Throwable $e) {
+            // not marked: the page still comes, and the next opening marks it
+        }
     }
 
     /**

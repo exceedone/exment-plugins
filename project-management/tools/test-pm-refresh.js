@@ -156,8 +156,8 @@ function readSandbox() {
         var navigator = { sendBeacon: function (url, body) { env.beacons.push({ url: url, v: body.v }); return true; } };
         var $ = { extend: Object.assign, ajax: function (o) { return o; } };
         // Answers when the test says so, and at once (no microtask to wait for).
-        function ppQueue(task, low) {
-            var job = { low: !!low, opts: null, cbs: [] };
+        function ppQueue(task, low, keep) {
+            var job = { low: !!low, keep: !!keep, opts: null, cbs: [] };
             var p = {
                 then: function (a, b) { job.cbs.push([a, b]); return p; },
                 catch: function (b) { job.cbs.push([null, b]); return p; }
@@ -174,14 +174,15 @@ function readSandbox() {
     return { env, api: make(env) };
 }
 
-test('a read mark goes in the normal lane, after the click', () => {
+test('a read mark goes in the background lane as a kept job, after the click', () => {
     const { env, api } = readSandbox();
     api.markRead(11, true);
     assert.strictEqual(env.jobs.length, 0, 'queued after the click\'s own requests');
     assert.strictEqual(api.D.issues[0].unread, false, 'shown read at once');
     env.timers.shift()();
     assert.strictEqual(env.jobs.length, 1);
-    assert.strictEqual(env.jobs[0].low, false, 'not the slow lane, which a reload or a page swap drops');
+    assert.strictEqual(env.jobs[0].low, true, 'the background lane: one at a time, never beside a request the reader waits for');
+    assert.strictEqual(env.jobs[0].keep, true, 'kept when a page swap drops the rest of that lane');
     env.jobs[0].run(true);
     assert.strictEqual(env.jobs[0].opts.url, '/p/5/issue/11/read');
     assert.deepStrictEqual(env.jobs[0].opts.data, { read: 1 });
