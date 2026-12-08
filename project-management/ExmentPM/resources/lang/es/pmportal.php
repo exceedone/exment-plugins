@@ -1803,6 +1803,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => 'Incidencias por responsable',
+        'link' => 'Por responsable',
+        'help' => 'Las incidencias abiertas de los responsables elegidos en todos los proyectos. Para repasarlas en una reunión.',
+        'pick' => 'Elegir responsables',
+        'group' => 'Agrupar por',
+        'group_pj' => 'Proyecto',
+        'group_as' => 'Responsable',
+        'meeting' => 'Vista de reunión',
+        'meeting_off' => 'Salir de la vista de reunión',
+        'print' => 'Imprimir',
+        'csv' => 'CSV',
+        'more' => 'Se muestran las primeras :n. Acote los filtros.',
+        'late' => ':n vencidas',
+        'remove' => 'Quitar',
+    ],
     'all' => [
         'title' => 'Incidencias de todos los proyectos',
         'link' => 'Incidencias de todos los proyectos',

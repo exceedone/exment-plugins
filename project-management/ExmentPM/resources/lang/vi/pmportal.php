@@ -1803,6 +1803,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => 'Vấn đề theo người phụ trách',
+        'link' => 'Theo người phụ trách',
+        'help' => 'Các vấn đề chưa hoàn thành của những người phụ trách đã chọn trong mọi dự án. Dùng để xem lần lượt trong cuộc họp.',
+        'pick' => 'Chọn người phụ trách',
+        'group' => 'Nhóm theo',
+        'group_pj' => 'Dự án',
+        'group_as' => 'Người phụ trách',
+        'meeting' => 'Chế độ họp',
+        'meeting_off' => 'Thoát chế độ họp',
+        'print' => 'In',
+        'csv' => 'CSV',
+        'more' => 'Đang hiển thị :n mục đầu tiên. Hãy thu hẹp điều kiện.',
+        'late' => ':n quá hạn',
+        'remove' => 'Bỏ',
+    ],
     'all' => [
         'title' => 'Vấn đề của tất cả dự án',
         'link' => 'Vấn đề của tất cả dự án',

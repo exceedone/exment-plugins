@@ -201,6 +201,21 @@ test('a plain click on a link to an issue opens the panel; the links around it a
     assert.strictEqual(b.events[0].under, '', 'the page under it is told the hash it had');
 });
 
+test('a list a page marked as one (several tables) is one list for previous / next', () => {
+    const b = makeBrowser();
+    const first = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    const second = makeList(b, [U('OPS', 'TK00003'), U('WEB', 'TK00001')]);
+    const whole = { querySelectorAll: () => first.concat(second) };
+    first.concat(second).forEach((a) => {
+        const table = a.closest;
+        a.closest = (sel) => (sel === '[data-pp-issue-list]' ? whole : table(sel));
+    });
+    b.click(clickEvent(second[0]));
+    const s = b.api._state;
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00002', 'TK00003'], 'every table of the list, each issue once');
+    assert.strictEqual(s.index, 2);
+});
+
 test('Ctrl, Cmd, Shift, the middle button, another target: left to the browser', () => {
     [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }].forEach((more) => {
         const b = makeBrowser();

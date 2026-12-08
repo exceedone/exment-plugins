@@ -153,6 +153,8 @@ jobs:
       # An issue opened over its list (the panel from the right): which clicks, the order, the address, the frame.
       - name: ExmentPM issue panel (an issue opened over the list)
         run: node project-management/tools/test-pm-issue-panel.js
+      - name: ExmentPM issues by assignee (the script of the page)
+        run: node project-management/tools/test-pm-assignee.js
 
       - name: Screens made easier to use (ExmentPM UX)
         run: node project-management/tools/test-pm-ux.js
@@ -189,6 +191,8 @@ jobs:
         run: php project-management/tools/test-pm-feed.php
       - name: Dashboard unread tab (ExmentPM, no DB)
         run: php project-management/tools/test-pm-unread.php
+      - name: Issues by assignee across the projects (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-assignee.php
       # Exment's messages for the next page (an expired form) drawn on the portal's screens.
       - name: Exment messages on the portal (ExmentPM)
         run: php project-management/tools/test-pm-flash.php

@@ -1811,6 +1811,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => 'Issues by assignee',
+        'link' => 'By assignee',
+        'help' => 'The open issues of the chosen assignees in every project. For going through them in a meeting.',
+        'pick' => 'Choose assignees',
+        'group' => 'Group by',
+        'group_pj' => 'Project',
+        'group_as' => 'Assignee',
+        'meeting' => 'Meeting view',
+        'meeting_off' => 'Leave meeting view',
+        'print' => 'Print',
+        'csv' => 'CSV',
+        'more' => 'The first :n are shown. Narrow the filters.',
+        'late' => ':n overdue',
+        'remove' => 'Remove',
+    ],
     'all' => [
         'title' => 'Issues of all projects',
         'link' => 'Issues of all projects',
