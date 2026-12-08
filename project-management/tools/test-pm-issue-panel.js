@@ -216,6 +216,37 @@ test('a list a page marked as one (several tables) is one list for previous / ne
     assert.strictEqual(s.index, 2);
 });
 
+test('the head names the issue by its subject, never by the whole text of a row', () => {
+    const b = makeBrowser();
+    // a line of the feed: a link with several parts (who, when, the project, the key and the label)
+    const feed = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')], [
+        { textContent: 'AB Somebody added an issue 2026/12/08 14:46 Project WEB-1 The real subject', children: [{}, {}] },
+        { textContent: 'AB Somebody commented Project WEB-2 Another', children: [{}, {}] },
+    ]);
+    feed[1].setAttribute('data-pp-subject', 'Another');
+    b.click(clickEvent(feed[0]));
+    const s = b.api._state;
+    const title = () => s.el.querySelector('.pp-ipanel-title .s').textContent;
+    assert.strictEqual(title(), '', 'nothing until the issue says its subject');
+    assert.strictEqual(s.items[1].subject, 'Another', 'a row may say its subject (data-pp-subject)');
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'The real subject' });
+    assert.strictEqual(title(), 'The real subject');
+    // closed, and the same issue opened again from another row: the page in the frame is the
+    // same and does not say "shown" again - the head keeps the subject it gave
+    b.api.close();
+    w.location.hash = '#issue-TK00001';
+    const again = makeList(b, [U('WEB', 'TK00001')], [{ textContent: 'a whole row of words', children: [{}] }]);
+    b.click(clickEvent(again[0]));
+    assert.strictEqual(title(), 'The real subject');
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .k').textContent, 'WEB-1');
+    // a link that is only text is its subject
+    b.api.close();
+    const plain = makeList(b, [U('OPS', 'TK00005')], [{ textContent: 'Plain subject' }]);
+    b.click(clickEvent(plain[0]));
+    assert.strictEqual(title(), 'Plain subject');
+});
+
 test('Ctrl, Cmd, Shift, the middle button, another target: left to the browser', () => {
     [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }, { defaultPrevented: true }].forEach((more) => {
         const b = makeBrowser();
@@ -517,6 +548,16 @@ test('the places that hand a click to the panel, and what the frame tells the pa
     assert.strictEqual(busy({ tagName: 'TEXTAREA' }, ''), true, 'a field has the cursor');
     assert.strictEqual(busy({ tagName: 'DIV' }, 'dock'), true, 'the comment box is open');
     assert.strictEqual(busy({ tagName: 'DIV' }, 'menu'), true, 'a menu is open');
+});
+
+test('a status on its way shows it; the help chat of the site is not over the comment box in the panel', () => {
+    const detail = src('issue-detail.js');
+    const busy = functionSource(detail, 'cmtSetBusy');
+    assert.ok(/if \(on\) \{ b\.setAttribute\('aria-busy', 'true'\); \} else \{ b\.removeAttribute\('aria-busy'\); \}/.test(busy));
+    assert.ok(detail.indexOf("(cmtBusy ? ' disabled aria-busy=\"true\"' : '')") > 0, 'a button drawn again while busy is still busy');
+    const style = read(path.join(PM, 'resources', 'views', 'style.blade.php'));
+    assert.ok(style.indexOf('.pmportal .pp-next-status[aria-busy="true"]::before') > 0 && style.indexOf('@keyframes pp-turn') > 0);
+    assert.ok(PANEL.indexOf("html.pp-in-panel .chat-icon,html.pp-in-panel .chat-window{display:none !important;}") > 0);
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {

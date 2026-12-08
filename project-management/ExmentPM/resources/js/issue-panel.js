@@ -92,8 +92,13 @@
         var k = a.querySelector ? a.querySelector('.key,.cd,.bl-key') : null;
         // the hash names the issue by its key, unless it is the bare number of an old link
         var key = k ? textOf(k) : (/^\d+$/.test(hit.ref) ? '' : hit.ref);
+        // The subject from the part of the row that is the subject, or from what the row says it
+        // is (data-pp-subject, title), or from a link that is nothing but text. Never the whole
+        // text of a row with several parts (a line of the feed: who, when, the project ...): the
+        // head then waits for the issue's own page to say its subject.
         var s = a.querySelector ? a.querySelector('.sub,.nm,.sj') : null;
-        var subject = s ? textOf(s) : (String(a.getAttribute('title') || '') || textOf(a));
+        var plain = !a.children || !a.children.length;
+        var subject = s ? textOf(s) : (String(a.getAttribute('data-pp-subject') || a.getAttribute('title') || '') || (plain ? textOf(a) : ''));
         if (subject === key || subject.toUpperCase() === String(hit.ref).toUpperCase()) { subject = ''; }
         return { key: key, subject: subject };
     }
@@ -330,6 +335,8 @@
         'html.pp-in-panel #totop,html.pp-in-panel .pp-top,html.pp-in-panel #pp-projhead,html.pp-in-panel #pp-tabs,' +
         'html.pp-in-panel .pp-backrow .pp-back,html.pp-in-panel .bl-inav,html.pp-in-panel .pp-dbar .pp-dbar-back,' +
         'html.pp-in-panel .content-header{display:none !important;}' +
+        // a help chat the site puts at the bottom right of every page: over the comment box here
+        'html.pp-in-panel .chat-icon,html.pp-in-panel .chat-window{display:none !important;}' +
         'html.pp-in-panel .content-wrapper,html.pp-in-panel .main-footer{margin-left:0 !important;}' +
         'html.pp-in-panel .content-wrapper{padding-top:0 !important;min-height:100vh !important;transition:none !important;}' +
         'html.pp-in-panel body{padding-top:0 !important;}' +
@@ -379,6 +386,10 @@
                     // the same issue again: it may have changed since
                     if (w.ppPanelFrameWake) { w.ppPanelFrameWake(); }
                     S.asked = false;
+                    // the page will not say "shown" again: the name it gave this issue before
+                    if (S.shownAt.key) { item.key = S.shownAt.key; }
+                    if (S.shownAt.subject !== undefined) { item.subject = S.shownAt.subject; }
+                    paintHead();
                     loading(false);
                     return;
                 }
@@ -461,8 +472,11 @@
                 at = S.index + 1;
             }
             S.index = at;
+            // the issue's own page names it: its key and subject replace what the row said
             if (data.key) { S.items[at].key = String(data.key); }
-            if (data.subject) { S.items[at].subject = String(data.subject); }
+            if (data.subject !== undefined && data.subject !== null) { S.items[at].subject = String(data.subject); }
+            S.shownAt.key = S.items[at].key;
+            S.shownAt.subject = S.items[at].subject;
             paintHead();
             setHash(S.items[at].hash, true);
             message('');
