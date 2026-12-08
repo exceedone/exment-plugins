@@ -698,7 +698,9 @@
 
 {{-- Japanese as itself (not \uXXXX, which doubled its size) and / unescaped;
      the HEX flags still keep </script>, & and quotes from closing the tag. --}}
-<script type="application/json" id="pmportal-data">@json($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)</script>
+{{-- the whole project's data comes as the text already made (and kept) by the controller,
+     with the word that names it (data-etag); a light page's data is written here --}}
+<script type="application/json" id="pmportal-data" data-etag="{{ $payload_etag ?? '' }}">@if(isset($payload_json) && is_string($payload_json)){!! $payload_json !!}@else @json($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) @endif</script>
 <script type="application/json" id="pmportal-lang">@json($lang)</script>
 {{-- The script and the stylesheet are files of their own (PortalDefinition::
      ASSETS): the browser keeps them across pages and versions them by content,

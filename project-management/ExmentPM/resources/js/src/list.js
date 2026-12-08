@@ -1346,7 +1346,14 @@
     // The page brought its data and its stamp just now, so the first
     // question waits its floor like any other (it used to count from 0: the
     // first tab click or alt-tab after a switch asked at once).
-    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path };
+    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path, etag: ppDataEtag() };
+    // The word the page's data came with (the ETag of the project's data). Sent back when the
+    // page asks for the data because the stamp moved: while the word still names the data the
+    // server answers "not modified" and builds nothing.
+    function ppDataEtag() {
+        var el = document.getElementById('pmportal-data');
+        return el ? String(el.getAttribute('data-etag') || '') : '';
+    }
     // How old the last answer has to be before asking again. Returning to the
     // window fires on every alt-tab and gets the long floor; clicking a tab
     // inside the page is a deliberate "show me this" and gets the short one.
@@ -1435,7 +1442,10 @@
     // so a second toast would only talk over it.
     // done: called with whether the screen really was rebuilt, for a caller
     // that has a fallback to fall back to.
-    function refreshData(quiet, done) {
+    // ifChanged: asked because the stamp moved (checkStamp) - the server may answer "not
+    // modified". Every other reading (the "refresh" button, after the reader's own change)
+    // asks for the data built afresh.
+    function refreshData(quiet, done, ifChanged) {
         if (!(D.urls && D.urls.data)) {
             if (done) { done(false); }
             return;
@@ -1445,6 +1455,7 @@
             // this caller has just changed - a bulk edit, a card saved on the
             // board - so it would land showing the state before. It goes
             // round once more when it lands instead.
+            // (built afresh when it goes round: this caller has just changed something)
             LIVE.again = LIVE.again || { quiet: true, dones: [] };
             if (!quiet) { LIVE.again.quiet = false; }
             if (done) { LIVE.again.dones.push(done); }
@@ -1455,9 +1466,14 @@
         var seq = ++DET_SEQ;
         var btn = root.querySelector('.pp-refresh');
         if (btn) { btn.classList.add('busy'); }
-        $.ajax({ url: D.urls.data, dataType: 'json', cache: false })
-            .done(function (res) {
+        var conditional = !!ifChanged && !!LIVE.etag && !D.light;
+        var dataUrl = String(D.urls.data);
+        if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }
+        $.ajax({ url: dataUrl, dataType: 'json', cache: false, headers: conditional ? { 'If-None-Match': '"' + LIVE.etag + '"' } : {} })
+            .done(function (res, textStatus, xhr) {
                 if (!alive()) { return; }
+                // not modified: the data this page holds is the project's data
+                if (xhr && xhr.status === 304) { ok = true; return; }
                 if (!res || !res.ok || !res.payload) { toast(errText(null, res, L.rf_fail), true); return; }
                 if (!safeToRefresh()) { markStale(true); return; }
                 // A redraw that stops half way leaves the screens drawn from
@@ -1467,6 +1483,7 @@
                 // back to loading the page, and the next change is still seen.
                 try {
                     adoptPayload(res.payload, seq);
+                    LIVE.etag = String((xhr && xhr.getResponseHeader && xhr.getResponseHeader('ETag')) || '').replace(/^W\//, '').replace(/"/g, '');
                 } catch (e) {
                     if (window.console && console.error) { console.error(e); }
                     markStale(true);
@@ -1583,7 +1600,7 @@
         }, true).then(function (res) {
             if (!alive()) { return; }
             if (!res || !res.ok || String(res.stamp) === LIVE.stamp) { return; }
-            if (safeToRefresh()) { refreshData(false); } else { markStale(true); }
+            if (safeToRefresh()) { refreshData(false, undefined, true); } else { markStale(true); }
         }, function () { /* dropped with its page, or not answered: the next look asks again */ });
     }
     /* ------------------------------------------------ the list's ⋯ ------ */
