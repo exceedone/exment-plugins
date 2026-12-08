@@ -421,9 +421,17 @@ class Star extends ModelBase
      */
     public static function markRead(string $target_type, $target_id, $user_id, bool $read = true): void
     {
-        // a mark changes what the person's page of that project shows: its kept data is not used again
-        PortalPayloadCache::markChanged($target_type, $target_id);
         $query = static::target(self::TYPE_READ, $target_type, $target_id)->where('user_id', $user_id);
+        // The kept data of the project's page: everybody's when who has read changes (a first
+        // reading, a mark taken back) - their pages show the readers; only the reader's own when
+        // an issue already read is read again (their own "unread" may go, nothing else does).
+        try {
+            $before = (clone $query)->first(['updated_at']);
+            $wasRead = isset($before) && $before->updated_at !== null;
+        } catch (\Throwable $e) {
+            $wasRead = !$read;
+        }
+        PortalPayloadCache::markChanged($target_type, $target_id, $wasRead !== $read);
         $at = $read ? \Carbon\Carbon::now() : null;
         if ($query->update(['updated_at' => $at]) > 0) {
             return;

@@ -23,7 +23,8 @@ namespace {
     // what the stand-ins answer with, and what they were asked
     $GLOBALS['t'] = [
         'cache' => [], 'fails' => false, 'today' => '2026-12-08', 'user' => 1, 'seconds' => 60, 'locale' => 'ja', 'saves' => [],
-        'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y'],
+        'rows' => ['custom_value_authoritables' => '10/10/2026-01-01', 'role_group_user_organizations' => '4/4/x', 'role_group_permissions' => '90/90/y',
+            'systems' => '15/0/2026-12-01', 'plugins' => '39/39/2026-12-01', 'custom_columns' => '862/862/2026-12-01'],
         // issue id => its project; comment id => its issue
         'issues' => [101 => 20, 102 => 20, 201 => 21, 202 => 21], 'comments' => [501 => 101, 502 => 201],
     ];
@@ -317,33 +318,68 @@ STUBS
 
     // ---- a mark of the person: that person's number of that project
     $marks = [
-        'a read mark on an issue of the project' => [['pm_issue', 101], ['key-changed:mine-here', 'hit']],
-        'a star on an issue of the other project' => [['pm_issue', 202], ['hit', 'key-changed:mine-here']],
-        'a reaction on a comment of the project' => [['comment', 501], ['key-changed:mine-here', 'hit']],
-        'the other project as a favourite' => [['project', 21], ['hit', 'key-changed:mine-here']],
+        'a first reading of an issue of the project' => [['pm_issue', 101], ['key-changed:marks', 'hit']],
+        'a star on an issue of the other project' => [['pm_issue', 202], ['hit', 'key-changed:marks']],
+        'a reaction on a comment of the project' => [['comment', 501], ['key-changed:marks', 'hit']],
+        'the other project as a favourite' => [['project', 21], ['hit', 'key-changed:marks']],
         'a mark on something of no project' => [['pm_wiki', 9], ['key-changed:mine', 'key-changed:mine']],
+        'an issue of the project already read, read again (only the reader\'s own view)' => [['pm_issue', 101, false], ['key-changed:mine-here', 'hit']],
     ];
     foreach ($marks as $name => list($args, $expect)) {
         $keep();
-        $cache::markChanged($args[0], $args[1]);
+        $cache::markChanged($args[0], $args[1], $args[2] ?? true);
         $got = $state();
         $check($got === $expect, 'marked: ' . $name . ' -> ' . implode(' / ', $expect) . ($got === $expect ? '' : ' (got ' . implode(' / ', $got) . ')'));
     }
-    $keep();
-    $cache::userChanged(20);
-    $check($state() === ['key-changed:mine-here', 'hit'], 'a change through the portal under the project\'s address: that project');
+    // ---- another person's marks and changes of the project are seen at once; their own view is theirs
     $keep();
     $GLOBALS['t']['user'] = 2;
     $cache::markChanged('pm_issue', 101);
-    $cache::userChanged(20);
     $GLOBALS['t']['user'] = 1;
-    $check($state() === ['hit', 'hit'], 'what another person marks is theirs: this person\'s copies stay (seen when they end)');
+    $check($state() === ['key-changed:marks', 'hit'], 'another person\'s star, watch, reaction or first reading in the project: this person\'s copy of it is not used');
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::markChanged('pm_issue', 101, false);
+    $cache::userChanged(20);
+    $cache::userChanged();
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['hit', 'hit'], 'another person reading an issue again, or what is theirs alone: this person\'s copies stay');
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::projectChanged(20);
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['key-changed:changes', 'hit'], 'a setting of the project changed through the portal by anybody: that project, for everybody');
+    $keep();
+    $cache::portalChanged();
+    $check($state() === ['key-changed:masters', 'key-changed:masters'], 'a setting of the portal as a whole: every project');
+
+    // ---- a write through the portal's API: the project of what was written
+    $api = [
+        'an issue saved by its id' => ['lightapi/data/pm_issue/101', [], ['key-changed:changes', 'hit']],
+        'an issue of the other project saved' => ['lightapi/data/pm_issue/202', [], ['hit', 'key-changed:changes']],
+        'an issue made under the other project' => ['lightapi/data/pm_issue', ['parent_id' => '21'], ['hit', 'key-changed:changes']],
+        'the project\'s own row' => ['lightapi/data/project/20', [], ['key-changed:changes', 'hit']],
+        'a comment by its id' => ['lightapi/data/comment/502', [], ['hit', 'key-changed:changes']],
+        'a comment made on an issue' => ['lightapi/data/comment', ['parent_type' => 'pm_issue', 'parent_id' => '101'], ['key-changed:changes', 'hit']],
+        'a wiki page made under the project' => ['lightapi/data/pm_wiki', ['parent_type' => 'project', 'parent_id' => 20], ['key-changed:changes', 'hit']],
+        'a call that names the project' => ['lightapi/files/upload', ['project' => '21'], ['hit', 'key-changed:changes']],
+        'a write that names no project (only the person\'s own number)' => ['lightapi/data/pm_status/3', [], ['key-changed:mine', 'key-changed:mine']],
+    ];
+    foreach ($api as $name => list($rest, $input, $expect)) {
+        $keep();
+        $cache::apiChanged($rest, $input);
+        $got = $state();
+        $check($got === $expect, 'API: ' . $name . ' -> ' . implode(' / ', $expect) . ($got === $expect ? '' : ' (got ' . implode(' / ', $got) . ')'));
+    }
 
     // ---- shares, roles, the day, the language
     foreach ([
         'shares' => function () { $GLOBALS['t']['rows']['custom_value_authoritables'] = '11/11/2026-12-08'; },
         'roles' => function () { $GLOBALS['t']['rows']['role_group_user_organizations'] = '5/5/x'; },
         'role-rights' => function () { $GLOBALS['t']['rows']['role_group_permissions'] = '91/91/y'; },
+        'site-settings' => function () { $GLOBALS['t']['rows']['systems'] = '15/0/2026-12-08'; },
+        'plugins' => function () { $GLOBALS['t']['rows']['plugins'] = '39/39/2026-12-08'; },
+        'columns' => function () { $GLOBALS['t']['rows']['custom_columns'] = '863/863/2026-12-08'; },
         'day' => function () { $GLOBALS['t']['today'] = '2026-12-09'; },
         'locale' => function () { $GLOBALS['t']['locale'] = 'en'; },
     ] as $name => $change) {
@@ -427,10 +463,14 @@ STUBS
     $page = str_replace("\r\n", "\n", file_get_contents($dir . 'PluginPage.php'));
     $note = substr($page, strpos($page, 'protected function noteWrite(): void'));
     $note = substr($note, 0, strpos($note, "\n    }\n"));
-    $check(substr_count($page, '$this->noteWrite();') === 3 && strpos($note, "['GET', 'HEAD', 'OPTIONS']") !== false && strpos($note, 'PortalPayloadCache::userChanged(intval($m[1]));') !== false
-        && strpos($note, "strpos(\$rest, 'lightapi/') === 0") !== false, 'a request that is not a reading tells for its person: of the project in its address, or of none through the API');
+    $check(substr_count($page, '$this->noteWrite();') === 3 && strpos($note, "['GET', 'HEAD', 'OPTIONS']") !== false && strpos($note, 'PortalPayloadCache::projectChanged(intval($m[1]));') !== false
+        && strpos($note, 'PortalPayloadCache::apiChanged($rest, (array) $request->all());') !== false && strpos($note, 'PortalPayloadCache::portalChanged();') !== false, 'a request that is not a reading tells: for the project in its address, the project of what the API wrote, or the portal');
+    $check(strpos($note, '(issue/\\d+/read|reads|read-all|star)') !== false, 'a mark is told of where it is written, not by its address');
     $star = file_get_contents($dir . 'Star.php');
     $check(substr_count($star, 'PortalPayloadCache::markChanged($target_type, ') === 7 && strpos($star, 'PortalPayloadCache::userChanged(') === false, 'so does every mark, for the project of what was marked');
+    $check(strpos($star, 'PortalPayloadCache::markChanged($target_type, $target_id, $wasRead !== $read);') !== false, 'a reading tells everybody only when who has read changes');
+    $check($cache::SECONDS === 600 && strpos($self, 'static::seconds())') !== false && substr_count($self, 'Cache::put(static::key($project)') === 1, 'a copy is kept ten minutes from when it was built - not longer for being used');
+    $check(strpos($whole, "'\"now\":\"' . \$now . '\"'") !== false, 'the time "as of" of a copy that is used is now');
     $list = str_replace("\r\n", "\n", file_get_contents($dir . 'resources/js/src/list.js'));
     $check(strpos($list, "headers: conditional ? { 'If-None-Match': '\"' + LIVE.etag + '\"' } : {}") !== false && strpos($list, 'if (xhr && xhr.status === 304) { ok = true; return; }') !== false, 'the page sends the word it holds, and keeps its data on "not modified"');
     $check(strpos($list, "if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }") !== false && strpos($list, 'refreshData(false, undefined, true);') !== false
