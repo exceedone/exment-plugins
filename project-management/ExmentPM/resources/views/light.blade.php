@@ -13,6 +13,8 @@
     <title>{{ $title }}</title>
     {!! Admin::css() !!}
     {!! Admin::style() !!}
+    {{-- the variables of the top bar's style: Exment's dark mode keeps the portal in its light colors --}}
+    <link rel="stylesheet" href="{{ \App\Plugins\ExmentPM\PortalDefinition::assetUrl('topbar_style') }}">
     <style>
     html.pp-light,html.pp-light body{height:auto;min-height:100%;}
     html.pp-light body{margin:0;padding:0 !important;overflow-x:hidden;}
