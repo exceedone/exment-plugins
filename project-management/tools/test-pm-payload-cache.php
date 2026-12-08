@@ -150,6 +150,8 @@ namespace {
 STUBS
     );
     $GLOBALS['cfg'] = ['seconds' => 60, 'locale' => 'ja'];
+    // (the helpers of the framework too: made from text for the same reason)
+    eval(<<<'HELPERS'
     function config($key, $default = null)
     {
         return $key === 'exment.pmportal.payload_cache_seconds' ? $GLOBALS['cfg']['seconds'] : $default;
@@ -167,6 +169,8 @@ STUBS
     {
         return $v === null || $v === '';
     }
+HELPERS
+    );
 
     require __DIR__ . '/../ExmentPM/PortalPayloadCache.php';
 
