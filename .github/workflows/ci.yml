@@ -300,6 +300,9 @@ jobs:
       # value with the old product name (IT サポート / サポート窓口 / Help desk).
       - name: Plugin names (Support Desk)
         run: php support-desk/tools/test-plugin-name.php
+      # the plugin's own notes (the batch's last run ...) are written without "the plugin was updated"
+      - name: State without an update of the plugin (Support Desk)
+        run: php support-desk/tools/test-state-write.php
       # the names it gives a site (tables, columns, choices, the board view, the boxes) in the other languages
       - name: Names in the languages (Support Desk)
         run: php support-desk/tools/test-names.php

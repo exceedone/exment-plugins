@@ -40,8 +40,13 @@ use Illuminate\Support\Facades\DB;
  *    their own "unread" can change), a write through the portal that names no project;
  *  - shares, roles, role-rights: the shares of the issues and the projects, who is in which
  *    role group and what a group may do (their count and newest row), read each time;
- *  - site-settings, plugins, columns: the settings and feature switches of the site, the
- *    plugins and their settings, the columns of the tables (count and newest row), read each time.
+ *  - site-settings: the settings of the site a project's page depends on (SITE_SETTINGS: the
+ *    feature switches, who may see what) - their values, not the newest row of the table: a
+ *    site writes other rows there on its own (the log of its maintenance, notices sent);
+ *  - plugins: which plugins there are, in which version, switched on or off, and this
+ *    plugin's own settings - not when a row was written: another plugin that keeps its own
+ *    notes in its row (when it last ran) wrote there every few minutes;
+ *  - columns: the columns of the issues' and the projects' tables (count and newest row).
  * A copy also notes the other projects it shows issues of (children and related issues
  * elsewhere) with the number of saves of each: it is not used once one of them has moved.
  *
@@ -319,11 +324,9 @@ class PortalPayloadCache
                 'shares' => static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes),
                 'roles' => static::rowsStamp('role_group_user_organizations'),
                 'role-rights' => static::rowsStamp('role_group_permissions'),
-                // the settings and feature switches of the site (no id on its rows), the plugins
-                // and their settings, the columns of the tables
-                'site-settings' => static::rowsStamp('systems', null, [], false),
-                'plugins' => static::rowsStamp('plugins'),
-                'columns' => static::rowsStamp('custom_columns'),
+                'site-settings' => static::siteSettingsStamp(),
+                'plugins' => static::pluginsStamp(),
+                'columns' => static::rowsStamp('custom_columns', 'custom_table_id', static::tableIds($shareTypes)),
             ];
         } catch (\Throwable $e) {
             static::$why = 'store-failed';
@@ -557,15 +560,77 @@ class PortalPayloadCache
         return static::$projectOf[$key];
     }
 
+    /** The settings of the site a project's page depends on: the feature switches, who may see what. */
+    const SITE_SETTINGS = [
+        'features', 'system_admin_users', 'permission_available', 'organization_available', 'custom_value_save_autoshare',
+        'filter_multi_user', 'org_joined_type_role_group', 'org_joined_type_custom_value', 'comment_markdown_start',
+    ];
+
+    /** The values of SITE_SETTINGS as one word, or '' when they cannot be read. */
+    protected static function siteSettingsStamp(): string
+    {
+        try {
+            $rows = DB::table('systems')->whereIn('system_name', static::SITE_SETTINGS)->orderBy('system_name')->get(['system_name', 'system_value']);
+            $text = '';
+            foreach ($rows as $row) {
+                $text .= strval($row->system_name) . '=' . strval($row->system_value) . chr(10);
+            }
+
+            return md5($text);
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * The plugins of the site as a project's page depends on them: each one's id, version and
+     * whether it is switched on, and this plugin's own settings. '' when they cannot be read.
+     */
+    protected static function pluginsStamp(): string
+    {
+        try {
+            $text = '';
+            foreach (DB::table('plugins')->orderBy('id')->get(['id', 'version', 'active_flg']) as $row) {
+                $text .= intval($row->id) . ':' . strval($row->version) . ':' . intval($row->active_flg) . chr(10);
+            }
+            $own = PortalDefinition::plugin();
+            if (isset($own)) {
+                $row = DB::table('plugins')->where('id', $own->id)->first(['options', 'custom_options']);
+                $text .= 'own:' . strval($row->options ?? '') . '|' . strval($row->custom_options ?? '');
+            }
+
+            return md5($text);
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * @param array<int, string> $tableNames
+     * @return array<int, int>
+     */
+    protected static function tableIds(array $tableNames): array
+    {
+        $ids = [];
+        foreach ($tableNames as $name) {
+            $table = CustomTable::getEloquent($name);
+            if ($table) {
+                $ids[] = intval($table->id);
+            }
+        }
+
+        return $ids;
+    }
+
     /** The count and the newest row of a table (of some kinds of rows), or '' when it cannot be read. */
-    protected static function rowsStamp(string $table, ?string $column = null, array $values = [], bool $hasId = true): string
+    protected static function rowsStamp(string $table, ?string $column = null, array $values = []): string
     {
         try {
             $query = DB::table($table);
             if ($column !== null) {
                 $query->whereIn($column, $values);
             }
-            $row = $query->selectRaw('count(*) as pm_n, ' . ($hasId ? 'max(id)' : '0') . ' as pm_id, max(updated_at) as pm_at')->first();
+            $row = $query->selectRaw('count(*) as pm_n, max(id) as pm_id, max(updated_at) as pm_at')->first();
 
             return intval($row->pm_n ?? 0) . '/' . intval($row->pm_id ?? 0) . '/' . strval($row->pm_at ?? '');
         } catch (\Throwable $e) {
