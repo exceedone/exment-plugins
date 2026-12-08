@@ -216,7 +216,9 @@
         row.scrollLeft = Math.max(0, Math.min(want, row.scrollWidth - row.clientWidth));
     }
     function parseHash() {
-        var raw = (location.hash || '#home').slice(1);
+        // Under the panel of an issue the address names that issue, and the
+        // screen is still the one the panel was opened over (PP_UNDER).
+        var raw = ((PP_UNDER !== null ? PP_UNDER : location.hash) || '#home').slice(1);
         var q = raw.indexOf('?');
 
         return {
@@ -276,7 +278,7 @@
         // nedClose() clears NED_HASH when it closes, and leaves it alone when
         // the reader keeps editing - so the address can simply go back.
         if (nedClose()) { return; }
-        location.hash = at;
+        ppHashGo(at);
     }
     function route() {
         var h = parseHash();
@@ -293,6 +295,11 @@
         // scrolls to the comment and marks it.
         var cm = path.match(/^comment-(\d+)$/);
         if (cm) { commentRoute(cm[1]); return; }
+        // The panel shows an issue and nothing else: a move to any other
+        // screen (the list after a delete, a link of the trail) closes it.
+        // The form for a new issue (a child, a copy) stays: it ends on the
+        // issue it made.
+        if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
@@ -319,6 +326,11 @@
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {
                 path = 'issue-' + keyRef(canon);
                 history.replaceState(null, '', '#' + path + (h.query ? '?' + h.query : ''));
+            }
+            if (id === null && ppPanelTell('missing')) {
+                // In the panel there is no list to land on: it says the issue
+                // was not found.
+                return;
             }
             if (id === null) {
                 // A key this project is not carrying: a stale bookmark, or a
@@ -391,7 +403,7 @@
     }
     function commentRoute(cid) {
         var to = function (hash) {
-            if (history.replaceState) { history.replaceState(null, '', hash); } else { location.hash = hash; }
+            if (history.replaceState) { history.replaceState(null, '', hash); } else { ppHashGo(hash); }
             route();
         };
         var found = null;
@@ -423,6 +435,7 @@
             : '';
         NED_BACK = nedBackFrom(from);
         route();
+        ppPanelRefocus();
         // The other moment the screen is likely to be behind. These tabs never
         // leave the page, so nothing in the browser announces the move - and
         // the board and the gantt are edited inside their own page, which

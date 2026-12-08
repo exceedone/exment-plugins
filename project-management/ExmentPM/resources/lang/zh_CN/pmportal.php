@@ -1758,6 +1758,12 @@ return [
     'cmt_link' => '链接',
     'cmt_link_tip' => '复制此评论的 URL',
     'cmt_not_found' => '找不到评论。可能已被删除，或你没有查看权限。',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => '任务',
+        'own' => '在任务页面中打开',
+        'missing' => '找不到任务。可能已被删除，或你没有查看权限。',
+    ],
     'proj_settings' => '项目设置',
     'qf_edit' => '更改',
     'qf_save' => '保存',

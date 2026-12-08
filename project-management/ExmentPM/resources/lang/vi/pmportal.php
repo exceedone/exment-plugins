@@ -1758,6 +1758,12 @@ return [
     'cmt_link' => 'Liên kết',
     'cmt_link_tip' => 'Sao chép URL của bình luận này',
     'cmt_not_found' => 'Không tìm thấy bình luận. Bình luận đã bị xóa hoặc bạn không có quyền xem.',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => 'Vấn đề',
+        'own' => 'Mở trong trang riêng',
+        'missing' => 'Không tìm thấy vấn đề. Vấn đề đã bị xóa hoặc bạn không có quyền xem.',
+    ],
     'proj_settings' => 'Cài đặt dự án',
     'qf_edit' => 'Thay đổi',
     'qf_save' => 'Lưu',

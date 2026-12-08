@@ -62,6 +62,17 @@
         'recentKey' => 'pp_recent.u' . intval(\Exment::getUserId()),
         'iosHelp' => PortalDefinition::trans('pwa.ios_help'),
         'teamsSaved' => strval(PortalDefinition::trans('teams.saved')),
+        // the words of the panel an issue opens in (resources/js/issue-panel.js)
+        'panel' => [
+            'title' => strval(PortalDefinition::trans('panel.title')),
+            'prev' => strval(PortalDefinition::trans('nav_prev')),
+            'next' => strval(PortalDefinition::trans('nav_next')),
+            'pos' => strval(PortalDefinition::trans('nav_pos')),
+            'own' => strval(PortalDefinition::trans('panel.own')),
+            'close' => strval(PortalDefinition::trans('m_close')),
+            'loading' => strval(PortalDefinition::trans('m_loading')),
+            'missing' => strval(PortalDefinition::trans('panel.missing')),
+        ],
     ];
 @endphp
 
@@ -349,6 +360,8 @@
 
 {{-- what the script of the top bar needs that differs by person and language; the script itself is a cached asset --}}
 <script type="application/json" id="pp-topbar-data">@json($topbarData)</script>
+{{-- an issue of a list opens over the page (a panel from the right); once per document --}}
+<script src="{{ PortalDefinition::assetUrl('panel_script') }}"></script>
 <script src="{{ PortalDefinition::assetUrl('topbar_script') }}"></script>
 {{-- pjax keeps an already loaded script file from running again: start the bar of this page here
      (once per bar; on a page read whole, the file has done it already) --}}

@@ -1768,6 +1768,12 @@ return [
     'cmt_link' => 'リンク',
     'cmt_link_tip' => 'このコメントの URL をコピー',
     'cmt_not_found' => 'コメントが見つかりません。削除されたか、閲覧権限がありません。',
+    // an issue opened over the list it was clicked in (the panel from the right)
+    'panel' => [
+        'title' => '課題',
+        'own' => '課題のページで開く',
+        'missing' => '課題が見つかりません。削除されたか、閲覧権限がありません。',
+    ],
     'proj_settings' => 'プロジェクトの設定',
     'qf_edit' => '変更',
     'qf_save' => '保存',

@@ -38,6 +38,8 @@
     var LAST_TAB_ANY_KEY = 'pmportal.tab.u' + String(D.me || 0);
     var LAST_TABS = { home: 1, board: 1, issues: 1, gantt: 1, burndown: 1, wiki: 1, files: 1 };
     function lastTabSave(scr) {
+        // an issue read in the panel is not a visit to this project's tabs
+        if (PP_FRAME) { return; }
         var tab = scr === 'issue' ? 'issues' : scr;
         if (!LAST_TABS[tab]) { return; }
         try {
@@ -529,6 +531,8 @@
         if (parseHash().path !== 'issues') { return; }
         var q = filterToQuery();
         listLastSave(q);
+        // under the panel of an issue the address is the panel's: the list's is kept for when it closes
+        if (PP_UNDER !== null) { PP_UNDER = '#issues' + (q ? '?' + q : ''); return; }
         if (!history.replaceState) { return; }
         history.replaceState(null, '', '#issues' + (q ? '?' + q : ''));
     }
@@ -1417,12 +1421,12 @@
                 if (flash) {
                     try { sessionStorage.setItem('pp-ne-saved-flash', flash); } catch (e) { /* private mode */ }
                 }
-                if (hash) { location.hash = hash; }
+                if (hash) { ppHashGo(hash); }
                 location.reload();
                 return;
             }
             if (flash) { toast(flash); }
-            if (hash && location.hash.slice(1) !== hash) { location.hash = hash; }
+            if (hash && location.hash.slice(1) !== hash) { ppHashGo(hash); }
         });
     }
     // quiet: the caller has already said something about why the data moved,
@@ -1558,6 +1562,8 @@
     // floor underneath it so a burst of navigation asks it once.
     function checkStamp(gap) {
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
+        // behind a closed panel nobody is looking at this page
+        if (ppPanelFrameIdle()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;

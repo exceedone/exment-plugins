@@ -69,7 +69,8 @@
         </div>
         <div class="pp-my-help">{{ $q('help_' . $view) }}@if($view !== 'inbox') {{ $q('drag_help') }}@endif</div>
         <div class="pp-my-msg" id="pp-my-msg" role="status" hidden></div>
-        <div class="pp-my-body" id="pp-my-body"></div>
+        {{-- one list for the panel an issue opens in: its ‹ › walk through every day's rows --}}
+        <div class="pp-my-body" id="pp-my-body" data-pp-issue-list></div>
     </div>
 </div>
 

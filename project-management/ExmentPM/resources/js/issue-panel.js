@@ -1,0 +1,748 @@
+// ExmentPM: an issue opened over the list it was clicked in, in a panel that comes in from the
+// right, instead of leaving the page. One per document (pjax keeps the document), loaded by the
+// top bar, so every page of the portal has it.
+//
+// What the panel shows is the issue's own page, in a frame: the same screen, the same requests
+// and the same checks on the server as when the issue is opened by its address. Nothing about an
+// issue is drawn a second time here. The frame is asked for when an issue is clicked, never when
+// the page loads; the next issue of the same project is shown by the page already in the frame
+// (its address changes, no request for a page).
+//
+// A list opens it in one of two ways:
+//   - a plain click on a link to an issue (<project page>#issue-<key>) is caught here; the other
+//     links to issues around it, in the order they are on the screen, are what ‹ › walk through;
+//   - window.PmIssuePanel.open({ items: [{ url, key, subject }, ...], index, from }) with the
+//     list's own order (the issue list of a project does this: all its pages, filtered and sorted).
+// Ctrl / Cmd / Shift + click and the middle button are left to the browser: the issue's own page.
+//
+// The address of the page takes the issue's hash (#issue-<key>) while the panel is open, so Back
+// closes it. document gets the event "pp:issue-panel" (detail.type: open, shown, close) for the
+// page under it: an unread row can go, a list can look for changes.
+(function () {
+    'use strict';
+    if (window.PmIssuePanel) { return; }
+
+    var FRAME_ATTR = 'data-pp-issue-frame';
+    var FOLLOW_ATTR = 'data-pp-issue-follow';
+    var EVENT = 'pp:issue-panel';
+    var STATE_KEY = 'ppIssuePanel';
+    var FRAME_IDLE_MS = 10 * 60 * 1000;
+
+    // The page inside the panel's frame: nothing opens from there (its script talks to the page
+    // that holds the panel, see src/panel.js).
+    var framed = false;
+    try { framed = !!(window.frameElement && window.frameElement.hasAttribute(FRAME_ATTR)); } catch (e) { framed = false; }
+    if (framed) {
+        window.PmIssuePanel = {
+            framed: true,
+            open: function () { return false; },
+            close: function () {},
+            isOpen: function () { return false; },
+            addResolver: function () {}
+        };
+        return;
+    }
+
+    /* ------------------------------------------------ addresses ---------- */
+    // The address of the portal's pages (<admin>/plugins/exment_pm), from the top bar.
+    function portalBase() {
+        var bar = document.getElementById('pp-top');
+        var search = bar ? String(bar.getAttribute('data-search-url') || '') : '';
+        if (!search) { return ''; }
+        var a = document.createElement('a');
+        a.href = search;
+        return a.pathname.replace(/\/search\/?$/, '');
+    }
+    // An address that names an issue of a project: { page, ref, hash, url } or null.
+    // page: the project's page without the hash; hash: "issue-<key>" (with ?c=<comment> kept in url).
+    function parseIssueUrl(href, base, origin) {
+        var m = String(href || '').match(/^(https?:\/\/[^\/?#]+)([^?#]*)(\?[^#]*)?#issue-([^?&#]+)(\?.*)?$/);
+        if (!m) { return null; }
+        if (origin && m[1] !== origin) { return null; }
+        var path = m[2].replace(/\/+$/, '');
+        if (!base || path.indexOf(base + '/') !== 0) { return null; }
+        var code = path.slice(base.length + 1);
+        if (!code || code.indexOf('/') >= 0) { return null; }
+        // the editor has an address of its own (#issue-<key>?edit): not the panel's
+        if (m[5] && /(^\?|&)edit(=|&|$)/.test(m[5])) { return null; }
+        var ref = m[4];
+        try { ref = decodeURIComponent(ref); } catch (e) { /* as it is */ }
+        return {
+            page: m[1] + path,
+            ref: ref,
+            hash: 'issue-' + m[4],
+            url: m[1] + path + '#issue-' + m[4] + (m[5] || '')
+        };
+    }
+    function sameIssue(a, b) {
+        return !!a && !!b && a.page === b.page && String(a.ref).toUpperCase() === String(b.ref).toUpperCase();
+    }
+
+    /* ------------------------------------------------ the list around a link */
+    // Where a list ends: the links to issues inside the nearest of these are one list.
+    var LIST_EDGE = '[data-pp-issue-list],[data-body],tbody,ul,ol,.pp-top-menu,.pp-ntc-list,.bl-screen,[data-panel]';
+    function visible(el) {
+        return !!(el && (el.offsetParent !== null || (el.getClientRects && el.getClientRects().length)));
+    }
+    function textOf(el) {
+        return String((el && el.textContent) || '').replace(/\s+/g, ' ').trim();
+    }
+    // The key and the subject a row shows, for the panel's head until the issue itself says them.
+    function labelOf(a, hit) {
+        var k = a.querySelector ? a.querySelector('.key,.cd,.bl-key') : null;
+        // the hash names the issue by its key, unless it is the bare number of an old link
+        var key = k ? textOf(k) : (/^\d+$/.test(hit.ref) ? '' : hit.ref);
+        var s = a.querySelector ? a.querySelector('.sub,.nm,.sj') : null;
+        var subject = s ? textOf(s) : (String(a.getAttribute('title') || '') || textOf(a));
+        if (subject === key || subject.toUpperCase() === String(hit.ref).toUpperCase()) { subject = ''; }
+        return { key: key, subject: subject };
+    }
+    // The nearest thing around a link that holds a list: a marked edge, else the first parent
+    // (a few steps up) that holds links to more than one issue.
+    function edgeOf(a, base, origin) {
+        var edge = a.closest ? a.closest(LIST_EDGE) : null;
+        if (edge) { return edge; }
+        var el = a.parentElement;
+        for (var up = 0; el && el !== document.body && up < 5; up++, el = el.parentElement) {
+            var seen = {};
+            var n = 0;
+            Array.prototype.forEach.call(el.querySelectorAll('a[href*="#issue-"]'), function (link) {
+                var h = parseIssueUrl(link.href, base, origin);
+                if (h && !seen[h.page + '#' + h.ref]) { seen[h.page + '#' + h.ref] = true; n++; }
+            });
+            if (n > 1) { return el; }
+        }
+        return null;
+    }
+    // The issues of the list the link is in, in the order of the screen: { items, index }.
+    function listAround(a, hit, base, origin) {
+        var edge = edgeOf(a, base, origin);
+        var links = edge ? Array.prototype.slice.call(edge.querySelectorAll('a[href]')) : [a];
+        var items = [];
+        var index = -1;
+        links.forEach(function (link) {
+            if (link !== a && !visible(link)) { return; }
+            var h = link === a ? hit : parseIssueUrl(link.href, base, origin);
+            if (!h) { return; }
+            var at = -1;
+            items.forEach(function (it, n) { if (sameIssue(it, h)) { at = n; } });
+            if (at < 0) {
+                var label = labelOf(link, h);
+                items.push({ url: h.url, page: h.page, ref: h.ref, hash: h.hash, key: label.key, subject: label.subject, el: link });
+                at = items.length - 1;
+            } else if (!items[at].subject) {
+                // a row with two links (the key, then the subject): the words of the second
+                items[at].subject = labelOf(link, h).subject;
+            }
+            if (link === a) { index = at; }
+        });
+        if (index < 0) {
+            var own = labelOf(a, hit);
+            items = [{ url: hit.url, page: hit.page, ref: hit.ref, hash: hit.hash, key: own.key, subject: own.subject, el: a }];
+            index = 0;
+        }
+        return { items: items, index: index, edge: edge };
+    }
+    // A link the server leads on to an issue (a notice of the bell: it is marked read on the
+    // way): the links like it around, in their order. Which issue each is, the frame says.
+    function followAround(a) {
+        var edge = a.closest ? a.closest(LIST_EDGE) : null;
+        var links = edge ? Array.prototype.slice.call(edge.querySelectorAll('a[' + FOLLOW_ATTR + ']')) : [a];
+        var items = [];
+        var index = 0;
+        links.forEach(function (link) {
+            if (link !== a && !visible(link)) { return; }
+            var s = link.querySelector ? link.querySelector('.s,.sub,.nm') : null;
+            if (link === a) { index = items.length; }
+            items.push({ url: link.href, follow: true, key: '', subject: s ? textOf(s) : textOf(link), el: link });
+        });
+        return { items: items, index: index, edge: edge };
+    }
+    // Items given by a page: an address each, the rest filled in.
+    function normalize(items, base, origin) {
+        var out = [];
+        (items || []).forEach(function (it) {
+            if (it && it.follow && String(it.url || '').indexOf(origin + '/') === 0) {
+                out.push({ url: String(it.url), page: '', ref: '', hash: '', follow: true, key: String(it.key || ''), subject: String(it.subject || ''), el: it.el || null });
+                return;
+            }
+            var h = it && parseIssueUrl(it.url, base, origin);
+            if (!h) { return; }
+            out.push({ url: h.url, page: h.page, ref: h.ref, hash: h.hash, key: String(it.key || ''), subject: String(it.subject || ''), el: it.el || null });
+        });
+        return out;
+    }
+
+    /* ------------------------------------------------ the panel ---------- */
+    var S = {
+        el: null,          // the panel's root, made at the first open
+        frame: null,
+        items: [],
+        index: -1,
+        open: false,
+        from: null,        // what was clicked: the focus goes back to it
+        edge: null,        // the list it is in, should the row be gone by then
+        under: '',         // the hash of the page before the panel
+        pushed: false,     // the panel's own entry is in the history
+        shownAt: null,     // the issue the frame says it is showing
+        loadTimer: null,
+        idleTimer: null    // the frame of a closed panel is let go after a while
+    };
+    var resolvers = [];
+
+    function lang() {
+        var data = {};
+        try { data = JSON.parse(document.getElementById('pp-topbar-data').textContent || '{}'); } catch (e) { data = {}; }
+        var L = data.panel || {};
+        return {
+            title: L.title || 'Issue',
+            prev: L.prev || 'Previous',
+            next: L.next || 'Next',
+            pos: L.pos || '%s / %s',
+            own: L.own || 'Open in its own page',
+            close: L.close || 'Close',
+            loading: L.loading || 'Loading...',
+            missing: L.missing || 'The issue was not found.'
+        };
+    }
+    function emit(type, extra) {
+        var detail = { type: type, item: S.items[S.index] || null, under: S.under };
+        Object.keys(extra || {}).forEach(function (k) { detail[k] = extra[k]; });
+        var ev;
+        try {
+            ev = new CustomEvent(EVENT, { detail: detail });
+        } catch (e) {
+            ev = document.createEvent('CustomEvent');
+            ev.initCustomEvent(EVENT, false, false, detail);
+        }
+        document.dispatchEvent(ev);
+    }
+    function build() {
+        if (S.el && S.el.parentNode) { return; }
+        var t = lang();
+        var el = document.createElement('div');
+        el.className = 'pp-ipanel';
+        el.hidden = true;
+        el.innerHTML =
+            '<div class="pp-ipanel-back"></div>' +
+            '<span class="pp-ipanel-guard" data-edge="first" tabindex="0"></span>' +
+            '<div class="pp-ipanel-box" role="dialog" aria-modal="true" aria-labelledby="pp-ipanel-title" tabindex="-1">' +
+                '<div class="pp-ipanel-head">' +
+                    '<button type="button" class="pp-ipanel-btn" data-act="prev"><i class="fa fa-angle-left" aria-hidden="true"></i></button>' +
+                    '<span class="pp-ipanel-pos" aria-live="polite"></span>' +
+                    '<button type="button" class="pp-ipanel-btn" data-act="next"><i class="fa fa-angle-right" aria-hidden="true"></i></button>' +
+                    '<span class="pp-ipanel-title" id="pp-ipanel-title"><span class="k"></span><span class="s"></span></span>' +
+                    '<a class="pp-ipanel-own" data-pp-panel="off" data-nopjax><i class="fa fa-external-link" aria-hidden="true"></i><span></span></a>' +
+                    '<button type="button" class="pp-ipanel-btn pp-ipanel-x" data-act="close"><i class="fa fa-times" aria-hidden="true"></i></button>' +
+                '</div>' +
+                '<div class="pp-ipanel-body">' +
+                    '<div class="pp-ipanel-load" role="status"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> <span></span></div>' +
+                    '<div class="pp-ipanel-msg" role="alert" hidden></div>' +
+                '</div>' +
+            '</div>' +
+            '<span class="pp-ipanel-guard" data-edge="last" tabindex="0"></span>';
+        var q = function (sel) { return el.querySelector(sel); };
+        [['prev', t.prev], ['next', t.next], ['close', t.close]].forEach(function (b) {
+            var btn = q('[data-act="' + b[0] + '"]');
+            btn.setAttribute('aria-label', b[1]);
+            btn.title = b[1];
+        });
+        q('.pp-ipanel-own span').textContent = t.own;
+        q('.pp-ipanel-own').title = t.own;
+        q('.pp-ipanel-load span').textContent = t.loading;
+        q('.pp-ipanel-box').setAttribute('aria-label', t.title);
+
+        el.addEventListener('click', function (ev) {
+            var act = ev.target.closest ? ev.target.closest('[data-act]') : null;
+            if (act) {
+                ev.preventDefault();
+                var name = act.getAttribute('data-act');
+                if (name === 'close') { close(); } else { step(name === 'prev' ? -1 : 1); }
+                return;
+            }
+            if (ev.target.closest && ev.target.closest('.pp-ipanel-back')) { close(); return; }
+            var own = ev.target.closest ? ev.target.closest('.pp-ipanel-own') : null;
+            if (own && !(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey || ev.button)) {
+                ev.preventDefault();
+                openOwnPage(own.href);
+            }
+        });
+        // The focus stays in the panel: past its last control it comes round to the first, and
+        // before the first it goes to the issue itself.
+        el.addEventListener('focusin', function (ev) {
+            var guard = ev.target.closest ? ev.target.closest('.pp-ipanel-guard') : null;
+            if (!guard) { return; }
+            if (guard.getAttribute('data-edge') === 'last') { firstControl().focus(); }
+            else if (S.frame) { S.frame.focus(); }
+            else { q('.pp-ipanel-x').focus(); }
+        });
+        document.body.appendChild(el);
+        S.el = el;
+    }
+    function firstControl() {
+        var prev = S.el.querySelector('[data-act="prev"]');
+        return prev.disabled || prev.hidden ? (function () {
+            var next = S.el.querySelector('[data-act="next"]');
+            return next.disabled || next.hidden ? S.el.querySelector('.pp-ipanel-own') : next;
+        })() : prev;
+    }
+    function fmt(pattern, a, b) {
+        var n = 0;
+        return String(pattern).replace(/%s/g, function () { n++; return n === 1 ? a : b; });
+    }
+    function paintHead() {
+        var it = S.items[S.index];
+        if (!S.el || !it) { return; }
+        var t = lang();
+        var many = S.items.length > 1;
+        var prev = S.el.querySelector('[data-act="prev"]');
+        var next = S.el.querySelector('[data-act="next"]');
+        var pos = S.el.querySelector('.pp-ipanel-pos');
+        prev.hidden = next.hidden = pos.hidden = !many;
+        prev.disabled = S.index <= 0;
+        next.disabled = S.index >= S.items.length - 1;
+        pos.textContent = many ? fmt(t.pos, S.index + 1, S.items.length) : '';
+        S.el.querySelector('.pp-ipanel-title .k').textContent = it.key || '';
+        S.el.querySelector('.pp-ipanel-title .s').textContent = it.subject || '';
+        S.el.querySelector('.pp-ipanel-own').href = it.url;
+    }
+    function loading(on) {
+        if (!S.el) { return; }
+        S.el.querySelector('.pp-ipanel-load').hidden = !on;
+        S.el.classList.toggle('pp-ipanel-loading', !!on);
+        if (S.loadTimer) { clearTimeout(S.loadTimer); S.loadTimer = null; }
+    }
+    function message(text) {
+        var box = S.el.querySelector('.pp-ipanel-msg');
+        box.hidden = !text;
+        box.textContent = text || '';
+        S.el.classList.toggle('pp-ipanel-none', !!text);
+    }
+
+    /* ------------------------------------------------ the frame ---------- */
+    // What hides the admin's own header and menu, the portal's bar and the project's tabs in the
+    // page the frame shows: only the issue is left. Put into the frame's document from here, so
+    // an error page or a login page in the frame is dressed the same way.
+    var FRAME_CSS =
+        'html.pp-in-panel .main-header,html.pp-in-panel .main-sidebar,html.pp-in-panel .main-footer,' +
+        'html.pp-in-panel #totop,html.pp-in-panel .pp-top,html.pp-in-panel #pp-projhead,html.pp-in-panel #pp-tabs,' +
+        'html.pp-in-panel .pp-backrow .pp-back,html.pp-in-panel .bl-inav,html.pp-in-panel .pp-dbar .pp-dbar-back,' +
+        'html.pp-in-panel .content-header{display:none !important;}' +
+        'html.pp-in-panel .content-wrapper,html.pp-in-panel .main-footer{margin-left:0 !important;}' +
+        'html.pp-in-panel .content-wrapper{padding-top:0 !important;min-height:100vh !important;transition:none !important;}' +
+        'html.pp-in-panel body{padding-top:0 !important;}' +
+        'html.pp-in-panel .wrapper{padding-top:0 !important;}' +
+        'html.pp-in-panel section.content{padding:8px 10px !important;}';
+    function dress(doc) {
+        try {
+            if (!doc || !doc.documentElement) { return; }
+            doc.documentElement.classList.add('pp-in-panel');
+            if (doc.getElementById('pp-in-panel-css') || !doc.head) { return; }
+            var st = doc.createElement('style');
+            st.id = 'pp-in-panel-css';
+            st.textContent = FRAME_CSS;
+            doc.head.appendChild(st);
+        } catch (e) { /* another origin (a login elsewhere): shown as it is */ }
+    }
+    function frameWindow() {
+        try { return S.frame && S.frame.contentWindow ? S.frame.contentWindow : null; } catch (e) { return null; }
+    }
+    // The page in the frame, when it is a project's page that can show another of its issues.
+    function framePage() {
+        var w = frameWindow();
+        try {
+            if (!w || !w.document.getElementById('pmportal') || !w.ppPanelFrameReady) { return ''; }
+            return w.location.origin + w.location.pathname.replace(/\/+$/, '');
+        } catch (e) { return ''; }
+    }
+    function dropFrame() {
+        if (S.frame && S.frame.parentNode) { S.frame.parentNode.removeChild(S.frame); }
+        S.frame = null;
+        S.shownAt = null;
+    }
+    function reveal() {
+        loading(false);
+        // not over the words that say the issue was not found
+        if (S.frame && S.el.querySelector('.pp-ipanel-msg').hidden) { S.frame.classList.add('on'); }
+    }
+    function load(item) {
+        message('');
+        if (S.frame && item.page && framePage() === item.page) {
+            // the project already in the frame: its own page shows the other issue
+            var w = frameWindow();
+            S.frame.classList.add('on');
+            try {
+                if (S.shownAt && sameIssue(S.shownAt, item) && w.location.hash.slice(1).split('?')[0] === item.hash) {
+                    // the same issue again: it may have changed since
+                    if (w.ppPanelFrameWake) { w.ppPanelFrameWake(); }
+                    loading(false);
+                    return;
+                }
+                w.location.replace(item.url);
+                loading(false);
+                return;
+            } catch (e) { /* a frame that cannot be told: a new one */ }
+        }
+        dropFrame();
+        loading(true);
+        var f = document.createElement('iframe');
+        f.className = 'pp-ipanel-frame';
+        f.setAttribute(FRAME_ATTR, '1');
+        f.setAttribute('title', lang().title);
+        f.addEventListener('load', function () {
+            if (S.frame !== f) { return; }
+            var doc = null;
+            try { doc = f.contentDocument; } catch (e) { doc = null; }
+            dress(doc);
+            // Not a project's page (not found, no right, the login): what the server says is
+            // shown as it is - the same words the issue's own page gives.
+            var portal = false;
+            try { portal = !!(doc && doc.getElementById('pmportal')); } catch (e) { portal = false; }
+            if (!portal) {
+                // its links (the way to the portal's top) are the window's, not the frame's
+                try {
+                    var b = doc.createElement('base');
+                    b.target = '_top';
+                    doc.head.appendChild(b);
+                    var jq = f.contentWindow.jQuery;
+                    if (jq) { jq(doc).on('pjax:click', function (e) { e.preventDefault(); }); }
+                } catch (e) { /* shown as it is */ }
+                reveal();
+                return;
+            }
+            // a project's page says "shown" itself; should it not, the page is shown anyway
+            if (S.loadTimer) { clearTimeout(S.loadTimer); }
+            S.loadTimer = setTimeout(function () { S.loadTimer = null; if (S.frame === f) { reveal(); } }, 1500);
+        });
+        // The address before the frame is in the page: its first page then adds nothing to the
+        // history, and Back still closes the panel.
+        f.src = item.url;
+        S.el.querySelector('.pp-ipanel-body').appendChild(f);
+        S.frame = f;
+    }
+    // Called by the page in the frame (src/panel.js).
+    function fromFrame(win, type, data) {
+        if (!S.frame || win !== frameWindow()) { return; }
+        data = data || {};
+        if (type === 'boot') { dress(win.document); return; }
+        if (!S.open) { return; }
+        if (type === 'shown') {
+            var base = portalBase();
+            var hit = parseIssueUrl(data.url, base, location.origin);
+            if (!hit) { return; }
+            S.shownAt = hit;
+            var at = -1;
+            var cur = S.items[S.index];
+            if (cur && cur.follow && !cur.page) {
+                // the link was followed to this issue: the item is that issue from now on
+                cur.url = hit.url; cur.page = hit.page; cur.ref = hit.ref; cur.hash = hit.hash;
+            }
+            S.items.forEach(function (it, n) { if (at < 0 && it.page && sameIssue(it, hit)) { at = n; } });
+            if (at < 0) {
+                // a link inside the issue led to another one: it joins the list after this one
+                S.items.splice(S.index + 1, 0, { url: hit.url, page: hit.page, ref: hit.ref, hash: hit.hash, key: '', subject: '', el: null });
+                at = S.index + 1;
+            }
+            S.index = at;
+            if (data.key) { S.items[at].key = String(data.key); }
+            if (data.subject) { S.items[at].subject = String(data.subject); }
+            paintHead();
+            setHash(S.items[at].hash, true);
+            message('');
+            reveal();
+            emit('shown', { page: hit.page, ref: hit.ref, id: data.id === undefined ? null : data.id });
+            return;
+        }
+        if (type === 'missing') {
+            loading(false);
+            if (S.frame) { S.frame.classList.remove('on'); }
+            message(lang().missing);
+            return;
+        }
+        if (type === 'close' || type === 'leave') { close(); return; }
+        if (type === 'goto') {
+            // a link of the issue that leads to another screen (the trail to the list):
+            // the window goes there
+            var to = String(data.url || '');
+            if (to.indexOf(location.origin + '/') !== 0) { return; }
+            finish('stay');
+            location.assign(to);
+            return;
+        }
+        if (type === 'prev') { step(-1); return; }
+        if (type === 'next') { step(1); }
+    }
+
+    /* ------------------------------------------------ the address -------- */
+    function setHash(hash, replace) {
+        if (!window.history || !history.pushState) { return; }
+        // no hash yet (a link the server leads on): the address as it is, until the issue is known
+        var url = location.pathname + location.search + (hash ? '#' + hash : location.hash);
+        var state = {};
+        state[STATE_KEY] = 1;
+        try {
+            if (replace || S.pushed) { history.replaceState(state, '', url); }
+            else { history.pushState(state, '', url); S.pushed = true; }
+        } catch (e) { /* a page that may not write its history: the panel works without */ }
+    }
+    function ours() {
+        try { return !!(history.state && history.state[STATE_KEY]); } catch (e) { return false; }
+    }
+
+    /* ------------------------------------------------ open, step, close -- */
+    // opts: { items: [{ url, key, subject }], index, from (an element, or a function that
+    // finds it when the panel closes), replace (the address already names the issue) }.
+    // Answers false when nothing could be opened (the caller then goes the old way).
+    function open(opts) {
+        opts = opts || {};
+        var base = portalBase();
+        var items = normalize(opts.items, base, location.origin);
+        if (!items.length || !document.body) { return false; }
+        var index = Math.max(0, Math.min(items.length - 1, Number(opts.index) || 0));
+        build();
+        var was = S.open;
+        if (S.idleTimer) { clearTimeout(S.idleTimer); S.idleTimer = null; }
+        S.items = items;
+        S.index = index;
+        if (!was) {
+            S.from = opts.from || items[index].el || document.activeElement || null;
+            S.edge = opts.edge || null;
+            S.under = location.hash || '';
+            S.pushed = false;
+            S.open = true;
+            S.el.hidden = false;
+            // the next frame: the panel comes in from the right
+            window.requestAnimationFrame(function () { if (S.open) { S.el.classList.add('on'); } });
+        }
+        paintHead();
+        if (opts.replace && !was) {
+            // opened from the address: closing takes the hash away instead of going back
+            S.under = '';
+            setHash(items[index].hash, true);
+        } else {
+            setHash(items[index].hash, was);
+        }
+        load(items[index]);
+        if (!was) {
+            var box = S.el.querySelector('.pp-ipanel-box');
+            try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+            emit('open');
+        }
+        return true;
+    }
+    // The issue's screen may have an editor open with work that is not saved: it asks, as it does
+    // on the issue's own page, and the panel stays when the answer is to keep editing.
+    function frameLets() {
+        var w = frameWindow();
+        try { return !(w && typeof w.ppPanelFrameLeave === 'function') || w.ppPanelFrameLeave() !== false; } catch (e) { return true; }
+    }
+    function step(by) {
+        if (!S.open) { return; }
+        var to = S.index + by;
+        if (to < 0 || to >= S.items.length) { return; }
+        if (!frameLets()) { return; }
+        S.index = to;
+        paintHead();
+        setHash(S.items[to].hash, true);
+        load(S.items[to]);
+    }
+    // The panel off the screen. history: 'back' leaves the panel's entry by going back (Esc, the
+    // button, a click outside), 'keep' when the browser already moved (Back), 'stay' when the
+    // address is to stay as it is (the issue's own page comes next).
+    function finish(how) {
+        if (!S.open) { return; }
+        S.open = false;
+        var item = S.items[S.index] || null;
+        loading(false);
+        S.el.classList.remove('on');
+        S.el.hidden = true;
+        var under = S.under;
+        if (how === 'back') {
+            if (S.pushed && ours()) {
+                // popstate comes next; nothing more to do when it does
+                history.back();
+            } else if (ours() && history.replaceState) {
+                history.replaceState(null, '', location.pathname + location.search + (under || ''));
+            }
+        }
+        S.pushed = false;
+        var from = S.from;
+        S.from = null;
+        if (how !== 'stay') {
+            var target = typeof from === 'function' ? from(item) : from;
+            if (!(target && document.documentElement.contains(target) && visible(target)) && S.edge && document.documentElement.contains(S.edge)) {
+                // the row is gone (an unread one, once read): the first link of its list
+                target = Array.prototype.filter.call(S.edge.querySelectorAll('a[href],button:not([disabled])'), visible)[0] || null;
+            }
+            S.edge = null;
+            if (target && target.focus && document.documentElement.contains(target)) {
+                try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+            }
+        }
+        emit('close', { item: item, how: how });
+        // The frame stays for the next issue of the same project (shown at once, no page asked
+        // for), but not for ever: a page nobody looks at is let go.
+        if (S.idleTimer) { clearTimeout(S.idleTimer); }
+        S.idleTimer = setTimeout(function () { S.idleTimer = null; if (!S.open) { dropFrame(); } }, FRAME_IDLE_MS);
+    }
+    function close() {
+        if (S.open && !frameLets()) { return; }
+        finish('back');
+    }
+    // The issue's own page: the address is already its own on a project's page, which only has
+    // to be told to read it again; any other page goes there.
+    function openOwnPage(url) {
+        var hit = parseIssueUrl(url, portalBase(), location.origin);
+        var here = location.origin + location.pathname.replace(/\/+$/, '');
+        if (!hit || hit.page !== here || !document.getElementById('pmportal')) {
+            finish('stay');
+            location.assign(url);
+            return;
+        }
+        finish('stay');
+        if (history.replaceState) { history.replaceState(null, '', location.pathname + location.search + '#' + hit.hash); }
+        var ev;
+        try { ev = new HashChangeEvent('hashchange'); } catch (e) { ev = document.createEvent('Event'); ev.initEvent('hashchange', false, false); }
+        window.dispatchEvent(ev);
+    }
+
+    /* ------------------------------------------------ what opens it ------ */
+    // A page may answer for its own links: fn(a, hit) gives { items, index, from } (its order),
+    // false (this link is not for the panel) or nothing (the links around it, as below).
+    function addResolver(fn) {
+        if (typeof fn === 'function') { resolvers.push(fn); }
+    }
+    function resolve(a, hit) {
+        for (var i = resolvers.length - 1; i >= 0; i--) {
+            var out;
+            try { out = resolvers[i](a, hit); } catch (e) { out = undefined; }
+            if (out === 'gone') { resolvers.splice(i, 1); continue; }
+            if (out === false) { return false; }
+            if (out && out.items) { return out; }
+        }
+        return null;
+    }
+    function plain(ev) {
+        return !ev.defaultPrevented && !ev.button && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey;
+    }
+    function onClick(ev) {
+        if (!plain(ev)) { return; }
+        var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+        if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) { return; }
+        if (a.closest('[data-pp-panel="off"]') || (S.el && S.el.contains(a))) { return; }
+        var base = portalBase();
+        var hit = parseIssueUrl(a.href, base, location.origin);
+        var plan = null;
+        if (!hit) {
+            if (!a.hasAttribute(FOLLOW_ATTR) || !base) { return; }
+            plan = followAround(a);
+        } else {
+            plan = resolve(a, hit);
+            if (plan === false) { return; }
+            if (!plan) { plan = listAround(a, hit, base, location.origin); }
+        }
+        if (open({ items: plan.items, index: plan.index, from: plan.from || a, edge: plan.edge || null })) {
+            // the browser does not follow the link, and neither does the admin's page loading
+            ev.preventDefault();
+        }
+    }
+    function onKey(ev) {
+        if (!S.open || ev.defaultPrevented) { return; }
+        if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+        var t = ev.target;
+        if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')) { return; }
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+        if (ev.key === '[') { ev.preventDefault(); step(-1); }
+        if (ev.key === ']') { ev.preventDefault(); step(1); }
+    }
+    // Back (or Forward) moved the page: the panel follows the address.
+    function onPop() {
+        if (S.open && !ours()) { finish('keep'); }
+    }
+    // The focus does not leave the panel for the page under it.
+    function onFocusIn(ev) {
+        if (!S.open || !S.el || S.el.contains(ev.target)) { return; }
+        var box = S.el.querySelector('.pp-ipanel-box');
+        try { box.focus({ preventScroll: true }); } catch (e) { box.focus(); }
+    }
+    // A page whose address names an issue (a link somebody sent): the row of the page that has
+    // it, else the portal's search for the key - one request, only for such an address. A
+    // project's own page shows the issue itself, as it always did.
+    function openFromAddress() {
+        if (S.open || document.getElementById('pmportal') || !document.getElementById('pp-top')) { return; }
+        var base = portalBase();
+        var m = String(location.hash || '').match(/^#issue-([^?&#]+)$/);
+        if (!m || !base) { return; }
+        var want = m[1].toUpperCase();
+        var tries = 0;
+        var look = function () {
+            if (S.open || String(location.hash || '').toUpperCase() !== '#ISSUE-' + want) { return; }
+            // a row on the screen first, else one of a tab that is not open
+            var found = null;
+            Array.prototype.forEach.call(document.querySelectorAll('a[href*="#issue-"]'), function (a) {
+                if (found && found.seen) { return; }
+                var h = parseIssueUrl(a.href, base, location.origin);
+                if (h && h.ref.toUpperCase() === want && (!found || visible(a))) { found = { a: a, hit: h, seen: visible(a) }; }
+            });
+            if (found) {
+                var plan = listAround(found.a, found.hit, base, location.origin);
+                open({ items: plan.items, index: plan.index, from: found.a, replace: true });
+                return;
+            }
+            if (++tries < 3) { setTimeout(look, 400); return; }
+            var bar = document.getElementById('pp-top');
+            var search = bar ? bar.getAttribute('data-search-url') : '';
+            if (!search || !window.fetch) { return; }
+            fetch(search + (search.indexOf('?') < 0 ? '?' : '&') + 'q=' + encodeURIComponent(m[1]), {
+                credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+                if (S.open || !j || !Array.isArray(j.items)) { return; }
+                var hitItem = null;
+                j.items.forEach(function (it) {
+                    var a = document.createElement('a');
+                    a.href = String(it.u || '');
+                    var h = parseIssueUrl(a.href, base, location.origin);
+                    if (!hitItem && h && h.ref.toUpperCase() === want) { hitItem = { url: h.url, key: String(it.k || ''), subject: String(it.s || '') }; }
+                });
+                if (hitItem) { open({ items: [hitItem], index: 0, replace: true }); }
+            }).catch(function () { /* the page stays as it is */ });
+        };
+        look();
+    }
+
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('focusin', onFocusIn);
+    window.addEventListener('popstate', onPop);
+    // an address with an issue's hash typed or pasted over the page that is open
+    window.addEventListener('hashchange', function () { setTimeout(openFromAddress, 0); });
+    if (window.jQuery) {
+        // another page is on its way through the admin's page loading: the panel does not
+        // stay over it, and the frame of the page left behind is let go
+        window.jQuery(document).on('pjax:send.ppipanel', function () {
+            if (S.open) { finish('keep'); }
+            dropFrame();
+        }).on('pjax:end.ppipanel', function () { setTimeout(openFromAddress, 0); });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', openFromAddress);
+    } else {
+        setTimeout(openFromAddress, 0);
+    }
+
+    window.PmIssuePanel = {
+        framed: false,
+        open: open,
+        close: close,
+        isOpen: function () { return S.open; },
+        current: function () { return S.open ? (S.items[S.index] || null) : null; },
+        addResolver: addResolver,
+        fromFrame: fromFrame,
+        dress: dress,
+        EVENT: EVENT,
+        // for the tests
+        _parse: parseIssueUrl,
+        _listAround: listAround,
+        _state: S
+    };
+})();

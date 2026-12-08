@@ -150,6 +150,9 @@ jobs:
         run: node project-management/tools/test-pm-pwa.js
       - name: ExmentPM Web Push menu item (this device on and off, a shared browser)
         run: node project-management/tools/test-pm-push-menu.js
+      # An issue opened over its list (the panel from the right): which clicks, the order, the address, the frame.
+      - name: ExmentPM issue panel (an issue opened over the list)
+        run: node project-management/tools/test-pm-issue-panel.js
 
       - name: Screens made easier to use (ExmentPM UX)
         run: node project-management/tools/test-pm-ux.js

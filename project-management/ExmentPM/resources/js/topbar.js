@@ -435,6 +435,8 @@
                     var a = document.createElement('a');
                     a.className = 'pp-ntc' + (it.read ? '' : ' unread');
                     a.href = String(it.url || '');
+                    // a notice of an issue: a plain click opens it over the page (issue-panel.js)
+                    if (it.issue) { a.setAttribute('data-pp-issue-follow', '1'); }
                     var dot = document.createElement('span');
                     dot.className = 'dot';
                     var b = document.createElement('span');
@@ -471,6 +473,14 @@
             if (!ev.target.closest('a')) { ev.stopPropagation(); return; }
             // opening a notice marks it read: the next page asks for the count again
             try { sessionStorage.removeItem(ntcCountKey(menu.getAttribute('data-notices'))); } catch (e) { /* none */ }
+            // opened over this page (the panel took the click): read here too, one less on the bell
+            var ntc = ev.target.closest('a.pp-ntc.unread');
+            if (ntc && ev.defaultPrevented) {
+                ntc.classList.remove('unread');
+                var badge = pmBell ? pmBell.querySelector('.n') : null;
+                var left = badge ? parseInt(badge.textContent, 10) : NaN;
+                if (!isNaN(left) && left > 0) { setBellCount(left - 1); }
+            }
         });
         var close = menu.querySelector('.pp-ntc-close');
         if (close) { close.addEventListener('click', function () { closeAll(); }); }
