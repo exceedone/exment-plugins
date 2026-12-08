@@ -203,7 +203,13 @@
         if (own(HC_CACHE, key)) { HC_CACHE[key].then(done); return; }
         var url = D.urls.lightapi_base + '/card/' + kind + '/' + encodeURIComponent(id) +
             '?project=' + encodeURIComponent(D.project.id);
-        HC_CACHE[key] = fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        // A pointer resting where the previous page had a link hovers over
+        // this one as soon as it is drawn: the card is asked for once the
+        // page's own drawing is done (ppAfterPaint), not in the middle of it.
+        HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
+            .then(function () {
+                return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+            })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res || !res.ok) { delete HC_CACHE[key]; }   // a failure may be asked again

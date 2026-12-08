@@ -192,7 +192,17 @@
             return reg.pushManager.getSubscription().then(function (sub) {
                 if (sub && !sameKey(sub)) { return sub.unsubscribe().then(function () { return false; }); }
                 if (!sub || Notification.permission !== 'granted') { return false; }
+                // The server said "kept" a moment ago (an earlier page of this tab): not asked
+                // again on every page - switching projects is a page each time.
+                var stateKey = 'pp-push-on:' + url + ':' + sub.endpoint;
+                try {
+                    var t = Number(sessionStorage.getItem(stateKey) || 0);
+                    if (t && Date.now() - t >= 0 && Date.now() - t < 600000) { return true; }
+                } catch (e) { /* none */ }
                 return call('state', sub).then(function (j) {
+                    try {
+                        if (j && j.ok && j.on) { sessionStorage.setItem(stateKey, String(Date.now())); } else { sessionStorage.removeItem(stateKey); }
+                    } catch (e) { /* full or blocked */ }
                     // kept for someone else (a shared browser, another person signed in before),
                     // or removed on the server: this browser stops taking the notices
                     if (j && j.ok && !j.on) {
@@ -205,6 +215,12 @@
                 item.addEventListener('click', function () {
                     if (busy) { return; }
                     busy = true;
+                    // turned on or off here: the next page asks the server again
+                    try {
+                        Object.keys(sessionStorage).forEach(function (k) {
+                            if (k.indexOf('pp-push-on:') === 0) { sessionStorage.removeItem(k); }
+                        });
+                    } catch (e) { /* none */ }
                     var done = function () { busy = false; };
                     if (item.getAttribute('aria-checked') === 'true') {
                         reg.pushManager.getSubscription().then(function (sub) {
@@ -394,6 +410,19 @@
             setBellCount(label ? label.textContent : '');
         }
     }
+    // The unread count of the bell, kept a minute for the next page of this tab.
+    var NTC_COUNT_MS = 60000;
+    function ntcCountKey(url) { return 'pp-ntc-count:' + url; }
+    function ntcCountRead(url) {
+        try {
+            var hit = JSON.parse(sessionStorage.getItem(ntcCountKey(url)) || 'null');
+            if (hit && typeof hit.t === 'number' && Date.now() - hit.t >= 0 && Date.now() - hit.t < NTC_COUNT_MS) { return hit.n; }
+        } catch (e) { /* none */ }
+        return null;
+    }
+    function ntcCountWrite(url, n) {
+        try { sessionStorage.setItem(ntcCountKey(url), JSON.stringify({ t: Date.now(), n: n })); } catch (e) { /* full or blocked */ }
+    }
     function loadNotices(menu) {
         var list = menu.querySelector('.pp-ntc-list');
         var readAll = menu.querySelector('.pp-ntc-readall');
@@ -423,6 +452,7 @@
                     list.appendChild(d);
                 }
                 setBellCount(j.unread);
+                ntcCountWrite(menu.getAttribute('data-notices'), j.unread);
                 if (readAll) { readAll.hidden = !(j.unread > 0); }
             })
             .catch(function () {
@@ -438,7 +468,9 @@
         if (!menu) { return; }
         // the menu's own buttons do not close it (the bar closes menus on a click elsewhere)
         menu.addEventListener('click', function (ev) {
-            if (!ev.target.closest('a')) { ev.stopPropagation(); }
+            if (!ev.target.closest('a')) { ev.stopPropagation(); return; }
+            // opening a notice marks it read: the next page asks for the count again
+            try { sessionStorage.removeItem(ntcCountKey(menu.getAttribute('data-notices'))); } catch (e) { /* none */ }
         });
         var close = menu.querySelector('.pp-ntc-close');
         if (close) { close.addEventListener('click', function () { closeAll(); }); }
@@ -456,6 +488,7 @@
                     menu.querySelectorAll('.pp-ntc.unread').forEach(function (a) { a.classList.remove('unread'); });
                     readAll.hidden = true;
                     setBellCount(0);
+                    ntcCountWrite(menu.getAttribute('data-notices'), 0);
                     var exLabel = document.querySelector('.navbar-notify .container-notify .label');
                     if (exLabel) { exLabel.textContent = ''; }
                 }).catch(function () { readAll.disabled = false; });
@@ -471,14 +504,32 @@
         }
         setTimeout(function () { if (pmBell.getAttribute('aria-expanded') !== 'true') { pmBell.click(); } }, 0);
     })();
+    // The count on the bell when the page opens. Where Exment's own bell is on the page it
+    // already asks the server (and shares the answer between tabs): the count is taken from it
+    // (syncBell, and the observer below), not asked a second time on every page. Without it,
+    // asked once the page is drawn, and an answer younger than a minute is reused, so switching
+    // between projects does not ask again each time.
     (function () {
         var menu = bar.querySelector('.pp-top-notices');
         var url = menu ? menu.getAttribute('data-notices') : '';
         if (!url || !pmBell) { return; }
-        fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
-            .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (j) { if (j && j.ok && alive()) { setBellCount(j.unread); } })
-            .catch(function () {});
+        if (document.querySelector('.navbar-notify .container-notify')) { return; }
+        var hit = ntcCountRead(url);
+        if (hit !== null) { setBellCount(hit); return; }
+        var idle = window.requestIdleCallback
+            ? function (fn) { window.requestIdleCallback(fn, { timeout: 1500 }); }
+            : function (fn) { setTimeout(fn, 300); };
+        idle(function () {
+            if (!alive()) { return; }
+            fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (j) {
+                    if (!j || !j.ok) { return; }
+                    ntcCountWrite(url, j.unread);
+                    if (alive()) { setBellCount(j.unread); }
+                })
+                .catch(function () {});
+        });
     })();
     window.addEventListener('resize', function onBellResize() {
         if (!alive()) { window.removeEventListener('resize', onBellResize); return; }

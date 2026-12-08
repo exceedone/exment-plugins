@@ -97,6 +97,7 @@
             if (!DET[id].partial) { return; }
             var seq = ++DET_SEQ;
             ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
                 return $.getJSON(D.urls.base + '/issue/' + id);
             }).then(function (res) {
                 if (!alive() || !res || !res.ok) { return; }
@@ -126,6 +127,7 @@
         });
         var seq = ++DET_SEQ;
         ppQueue(function () {
+            if (!alive()) { return null; }   // the page was replaced while this waited
             return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
         }, low).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
