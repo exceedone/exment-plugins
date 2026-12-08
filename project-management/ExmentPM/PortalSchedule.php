@@ -41,6 +41,8 @@ class PortalSchedule
     const TICK_MINUTES = 5;
     // page loads run the schedules only when the batch has not run for this long
     const FALLBACK_MINUTES = 30;
+    // while nothing changes, the batch runs the schedules at least this often (minutes)
+    const IDLE_MAX_MINUTES = 60;
     const RUN_LIMIT = 200;
     const MAX_LEAD = 90;
 
@@ -525,6 +527,55 @@ class PortalSchedule
     protected static function batchKey(): string
     {
         return 'pmportal_schedule_batch:' . DB::connection()->getDatabaseName();
+    }
+
+    /**
+     * What the schedules depend on, in a few numbers: the day, and the rows of the schedules, their
+     * exceptions and the dates made (a change of any is seen: each write sets updated_at, and an
+     * exception or a date is added or deleted). What else changes a run (a template, a project, a
+     * person's permission) is caught by the run every IDLE_MAX_MINUTES.
+     */
+    public static function signature(): string
+    {
+        $schedules = DB::table(static::TABLE)->selectRaw('count(*) as c, max(id) as i, max(updated_at) as u')->first();
+        $exceptions = DB::table(static::EXCEPTIONS)->selectRaw('count(*) as c, max(id) as i')->first();
+        $items = DB::table(static::ITEMS)->selectRaw('count(*) as c, max(id) as i')->first();
+
+        return md5(strval(json_encode([PortalTime::today(), (array) $schedules, (array) $exceptions, (array) $items])));
+    }
+
+    /**
+     * Whether the batch has the schedules to run now: never ran, a schedule or the day changed
+     * since its last run (signature()), or it ran IDLE_MAX_MINUTES ago.
+     */
+    public static function batchDue(): bool
+    {
+        $last = Cache::get(static::signatureKey());
+        if (!is_array($last) || !isset($last['sig'], $last['at'])) {
+            return true;
+        }
+        if (time() - intval($last['at']) >= static::IDLE_MAX_MINUTES * 60) {
+            return true;
+        }
+
+        return strval($last['sig']) !== static::signature();
+    }
+
+    /**
+     * The batch ran the schedules as they were at $signature (taken before the run).
+     */
+    public static function batchRanWith(string $signature): void
+    {
+        try {
+            Cache::forever(static::signatureKey(), ['sig' => $signature, 'at' => time()]);
+        } catch (\Throwable $e) {
+            Log::warning('PmPortal schedules: ' . $e->getMessage());
+        }
+    }
+
+    protected static function signatureKey(): string
+    {
+        return 'pmportal_schedule_signature:' . DB::connection()->getDatabaseName();
     }
 
     /**
