@@ -478,7 +478,12 @@ class PmPortalController extends AdminControllerBase
             if (is_nullorempty($column) || CustomColumn::getEloquent($column, $this->issue_table) === null) {
                 continue;
             }
-            $found = $mine($model->where('value->' . $column, $key)->first());
+            // By the column's own index (dashboardQueryKey: the indexed column when it has
+            // one). Asked as value->column, MySQL finds that index by itself; MariaDB does
+            // not, and read every issue of the site to find one - twice when the first
+            // column does not have the key (measured on MariaDB 10.11 with 5,000 issues:
+            // 1.0 s and 0.2 s, against 1 ms each by the index).
+            $found = $mine($model->where($this->dashboardQueryKey($column), $key)->first());
             if (isset($found)) {
                 return $found;
             }
@@ -2022,10 +2027,14 @@ class PmPortalController extends AdminControllerBase
      * roll-up of the progress and the mark in the list. A child in a project the user may not
      * open counts as there ('hidden') and nothing else - it is left out of the roll-up.
      *
+     * $only: the issues whose children are asked for (the light page: the ones it holds) -
+     * the project's issues are then not read at all. Null: every issue of the project.
+     *
      * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param array<int, int|string>|null $only
      * @return array<string, array<int, array<string, mixed>>>
      */
-    protected function crossProjectChildren($project): array
+    protected function crossProjectChildren($project, ?array $only = null): array
     {
         $is = $this->def['issue'];
         $parentColumn = strval(array_get($is, 'parent', 'parent_issue'));
@@ -2037,25 +2046,23 @@ class PmPortalController extends AdminControllerBase
         // parent column. As one query with "in (select id ...)", MySQL compared the indexed column
         // (a string) with the ids (numbers) and read the whole issue table: 1.7 s on every switch
         // of the project on a test site (one query of about 140; the rest took 0.3 s together).
-        $parentIds = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
-            ->whereNull('deleted_at')
-            ->where('parent_type', $projectName)->where('parent_id', $project->id)
-            ->pluck('id')->map(function ($id) {
-                // as strings, the type of the indexed column, so that its index is used
-                return strval($id);
-            })->all();
+        $parentIds = $only !== null
+            ? collect($only)
+            : $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+                ->whereNull('deleted_at')
+                ->where('parent_type', $projectName)->where('parent_id', $project->id)
+                ->pluck('id');
+        $parentIds = $parentIds->map(function ($id) {
+            // as strings, the type of the indexed column, so that its index is used
+            return strval(intval($id));
+        })->unique()->values()->all();
         if (empty($parentIds)) {
             return [];
         }
         $key = $this->dashboardQueryKey($parentColumn);
         $kids = collect();
         foreach (array_chunk($parentIds, 1000) as $chunk) {
-            $kids = $kids->merge($this->issue_table->getValueModel()->query()->withoutGlobalScopes()
-                ->whereNull('deleted_at')
-                ->where('parent_type', $projectName)
-                ->where('parent_id', '<>', $project->id)
-                ->whereIn($key, $chunk)
-                ->orderBy('id')->limit(2000)->get());
+            $kids = $kids->merge($this->crossChildrenOf($project, $key, $chunk));
         }
         $kids = $kids->sortBy('id')->take(2000)->values();
         if ($kids->isEmpty()) {
@@ -2086,6 +2093,47 @@ class PmPortalController extends AdminControllerBase
         }
 
         return $out;
+    }
+
+    /**
+     * The issues of other projects whose parent is one of these (ids as strings), at most 2,000.
+     *
+     * Read through the index of the parent column, by name. Left to choose, MariaDB takes
+     * another index for a long list of ids and reads every issue of the site once for each
+     * thousand of them (measured on MariaDB 10.11, 5,000 issues, a project of 2,000: 0.8 s a
+     * thousand, 6 ms with the index named; MySQL 8.4: 40 ms and under 1 ms). Where the
+     * index cannot be named (a column without one, an older framework) or the database
+     * refuses the name, the query is asked as it always was.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param array<int, string> $parentIds
+     * @return \Illuminate\Support\Collection
+     */
+    protected function crossChildrenOf($project, string $key, array $parentIds)
+    {
+        $build = function (bool $named) use ($project, $key, $parentIds) {
+            $query = $this->issue_table->getValueModel()->query()->withoutGlobalScopes();
+            if ($named) {
+                // (called by name: the method is not in every version of the framework)
+                call_user_func([$query->getQuery(), 'forceIndex'], 'index_' . $key);
+            }
+
+            return $query->whereNull('deleted_at')
+                ->where('parent_type', $this->project_table->table_name)
+                ->where('parent_id', '<>', $project->id)
+                ->whereIn($key, $parentIds)
+                ->orderBy('id')->limit(2000);
+        };
+        $base = $this->issue_table->getValueModel()->query()->getQuery();
+        if (strpos($key, 'value->') !== 0 && preg_match('/^[A-Za-z0-9_]+$/', $key) === 1 && method_exists($base, 'forceIndex')) {
+            try {
+                return $build(true)->get();
+            } catch (\Illuminate\Database\QueryException $e) {
+                // no index of that name here: as before
+            }
+        }
+
+        return $build(false)->get();
     }
 
     protected function crossProjectRelatives($project, $issue): array
@@ -3534,7 +3582,8 @@ class PmPortalController extends AdminControllerBase
             // open issues sent 1.6MB of rows; this is under half of that.
             'issues' => $this->packRows($rows),
             // the children of this project's issues that are in other projects (cross_parent)
-            'xkids' => (object) $this->crossProjectChildren($project),
+            // (a light page: of the issues it holds - the project's are not read for it)
+            'xkids' => (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null),
             'row_pack' => [
                 'defaults' => (object) self::ROW_DEFAULTS,
                 'url' => admin_url('data', [$issue_name]),

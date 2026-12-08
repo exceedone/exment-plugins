@@ -890,6 +890,29 @@ test('the issue\'s own page (the panel off): the page loading names the issue in
     assert.deepStrictEqual(none, {});
 });
 
+test('the light page costs the same on a project of any size: nothing of it reads the project\'s issues, or the site\'s', () => {
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    // an issue by its key: through the index of the key's column (asked as value->column, MariaDB read every issue of the site)
+    const byKey = ctl.slice(ctl.indexOf('protected function issueByKey(string $key)'), ctl.indexOf('// an alias, or a key the issue had before it was moved'));
+    assert.ok(byKey.indexOf('$model->where($this->dashboardQueryKey($column), $key)->first()') > 0, 'by the indexed column');
+    assert.ok(byKey.indexOf("where('value->'") < 0, 'not by the JSON path');
+    // the children in other projects: only of the issues the light page holds
+    const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null, bool $first = false)'));
+    assert.ok(build.indexOf("'xkids' => (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null),") > 0);
+    const kids = ctl.slice(ctl.indexOf('protected function crossProjectChildren($project, ?array $only = null): array'), ctl.indexOf('protected function crossChildrenOf('));
+    assert.ok(kids.indexOf('$parentIds = $only !== null') > 0 && kids.indexOf('? collect($only)') > 0, 'the ids handed over: the project\'s are not read');
+    assert.ok(kids.indexOf('$this->crossChildrenOf($project, $key, $chunk)') > 0);
+    // by the index of the parent column, named; as before where it cannot be named
+    const of = ctl.slice(ctl.indexOf('protected function crossChildrenOf('), ctl.indexOf('protected function crossProjectRelatives('));
+    assert.ok(of.indexOf("call_user_func([$query->getQuery(), 'forceIndex'], 'index_' . $key);") > 0, 'the index is named');
+    assert.ok(of.indexOf("strpos($key, 'value->') !== 0") > 0 && of.indexOf("method_exists($base, 'forceIndex')") > 0, 'only a column that has one, on a framework that can name it');
+    assert.ok(of.indexOf('catch (\\Illuminate\\Database\\QueryException $e)') > 0 && of.indexOf('return $build(false)->get();') > of.indexOf('catch ('), 'refused: asked as before');
+    assert.ok(of.indexOf("->where('parent_id', '<>', $project->id)") > 0 && of.indexOf('->whereIn($key, $parentIds)') > 0 && of.indexOf("->whereNull('deleted_at')") > 0);
+    // the light page runs none of the page's timed work (reminders, schedules, digests)
+    const light = ctl.slice(ctl.indexOf('protected function lightIssuePage('), ctl.indexOf('protected static function lightScripts('));
+    assert.ok(light.indexOf('::tick()') < 0);
+});
+
 test('the own page that came with one issue first: the server\'s side and the page\'s', () => {
     const ctl = read(path.join(PM, 'PmPortalController.php'));
     const show = ctl.slice(ctl.indexOf('public function show(Request $request, Content $content, $id = null)'), ctl.indexOf('public function embed('));
