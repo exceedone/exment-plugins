@@ -1803,6 +1803,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => '담당자별 이슈',
+        'link' => '담당자별',
+        'help' => '선택한 담당자의 모든 프로젝트의 완료되지 않은 이슈입니다. 회의에서 차례로 확인할 수 있습니다.',
+        'pick' => '담당자 선택',
+        'group' => '묶는 방법',
+        'group_pj' => '프로젝트별',
+        'group_as' => '담당자별',
+        'meeting' => '회의 보기',
+        'meeting_off' => '회의 보기 끝내기',
+        'print' => '인쇄',
+        'csv' => 'CSV',
+        'more' => '처음 :n건을 표시하고 있습니다. 조건을 좁혀 주세요.',
+        'late' => '기한 초과 :n건',
+        'remove' => '빼기',
+    ],
     'all' => [
         'title' => '모든 프로젝트의 과제',
         'link' => '모든 프로젝트의 과제',

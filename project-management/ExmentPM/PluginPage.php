@@ -230,6 +230,22 @@ class PluginPage extends PluginPageBase
         return $this->portal()->postComment(request(), $id, $issue_id);
     }
 
+    // the open issues of chosen assignees, across the projects
+    public function assigneeIssues()
+    {
+        return $this->respond($this->portal()->assigneeIssues(request(), new Content()));
+    }
+
+    public function assigneeIssuesData()
+    {
+        return $this->portal()->assigneeIssuesData(request());
+    }
+
+    public function assigneeIssuesExport()
+    {
+        return $this->portal()->assigneeIssuesExport(request());
+    }
+
     // the issue list across the projects
     public function allIssues()
     {

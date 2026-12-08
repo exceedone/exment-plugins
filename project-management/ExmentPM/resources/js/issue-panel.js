@@ -100,7 +100,8 @@
     // The nearest thing around a link that holds a list: a marked edge, else the first parent
     // (a few steps up) that holds links to more than one issue.
     function edgeOf(a, base, origin) {
-        var edge = a.closest ? a.closest(LIST_EDGE) : null;
+        // a list a page marked as one (several tables of one list) before the nearest table or tab
+        var edge = a.closest ? (a.closest('[data-pp-issue-list]') || a.closest(LIST_EDGE)) : null;
         if (edge) { return edge; }
         var el = a.parentElement;
         for (var up = 0; el && el !== document.body && up < 5; up++, el = el.parentElement) {

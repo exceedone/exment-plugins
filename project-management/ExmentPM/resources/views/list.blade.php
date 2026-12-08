@@ -437,6 +437,7 @@
             <section class="pp-panel" data-panel="mine">
                 <div class="pp-ph"><i class="fa fa-user-circle-o"></i> {{ $t('mine') }}
                     <span class="pp-ph-right"><a href="{{ PortalDefinition::url('issues') }}"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
+                        <a href="{{ PortalDefinition::url('issues', 'assignees') }}" style="margin-left:12px;"><i class="fa fa-users"></i> {{ PortalDefinition::trans('asg.link') }}</a>
                         <a href="{{ PortalDefinition::url('issues') }}?fav=1" style="margin-left:12px;"><i class="fa fa-bookmark"></i> {{ PortalDefinition::trans('all.fav_link') }}</a>
                         {{-- every project in one gantt (Exment 7.3, exment#2298) --}}
                         @if(\App\Plugins\ExmentPM\PmPortalController::allGanttSupported())

@@ -1803,6 +1803,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => 'Tickets nach Bearbeiter',
+        'link' => 'Nach Bearbeiter',
+        'help' => 'Die offenen Tickets der gewählten Bearbeiter in allen Projekten. Zum Durchgehen in einer Besprechung.',
+        'pick' => 'Bearbeiter wählen',
+        'group' => 'Gruppieren nach',
+        'group_pj' => 'Projekt',
+        'group_as' => 'Bearbeiter',
+        'meeting' => 'Besprechungsansicht',
+        'meeting_off' => 'Besprechungsansicht beenden',
+        'print' => 'Drucken',
+        'csv' => 'CSV',
+        'more' => 'Die ersten :n werden angezeigt. Bitte die Filter eingrenzen.',
+        'late' => ':n überfällig',
+        'remove' => 'Entfernen',
+    ],
     'all' => [
         'title' => 'Vorgänge aller Projekte',
         'link' => 'Vorgänge aller Projekte',

@@ -79,7 +79,8 @@
 <div class="pp-all">
     @include(PortalDefinition::view('_topbar'))
     <div class="pp-a-wrap">
-        <h3 style="margin:4px 0 10px;font-size:18px;"><i class="fa fa-list-ul"></i> {{ $a('title') }}</h3>
+        <h3 style="margin:4px 0 10px;font-size:18px;"><i class="fa fa-list-ul"></i> {{ $a('title') }}
+            <a href="{{ PortalDefinition::url('issues', 'assignees') }}" style="margin-left:14px;font-size:12.5px;font-weight:400;"><i class="fa fa-users"></i> {{ PortalDefinition::trans('asg.link') }}</a></h3>
         <div class="pp-a-bar" id="pp-a-bar"></div>
         <div class="pp-a-sv" id="pp-a-sv"></div>
         <div class="pp-a-head"><span id="pp-a-count"></span>

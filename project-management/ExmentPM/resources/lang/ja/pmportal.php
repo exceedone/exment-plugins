@@ -1813,6 +1813,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => '担当者別の課題',
+        'link' => '担当者別',
+        'help' => '選んだ担当者の、すべてのプロジェクトの完了以外の課題です。会議で順に確認できます。',
+        'pick' => '担当者を選ぶ',
+        'group' => 'まとめ方',
+        'group_pj' => 'プロジェクトごと',
+        'group_as' => '担当者ごと',
+        'meeting' => '会議表示',
+        'meeting_off' => '会議表示を終わる',
+        'print' => '印刷',
+        'csv' => 'CSV',
+        'more' => '先頭の :n 件を表示しています。条件をしぼってください。',
+        'late' => '期限切れ :n 件',
+        'remove' => '外す',
+    ],
     'all' => [
         'title' => 'すべてのプロジェクトの課題',
         'link' => 'すべてのプロジェクトの課題',

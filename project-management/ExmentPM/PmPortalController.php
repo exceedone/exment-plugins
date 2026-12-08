@@ -44,6 +44,7 @@ class PmPortalController extends AdminControllerBase
     use PortalAttachTrait;
     use PortalExportTrait;
     use PortalAllIssuesTrait;
+    use PortalAssigneeTrait;
     use PortalFeedTrait;
     use PortalRecordLinksTrait;
     use PortalAttributesTrait;

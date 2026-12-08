@@ -1803,6 +1803,23 @@ return [
         ],
     ],
     // the issue list across the projects
+    // the open issues of chosen assignees across the projects (issues/assignees)
+    'asg' => [
+        'title' => '按负责人查看任务',
+        'link' => '按负责人',
+        'help' => '所选负责人在所有项目中未完成的任务。可在会议上依次确认。',
+        'pick' => '选择负责人',
+        'group' => '分组方式',
+        'group_pj' => '按项目',
+        'group_as' => '按负责人',
+        'meeting' => '会议视图',
+        'meeting_off' => '退出会议视图',
+        'print' => '打印',
+        'csv' => 'CSV',
+        'more' => '正在显示前 :n 条。请缩小条件。',
+        'late' => '逾期 :n 条',
+        'remove' => '移除',
+    ],
     'all' => [
         'title' => '所有项目的问题',
         'link' => '所有项目的问题',
