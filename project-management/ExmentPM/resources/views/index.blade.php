@@ -257,6 +257,8 @@
                         <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? 'ツリー表示' }}</button>
                         <a class="sv" href="javascript:void(0);" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
                         <a class="sv" href="javascript:void(0);" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
+                        {{-- a click on an issue: over the list (the panel) or the issue's own screen; filled by the script (src/panel.js) --}}
+                        <span id="pp-open-switch"></span>
                         {{-- One named condition per row, plus the "open the
                              list like this next time" switch the single slot
                              used to be on its own. --}}

@@ -316,10 +316,13 @@
     border-bottom:1px solid var(--bl-line,#dfe5ea);font-size:13px;}
 .pp-ipanel-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--bl-line,#dfe5ea);
     border-radius:6px;background:var(--bl-box,#fff);color:inherit;font-size:16px;line-height:1;cursor:pointer;padding:0;}
-.pp-ipanel-return{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:40px;height:40px;padding:0 14px 0 12px;margin-right:4px;
-    border:1px solid var(--bl-line,#dfe5ea);border-radius:6px;background:var(--bl-box,#fff);color:inherit;font-size:13.5px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;}
-.pp-ipanel-return:hover{background:var(--bl-hover,#f2f8f5);}
-.pp-ipanel-return:focus-visible{outline:2px solid var(--bl-accent,#4caf93);outline-offset:1px;}
+/* The way back: the one filled button of the head, in the colour of the main buttons (white on it), so it is seen first. */
+.pp-ipanel-return{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:40px;height:40px;padding:0 16px 0 13px;margin-right:4px;
+    border:1px solid transparent;border-radius:6px;background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#2563eb)));color:#fff;
+    font-size:13.5px;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;}
+.pp-ipanel-return:hover{background:var(--bl-accent-fill-d,var(--bl-accent-d,var(--exm-ui-accent-strong,#1d4ed8)));color:#fff;}
+.pp-ipanel-return:active{filter:brightness(.92);}
+.pp-ipanel-return:focus-visible{outline:3px solid color-mix(in srgb, var(--bl-accent,var(--exm-ui-accent,#2563eb)) 45%, #fff);outline-offset:2px;box-shadow:0 0 0 1px #fff;}
 .pp-ipanel-btn:hover:not([disabled]){background:var(--bl-hover,#f2f8f5);}
 .pp-ipanel-btn[disabled]{opacity:.35;cursor:default;}
 .pp-ipanel-btn[hidden],.pp-ipanel-pos[hidden]{display:none;}
@@ -356,7 +359,7 @@
 @media (prefers-color-scheme:dark){
     body.exm-dark-auto .pp-ipanel-box,body.exm-dark .pp-ipanel-box{background:#1e2329;color:#e3e8ed;}
     body.exm-dark-auto .pp-ipanel-head,body.exm-dark .pp-ipanel-head{border-color:#333b44;}
-    body.exm-dark-auto .pp-ipanel-btn,body.exm-dark .pp-ipanel-btn,body.exm-dark-auto .pp-ipanel-return,body.exm-dark .pp-ipanel-return{background:#1e2329;border-color:#333b44;}
+    body.exm-dark-auto .pp-ipanel-btn,body.exm-dark .pp-ipanel-btn{background:#1e2329;border-color:#333b44;}
     body.exm-dark-auto .pp-ipanel-btn.pp-ipanel-x,body.exm-dark .pp-ipanel-btn.pp-ipanel-x{border-color:transparent;}
     body.exm-dark-auto .pp-ipanel-body,body.exm-dark .pp-ipanel-body{background:#15191e;}
 }

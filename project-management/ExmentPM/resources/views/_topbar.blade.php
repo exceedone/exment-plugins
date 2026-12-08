@@ -75,6 +75,7 @@
             'mode' => ($topbar['issue_open'] ?? 'panel') === 'page' ? 'page' : 'panel',
             'mode_url' => strval($topbar['issue_open_url'] ?? ''),
             'mode_label' => strval(PortalDefinition::trans('panel.mode')),
+            'mode_list' => strval(PortalDefinition::trans('panel.mode_list')),
             'loading' => strval(PortalDefinition::trans('m_loading')),
             'missing' => strval(PortalDefinition::trans('panel.missing')),
         ],

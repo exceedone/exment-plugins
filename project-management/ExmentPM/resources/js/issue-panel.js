@@ -221,6 +221,8 @@
         });
         var box = S.el ? S.el.querySelector('.pp-ipanel-mode input') : null;
         if (box) { box.checked = on; }
+        // the same switch on a page (the issue's own screen, the toolbar of a list)
+        Array.prototype.forEach.call(document.querySelectorAll('input.pp-issue-open-check'), function (c) { c.checked = on; });
     }
     function setMode(value) {
         var next = value === 'page' ? 'page' : 'panel';
@@ -538,6 +540,12 @@
             message(lang().missing);
             return;
         }
+        if (type === 'changed') {
+            // something was saved in the issue's page: the page under the panel may draw its
+            // list again now, so it is right by the time the panel closes
+            emit('changed', { page: String(data.page || '') });
+            return;
+        }
         if (type === 'close' || type === 'leave') { close(); return; }
         if (type === 'goto') {
             // a link of the issue that leads to another screen (the trail to the list):
@@ -796,6 +804,11 @@
         look();
     }
 
+    // a switch a page shows (a checkbox with the class pp-issue-open-check): the same setting
+    document.addEventListener('change', function (ev) {
+        var t = ev.target;
+        if (t && t.classList && t.classList.contains('pp-issue-open-check')) { setMode(t.checked ? 'panel' : 'page'); }
+    });
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey);
     document.addEventListener('focusin', onFocusIn);
@@ -821,6 +834,8 @@
         open: open,
         mode: mode,
         setMode: setMode,
+        // the words of the switch, for a page that shows it
+        words: function () { var L = pageData(); return { mode: String(L.mode_label || ''), list: String(L.mode_list || '') }; },
         close: close,
         isOpen: function () { return S.open; },
         current: function () { return S.open ? (S.items[S.index] || null) : null; },

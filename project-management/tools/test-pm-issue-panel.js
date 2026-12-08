@@ -138,7 +138,7 @@ function makeBrowser(opts) {
     };
     win.window = win;
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, posted, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -577,6 +577,11 @@ test('a back button at the left end of the head: the same as the x and Esc', () 
     assert.ok(/\['\.pp-ipanel-return', t\.back\]/.test(PANEL), 'its words are its label and its tip');
     const css = read(path.join(PM, 'resources', 'css', 'topbar.css'));
     assert.ok(/\.pp-ipanel-return\{[^}]*min-width:40px;height:40px;/.test(css), 'large enough to hit');
+    // filled in the colour of the main buttons, white on it; a hover and a focus that show
+    const rule = css.slice(css.indexOf('.pp-ipanel-return{'), css.indexOf('.pp-ipanel-btn:hover'));
+    assert.ok(rule.indexOf('background:var(--bl-accent-fill,var(--bl-accent,var(--exm-ui-accent,#2563eb)));color:#fff;') > 0);
+    assert.ok(rule.indexOf('.pp-ipanel-return:hover{background:') > 0 && rule.indexOf('.pp-ipanel-return:focus-visible{outline:3px solid') > 0);
+    assert.ok(css.indexOf('body.exm-dark .pp-ipanel-return') < 0, 'the same in a dark theme');
     // it closes the panel the way the x does: back over the history entry, the focus on the row
     const b = makeBrowser({ url: BASE + '#recent' });
     const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
@@ -650,6 +655,58 @@ test('the fields of the issue in the panel: the column beside the text when wide
     assert.ok(config.route.some((r) => r.method === 'post' && r.uri === 'issue-open' && r.function === 'postIssueOpen'));
 });
 
+test('the switch back to the panel is where it is seen: the own screen of the issue and the toolbar of the list', () => {
+    const f = new Function('api', `
+        var PP_FRAME = false; var window = { PmIssuePanel: api };
+        function esc(s) { return String(s).replace(/</g, '&lt;'); }
+        ${functionSource(panel, 'ppPanelApi')}
+        ${functionSource(panel, 'ppPanelSwitch')}
+        return ppPanelSwitch;`);
+    const api = (mode) => ({ open() {}, mode: () => mode, words: () => ({ mode: 'Open in the panel', list: 'Open issues <in> the panel' }) });
+    assert.strictEqual(f(api('page'))('issue'), '<label class="pp-open-switch"><input type="checkbox" class="pp-issue-open-check"> Open in the panel</label>');
+    assert.ok(/class="pp-issue-open-check" checked> Open issues &lt;in> the panel/.test(f(api('panel'))('list')), 'ticked while the panel is on; the words as text');
+    assert.strictEqual(f(null)('issue'), '', 'no panel on the page: no switch');
+    assert.strictEqual(f({ open() {} })('issue'), '', 'an older copy of the script of the panel: no switch');
+    assert.ok(src('issue-detail.js').indexOf("crumbs(i) + (PP_FRAME ? '' : ppPanelSwitch('issue')) + '</div>'") > 0, 'at the right of the trail, not inside the panel');
+    assert.ok(read(path.join(PM, 'resources', 'views', 'index.blade.php')).indexOf('<span id="pp-open-switch"></span>') > 0, 'a place in the toolbar of the list');
+    // a box of that class anywhere is the setting: ticking it saves, and every box follows
+    const b = makeBrowser({ mode: 'page' });
+    const box = { checked: false, classList: { contains: (c) => c === 'pp-issue-open-check' } };
+    b.doc.querySelectorAll = (sel) => (sel === 'input.pp-issue-open-check' ? [box] : []);
+    box.checked = true;
+    b.change({ target: box });
+    assert.strictEqual(b.api.mode(), 'panel');
+    assert.deepStrictEqual(b.posted[0][1], { issue_open: 'panel' });
+    b.api.setMode('page');
+    assert.strictEqual(box.checked, false, 'the box follows a change made elsewhere');
+    assert.deepStrictEqual(Object.keys(b.api.words()), ['mode', 'list']);
+});
+
+test('a save in the panel: the page under it reads its data again at once; a progress of 0 is a value', () => {
+    // the frame tells it, the panel passes it on to the page
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001')]);
+    b.click(clickEvent(links[0]));
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'changed', { page: ORIGIN + BASE + '/WEB' });
+    const told = b.events[b.events.length - 1];
+    assert.deepStrictEqual([told.type, told.page], ['changed', ORIGIN + BASE + '/WEB']);
+    assert.ok(panel.indexOf("ppPanelTell('changed', { page: pageUrl()") > 0 && panel.indexOf("on('ajaxSuccess.pppanel'") > 0, 'after the server answered a save');
+    assert.ok(panel.indexOf('window.fetch = function (input, init) {') > 0 && panel.indexOf('if (res && res.ok) { ppFrameSaved(method, url); }') > 0, 'a save sent with fetch too (the fields changed in place)');
+    assert.ok(panel.indexOf("type === 'GET' || type === 'HEAD' ||") > 0, 'a read is not a save');
+    const at = panel.indexOf("if (d.type === 'changed') {");
+    assert.ok(at > 0 && panel.indexOf('refreshData(true);', at) > at && panel.indexOf('refreshData(true);', at) < panel.indexOf("if (d.type === 'close') {", at), 'the data, not the question whether anything moved');
+    assert.ok(panel.indexOf('if (PP_CHANGED_TIMER !== null) { return; }') > 0, 'not asked a second time while that is on its way');
+    assert.ok(src('list.js').indexOf("if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }") > 0, 'a save through the editor (the data read again) tells it too');
+    // the progress
+    const shown = functionSource(src('issue-detail.js'), 'propsShown');
+    assert.ok(shown.indexOf("show = (i.pg !== null && i.pg !== undefined && i.pg !== '' && isFinite(Number(i.pg)))") > 0);
+    const f = new Function(`function qeCol() { return true; } function qfField() { return 'pg'; }
+        ${shown}
+        return function (pg) { var out = propsShown([['pg', 'Progress', 'bar']], { pg: pg }, {}); return out.rows.length ? 'row' : 'unset'; };`)();
+    assert.deepStrictEqual([f(0), f('0'), f(40), f(null), f(''), f(undefined)], ['row', 'row', 'row', 'unset', 'unset', 'unset']);
+});
+
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
     const def = read(path.join(PM, 'PortalDefinition.php'));
     assert.ok(/'panel_script' => \['file' => 'resources\/js\/issue-panel\.js', 'tag' => 'script'/.test(def));
@@ -661,7 +718,7 @@ test('the script is one of the portal\'s assets, read by the top bar before its 
         const text = read(path.join(PM, 'resources', 'lang', lang, 'pmportal.php'));
         const block = text.match(/\n    'panel' => \[\n([\s\S]*?)\n    \],/);
         assert.ok(block, lang + ': panel');
-        ['back', 'title', 'own', 'missing'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+',").test(block[1]), lang + ': panel.' + k));
+        ['back', 'mode', 'mode_menu', 'mode_list', 'title', 'own', 'missing'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+',").test(block[1]), lang + ': panel.' + k));
     });
     const build = read(path.join(__dirname, 'build-pm-script.js'));
     assert.ok(build.indexOf("'errors.js'") < build.indexOf("'panel.js'") && build.indexOf("'panel.js'") < build.indexOf("'attributes.js'"), 'panel.js is built in before the screens');

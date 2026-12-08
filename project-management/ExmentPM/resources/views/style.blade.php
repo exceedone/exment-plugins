@@ -2145,6 +2145,12 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .pp-md-tabs > button.on{background:var(--bl-hover);color:var(--bl-ink);font-weight:600;}
 /* BACK-1: a quiet 「← 課題一覧」 before the trail, and in the bar that stays on scroll */
 .pmportal .pp-backrow{display:flex;align-items:center;gap:10px;min-width:0;}
+/* the switch between the panel and the issue's own page: at the right of the trail, and in the list's toolbar */
+.pmportal .pp-open-switch{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12.5px;font-weight:400;color:var(--bl-sub);cursor:pointer;white-space:nowrap;}
+.pmportal .pp-open-switch input{margin:0;width:15px;height:15px;cursor:pointer;}
+.pmportal .pp-backrow .pp-open-switch{margin-left:auto;flex:none;}
+.pmportal #pp-open-switch{margin-left:10px;}
+@media (max-width:760px){.pmportal .pp-open-switch{min-height:44px;}}
 .pmportal .pp-backrow .pp-crumbs{min-width:0;}
 .pmportal .pp-back{flex:none;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;font-size:12px;white-space:nowrap;}
 /* BACK-2: filled with the site's accent so it is seen at once; the same class on the

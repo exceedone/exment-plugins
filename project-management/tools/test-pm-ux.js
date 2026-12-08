@@ -126,14 +126,17 @@ test('S1: the info box keeps the top rows, drops the unset ones, lists what may 
         ['ms', 'M', '—'], ['cat', 'C', 'Design'], ['sd', 'SD', '—'], ['rc', 'RC', '—'],
         ['time', 'T', '— h / — h'], ['pg', 'PG', '—'], ['by', 'BY', ''], ['notify', 'N', 'x'],
     ];
-    const out = ux.propsShown(props, { pg: 0 }, { editable: true });
+    const out = ux.propsShown(props, { pg: null }, { editable: true });
     const keys = out.rows.map((p) => p[0]);
     assert.deepStrictEqual(keys, ['st', 'as', 'dd', 'pr', 'rv', 'cat', 'time', 'notify']);
     assert.deepStrictEqual(out.unset.map((p) => p[0]), ['ms', 'sd', 'pg'], 'unset but editable: offered to set');
     assert.strictEqual(out.rest, 4, 'cat, time, notify and the list of unset ones');
     assert.strictEqual(out.phone, 2, 'the priority and the role');
-    const ro = ux.propsShown(props, { pg: 0 }, { editable: false });
+    const ro = ux.propsShown(props, { pg: null }, { editable: false });
     assert.deepStrictEqual(ro.unset, [], 'nothing to set for a reader');
+    // a progress of 0 is a value (the list says 0%): a row, not one of the fields to set
+    const zero = ux.propsShown(props, { pg: 0 }, { editable: true });
+    assert.ok(zero.rows.some((p) => p[0] === 'pg') && !zero.unset.some((p) => p[0] === 'pg'));
     assert.deepStrictEqual(ux.qfRoleProps({ rv: [4] }).map((p) => p[0] + ':' + p[3]), ['rv:role']);
 });
 

@@ -1763,6 +1763,7 @@ return [
         'back' => 'Volver',
         'mode' => 'Abrir en el panel',
         'mode_menu' => 'Abrir las incidencias en el panel (desactivado: en su propia página)',
+        'mode_list' => 'Abrir las incidencias en el panel',
         'title' => 'Incidencia',
         'own' => 'Abrir en su propia página',
         'missing' => 'No se encontró la incidencia. Se eliminó o no tiene permiso para verla.',
