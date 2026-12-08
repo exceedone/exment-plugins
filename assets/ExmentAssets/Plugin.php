@@ -52,11 +52,11 @@ class Plugin extends PluginPageBase
             return $stop;
         }
 
-        return view(Assets::view('home'), [
+        return $this->page(view(Assets::view('home'), [
             'home' => AssetData::home(),
             'links' => $this->links(),
             'canChange' => AssetData::canChange(),
-        ]);
+        ]));
     }
 
     /** Lending and returning: search an asset, lend it; the open lendings, return them. */
@@ -66,7 +66,7 @@ class Plugin extends PluginPageBase
             return $stop;
         }
 
-        return view(Assets::view('lend'), AssetData::lendPage(strval(request()->get('q', ''))) + $this->flash());
+        return $this->page(view(Assets::view('lend'), AssetData::lendPage(strval(request()->get('q', ''))) + $this->flash()), Assets::trans('lend.title'));
     }
 
     /** A lending (a form: back to where it came from). */
@@ -132,7 +132,7 @@ class Plugin extends PluginPageBase
             return response(view(Assets::view('denied'), ['message' => Assets::trans('error.not_found')])->render(), 404);
         }
 
-        return view(Assets::view('asset'), AssetData::assetPage($asset) + $this->flash());
+        return $this->page(view(Assets::view('asset'), AssetData::assetPage($asset) + $this->flash()));
     }
 
     /** The stocktakes: the list, and a new one. */
@@ -142,7 +142,7 @@ class Plugin extends PluginPageBase
             return $stop;
         }
 
-        return view(Assets::view('stocktakes'), StocktakeData::listPage() + $this->flash());
+        return $this->page(view(Assets::view('stocktakes'), StocktakeData::listPage() + $this->flash()), Assets::trans('stocktake.title'));
     }
 
     /** A new stocktake (a form: to its page). */
@@ -174,7 +174,7 @@ class Plugin extends PluginPageBase
             return response(view(Assets::view('denied'), ['message' => Assets::trans('error.not_found')])->render(), 404);
         }
 
-        return view(Assets::view('stocktake'), StocktakeData::page($stocktake) + $this->flash());
+        return $this->page(view(Assets::view('stocktake'), StocktakeData::page($stocktake) + $this->flash()), Assets::trans('stocktake.title'));
     }
 
     /** An asset recorded in a stocktake (a form: back to the stocktake or to the asset). */
@@ -240,7 +240,7 @@ class Plugin extends PluginPageBase
             return $stop;
         }
 
-        return view(Assets::view('labels'), StocktakeData::labelsPage(strval(request()->get('q', ''))));
+        return $this->page(view(Assets::view('labels'), StocktakeData::labelsPage(strval(request()->get('q', '')))), Assets::trans('labels.title'));
     }
 
     /** The maintenance date added to the assets (an administrator; a form: back to the home). */
@@ -282,10 +282,10 @@ class Plugin extends PluginPageBase
             return response(view(Assets::view('denied'), ['message' => Assets::trans('denied.off')])->render(), 403);
         }
         if (!Assets::packInstalled()) {
-            return view(Assets::view('denied'), [
+            return $this->page(view(Assets::view('denied'), [
                 'message' => Assets::trans('denied.no_pack'),
                 'templateUrl' => \Exment::user() !== null && \Exment::user()->isAdministrator() ? admin_url('template') : null,
-            ]);
+            ]));
         }
 
         return null;
@@ -332,5 +332,34 @@ class Plugin extends PluginPageBase
         }
 
         return $links;
+    }
+
+    /**
+     * A page of the app, with its name as the title of the page: the tab of the browser shows
+     * "<site> | <title>" (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before.
+     *
+     * @param \Illuminate\Contracts\View\View $view
+     * @param string|null $title the name of the page, when it is not the home
+     * @return mixed
+     */
+    protected function page($view, ?string $title = null)
+    {
+        $app = Assets::trans('title');
+        if (!isset($title) || $title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $view->render());
+
+                return response($content->header($title));
+            }
+        }
+
+        return $view;
     }
 }

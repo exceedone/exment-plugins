@@ -43,10 +43,10 @@ class Plugin extends PluginPageBase
             return response(view(GA::view('denied'), ['message' => GA::trans('denied.off')])->render(), 403);
         }
 
-        return view(GA::view('home'), GAData::home() + [
+        return $this->page(view(GA::view('home'), GAData::home() + [
             'flash' => session()->get('ga_flash'),
             'flashError' => session()->get('ga_flash_error'),
-        ]);
+        ]));
     }
 
     /** The role groups of the pack given the permission to use the app (an administrator, after a confirmation). */
@@ -63,5 +63,34 @@ class Plugin extends PluginPageBase
         }
 
         return redirect(GA::url());
+    }
+
+    /**
+     * A page of the app, with its name as the title of the page: the tab of the browser shows
+     * "<site> | <title>" (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before.
+     *
+     * @param \Illuminate\Contracts\View\View $view
+     * @param string|null $title the name of the page, when it is not the home
+     * @return mixed
+     */
+    protected function page($view, ?string $title = null)
+    {
+        $app = GA::trans('title');
+        if (!isset($title) || $title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $view->render());
+
+                return response($content->header($title));
+            }
+        }
+
+        return $view;
     }
 }
