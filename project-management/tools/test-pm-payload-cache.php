@@ -13,6 +13,10 @@
 //   - nothing is kept when switched off, without a person, without a working cache
 // and the places that use it (the controller, the page's script).
 
+// The stand-ins carry the names of the real classes, so they are made from text: a tool that
+// reads this folder for the plugin's classes must not take them for the real ones.
+namespace {
+    eval(<<<'STUBS'
 namespace Illuminate\Support\Facades {
     class Cache
     {
@@ -142,6 +146,9 @@ namespace {
             return static::$user;
         }
     }
+}
+STUBS
+    );
     $GLOBALS['cfg'] = ['seconds' => 60, 'locale' => 'ja'];
     function config($key, $default = null)
     {
