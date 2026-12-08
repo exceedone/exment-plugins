@@ -540,6 +540,12 @@
             message(lang().missing);
             return;
         }
+        if (type === 'changed') {
+            // something was saved in the issue's page: the page under the panel may draw its
+            // list again now, so it is right by the time the panel closes
+            emit('changed', { page: String(data.page || '') });
+            return;
+        }
         if (type === 'close' || type === 'leave') { close(); return; }
         if (type === 'goto') {
             // a link of the issue that leads to another screen (the trail to the list):

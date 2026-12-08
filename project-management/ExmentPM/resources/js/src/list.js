@@ -1499,6 +1499,8 @@
         // has no assignees, no key and no links, and the first screen that
         // reads one stops the whole redraw.
         unpackRows(next);
+        // in the panel: the list of the page above is from the older data too
+        if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }
         // an issue just opened (or marked by hand) stays as the reader left it
         applyLocalReads(next);
         D = next;

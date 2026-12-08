@@ -682,6 +682,31 @@ test('the switch back to the panel is where it is seen: the own screen of the is
     assert.deepStrictEqual(Object.keys(b.api.words()), ['mode', 'list']);
 });
 
+test('a save in the panel: the page under it reads its data again at once; a progress of 0 is a value', () => {
+    // the frame tells it, the panel passes it on to the page
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001')]);
+    b.click(clickEvent(links[0]));
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'changed', { page: ORIGIN + BASE + '/WEB' });
+    const told = b.events[b.events.length - 1];
+    assert.deepStrictEqual([told.type, told.page], ['changed', ORIGIN + BASE + '/WEB']);
+    assert.ok(panel.indexOf("ppPanelTell('changed', { page: pageUrl()") > 0 && panel.indexOf("on('ajaxSuccess.pppanel'") > 0, 'after the server answered a save');
+    assert.ok(panel.indexOf('window.fetch = function (input, init) {') > 0 && panel.indexOf('if (res && res.ok) { ppFrameSaved(method, url); }') > 0, 'a save sent with fetch too (the fields changed in place)');
+    assert.ok(panel.indexOf("type === 'GET' || type === 'HEAD' ||") > 0, 'a read is not a save');
+    const at = panel.indexOf("if (d.type === 'changed') {");
+    assert.ok(at > 0 && panel.indexOf('refreshData(true);', at) > at && panel.indexOf('refreshData(true);', at) < panel.indexOf("if (d.type === 'close') {", at), 'the data, not the question whether anything moved');
+    assert.ok(panel.indexOf('if (PP_CHANGED_TIMER !== null) { return; }') > 0, 'not asked a second time while that is on its way');
+    assert.ok(src('list.js').indexOf("if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }") > 0, 'a save through the editor (the data read again) tells it too');
+    // the progress
+    const shown = functionSource(src('issue-detail.js'), 'propsShown');
+    assert.ok(shown.indexOf("show = (i.pg !== null && i.pg !== undefined && i.pg !== '' && isFinite(Number(i.pg)))") > 0);
+    const f = new Function(`function qeCol() { return true; } function qfField() { return 'pg'; }
+        ${shown}
+        return function (pg) { var out = propsShown([['pg', 'Progress', 'bar']], { pg: pg }, {}); return out.rows.length ? 'row' : 'unset'; };`)();
+    assert.deepStrictEqual([f(0), f('0'), f(40), f(null), f(''), f(undefined)], ['row', 'row', 'row', 'unset', 'unset', 'unset']);
+});
+
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
     const def = read(path.join(PM, 'PortalDefinition.php'));
     assert.ok(/'panel_script' => \['file' => 'resources\/js\/issue-panel\.js', 'tag' => 'script'/.test(def));

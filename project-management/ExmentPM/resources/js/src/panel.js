@@ -16,6 +16,10 @@
     // The issue whose row gets the focus once the list under the panel is
     // drawn again (closing the panel routes back to the list).
     var PP_REFOCUS = null;
+    // A save in the panel makes the page under it read its data again: the timer of that.
+    var PP_CHANGED_TIMER = null;
+    // In the frame: when a save was last told to the page above.
+    var PP_TOLD_AT = 0;
 
     function ppPanelApi() {
         var api = window.PmIssuePanel;
@@ -198,6 +202,19 @@
                 }
                 return;
             }
+            if (d.type === 'changed') {
+                // Saved in the panel, in this project: the data of this page is read again at
+                // once (not after asking whether anything moved), a moment after the last save
+                // of a run of them. The list is right when the panel closes.
+                if (d.page !== pageUrl().replace(/\/+$/, '')) { return; }
+                clearTimeout(PP_CHANGED_TIMER);
+                PP_CHANGED_TIMER = setTimeout(function () {
+                    PP_CHANGED_TIMER = null;
+                    if (!alive()) { return; }
+                    refreshData(true);
+                }, 250);
+                return;
+            }
             if (d.type === 'close') {
                 PP_UNDER = null;
                 if (d.how === 'stay') { return; }
@@ -205,6 +222,8 @@
                 // panel is asked for (one small request, as after any move here)
                 var last = d.item && mine ? resolveIssueRef(String(d.item.ref || '')) : null;
                 if (last !== null && currentScreen === 'issues') { BACK.flash = String(last); backFlash(); PP_REFOCUS = String(last); }
+                // about to be read again after a save in the panel: nothing more to ask
+                if (PP_CHANGED_TIMER !== null) { return; }
                 LIVE.checked = 0;
                 checkStamp(1);
             }
@@ -224,6 +243,32 @@
             LIVE.checked = 0;
             checkStamp(1);
         };
+        // A save made here (anything sent that is not a read, but for the mark of having read
+        // the issue) is told to the page above once the server has answered: its list is
+        // drawn from data that is now old.
+        var ppFrameSaved = function (method, url) {
+            var type = String(method || 'GET').toUpperCase();
+            if (!alive() || type === 'GET' || type === 'HEAD' || /\/(read|reads|read-all|lock)(\?|$)/.test(String(url || ''))) { return; }
+            PP_TOLD_AT = Date.now();
+            ppPanelTell('changed', { page: pageUrl().replace(/\/+$/, '') });
+        };
+        if (window.jQuery) {
+            window.jQuery(document).on('ajaxSuccess.pppanel', function (ev, xhr, opts) {
+                ppFrameSaved(opts && (opts.type || opts.method), opts && opts.url);
+            });
+        }
+        // the fields changed in place and the editor save with fetch
+        if (window.fetch && !window.fetch.ppPanel) {
+            var ppFetch = window.fetch;
+            window.fetch = function (input, init) {
+                var sent = ppFetch.apply(this, arguments);
+                var method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
+                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                sent.then(function (res) { if (res && res.ok) { ppFrameSaved(method, url); } }, function () { /* the caller's own */ });
+                return sent;
+            };
+            window.fetch.ppPanel = true;
+        }
         // Asked before the panel closes or shows another issue: an editor
         // open here with unsaved work asks about it, as on the issue's own
         // screen (false: keep editing).
@@ -275,6 +320,13 @@
     function ppPanelFrameIdle() {
         if (!PP_FRAME) { return false; }
         try { return !window.parent.PmIssuePanel.isOpen(); } catch (e) { return false; }
+    }
+    // The data of the page in the frame was read again because something moved (a save
+    // through the editor, somebody else's change): the page above is told, unless a save
+    // just told it.
+    function ppPanelFrameMoved() {
+        if (!PP_FRAME || Date.now() - PP_TOLD_AT < 5000) { return; }
+        ppPanelTell('changed', { page: pageUrl().replace(/\/+$/, '') });
     }
     // Something of the issue's screen is open, or a field has the cursor.
     function ppPanelFrameBusy(target) {

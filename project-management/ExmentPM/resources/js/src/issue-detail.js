@@ -1324,7 +1324,8 @@
             } else if (p[0] === 'notify') {
                 show = true;
             } else if (p[0] === 'pg') {
-                show = Number(i.pg || 0) > 0 || String(p[2]).indexOf('pp-rollup') >= 0;
+                // 0 is a value (the list says 0%): not set only when there is none
+                show = (i.pg !== null && i.pg !== undefined && i.pg !== '' && isFinite(Number(i.pg))) || String(p[2]).indexOf('pp-rollup') >= 0;
             } else {
                 show = !empty(p[2]);
             }
