@@ -185,6 +185,7 @@
         under: '',         // the hash of the page before the panel
         pushed: false,     // the panel's own entry is in the history
         shownAt: null,     // the issue the frame says it is showing
+        asked: false,      // the frame was asked for the item and has not said "shown" yet
         loadTimer: null,
         idleTimer: null    // the frame of a closed panel is let go after a while
     };
@@ -367,6 +368,7 @@
     }
     function load(item) {
         message('');
+        S.asked = true;
         if (S.frame && item.page && framePage() === item.page) {
             // the project already in the frame: its own page shows the other issue
             var w = frameWindow();
@@ -375,6 +377,7 @@
                 if (S.shownAt && sameIssue(S.shownAt, item) && w.location.hash.slice(1).split('?')[0] === item.hash) {
                     // the same issue again: it may have changed since
                     if (w.ppPanelFrameWake) { w.ppPanelFrameWake(); }
+                    S.asked = false;
                     loading(false);
                     return;
                 }
@@ -430,14 +433,27 @@
             var base = portalBase();
             var hit = parseIssueUrl(data.url, base, location.origin);
             if (!hit) { return; }
-            S.shownAt = hit;
             var at = -1;
             var cur = S.items[S.index];
-            if (cur && cur.follow && !cur.page) {
-                // the link was followed to this issue: the item is that issue from now on
+            var adopt = function () {
                 cur.url = hit.url; cur.page = hit.page; cur.ref = hit.ref; cur.hash = hit.hash;
+                at = S.index;
+            };
+            if (cur && S.asked && !cur.page) {
+                // a link the server led on (a notice): the item is this issue from now on
+                adopt();
+            } else {
+                S.items.forEach(function (it, n) { if (at < 0 && it.page && sameIssue(it, hit)) { at = n; } });
+                if (S.asked && at >= 0 && at !== S.index) {
+                    // the issue shown before, drawn once more while the one asked for is on its way
+                    return;
+                }
+                // The answer to what was asked for, by the name the issue's page gives it: an
+                // older form of the address (the number where the page now writes the key).
+                if (at < 0 && cur && S.asked && cur.page === hit.page) { adopt(); }
             }
-            S.items.forEach(function (it, n) { if (at < 0 && it.page && sameIssue(it, hit)) { at = n; } });
+            S.shownAt = hit;
+            S.asked = false;
             if (at < 0) {
                 // a link inside the issue led to another one: it joins the list after this one
                 S.items.splice(S.index + 1, 0, { url: hit.url, page: hit.page, ref: hit.ref, hash: hit.hash, key: '', subject: '', el: null });

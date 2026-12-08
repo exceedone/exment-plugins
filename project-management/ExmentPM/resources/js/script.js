@@ -717,6 +717,7 @@ window.PmPortalBoot = function () {
         var api = ppPanelApi();
         var issue = issueById(id);
         if (!api || !issue) { return false; }
+        ppPanelHook();
         var list = (rows || []).filter(function (r) { return !!r; });
         var index = -1;
         list.forEach(function (r, n) { if (String(r.id) === String(id)) { index = n; } });
@@ -758,7 +759,13 @@ window.PmPortalBoot = function () {
         });
     }
 
-    if (!PP_FRAME && ppPanelApi()) {
+    // This page answers for the links to its own issues. The panel's script
+    // may be read after this one (a page that came through pjax reads a new
+    // script file in its own time), so this is tried again until it is there.
+    var PP_HOOKED = false;
+    function ppPanelHook() {
+        if (PP_HOOKED || PP_FRAME || !ppPanelApi()) { return; }
+        PP_HOOKED = true;
         // A link to an issue of this project, clicked on this page: the list
         // gives its whole order; the issue's own screen and the editor keep
         // their links as they were (they lead from one issue to the next).
@@ -790,7 +797,12 @@ window.PmPortalBoot = function () {
             }
             return undefined;
         });
-        document.addEventListener(window.PmIssuePanel.EVENT || 'pp:issue-panel', function onPpPanel(ev) {
+    }
+    if (!PP_FRAME) {
+        ppPanelHook();
+        ppAfterPaint(ppPanelHook);
+        ppAfterSettle(ppPanelHook);
+        document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
             if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
             var d = ev.detail || {};
             if (d.type === 'open') { PP_UNDER = String(d.under || '#' + (currentScreen || 'home')); return; }

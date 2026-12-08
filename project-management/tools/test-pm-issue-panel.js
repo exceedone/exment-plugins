@@ -237,6 +237,11 @@ test('next and previous follow the list; the address is replaced, so Back closes
     assert.strictEqual(s.frame, first, 'the same frame');
     assert.deepStrictEqual(w.replaced, [U('WEB', 'TK00002')], 'its address is replaced (nothing added to the history)');
     assert.strictEqual(b.loc.hash, '#issue-TK00002');
+    // the first issue drawn once more (a refresh) while the second is on its way: not a step back
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'First' });
+    assert.strictEqual(s.index, 1);
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00002'), key: 'WEB-2', subject: 'Second' });
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-title .k').textContent, 'WEB-2');
     // the one after is of another project: a new frame with that project's page
     b.key({ key: ']', target: {}, preventDefault() {} });
     assert.strictEqual(s.index, 2);
@@ -290,6 +295,14 @@ test('the page in the frame: shown (an unread row can go), not found, Esc and [ 
     assert.strictEqual(s.index, 2);
     b.api.fromFrame(w, 'prev');
     assert.strictEqual(s.index, 1);
+    // an older form of the address (the number): the page answers with the key, and it is the same row
+    b.api.fromFrame(w, 'next');
+    assert.strictEqual(s.items[s.index].ref, 'TK00002');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'WEB-2'), key: 'WEB-2', subject: 'Second' });
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.ref), ['TK00001', 'TK00009', 'WEB-2'], 'no row is added for it');
+    assert.strictEqual(b.loc.hash, '#issue-WEB-2');
+    b.api.fromFrame(w, 'prev');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00009') });
     b.api.fromFrame(w, 'missing');
     assert.strictEqual(s.el.querySelector('.pp-ipanel-msg').textContent, 'not found');
     assert.ok(!s.el.querySelector('.pp-ipanel-msg').hidden);
@@ -411,6 +424,7 @@ test('the issue list hands the panel its whole order (filtered, sorted, the tree
         function pageUrl() { return '${ORIGIN + BASE}/WEB'; }
         function keyRef(i) { return i.ik || i.key; }
         function resolveIssueRef() { return null; }
+        function ppPanelHook() {}
         var document = { querySelector: function () { return null; } };
         ${['ppPanelApi', 'ppPanelItem', 'ppPanelListOrder', 'ppPanelOpen', 'ppPanelListRow', 'ppPanelOpenFromList'].map((n) => functionSource(panel, n)).join('\n')}
         return { open: ppPanelOpenFromList, tree: function (on) { TREE_ON = on; }, none: function () { window.PmIssuePanel = null; }, framed: function () { window.PmIssuePanel = { framed: true, open: function () { return true; } }; } };`);
@@ -473,6 +487,8 @@ test('the places that hand a click to the panel, and what the frame tells the pa
     assert.ok(/PP_FRAME && \(k === '\[' \|\| k === '\]'\)/.test(boot), '[ and ] in the frame are the panel\'s');
     assert.ok(/return alive\(\) && !PP_FRAME && !document\.hidden/.test(boot) && /if \(document\.hidden \|\| PP_FRAME\) \{ return; \}/.test(boot), 'nothing is warmed up in the frame');
     assert.ok(/if \(PP_FRAME\) \{ return; \}/.test(functionSource(src('list.js'), 'lastTabSave')), 'the frame is not a visit to the tabs');
+    // the panel's script may be read after this one (pjax): the page offers its order again later
+    assert.ok(/ppPanelHook\(\);\s*ppAfterPaint\(ppPanelHook\);\s*ppAfterSettle\(ppPanelHook\);/.test(panel));
     // read in the frame: the row of the page under it is no longer unread
     assert.ok(/d\.type === 'shown' && mine/.test(panel) && /row\.unread = false;\s*paintUnread\(id\);/.test(panel));
     // the frame's Esc asks first whether the issue's screen has something of its own to close
