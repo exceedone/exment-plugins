@@ -363,6 +363,15 @@
                     return;
                 }
             }
+            if (!PP_FRAME && D.light && D.light.first) {
+                // The project's own page that came with one issue first (panel.js, ppFirstFull):
+                // the one its address names, under whatever name the server knew it by. Any
+                // other issue waits for the rest of the project, which is on its way.
+                var firstOwn = !D.light.routed;
+                D.light.routed = true;
+                if (id === null && firstOwn && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { D.light.again = true; return; }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the

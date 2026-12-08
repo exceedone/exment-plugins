@@ -766,10 +766,10 @@
         // the switch in the bar's settings menu (reachable when the panel is off too)
         var sw = ev.target && ev.target.closest ? ev.target.closest('.pp-issue-open') : null;
         if (sw) { ev.preventDefault(); setMode(mode() === 'panel' ? 'page' : 'panel'); return; }
-        if (mode() === 'page') { return; }
         var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
         if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) { return; }
-        if (a.closest('[data-pp-panel="off"]') || (S.el && S.el.contains(a))) { return; }
+        if (mode() === 'page' || a.closest('[data-pp-panel="off"]')) { noteFirst(a); return; }
+        if (S.el && S.el.contains(a)) { return; }
         var base = portalBase();
         var hit = parseIssueUrl(a.href, base, location.origin);
         var plan = null;
@@ -785,6 +785,31 @@
             // the browser does not follow the link, and neither does the admin's page loading
             ev.preventDefault();
         }
+    }
+    // The issue's own page (the panel is off, or the link is one that leaves the panel out): the
+    // link is followed as it is, by the admin's page loading. The address names the issue
+    // after its #, which the server is not sent - so the request of that page loading says it
+    // in a header (X-PP-First), and the project's page comes with that issue first: it is on
+    // the screen without waiting for the whole project, which the page reads right after.
+    // Nothing is asked ahead of the click, and the address is the issue's real one; a new
+    // tab, a reload or Back send no header and get the whole page as before.
+    var FIRST = null;
+    function noteFirst(a) {
+        FIRST = null;
+        var hit = parseIssueUrl(a.href, portalBase(), location.origin);
+        if (!hit || a.hasAttribute('data-nopjax')) { return; }
+        // an issue of the project's page that is open: its own script shows it, nothing is read
+        if (document.getElementById('pmportal') && hit.page === location.origin + String(location.pathname).replace(/\/+$/, '')) { return; }
+        FIRST = { page: hit.page, ref: hit.ref, at: Date.now() };
+    }
+    function sendFirst(xhr, options) {
+        var first = FIRST;
+        FIRST = null;
+        if (!first || Date.now() - first.at > 3000 || !xhr || !options) { return; }
+        var a = document.createElement('a');
+        a.href = String(options.url || '');
+        if (a.origin + String(a.pathname).replace(/\/+$/, '') !== first.page) { return; }
+        try { xhr.setRequestHeader('X-PP-First', encodeURIComponent(first.ref)); } catch (e) { /* the whole page then */ }
     }
     function onKey(ev) {
         if (!S.open || ev.defaultPrevented) { return; }
@@ -870,7 +895,8 @@
             window.ppPrevPm = !!document.getElementById('pp-top');
             if (S.open) { finish('keep'); }
             dropFrame();
-        }).on('pjax:end.ppipanel', function () { setTimeout(openFromAddress, 0); });
+        }).on('pjax:end.ppipanel', function () { setTimeout(openFromAddress, 0); })
+            .on('pjax:beforeSend.ppipanel', function (ev, xhr, options) { sendFirst(xhr, options); });
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', openFromAddress);
