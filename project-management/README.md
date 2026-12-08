@@ -15,6 +15,11 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
 
+**Changed in 1.13.3 / 1.13.3 で変わったこと**
+
+- Switching projects is about 1.7 s faster on a site with many issues: the children in other projects of a project's issues were looked for with one query that could not use the index of the parent column (a string compared with numbers), so the whole issue table was read on every switch.
+  課題の多いサイトで、プロジェクトの切りかえが約 1.7 秒速くなりました。ほかのプロジェクトにある子の課題を探す問い合わせが、上位の課題の列の索引を使えず（文字と数を比べていた）、切りかえのたびに課題の表を全部読んでいました。
+
 **Changed in 1.13.2 / 1.13.2 で変わったこと**
 
 - Fixed: after moving to another page of the portal without reloading (pjax), the top bar (the menu of the projects, recent items, search) did nothing, so another project could not be opened from it (since 1.13.0).
