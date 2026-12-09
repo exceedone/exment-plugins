@@ -51,8 +51,10 @@ class Schema
      *    may show it (chat_sites); the channel chat of the tickets.
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
+     * 16: the draft of the reply by the AI (BYO AI of Exment 7.5): ai_reply_draft and ai_memo of the
+     *    ticket, and the trigger "After the AI wrote" of the plugin row.
      */
-    const VERSION = 15;
+    const VERSION = 16;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
@@ -253,6 +255,8 @@ class Schema
                     ['sales_quote', '見積', 'text', ['help' => 'このチケットからできた見積（営業のパックの「見積」の ID）。']],
                     ['trial_key', '試用キー', 'text', ['help' => 'お客様に出した試用キー。返事の {trial_key} に入ります。']],
                     ['trial_until', '試用の期限', 'date', ['help' => '返事の {trial_until} に入ります。']],
+                    ['ai_reply_draft', 'AI の返信案', 'textarea', ['help' => 'AI 作業者（BYO AI）が書いた返信の案。担当者の画面で返信に入ります。送るのは人です。']],
+                    ['ai_memo', 'AI メモ', 'textarea', ['help' => 'AI 作業者（BYO AI）のメモ：要約・根拠・人が確かめること。']],
                 ],
             ],
             Its::T_MESSAGE => [
@@ -726,7 +730,12 @@ class Schema
             $tables[] = Its::T_TICKET;
         }
         $triggers = array_values(array_filter(array_map('strval', stringToArray(array_get($options, 'event_triggers', []))), 'strlen'));
-        foreach (['saving', 'saved'] as $t) {
+        $wanted = ['saving', 'saved'];
+        // the AI wrote on a ticket (BYO AI of Exment 7.5): its draft is copied to an internal note
+        if (defined('Exceedone\Exment\Enums\PluginEventTrigger::AI_AGENT_WRITTEN')) {
+            $wanted[] = 'ai_agent_written';
+        }
+        foreach ($wanted as $t) {
             if (!in_array($t, $triggers, true)) {
                 $triggers[] = $t;
             }

@@ -165,6 +165,7 @@ class Desk
                     'pm_issue' => Its::url('ticket', '__ID__', 'pm-issue'),
                     'quote' => Its::url('ticket', '__ID__', 'quote'),
                     'call_link' => Its::url('ticket', '__ID__', 'call-link'),
+                    'ai_reply' => Its::url('ticket', '__ID__', 'ai-reply'),
                     'call_signal' => Its::url('call', '__ID__', 'signal'),
                     'call_signals' => Its::url('call', '__ID__', 'signals'),
                     'call_end' => Its::url('call', '__ID__', 'end'),
@@ -335,6 +336,12 @@ class Desk
             'quote_can' => SalesLink::quotesAvailable() && SalesLink::canCreateQuote(),
             'trial_key' => SalesLink::on() ? strval($v['trial_key'] ?? '') : '',
             'trial_until' => SalesLink::on() ? strval($v['trial_until'] ?? '') : '',
+            // the draft of the reply by the AI (BYO AI)
+            'ai_on' => AiReply::on(),
+            'ai_draft' => AiReply::on() ? strval($v[AiReply::DRAFT] ?? '') : '',
+            'ai_memo' => AiReply::on() ? strval($v[AiReply::MEMO] ?? '') : '',
+            'ai_state' => AiReply::on() ? AiReply::state($ticket) : null,
+            'ai_can' => AiReply::canAsk($ticket),
             'customer_visible' => boolval($v['customer_visible'] ?? '1'),
             'require_otp' => boolval($v['require_otp'] ?? '0'),
             'time_spent' => intval($v['time_spent'] ?? 0),
@@ -675,6 +682,23 @@ class Desk
             return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $result = PmLink::create($ticket, intval($request->get('project')));
+
+        return $this->back(Its::url() . '?open=' . intval($ticket->id), $result['message'], !$result['ok']);
+    }
+
+    /**
+     * Ask the AI worker for a draft of the reply (BYO AI).
+     */
+    public function postAiReply(Request $request, $id)
+    {
+        if ($r = $this->gate()) {
+            return $r;
+        }
+        $ticket = Tickets::find($id);
+        if (!isset($ticket)) {
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
+        }
+        $result = AiReply::request($ticket, \Exment::user());
 
         return $this->back(Its::url() . '?open=' . intval($ticket->id), $result['message'], !$result['ok']);
     }
@@ -1388,6 +1412,8 @@ class Desk
                 $values[$key] = '0';
             } elseif (in_array($key, ['chat_events', 'chat_boxes'], true) && $request->has('chat_form')) {
                 $values[$key] = '';
+            } elseif ($key === 'ai_auto' && $request->has('ai_form')) {
+                $values[$key] = '0';
             } elseif (in_array($key, ['esc_lead_users', 'esc_manager_users', 'esc_channels'], true) && $request->has('esc_form')) {
                 // lists left empty on the page
                 $values[$key] = '';

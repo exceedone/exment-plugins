@@ -96,6 +96,19 @@
         <div class="sd-sub sd-foot">{{ $T('v_settings.when_no_leader_or_manager') }}</div>
     </div>
 
+    @if(\App\Plugins\ExmentSupportDesk\AiReply::available())
+    <div class="sd-card" id="sd-ai">
+        <h2><i class="fa fa-android" aria-hidden="true"></i>{{ $T('v_settings.ai_header') }}</h2>
+        <div class="sd-sub sd-lead">{{ $T('v_settings.ai_lead') }}</div>
+        <input type="hidden" name="ai_form" value="1">
+        <div class="sd-form-grid">
+            <label for="s-ai-agent">{{ $T('v_settings.ai_agent') }}</label><input type="text" id="s-ai-agent" name="ai_agent" value="{{ $s['ai_agent'] }}" placeholder="{{ $T('v_settings.ai_agent_placeholder') }}" maxlength="100">
+            <label for="s-ai-auto">{{ $T('v_settings.ai_auto') }}</label><label class="sd-check"><input type="checkbox" class="sd-sw" id="s-ai-auto" name="ai_auto" value="1" @checked($s['ai_auto'] === '1')> {{ $T('v_settings.ai_auto_label') }}</label>
+        </div>
+        <div class="sd-sub sd-foot">{{ $T('v_settings.ai_foot') }}</div>
+    </div>
+    @endif
+
     <div class="sd-card">
         <h2><i class="fa fa-comments" aria-hidden="true"></i>{{ $T('v_settings.chat_notices') }}</h2>
         <div class="sd-sub sd-lead">{{ $T('v_settings.tells_teams_slack_or_a') }}</div>

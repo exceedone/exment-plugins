@@ -194,6 +194,10 @@ class Its
         'chat_webhook_url' => '',
         // calls with customers by a link: the STUN / TURN servers, empty until decided
         'call_ice' => '',
+        // the draft of the reply by the AI (BYO AI of Exment 7.5, AiReply): the AI worker (its name
+        // or id; empty: not used), and whether a ticket from a customer is asked automatically
+        'ai_agent' => '',
+        'ai_auto' => '0',
         // No-login sharing.
         'public_enabled' => '1',
         'link_days_after_close' => '30',

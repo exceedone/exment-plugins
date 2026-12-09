@@ -363,6 +363,10 @@ class Tickets
         $values = [];
         if ($kind === 'reply') {
             $values['last_agent_at'] = $now;
+            // the draft of the AI (BYO AI) is used up: it is not put in the next reply
+            if (trim(strval(array_get($ticket->value, AiReply::DRAFT, ''))) !== '') {
+                $values[AiReply::DRAFT] = null;
+            }
             if (empty(array_get($ticket->value, 'first_responded_at'))) {
                 $values['first_responded_at'] = $now;
             }
