@@ -629,9 +629,11 @@ function editDraft() {
 }
 function compData() {
     var c = S.comp, fd = new FormData();
-    fd.append('to', $('gwm-cto').value); fd.append('cc', $('gwm-ccc').value); fd.append('bcc', $('gwm-cbcc').value);
-    fd.append('subject', $('gwm-csubj').value); fd.append('html', $('gwm-ed').innerHTML);
-    ['in_reply_to', 'references', 'reply_folder', 'reply_uid', 'draft_uid', 'source_folder', 'source_uid'].forEach(function (k) { if (c[k]) { fd.append(k, c[k]); } });
+    // The words of the mail go as one JSON part (a file part), not as form fields.
+    var m = { to: $('gwm-cto').value, cc: $('gwm-ccc').value, bcc: $('gwm-cbcc').value, subject: $('gwm-csubj').value, html: $('gwm-ed').innerHTML,
+        in_reply_to: c.in_reply_to || '', references: c.references || '' };
+    fd.append('message', new Blob([JSON.stringify(m)], { type: 'application/json' }), 'message.json');
+    ['reply_folder', 'reply_uid', 'draft_uid', 'source_folder', 'source_uid'].forEach(function (k) { if (c[k]) { fd.append(k, c[k]); } });
     c.keep.forEach(function (k) { fd.append('keep[]', k.index); });
     c.files.forEach(function (f) { fd.append('files[]', f, f.name); });
     return fd;

@@ -330,7 +330,25 @@ HTACCESS;
     }
 
     /**
+     * The installed versions an install of $current removes: the older ones only. A newer one
+     * (put there by a newer plugin on a site that shares the folder) is kept.
+     *
+     * @param string[] $installed
+     * @return string[]
+     */
+    public static function versionsToRemove(array $installed, string $current): array
+    {
+        return array_values(array_filter($installed, function ($v) use ($current) {
+            return preg_match('/^\d+(\.\d+)*$/', $v) === 1 && version_compare($v, $current, '<');
+        }));
+    }
+
+    /**
      * Download the pinned version, check its SHA-256 and put it into the public folder.
+     *
+     * One install at a time (a lock file). A complete copy of the version already there is kept
+     * as it is (never removed and written again), and the new copy is moved into place in one
+     * step, so a page never reads a half-written folder.
      *
      * @throws \RuntimeException
      */
@@ -340,6 +358,40 @@ HTACCESS;
         if (!empty($problems)) {
             throw new \RuntimeException(implode(' ', $problems));
         }
+        $lockDir = storage_path('app/exment_groupware_tmp');
+        if (!is_dir($lockDir)) {
+            @mkdir($lockDir, 0777, true);
+        }
+        $lock = @fopen($lockDir . '/ibisoffice-install.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            if ($lock !== false) {
+                fclose($lock);
+            }
+            throw new \RuntimeException(GwText::get('office_err.install_running'));
+        }
+        try {
+            if ($this->isInstalled()) {
+                $this->removeOlder();
+                return;
+            }
+            $this->download();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** The older versions are not served any more: their space is freed (~125MB each). */
+    protected function removeOlder(): void
+    {
+        foreach (static::versionsToRemove($this->installedVersions(), static::VERSION) as $version) {
+            File::deleteDirectory(public_path(static::PUBLIC_DIR . '/' . $version));
+        }
+    }
+
+    /** @throws \RuntimeException */
+    protected function download(): void
+    {
         $work = storage_path('app/exment_groupware_tmp/' . Str::random(16));
         if (!@mkdir($work, 0777, true) && !is_dir($work)) {
             throw new \RuntimeException('Cannot make ' . $work);
@@ -378,27 +430,30 @@ HTACCESS;
             }
 
             $dest = $this->installDir();
-            if (is_dir($dest)) {
-                File::deleteDirectory($dest);
-            }
             if (!@mkdir(dirname($dest), 0777, true) && !is_dir(dirname($dest))) {
                 throw new \RuntimeException('Cannot make ' . dirname($dest));
             }
             // compressed copies, for a web server that serves them as they are
             // (nginx gzip_static, the .htaccess below): the .wasm is ~90MB, ~24MB gzipped
             static::writeGzipCopies($out);
-            if (!@rename($out, $dest)) {
-                if (!File::copyDirectory($out, $dest)) {
-                    throw new \RuntimeException('Cannot write ' . $dest);
-                }
+            // into the public folder beside the version's folder, then moved into place in one step
+            $stage = dirname($dest) . '/.install-' . Str::random(12);
+            if (!@rename($out, $stage) && !File::copyDirectory($out, $stage)) {
+                File::deleteDirectory($stage);
+                throw new \RuntimeException('Cannot write ' . $stage);
+            }
+            if (is_dir($dest)) {
+                // an incomplete folder of this version (a complete one is kept: see install())
+                $old = dirname($dest) . '/.old-' . Str::random(12);
+                @rename($dest, $old);
+                File::deleteDirectory($old);
+            }
+            if (!@rename($stage, $dest)) {
+                File::deleteDirectory($stage);
+                throw new \RuntimeException('Cannot write ' . $dest);
             }
             static::writeHtaccess(dirname($dest));
-            // the older versions are not served any more: their space is freed (~125MB each)
-            foreach ($this->installedVersions() as $version) {
-                if ($version !== static::VERSION) {
-                    File::deleteDirectory(public_path(static::PUBLIC_DIR . '/' . $version));
-                }
-            }
+            $this->removeOlder();
         } finally {
             File::deleteDirectory($work);
         }

@@ -604,16 +604,53 @@ class WebMail
             throw new MailException(GwText::get('mail_err.attach_total', ['mb' => intval(static::MAX_ATTACH_BYTES / 1024 / 1024)]));
         }
 
+        $f = static::messageFields($request);
+
         return [
-            'to' => strval($request->input('to', '')),
-            'cc' => strval($request->input('cc', '')),
-            'bcc' => strval($request->input('bcc', '')),
-            'subject' => strval($request->input('subject', '')),
-            'html' => strval($request->input('html', '')),
-            'in_reply_to' => strval($request->input('in_reply_to', '')),
-            'references' => array_filter(preg_split('/\s+/', strval($request->input('references', ''))) ?: []),
+            'to' => $f['to'],
+            'cc' => $f['cc'],
+            'bcc' => $f['bcc'],
+            'subject' => $f['subject'],
+            'html' => $f['html'],
+            'in_reply_to' => $f['in_reply_to'],
+            'references' => array_filter(preg_split('/\s+/', $f['references']) ?: []),
             'attachments' => $attachments,
         ];
+    }
+
+    /** The largest JSON part of the words of a mail. */
+    const MAX_MESSAGE_PART_BYTES = 16 * 1024 * 1024;
+
+    /** The words of a mail the composer sends. */
+    const MESSAGE_FIELDS = ['to', 'cc', 'bcc', 'subject', 'html', 'in_reply_to', 'references'];
+
+    /**
+     * The words of the mail being written: from the JSON part "message" (a file part, so they
+     * are not among the form fields), or from form fields (a page loaded before this version).
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return array<string, string>
+     */
+    public static function messageFields($request): array
+    {
+        $part = $request->file('message');
+        $data = null;
+        if ($part !== null) {
+            if (!$part instanceof \Illuminate\Http\UploadedFile || !$part->isValid() || intval($part->getSize()) > static::MAX_MESSAGE_PART_BYTES) {
+                throw new MailException(GwText::get('mail_err.compose_failed'));
+            }
+            $data = json_decode(strval(file_get_contents($part->getRealPath())), true, 8);
+            if (!is_array($data)) {
+                throw new MailException(GwText::get('mail_err.compose_failed'));
+            }
+        }
+        $out = [];
+        foreach (static::MESSAGE_FIELDS as $k) {
+            $v = $data !== null ? ($data[$k] ?? '') : $request->input($k, '');
+            $out[$k] = is_scalar($v) ? strval($v) : '';
+        }
+
+        return $out;
     }
 
     public function apiSend(Request $request, $id)

@@ -485,6 +485,11 @@ jobs:
       - name: Groupware mail connections (ExmentGroupware)
         run: php groupware/tools/test-gw-mail-guard.php
 
+      # the Office check outs left behind, the words of a mail as one JSON part, the ibisOffice
+      # install (plain PHP, stand-ins of DB: nothing is downloaded)
+      - name: Groupware Office check outs and mail parts (ExmentGroupware)
+        run: php groupware/tools/test-gw-office-lease.php
+
       # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php

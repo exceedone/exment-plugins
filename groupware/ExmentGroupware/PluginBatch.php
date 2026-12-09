@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Schema;
  *   php artisan exment:batch --name=ExmentGroupware                     everything below
  *   php artisan exment:batch --name=ExmentGroupware --param1=calendar   the calendar's reminders and outside calendars
  *   php artisan exment:batch --name=ExmentGroupware --param1=chat       the chat's retention
+ *   php artisan exment:batch --name=ExmentGroupware --param1=office     the Office check outs left behind
  *
  * Each part runs only when its tables are there, and a failure of one does not stop the other.
  */
@@ -43,6 +44,9 @@ class PluginBatch extends PluginBatchBase
                     return true;
                 }
             }
+            if (OfficeLeases::ready() && OfficeLeases::anyIdle()) {
+                return true;
+            }
             if (Schema::hasTable('gw_chat_rooms')
                 && DB::table('gw_chat_rooms')->whereNotNull('retention_days')->where('retention_days', '>', 0)->exists()) {
                 return true;
@@ -63,6 +67,9 @@ class PluginBatch extends PluginBatchBase
         }
         if (in_array($target, ['all', 'chat'], true)) {
             $this->chat();
+        }
+        if (in_array($target, ['all', 'office'], true)) {
+            $this->office();
         }
         return true;
     }
@@ -105,6 +112,19 @@ class PluginBatch extends PluginBatchBase
             }
         } catch (\Throwable $e) {
             Log::error('ExmentGroupware batch, chat: ' . get_class($e) . ': ' . $e->getMessage());
+        }
+    }
+
+    /** The check outs the Office editor left behind (OfficeLeases). */
+    protected function office(): void
+    {
+        try {
+            if (OfficeLeases::ready()) {
+                $n = OfficeLeases::releaseIdle();
+                $this->line('office: ' . $n . ' check out(s) released');
+            }
+        } catch (\Throwable $e) {
+            Log::error('ExmentGroupware batch, office: ' . get_class($e) . ': ' . $e->getMessage());
         }
     }
 
