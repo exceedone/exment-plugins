@@ -1065,6 +1065,7 @@ return [
             'user_unmapped' => 'Für den Benutzer ":label" ist kein Zielbenutzer angegeben. Legen Sie mit einer Zeile "*=Benutzercode" einen Standard fest.',
             'user_undecided' => 'Der Zielbenutzer für die Benutzer-ID :id kann nicht bestimmt werden.',
             'file_clash' => 'Im Speicherort der Anhänge gibt es bereits :count Dateien mit demselben Namen.',
+            'bad_file_rows' => ':count Dateizeilen haben einen Namen oder Ordner, der nicht verwendet werden kann. Die Datei kann nicht importiert werden.',
             'uuid_clash' => 'Die Tabelle files enthält bereits :count Zeilen mit derselben uuid.',
             'revision_table' => 'Die Tabelle ":table" des Änderungsverlaufs gibt es im Ziel nicht.',
             'cols_unknown' => 'Die Spalten :list von ":dataset" gibt es im Ziel nicht.',

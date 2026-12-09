@@ -45,6 +45,8 @@ parameters:
             # also the test of Web Push (and stand-ins of Log, app() and config())
             - ../../project-management/tools/test-pm-push.php
             - ../../project-management/tools/test-pm-push-migrate.php
+            # the test of the migration bundle's file paths (stand-ins of DB, Define, PortalDefinition and config())
+            - ../../project-management/tools/test-pm-migrate-paths.php
             # Groupware's test of the web mail's client secrets declares stand-ins of Laravel and of the form field
             - ../../groupware/tools/test-gw-mail-secret.php
             # and its test of the words of the screens (a stand-in of app() for the locale)

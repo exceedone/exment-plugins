@@ -1065,6 +1065,7 @@ return [
             'user_unmapped' => 'No se indicó el usuario de destino de ":label". Indique un valor predeterminado con una línea "*=código de usuario".',
             'user_undecided' => 'No se puede determinar el usuario de destino del ID de usuario :id.',
             'file_clash' => 'El almacenamiento de archivos adjuntos ya tiene :count archivos con el mismo nombre.',
+            'bad_file_rows' => ':count filas de archivos tienen un nombre o una carpeta que no se puede usar, por lo que no se puede importar el archivo.',
             'uuid_clash' => 'La tabla files ya tiene :count filas con el mismo uuid.',
             'revision_table' => 'El destino no tiene la tabla ":table" del historial de cambios.',
             'cols_unknown' => 'El destino no tiene las columnas :list de ":dataset".',

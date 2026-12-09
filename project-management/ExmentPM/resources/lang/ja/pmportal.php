@@ -1054,6 +1054,7 @@ return [
             'user_unmapped' => 'ユーザー「:label」の移行先が指定されていません。「*=ユーザーコード」の行で既定を指定してください。',
             'user_undecided' => 'ユーザー ID :id の移行先が決まりません。',
             'file_clash' => '添付ファイルの保存先に同じ名前のファイルが既に :count 件あります。',
+            'bad_file_rows' => ':count 件のファイルの行の名前か保存先が正しくないため、取り込めません。',
             'uuid_clash' => 'files テーブルに同じ uuid の行が既に :count 件あります。',
             'revision_table' => '変更履歴の対象テーブル「:table」が移行先にありません。',
             'cols_unknown' => '「:dataset」の列 :list が移行先にありません。',

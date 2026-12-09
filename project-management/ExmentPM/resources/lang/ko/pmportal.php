@@ -1065,6 +1065,7 @@ return [
             'user_unmapped' => '사용자 ":label"의 대상이 지정되지 않았습니다. "*=사용자 코드" 행으로 기본값을 지정하십시오.',
             'user_undecided' => '사용자 ID :id의 대상을 결정할 수 없습니다.',
             'file_clash' => '첨부 파일 저장 위치에 같은 이름의 파일이 이미 :count건 있습니다.',
+            'bad_file_rows' => ':count개의 파일 행의 이름 또는 폴더를 사용할 수 없어 가져올 수 없습니다.',
             'uuid_clash' => 'files 테이블에 같은 uuid의 행이 이미 :count건 있습니다.',
             'revision_table' => '변경 이력의 대상 테이블 ":table"이 대상에 없습니다.',
             'cols_unknown' => '":dataset"의 열 :list이 대상에 없습니다.',
