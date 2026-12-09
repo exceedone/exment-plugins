@@ -477,6 +477,11 @@ jobs:
       - name: Groupware mail client secrets (ExmentGroupware)
         run: php groupware/tools/test-gw-mail-secret.php
 
+      # the mail servers the web mail connects to, the IMAP reading limits, a saved password
+      # used again, the Office page's messages (plain PHP, a fake resolver: nothing connects)
+      - name: Groupware mail connections (ExmentGroupware)
+        run: php groupware/tools/test-gw-mail-guard.php
+
       # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php

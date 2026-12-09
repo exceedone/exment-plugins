@@ -34,6 +34,15 @@ class ImapClient
     /** @var array<int, string> */
     protected array $capabilities = [];
 
+    /** The longest line the server may send (a long LIST or SEARCH fits). */
+    const MAX_LINE_BYTES = 8 * 1024 * 1024;
+
+    /** The largest literal ({n}): one whole message. */
+    const MAX_LITERAL_BYTES = 64 * 1024 * 1024;
+
+    /** The largest response, its literals included. */
+    const MAX_RESPONSE_BYTES = 96 * 1024 * 1024;
+
     public function __construct(int $timeout = 30)
     {
         $this->timeout = $timeout;
@@ -41,14 +50,17 @@ class ImapClient
 
     /**
      * @param string $security ssl (993) | tls (STARTTLS, 143) | none
+     * @param string|null $ip the address to connect to (HostGuard::check); the certificate is
+     *   still checked against $host
      */
-    public function connect(string $host, int $port, string $security = 'ssl'): void
+    public function connect(string $host, int $port, string $security = 'ssl', ?string $ip = null): void
     {
         $scheme = $security === 'ssl' ? 'ssl://' : 'tcp://';
-        $context = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true]]);
+        $context = stream_context_create(['ssl' => HostGuard::tlsOptions($host)]);
         $errno = 0;
         $errstr = '';
-        $socket = @stream_socket_client($scheme . $host . ':' . $port, $errno, $errstr, $this->timeout, STREAM_CLIENT_CONNECT, $context);
+        $target = $ip !== null && $ip !== '' ? HostGuard::socketHost($ip) : $host;
+        $socket = @stream_socket_client($scheme . $target . ':' . $port, $errno, $errstr, $this->timeout, STREAM_CLIENT_CONNECT, $context);
         if (!is_resource($socket)) {
             throw new MailException(GwText::get('mail_err.imap_connect', ['server' => $host . ':' . $port, 'error' => ($errstr ?: 'error ' . $errno)]));
         }
@@ -476,8 +488,15 @@ class ImapClient
             $line = $this->readLine();
             $buf .= $line;
             if (preg_match('/\{(\d+)\+?\}\r?\n$/', $line, $m)) {
-                $buf .= $this->readBytes(intval($m[1]));
+                $n = strlen($m[1]) > 12 ? PHP_INT_MAX : intval($m[1]);
+                if ($n > static::MAX_LITERAL_BYTES || strlen($buf) + $n > static::MAX_RESPONSE_BYTES) {
+                    $this->tooLarge();
+                }
+                $buf .= $this->readBytes($n);
                 continue;
+            }
+            if (strlen($buf) > static::MAX_RESPONSE_BYTES) {
+                $this->tooLarge();
             }
 
             return $buf;
@@ -607,11 +626,30 @@ class ImapClient
             if (substr($line, -1) === "\n") {
                 return $line;
             }
+            if (strlen($line) > static::MAX_LINE_BYTES) {
+                $this->tooLarge();
+            }
         }
+    }
+
+    /**
+     * The server sent more than the limits: the rest of the connection cannot be read in
+     * step, so it is closed.
+     */
+    protected function tooLarge(): void
+    {
+        if (is_resource($this->socket)) {
+            @fclose($this->socket);
+        }
+        $this->socket = null;
+        throw new MailException(GwText::get('mail_err.imap_too_large'));
     }
 
     protected function readBytes(int $length): string
     {
+        if ($length < 0 || $length > static::MAX_LITERAL_BYTES) {
+            $this->tooLarge();
+        }
         $data = '';
         while (strlen($data) < $length) {
             $chunk = @fread($this->socket, min(65536, $length - strlen($data)));
