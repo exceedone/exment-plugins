@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # the release of Exment 7 (composer.json: ^7.0) on the PHP of Exment SaaS
+          # the release of Exment 7.3 (composer.json: ^7.3.1, which the data sync and sales pack plugins need) on the PHP of Exment SaaS
           - name: phpstan
             exment: "7.3"
             php: "8.2"
