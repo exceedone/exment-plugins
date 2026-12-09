@@ -1065,6 +1065,7 @@ return [
             'user_unmapped' => '未指定用户“:label”的迁移目标。请用“*=用户代码”一行指定默认值。',
             'user_undecided' => '无法确定用户 ID :id 的迁移目标。',
             'file_clash' => '附件的保存位置中已有 :count 个同名文件。',
+            'bad_file_rows' => ':count 个文件行的名称或文件夹无法使用，因此无法导入。',
             'uuid_clash' => 'files 表中已有 :count 行相同 uuid 的数据。',
             'revision_table' => '迁移目标中没有更改历史的对象表“:table”。',
             'cols_unknown' => '迁移目标中没有“:dataset”的列 :list。',

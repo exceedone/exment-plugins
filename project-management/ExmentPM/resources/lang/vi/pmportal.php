@@ -1065,6 +1065,7 @@ return [
             'user_unmapped' => 'Chưa chỉ định người dùng đích cho ":label". Vui lòng chỉ định mặc định bằng dòng "*=mã người dùng".',
             'user_undecided' => 'Không xác định được người dùng đích của ID người dùng :id.',
             'file_clash' => 'Nơi lưu tệp đính kèm đã có :count tệp trùng tên.',
+            'bad_file_rows' => ':count dòng tệp có tên hoặc thư mục không dùng được nên không thể nhập.',
             'uuid_clash' => 'Bảng files đã có :count hàng có cùng uuid.',
             'revision_table' => 'Đích không có bảng ":table" của lịch sử thay đổi.',
             'cols_unknown' => 'Đích không có các cột :list của ":dataset".',

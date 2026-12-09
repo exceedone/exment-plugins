@@ -1054,6 +1054,7 @@ return [
             'user_unmapped' => 'No destination user is given for ":label". Add a default with a line "*=user code".',
             'user_undecided' => 'Could not decide the destination user of user ID :id.',
             'file_clash' => 'The attachment storage already has :count files with the same names.',
+            'bad_file_rows' => ':count file rows have a name or folder that cannot be used, so the file cannot be imported.',
             'uuid_clash' => 'The files table already has :count rows with the same uuid.',
             'revision_table' => 'The destination does not have the table ":table" of the change history.',
             'cols_unknown' => 'The destination does not have these columns of ":dataset": :list',
