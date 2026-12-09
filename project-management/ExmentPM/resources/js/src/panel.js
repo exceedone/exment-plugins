@@ -369,6 +369,12 @@
             try {
                 $.pjax({ url: pageUrl() + String(location.hash || ''), container: '#pjax-container', replace: true,
                     headers: { 'X-PP-First': encodeURIComponent(String(ref)) } });
+                // A move from an issue to an issue: the issue's "Back" leads to the list, as it
+                // does when the next issue is shown from this page's own data - not one step
+                // back to the issue left. The page loading has just said (pjax:send, inside
+                // the call above: issue-panel.js) that the next page comes from a page of the
+                // portal, which would make that button a step back in the history.
+                window.ppPrevPm = false;
                 return;
             } catch (e) { PP_WHOLE = false; }
         }

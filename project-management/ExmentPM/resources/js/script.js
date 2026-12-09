@@ -1024,6 +1024,12 @@ window.PmPortalBoot = function () {
             try {
                 $.pjax({ url: pageUrl() + String(location.hash || ''), container: '#pjax-container', replace: true,
                     headers: { 'X-PP-First': encodeURIComponent(String(ref)) } });
+                // A move from an issue to an issue: the issue's "Back" leads to the list, as it
+                // does when the next issue is shown from this page's own data - not one step
+                // back to the issue left. The page loading has just said (pjax:send, inside
+                // the call above: issue-panel.js) that the next page comes from a page of the
+                // portal, which would make that button a step back in the history.
+                window.ppPrevPm = false;
                 return;
             } catch (e) { PP_WHOLE = false; }
         }
@@ -14177,7 +14183,10 @@ window.PmPortalBoot = function () {
                 PP_LIGHT_ROUTED = true;
                 if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
                 else if (id === null) { ppLightWhole(); return; }
-                else if (lightPart) { ppLightOther(m[1]); return; }
+                // (not on the page's first route: the page just read for this address is the
+                // server's answer to it - should the two read a name as different issues, it
+                // is shown from what the page has, not asked for again and again)
+                else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its

@@ -399,7 +399,10 @@
                 PP_LIGHT_ROUTED = true;
                 if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
                 else if (id === null) { ppLightWhole(); return; }
-                else if (lightPart) { ppLightOther(m[1]); return; }
+                // (not on the page's first route: the page just read for this address is the
+                // server's answer to it - should the two read a name as different issues, it
+                // is shown from what the page has, not asked for again and again)
+                else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its

@@ -998,21 +998,51 @@ test('a light page shows from its own data only the issues it holds whole: a par
     const part = route.indexOf('var lightPart = id !== null && !lightHolds(id);');
     assert.ok(part > route.indexOf('var id = resolveIssueRef(m[1]);') && route.indexOf('if (lightPart && PP_FRAME) { id = null; }') > part);
     assert.ok(route.indexOf('if (lightPart && PP_FRAME) { id = null; }') < route.indexOf("ppPanelTell(D.light.id ? 'open' : 'missing'"), 'the panel: as an issue the page does not hold');
-    assert.ok(route.indexOf('else if (lightPart) { ppLightOther(m[1]); return; }') > route.indexOf('else if (id === null) { ppLightWhole(); return; }')
-        && route.indexOf('else if (lightPart) { ppLightOther(m[1]); return; }') < route.indexOf("show('issue', id);"), 'the own page: before the issue is shown');
+    const ask = 'else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }';
+    assert.ok(route.indexOf(ask) > route.indexOf('else if (id === null) { ppLightWhole(); return; }') && route.indexOf(ask) < route.indexOf("show('issue', id);"), 'the own page: before the issue is shown');
+    // the own page's part of route(), run: what is asked for, on the first route and after
+    const start = route.indexOf('if (!PP_FRAME && D.light) {', route.indexOf('var lightPart'));
+    let end = start, depth = 0;
+    for (let i = route.indexOf('{', start); i < route.length; i++) {
+        if (route[i] === '{') { depth++; }
+        if (route[i] === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    const ownPart = (routed, id, lightPart) => new Function('PP_LIGHT_ROUTED', 'id', 'lightPart', 'var PP_FRAME = false, D = { light: { id: 10 } }, m = ["", "TK00001"], asked = [];' +
+        'function ppLightWhole() { asked.push("whole"); } function ppLightOther(ref) { asked.push("other " + ref); }' +
+        'var out = (function () { ' + route.slice(start, end) + ' return "show " + id; })(); return asked.concat(out === undefined ? [] : [out]);')(routed, id, lightPart);
+    assert.deepStrictEqual(ownPart(true, '1', true), ['other TK00001'], 'an issue here by name, after the first route: read');
+    assert.deepStrictEqual(ownPart(false, '1', true), ['show 1'], 'on the first route: never read again for the address the page was just read for');
+    assert.deepStrictEqual(ownPart(true, '20', false), ['show 20'], 'an issue held whole: shown');
+    assert.deepStrictEqual(ownPart(false, null, false), ['show 10'], 'its own issue under the name the server has for it');
+    assert.deepStrictEqual(ownPart(true, null, false), ['whole']);
     // ppLightOther(): one request for the issue alone; the whole page where pjax is not there
     const calls = [];
     const other = (pjax, box) => {
         calls.length = 0;
         const jq = {};
         if (pjax) { jq.pjax = (o) => { calls.push(o); }; }
-        new Function('$', 'document', 'location', 'pageUrl', 'ppLightWhole', 'var PP_WHOLE = false;' + functionSource(src('panel.js'), 'ppLightOther') + '; ppLightOther("TK 1"); ppLightOther("TK 1");')(
+        new Function('$', 'document', 'location', 'pageUrl', 'ppLightWhole', 'var window = {}, PP_WHOLE = false;' + functionSource(src('panel.js'), 'ppLightOther') + '; ppLightOther("TK 1"); ppLightOther("TK 1");')(
             jq, { getElementById: () => box }, { hash: '#issue-TK00001' }, () => 'https://pm.example.invalid/p/WEB', () => { calls.push('whole'); });
         return calls.slice();
     };
     assert.deepStrictEqual(other(true, {}), [{ url: 'https://pm.example.invalid/p/WEB#issue-TK00001', container: '#pjax-container', replace: true, headers: { 'X-PP-First': 'TK%201' } }], 'once');
     assert.deepStrictEqual(other(false, {}), ['whole', 'whole']);
     assert.deepStrictEqual(other(true, null), ['whole', 'whole']);
+    // the issue's "Back" on the page read: to the list, not a step back to the issue left. The
+    // page loading says "from a page of the portal" while it sends (issue-panel.js, inside
+    // $.pjax); that is taken back after the call.
+    assert.ok(PANEL.indexOf("window.ppPrevPm = !!document.getElementById('pp-top');") > PANEL.indexOf("on('pjax:send.ppipanel'"));
+    const prev = (pjax) => {
+        const win = { ppPrevPm: null };
+        const jq = pjax ? { pjax: () => { win.ppPrevPm = true; } } : {};
+        new Function('$', 'window', 'document', 'location', 'pageUrl', 'ppLightWhole', 'var PP_WHOLE = false;' + functionSource(src('panel.js'), 'ppLightOther') + '; ppLightOther("1");')(
+            jq, win, { getElementById: () => ({}) }, { hash: '#issue-1' }, () => 'https://pm.example.invalid/p/WEB', () => {});
+        return win.ppPrevPm;
+    };
+    assert.strictEqual(prev(true), false, 'after the page loading has sent');
+    assert.strictEqual(prev(false), null, 'the whole page: left as it was');
+    const came = functionSource(routing, 'ppCameFromPortal');
+    assert.ok(came.indexOf('if (window.ppPrevPm === false) { return false; }') > 0, 'the page read then does not step back');
     // the server answers that header with the issue alone, by the same check as the light page
     const own = ctl.slice(ctl.indexOf('protected function ownIssue('), ctl.indexOf('protected function ownLightPage('));
     assert.ok(own.indexOf("$request->header('X-PP-First')") > 0 && own.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0);
