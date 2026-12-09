@@ -842,6 +842,12 @@ trait PortalDashboardTrait
         if (!in_array('value', $this->dash_columns[$table], true)) {
             return $query; // no value column: nothing to trim
         }
+        if (PlainColumns::has($this->dash_columns[$table])) {
+            // A table with plain columns (Exment 7.4): the issue is read from its typed columns,
+            // the description's among them, so a JSON without it would save nothing, and how
+            // Exment reads such a row is left to Exment. The whole row, as on other databases.
+            return $query;
+        }
         // Nor the index columns (column_<hash>): generated from value, each
         // up to 768 characters, and never read - the model reads value. A
         // list of 363 issues out of 2,400 took 1.6s with the 20 of them in
