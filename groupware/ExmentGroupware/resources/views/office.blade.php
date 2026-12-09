@@ -65,6 +65,8 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         'hostModule' => $host_module,
         'officeOrigin' => $office_origin,
         'infoUrl' => $info_url,
+        'leaseUrl' => $lease_url ?? null,
+        'leaseSeconds' => $lease_seconds ?? 120,
         'backUrl' => $back_url,
         'userName' => $user_name,
         'locale' => $locale,
@@ -128,12 +130,45 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
     let checkedOutHere = false;
     let dirty = false;
 
+    // The check out is kept as the editor's while this page is open: a page that ends without
+    // closing (the browser stops) leaves it, and the plugin releases it after a while.
+    let leaseTimer = null;
+    function lease(act) {
+        if (!cfg.leaseUrl) { return Promise.resolve(null); }
+        const fd = new FormData();
+        fd.append('act', act);
+        return call(cfg.leaseUrl, 'POST', fd).catch(() => null);
+    }
+    function startLease() {
+        if (!cfg.leaseUrl) { return; }
+        lease('start');
+        leaseTimer = setInterval(async () => {
+            if (!checkedOutHere) { return; }
+            const r = await lease('beat');
+            // released meanwhile (the page was asleep): check it out again when it is free
+            if (r && r.ok && r.json.active === false) {
+                const c = await call(info.urls.checkout, 'POST', new FormData());
+                if (c.ok) { lease('start'); }
+            }
+        }, Math.max(30, Number(cfg.leaseSeconds) || 120) * 1000);
+    }
+    function endLease() {
+        if (leaseTimer) { clearInterval(leaseTimer); leaseTimer = null; }
+    }
+
     function checkinOnLeave() {
         if (!checkedOutHere) { return; }
         checkedOutHere = false;
+        endLease();
         const fd = new FormData();
         fd.append('_token', token);
         navigator.sendBeacon(info.urls.checkin, fd);
+        if (cfg.leaseUrl) {
+            const lf = new FormData();
+            lf.append('_token', token);
+            lf.append('act', 'end');
+            navigator.sendBeacon(cfg.leaseUrl, lf);
+        }
     }
 
     // Close: check the file in, then leave the editor itself - never load Exment
@@ -143,7 +178,9 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         if (cfg.view) { return; }   // the preview inside the file page closes nothing
         if (checkedOutHere) {
             checkedOutHere = false;
+            endLease();
             await call(info.urls.checkin, 'POST', new FormData());
+            await lease('end');
         }
         dirty = false;
         if (window.opener && !window.opener.closed && window.top === window.self) {
@@ -187,6 +224,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
             const c = await call(info.urls.checkout, 'POST', new FormData());
             if (c.ok) {
                 checkedOutHere = true;
+                startLease();
             } else {
                 readOnly = true;
                 readOnlyMessage = c.json.message || '';

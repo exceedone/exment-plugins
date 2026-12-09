@@ -189,6 +189,14 @@ class PluginPage extends PluginPageBase
 
         // ?view=1: read only, shown in the preview of the file page (no lock, no save)
         $view = boolval(request()->get('view'));
+        // a check out the editor left behind (its page silent for a while) is released first
+        if (!$view && OfficeLeases::ready()) {
+            try {
+                OfficeLeases::releaseIdle($id);
+            } catch (\Throwable $e) {
+                \Log::warning('[ExmentGroupware] office check out release: ' . get_class($e));
+            }
+        }
 
         return response(view('exment_exment_groupware::office', [
             'view' => $view,
@@ -199,6 +207,8 @@ class PluginPage extends PluginPageBase
             'office_origin' => $office->officeOrigin(),
             'info_url' => admin_urls('file_server', $ws, 'nodes', $id, 'info'),
             'back_url' => admin_urls('file_server', $ws, 'nodes', $id),
+            'lease_url' => OfficeLeases::ready() ? $this->plugin->getFullUrl('office-lease', $ws, $id) : null,
+            'lease_seconds' => OfficeLeases::BEAT_SECONDS,
             'settings_url' => $this->plugin->getFullUrl(),
             'user_name' => $userName,
             'locale' => str_starts_with(strval(app()->getLocale()), 'ja') ? 'ja' : 'en',
@@ -206,6 +216,42 @@ class PluginPage extends PluginPageBase
             'version' => IbisOffice::VERSION,
             'blank_url' => $this->plugin->getFullUrl('blank', '__EXT__'),
         ])->render())->header('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    /**
+     * The Office page says what happened to its check out: act=start (checked out), beat (still
+     * open), end (checked in). Only for the user's own check out of the file.
+     *
+     * @param string|int $workspace
+     * @param string|int $node
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function officeLease($workspace, $node)
+    {
+        if (!OfficeLeases::ready() || !OfficeOpener::fileServerAvailable()) {
+            return response()->json(['result' => false], 404);
+        }
+        if (($denied = FeatureGate::deny(FeatureGate::FILE_SERVER)) !== null) {
+            return $denied;
+        }
+        $userId = \Exment::getUserId();
+        if (!isset($userId)) {
+            return response()->json(['result' => false], 403);
+        }
+        $id = intval($node);
+        $act = strval(request()->input('act'));
+        if ($act === 'start') {
+            $active = OfficeLeases::start($id, intval($userId));
+        } elseif ($act === 'beat') {
+            $active = OfficeLeases::beat($id, intval($userId));
+        } elseif ($act === 'end') {
+            OfficeLeases::end($id, intval($userId));
+            $active = false;
+        } else {
+            return response()->json(['result' => false], 422);
+        }
+
+        return response()->json(['result' => true, 'active' => $active]);
     }
 
     /**

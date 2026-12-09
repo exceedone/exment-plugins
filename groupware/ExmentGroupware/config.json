@@ -37,6 +37,11 @@
             "function": "blank"
         },
         {
+            "method": "post",
+            "uri": "office-lease/{workspace}/{node}",
+            "function": "officeLease"
+        },
+        {
             "method": "get",
             "uri": "office-missing",
             "function": "officeMissing"
