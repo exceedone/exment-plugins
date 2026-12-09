@@ -16,12 +16,10 @@ $plugins = [
     ['groupware/ExmentGroupware/resources/lang', 'groupware.php', 'en'],
     ['crm/ExmentCRM/resources/lang', 'crm.php', 'en'],
 ];
-// the keys a locale does not have by design: [plugin folder => [locale => [prefix, ...]]]. The
-// first data of the support desk is written in Japanese in Schema; SdSeeds reads "seed.*" only
-// for the other languages.
-$notInLocale = [
-    'support-desk/ExmentSupportDesk/resources/lang' => ['ja' => ['seed.']],
-];
+// the keys a locale does not have by design: [plugin folder => [locale => [prefix, ...]]]. None
+// now: the ja file of the support desk has its "seed.*" lines too (the same text as Schema).
+/** @var array<string, array<string, array<int, string>>> $notInLocale */
+$notInLocale = [];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
     $o = [];
