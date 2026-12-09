@@ -101,12 +101,12 @@
                 <div class="gwa-row"><label>{{ $t('imap') }}</label><div class="gwa-srv">
                     <input type="text" name="imap_host_adv" placeholder="imap.example.co.jp" aria-label="{{ $t('imap_server') }}">
                     <input type="number" name="imap_port" min="1" max="65535" aria-label="{{ $t('port') }}">
-                    <select name="imap_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">{{ $t('none_security') }}</option></select>
+                    <select name="imap_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option>@if (!empty($allow_plain))<option value="none">{{ $t('none_security') }}</option>@endif</select>
                 </div></div>
                 <div class="gwa-row"><label>{{ $t('smtp') }}</label><div><div class="gwa-srv">
                     <input type="text" name="smtp_host" placeholder="smtp.example.co.jp" aria-label="{{ $t('smtp_server') }}">
                     <input type="number" name="smtp_port" min="1" max="65535" aria-label="{{ $t('port') }}">
-                    <select name="smtp_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option><option value="none">{{ $t('none_security') }}</option></select>
+                    <select name="smtp_security" aria-label="{{ $t('security') }}"><option value="ssl">SSL/TLS</option><option value="tls">STARTTLS</option>@if (!empty($allow_plain))<option value="none">{{ $t('none_security') }}</option>@endif</select>
                 </div><div class="help">{{ $t('smtp_help') }}</div></div></div>
                 <div class="gwa-row"><label>{{ $t('sent') }}</label><div><label style="font-weight:400;margin:6px 0 0"><input type="checkbox" name="append_sent" value="1"> {{ $t('append_sent') }}</label>
                     <div class="help">{{ $t('append_sent_help') }}</div></div></div>

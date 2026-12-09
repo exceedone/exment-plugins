@@ -170,6 +170,7 @@ class WebMail
             'user_name' => isset($user) && isset($user->base_user) ? strval($user->base_user->getLabel()) : '',
             'is_admin' => isset($user) && $user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM),
             'settings_url' => admin_urls('plugin', $this->plugin->id, 'edit'),
+            'allow_plain' => HostGuard::privateAllowed(),
             'cfg' => [
                 'providers' => $providers,
                 'accounts' => $accounts,
@@ -286,6 +287,10 @@ class WebMail
             $values['username'] = $username;
             $password = strval($request->input('password'));
             if ($password === '' && $existing !== null && $existing->auth_type === 'password') {
+                // The password saved goes only to the servers it was typed for.
+                if (!static::keepsServers($existing, $values)) {
+                    throw new MailException(GwText::get('mail_err.password_again'));
+                }
                 $secret = Accounts::secret($existing);
                 $password = strval($secret['password'] ?? '');
             }
@@ -310,6 +315,34 @@ class WebMail
 
             return ['id' => $id, 'message' => GwText::get('mail_err.connected'), 'redirect' => $this->url() . '?account=' . $id];
         });
+    }
+
+    /**
+     * Whether an account keeps its servers and user name (and does not turn encryption off), so its saved password
+     * may be used again without typing it.
+     *
+     * @param array<string, mixed> $values
+     */
+    public static function keepsServers(object $existing, array $values): bool
+    {
+        foreach (['imap_host', 'smtp_host', 'username'] as $k) {
+            if (mb_strtolower(trim(strval($existing->$k ?? ''))) !== mb_strtolower(trim(strval($values[$k] ?? '')))) {
+                return false;
+            }
+        }
+        foreach (['imap_port', 'smtp_port'] as $k) {
+            if (intval($existing->$k ?? 0) !== intval($values[$k] ?? 0)) {
+                return false;
+            }
+        }
+        foreach (['imap_security', 'smtp_security'] as $k) {
+            // a change to no encryption also asks for the password
+            if (strval($values[$k] ?? '') === 'none' && strval($existing->$k ?? '') !== 'none') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** IMAP sign-in and folder list, then SMTP sign-in. */

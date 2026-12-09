@@ -49,6 +49,8 @@ parameters:
             - ../../groupware/tools/test-gw-mail-secret.php
             # and its test of the words of the screens (a stand-in of app() for the locale)
             - ../../groupware/tools/test-gw-text.php
+            # and its test of the mail connections (a stand-in of app() for the locale)
+            - ../../groupware/tools/test-gw-mail-guard.php
             # Groupware's test of the calendar's ICS declares stand-ins of Laravel's facades (DB, Crypt...)
             - ../../groupware/tools/test-gw-calendar-ics.php
             # and its test of the Google and Microsoft calendars (part 6)

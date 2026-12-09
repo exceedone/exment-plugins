@@ -84,10 +84,31 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         el.textContent = text;
         el.className = 'gw-state' + (level ? ' is-' + level : '');
     }
-    function stop(html) {
+    // The message as text: each argument is a paragraph, a string or a list of strings,
+    // { strong } and { href, text }. Tags in the words of the language files are dropped.
+    const plain = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '');
+    function stop(...paragraphs) {
         state(t('cannot_open'), 'error');
         const m = $('message');
-        m.innerHTML = html;
+        m.replaceChildren();
+        paragraphs.forEach((para) => {
+            const p = document.createElement('p');
+            (Array.isArray(para) ? para : [para]).forEach((part) => {
+                if (part && typeof part === 'object' && part.href) {
+                    const a = document.createElement('a');
+                    a.href = String(part.href);
+                    a.textContent = plain(part.text);
+                    p.appendChild(a);
+                } else if (part && typeof part === 'object' && 'strong' in part) {
+                    const b = document.createElement('strong');
+                    b.textContent = plain(part.strong);
+                    p.appendChild(b);
+                } else {
+                    p.appendChild(document.createTextNode(plain(part)));
+                }
+            });
+            m.appendChild(p);
+        });
         m.hidden = false;
         $('frame').hidden = true;
     }
@@ -140,7 +161,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 
     async function start() {
         if (!('gpu' in navigator)) {
-            stop('<p><strong>' + t('no_webgpu') + '</strong></p><p>' + t('no_webgpu_help') + '<a href="' + cfg.backUrl + '">' + (cfg.file ? t('here') : t('file_screen')) + '</a>' + t('no_webgpu_tail') + '</p>');
+            stop([{ strong: t('no_webgpu') }], [t('no_webgpu_help'), { href: cfg.backUrl, text: cfg.file ? t('here') : t('file_screen') }, t('no_webgpu_tail')]);
             return;
         }
 
@@ -150,7 +171,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         } else {
             const r = await call(cfg.infoUrl);
             if (!r.ok) {
-                stop('<p>' + (r.json.message || t('file_cannot_open')) + '</p>');
+                stop(r.json.message || t('file_cannot_open'));
                 return;
             }
             info = r.json;
@@ -250,7 +271,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         try {
             handle = await mod.attachIframe(iframe, attach);
         } catch (e) {
-            stop('<p>' + tf('open_failed_why', { why: e && e.reason ? e.reason : e }) + '</p>');
+            stop(tf('open_failed_why', { why: e && e.reason ? e.reason : e }));
             return;
         }
 
@@ -311,7 +332,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         });
     }
 
-    start().catch((e) => stop(t('open_failed') + String(e && e.message ? e.message : e).replace(/[<>&]/g, '') + '</p>'));
+    start().catch((e) => stop(t('open_failed'), String(e && e.message ? e.message : e)));
     </script>
 @endif
 </body>
