@@ -143,8 +143,6 @@ jobs:
             echo "No plugin PHP files yet. Skip."
             exit 0
           fi
-          php vendor/bin/phpstan dump-parameters -c "$PHPSTAN_CONFIG" --json | php -r 'print_r(json_decode(stream_get_contents(STDIN),true)["excludePaths"]);'
-          php -d memory_limit=2G vendor/bin/phpstan analyse -c "$PHPSTAN_CONFIG" --no-progress --debug | grep -cE "sales/ExmentSales|freee/ExmentFreee|kintone/ExmentKintone|ExmentSupportDesk/Sync|BacklogConnector" || true
           php -d memory_limit=2G vendor/bin/phpstan analyse -c "$PHPSTAN_CONFIG" --no-progress
 
       # The same check against the installed Exment: its base classes and the class name it
