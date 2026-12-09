@@ -11,12 +11,16 @@ class PortalAssigneeList
     /** People listed at once, at most. */
     const MAX_PEOPLE = 20;
 
+    /** In the address (as=none): nobody chosen, on purpose. */
+    const NOBODY = 'none';
+
     /** Rows read at most; the screen says when there are more. */
     const MAX_ROWS = 500;
 
     /**
      * The people to list: the ones asked for ("me" is the viewer), only the ones the viewer may
-     * choose, each once, in the order asked; the viewer when nobody was asked for.
+     * choose, each once, in the order asked; the viewer when nobody was asked for. "none" alone
+     * is nobody, on purpose (「全員を外す」): an empty list, and the page asks to choose.
      *
      * @param array<int, mixed> $asked
      * @param array<int, int> $allowed user ids the viewer may choose
@@ -24,6 +28,9 @@ class PortalAssigneeList
      */
     public static function chosen(array $asked, int $me, array $allowed): array
     {
+        if (array_values(array_map('strval', $asked)) === [static::NOBODY]) {
+            return [];
+        }
         $allowed = array_flip(array_map('intval', $allowed));
         $out = [];
         foreach ($asked as $one) {

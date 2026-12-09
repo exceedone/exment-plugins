@@ -3,7 +3,7 @@
     use App\Plugins\ExmentPM\PortalDefinition;
 
     $texts = [];
-    foreach (['title', 'help', 'pick', 'group', 'group_pj', 'group_as', 'meeting', 'meeting_off', 'print', 'csv', 'more', 'late', 'remove', 'pick_all', 'pick_none', 'pick_limit'] as $k) {
+    foreach (['title', 'help', 'pick', 'group', 'group_pj', 'group_as', 'meeting', 'meeting_off', 'print', 'csv', 'more', 'late', 'remove', 'pick_all', 'pick_none', 'pick_limit', 'pick_people'] as $k) {
         $texts[$k] = strval(PortalDefinition::trans('asg.' . $k));
     }
     foreach (['me', 'status', 'due', 'due_any', 'due_overdue', 'due_week', 'count', 'none', 'loading', 'fail', 'all', 'pick', 'col_key', 'col_subject', 'col_project', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up'] as $k) {
@@ -166,7 +166,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
 
     function query(forFile) {
         var p = new URLSearchParams();
-        p.set('as', S.as.join(','));
+        // nobody chosen is said as such (as=none), so a reload or a bookmark keeps it
+        p.set('as', S.as.length ? S.as.join(',') : 'none');
         if (S.st.length) { p.set('st', S.st.join(',')); }
         if (S.due) { p.set('due', S.due); }
         if (S.group !== 'pj') { p.set('group', S.group); }
@@ -186,7 +187,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     function drawBar() {
         var chips = S.as.map(function (id) {
             return '<span class="pp-g-chip">' + esc(nameOf(id)) + (String(id) === String(D.me) ? ' (' + esc(L.a_me) + ')' : '') +
-                (S.as.length > 1 ? '<button type="button" data-drop="' + esc(id) + '" title="' + esc(L.remove) + '" aria-label="' + esc(L.remove + ': ' + nameOf(id)) + '">&times;</button>' : '<span style="width:7px;"></span>') + '</span>';
+                '<button type="button" data-drop="' + esc(id) + '" title="' + esc(L.remove) + '" aria-label="' + esc(L.remove + ': ' + nameOf(id)) + '">&times;</button>' + '</span>';
         }).join('');
         bar.innerHTML =
             '<div class="pp-g-who">' + chips + '</div>' +
@@ -220,6 +221,12 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             (late ? '<span class="late"><i class="fa fa-exclamation-circle"></i> ' + esc(String(L.late).replace(':n', late)) + '</span>' : '') +
             (list.more ? '<span class="pp-g-more"><i class="fa fa-info-circle"></i> ' + esc(String(L.more).replace(':n', list.total)) + '</span>' : '') +
             (limitNote ? '<span class="pp-g-more"><i class="fa fa-info-circle"></i> ' + esc(String(L.pick_limit).replace(/:n/g, D.max)) + '</span>' : '');
+        // nobody chosen: say what to do, not an empty list
+        if (!S.as.length) {
+            sumEl.innerHTML = '';
+            listEl.innerHTML = '<div class="pp-g-none pp-g-nobody"><i class="fa fa-user-plus"></i> ' + esc(L.pick_people) + '</div>';
+            return;
+        }
         if (!groups.length) {
             listEl.innerHTML = '<div class="pp-g-none">' + esc(L.a_none) + '</div>';
             return;
@@ -251,6 +258,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
         var mine = ++seq;
         toUrl();
         drawBar();
+        // nobody: the empty state at once (the answer is nobody too)
+        if (!S.as.length) { drawList(); }
         listEl.style.opacity = '.5';
         fetch(D.data_url + '?' + query(true), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); })
@@ -301,14 +310,13 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
                 el.querySelectorAll('label[data-l]').forEach(function (l) { l.hidden = w !== '' && l.getAttribute('data-l').indexOf(w) < 0; });
             });
         }
-        // everyone (the first of them when there are more than may be listed at once), or the
-        // viewer alone again: the list is never of nobody
+        // everyone (the first of them when there are more than may be listed at once), or nobody
         el.addEventListener('click', function (ev) {
             var b = ev.target.closest('[data-pick]');
             if (!b) { return; }
             var ids = items.map(function (it) { return it.v; });
             limitNote = b.getAttribute('data-pick') === 'all' && ids.length > D.max;
-            S.as = b.getAttribute('data-pick') === 'all' ? ids.slice(0, D.max) : [String(D.me)];
+            S.as = b.getAttribute('data-pick') === 'all' ? ids.slice(0, D.max) : [];
             el.querySelectorAll('input[type=checkbox][value]').forEach(function (c) { c.checked = S.as.indexOf(c.value) >= 0; });
             load();
         });
@@ -321,10 +329,9 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             } else {
                 var picked = Array.prototype.map.call(el.querySelectorAll('input[type=checkbox][value]:checked'), function (c) { return c.value; });
                 if (kind === 'as') {
-                    // the order they were chosen in; never nobody
+                    // the order they were chosen in (nobody is a choice too)
                     var keep = S.as.filter(function (id) { return picked.indexOf(id) >= 0; });
                     picked.forEach(function (id) { if (keep.indexOf(id) < 0) { keep.push(id); } });
-                    if (!keep.length) { t.checked = true; return; }
                     S.as = keep;
                 } else {
                     S.st = picked;

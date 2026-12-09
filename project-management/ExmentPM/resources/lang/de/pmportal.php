@@ -1827,6 +1827,7 @@ return [
         'pick_all' => 'Alle wählen',
         'pick_none' => 'Auswahl aufheben',
         'pick_limit' => 'Höchstens :n Personen gleichzeitig. Die ersten :n wurden gewählt.',
+        'pick_people' => 'Wählen Sie die Bearbeiter',
     ],
     'all' => [
         'title' => 'Vorgänge aller Projekte',

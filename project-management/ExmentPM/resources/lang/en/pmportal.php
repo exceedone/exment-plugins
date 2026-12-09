@@ -1835,6 +1835,7 @@ return [
         'pick_all' => 'Choose everyone',
         'pick_none' => 'Clear the choice',
         'pick_limit' => 'At most :n people at once. The first :n were chosen.',
+        'pick_people' => 'Choose the assignees',
     ],
     'all' => [
         'title' => 'Issues of all projects',

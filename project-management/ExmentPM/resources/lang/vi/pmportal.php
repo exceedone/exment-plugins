@@ -1827,6 +1827,7 @@ return [
         'pick_all' => 'Chọn tất cả',
         'pick_none' => 'Bỏ chọn tất cả',
         'pick_limit' => 'Mỗi lần chọn tối đa :n người. Đã chọn :n người đầu tiên.',
+        'pick_people' => 'Hãy chọn người phụ trách',
     ],
     'all' => [
         'title' => 'Vấn đề của tất cả dự án',

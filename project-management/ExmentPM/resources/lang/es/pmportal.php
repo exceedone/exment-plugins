@@ -1827,6 +1827,7 @@ return [
         'pick_all' => 'Elegir a todos',
         'pick_none' => 'Quitar la selección',
         'pick_limit' => 'Como máximo :n personas a la vez. Se eligieron las primeras :n.',
+        'pick_people' => 'Elija los responsables',
     ],
     'all' => [
         'title' => 'Incidencias de todos los proyectos',
