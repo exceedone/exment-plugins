@@ -1,6 +1,8 @@
 # PHPStan against Exment 7.4 (develop/7.4.0: Laravel 13, admin-core 3, PHP 8.3 or later).
-# The same check as phpstan.neon; phpstan-74-baseline.neon lists the errors that only Exment 7.4
-# gives and that cannot be fixed in a way that also works with Exment 7.3 (see the comments there).
+# The same check as phpstan.neon, and also the folders that phpstan.neon leaves out because they use
+# what Exment 7.3 added (the data sync, the document layouts, the sales pack): Exment 7.4 has them.
+# phpstan-74-baseline.neon lists the errors that only Exment 7.4 gives and that cannot be fixed in a
+# way that also works with Exment 7.3 (see the comments there).
 # Run from .github/ci after installing Exment 7.4:
 #   composer require --no-update exceedone/exment:dev-develop/7.4.0 exceedone/exment-admin-core:^3.0
 #   composer update
@@ -8,3 +10,24 @@
 includes:
     - phpstan.neon
     - phpstan-74-baseline.neon
+parameters:
+    # "!": this list replaces the one of phpstan.neon (keep the two in step)
+    excludePaths!:
+        analyseAndScan:
+            - ../../.github
+            - ../../vendor (?)
+            - ../../*.blade.php
+            # tests that declare stand-ins of Laravel, Exment or the plugin's own classes
+            - ../../project-management/tools/test-pm-channels.php
+            - ../../project-management/tools/test-pm-digest.php
+            - ../../project-management/tools/test-pm-push.php
+            - ../../project-management/tools/test-pm-push-migrate.php
+            - ../../project-management/tools/test-pm-migrate-paths.php
+            - ../../groupware/tools/test-gw-mail-secret.php
+            - ../../groupware/tools/test-gw-text.php
+            - ../../groupware/tools/test-gw-mail-guard.php
+            - ../../groupware/tools/test-gw-office-lease.php
+            - ../../groupware/tools/test-gw-calendar-ics.php
+            - ../../groupware/tools/test-gw-calendar-cloud.php
+            - ../../groupware/tools/test-plugin-class.php
+            - ../../support-desk/tools/test-asset-sync-db.php
