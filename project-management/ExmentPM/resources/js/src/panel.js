@@ -358,6 +358,28 @@
         if (location.origin + location.pathname + location.search === pageUrl()) { location.reload(); return; }
         location.replace(url);
     }
+    // An issue this page has by name alone (the parent of its own, a related one): that
+    // issue's own page, read as a list reads it - the admin's page loading with the issue
+    // named in X-PP-First (the server answers with that issue alone and what it names: every
+    // one of its children). Where that page loading is not there, the whole page.
+    function ppLightOther(ref) {
+        if (PP_WHOLE) { return; }
+        if (document.getElementById('pjax-container') && $.pjax) {
+            PP_WHOLE = true;
+            try {
+                $.pjax({ url: pageUrl() + String(location.hash || ''), container: '#pjax-container', replace: true,
+                    headers: { 'X-PP-First': encodeURIComponent(String(ref)) } });
+                // A move from an issue to an issue: the issue's "Back" leads to the list, as it
+                // does when the next issue is shown from this page's own data - not one step
+                // back to the issue left. The page loading has just said (pjax:send, inside
+                // the call above: issue-panel.js) that the next page comes from a page of the
+                // portal, which would make that button a step back in the history.
+                window.ppPrevPm = false;
+                return;
+            } catch (e) { PP_WHOLE = false; }
+        }
+        ppLightWhole();
+    }
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
     // for the next issue of the project, and asks the server nothing until then.

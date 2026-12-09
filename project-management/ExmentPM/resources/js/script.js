@@ -1013,6 +1013,28 @@ window.PmPortalBoot = function () {
         if (location.origin + location.pathname + location.search === pageUrl()) { location.reload(); return; }
         location.replace(url);
     }
+    // An issue this page has by name alone (the parent of its own, a related one): that
+    // issue's own page, read as a list reads it - the admin's page loading with the issue
+    // named in X-PP-First (the server answers with that issue alone and what it names: every
+    // one of its children). Where that page loading is not there, the whole page.
+    function ppLightOther(ref) {
+        if (PP_WHOLE) { return; }
+        if (document.getElementById('pjax-container') && $.pjax) {
+            PP_WHOLE = true;
+            try {
+                $.pjax({ url: pageUrl() + String(location.hash || ''), container: '#pjax-container', replace: true,
+                    headers: { 'X-PP-First': encodeURIComponent(String(ref)) } });
+                // A move from an issue to an issue: the issue's "Back" leads to the list, as it
+                // does when the next issue is shown from this page's own data - not one step
+                // back to the issue left. The page loading has just said (pjax:send, inside
+                // the call above: issue-panel.js) that the next page comes from a page of the
+                // portal, which would make that button a step back in the history.
+                window.ppPrevPm = false;
+                return;
+            } catch (e) { PP_WHOLE = false; }
+        }
+        ppLightWhole();
+    }
     // The page in a frame nobody is looking at - the panel is closed, or this
     // frame is one kept or read ahead beside the one on the screen: it stays
     // for the next issue of the project, and asks the server nothing until then.
@@ -14091,6 +14113,24 @@ window.PmPortalBoot = function () {
         ppHashGo(at);
     }
     var PP_LIGHT_ROUTED = false;
+    // A light page holds its own issue whole. The issues above it (the trail) and beside it
+    // (the related ones) are there by name alone - their other children are not - so an issue
+    // shown from them had only the children this page happens to hold (a parent opened from
+    // its child: that child and no other). Whole too: the issues under the page's own, down to
+    // the last level whose children the server read (lightIssues(): five levels, LIGHT_MAX
+    // issues), and any issue once the project's issues were read (ppLightFull).
+    function lightHolds(id) {
+        if (!D.light || D.light.full || !D.light.id) { return true; }
+        var own = String(D.light.id);
+        if (String(id) === own) { return true; }
+        if ((D.issues || []).length >= 200) { return false; }
+        var at = issueById(id);
+        for (var level = 1; at && level <= 4; level++) {
+            if (String(at.parent || '') === own) { return true; }
+            at = at.parent ? issueById(at.parent) : null;
+        }
+        return false;
+    }
     function route() {
         var h = parseHash();
         var path = h.path;
@@ -14117,6 +14157,10 @@ window.PmPortalBoot = function () {
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
+            // An issue the light page has by name alone (its parent, a related one) is read
+            // as one it does not hold: its own light page, with all of its children.
+            var lightPart = id !== null && !lightHolds(id);
+            if (lightPart && PP_FRAME) { id = null; }
             if (id === null && PP_FRAME && D.light) {
                 // A light page (the panel) holds one issue and the ones it names. The page's
                 // own issue under a name only the server knows (an older key) is that issue.
@@ -14139,6 +14183,10 @@ window.PmPortalBoot = function () {
                 PP_LIGHT_ROUTED = true;
                 if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
                 else if (id === null) { ppLightWhole(); return; }
+                // (not on the page's first route: the page just read for this address is the
+                // server's answer to it - should the two read a name as different issues, it
+                // is shown from what the page has, not asked for again and again)
+                else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its

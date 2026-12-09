@@ -958,6 +958,98 @@ test('the issue\'s own page reached from another page: the light page\'s content
     assert.ok(detail.indexOf("if (D.light) { return ''; }") > detail.indexOf('function issueNav(current) {'), 'no place in a list the page does not have');
 });
 
+// A parent opened from its child's light page showed only the children that page held
+test('a light page shows from its own data only the issues it holds whole: a parent (or a related issue) is read with all of its children', () => {
+    const routing = src('routing.js');
+    // P(1) has three children (10, 11, 12); 10 has a child (20); 30 is related to 10
+    const P = { id: 1, parent: null };
+    const kid = (id, parent) => ({ id: id, parent: parent });
+    const holds = (D) => new Function('D', 'function issueById(id) { var f = null; (D.issues || []).forEach(function (i) { if (String(i.id) === String(id)) { f = i; } }); return f; }' +
+        functionSource(routing, 'lightHolds') + '; return lightHolds;')(D);
+    // the light page of the child 10, as lightIssues() makes it: 10, its parent, its child, its related one
+    const ofChild = holds({ light: { id: 10 }, issues: [kid(10, 1), P, kid(20, 10), kid(30, null)] });
+    assert.strictEqual(ofChild('10'), true, 'its own issue');
+    assert.strictEqual(ofChild('20'), true, 'an issue under it: its children were read');
+    assert.strictEqual(ofChild('1'), false, 'the parent: here by name, without its other children (11, 12)');
+    assert.strictEqual(ofChild('30'), false, 'a related issue: here by name');
+    // the light page of the parent: every child is under it
+    const ofParent = holds({ light: { id: 1 }, issues: [P, kid(10, 1), kid(11, 1), kid(12, 1), kid(20, 10)] });
+    ['1', '10', '11', '12', '20'].forEach((id) => assert.strictEqual(ofParent(id), true, id));
+    // the last level the server read has no children with it: level 5 is not whole, level 4 is
+    const deep = holds({ light: { id: 1 }, issues: [P, kid(2, 1), kid(3, 2), kid(4, 3), kid(5, 4), kid(6, 5)] });
+    assert.strictEqual(deep('5'), true);
+    assert.strictEqual(deep('6'), false);
+    // as many issues as the server reads at most: some may be missing
+    const many = [P];
+    for (let n = 2; n <= 200; n++) { many.push(kid(n, 1)); }
+    assert.strictEqual(holds({ light: { id: 1 }, issues: many })('2'), false);
+    assert.strictEqual(holds({ light: { id: 1 }, issues: many })('1'), true);
+    // not a light page, or one that has read the project's issues: every issue is whole
+    assert.strictEqual(holds({ light: null, issues: [P] })('1'), true);
+    assert.strictEqual(holds({ light: { id: 10, full: true }, issues: [kid(10, 1), P] })('1'), true);
+    // the limits are the server's
+    const ctl = read(path.join(PM, 'PmPortalController.php'));
+    const issues = ctl.slice(ctl.indexOf('protected function lightIssues('), ctl.indexOf('/** How the data of a page is written into the page'));
+    assert.ok(ctl.indexOf('const LIGHT_MAX = 200;') > 0 && issues.indexOf('for ($n = 0; $n < 5 && !empty($front)') > 0, 'five levels, 200 issues');
+    assert.ok(routing.indexOf('if ((D.issues || []).length >= 200) { return false; }') > 0 && routing.indexOf('level <= 4; level++') > 0);
+    // route(): in the panel such an issue is asked of the page above (its own light page);
+    // on the issue's own page it is read through the admin's page loading, named in X-PP-First
+    const route = functionSource(routing, 'route');
+    const part = route.indexOf('var lightPart = id !== null && !lightHolds(id);');
+    assert.ok(part > route.indexOf('var id = resolveIssueRef(m[1]);') && route.indexOf('if (lightPart && PP_FRAME) { id = null; }') > part);
+    assert.ok(route.indexOf('if (lightPart && PP_FRAME) { id = null; }') < route.indexOf("ppPanelTell(D.light.id ? 'open' : 'missing'"), 'the panel: as an issue the page does not hold');
+    const ask = 'else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }';
+    assert.ok(route.indexOf(ask) > route.indexOf('else if (id === null) { ppLightWhole(); return; }') && route.indexOf(ask) < route.indexOf("show('issue', id);"), 'the own page: before the issue is shown');
+    // the own page's part of route(), run: what is asked for, on the first route and after
+    const start = route.indexOf('if (!PP_FRAME && D.light) {', route.indexOf('var lightPart'));
+    let end = start, depth = 0;
+    for (let i = route.indexOf('{', start); i < route.length; i++) {
+        if (route[i] === '{') { depth++; }
+        if (route[i] === '}' && --depth === 0) { end = i + 1; break; }
+    }
+    const ownPart = (routed, id, lightPart) => new Function('PP_LIGHT_ROUTED', 'id', 'lightPart', 'var PP_FRAME = false, D = { light: { id: 10 } }, m = ["", "TK00001"], asked = [];' +
+        'function ppLightWhole() { asked.push("whole"); } function ppLightOther(ref) { asked.push("other " + ref); }' +
+        'var out = (function () { ' + route.slice(start, end) + ' return "show " + id; })(); return asked.concat(out === undefined ? [] : [out]);')(routed, id, lightPart);
+    assert.deepStrictEqual(ownPart(true, '1', true), ['other TK00001'], 'an issue here by name, after the first route: read');
+    assert.deepStrictEqual(ownPart(false, '1', true), ['show 1'], 'on the first route: never read again for the address the page was just read for');
+    assert.deepStrictEqual(ownPart(true, '20', false), ['show 20'], 'an issue held whole: shown');
+    assert.deepStrictEqual(ownPart(false, null, false), ['show 10'], 'its own issue under the name the server has for it');
+    assert.deepStrictEqual(ownPart(true, null, false), ['whole']);
+    // ppLightOther(): one request for the issue alone; the whole page where pjax is not there
+    const calls = [];
+    const other = (pjax, box) => {
+        calls.length = 0;
+        const jq = {};
+        if (pjax) { jq.pjax = (o) => { calls.push(o); }; }
+        new Function('$', 'document', 'location', 'pageUrl', 'ppLightWhole', 'var window = {}, PP_WHOLE = false;' + functionSource(src('panel.js'), 'ppLightOther') + '; ppLightOther("TK 1"); ppLightOther("TK 1");')(
+            jq, { getElementById: () => box }, { hash: '#issue-TK00001' }, () => 'https://pm.example.invalid/p/WEB', () => { calls.push('whole'); });
+        return calls.slice();
+    };
+    assert.deepStrictEqual(other(true, {}), [{ url: 'https://pm.example.invalid/p/WEB#issue-TK00001', container: '#pjax-container', replace: true, headers: { 'X-PP-First': 'TK%201' } }], 'once');
+    assert.deepStrictEqual(other(false, {}), ['whole', 'whole']);
+    assert.deepStrictEqual(other(true, null), ['whole', 'whole']);
+    // the issue's "Back" on the page read: to the list, not a step back to the issue left. The
+    // page loading says "from a page of the portal" while it sends (issue-panel.js, inside
+    // $.pjax); that is taken back after the call.
+    assert.ok(PANEL.indexOf("window.ppPrevPm = !!document.getElementById('pp-top');") > PANEL.indexOf("on('pjax:send.ppipanel'"));
+    const prev = (pjax) => {
+        const win = { ppPrevPm: null };
+        const jq = pjax ? { pjax: () => { win.ppPrevPm = true; } } : {};
+        new Function('$', 'window', 'document', 'location', 'pageUrl', 'ppLightWhole', 'var PP_WHOLE = false;' + functionSource(src('panel.js'), 'ppLightOther') + '; ppLightOther("1");')(
+            jq, win, { getElementById: () => ({}) }, { hash: '#issue-1' }, () => 'https://pm.example.invalid/p/WEB', () => {});
+        return win.ppPrevPm;
+    };
+    assert.strictEqual(prev(true), false, 'after the page loading has sent');
+    assert.strictEqual(prev(false), null, 'the whole page: left as it was');
+    const came = functionSource(routing, 'ppCameFromPortal');
+    assert.ok(came.indexOf('if (window.ppPrevPm === false) { return false; }') > 0, 'the page read then does not step back');
+    // the server answers that header with the issue alone, by the same check as the light page
+    const own = ctl.slice(ctl.indexOf('protected function ownIssue('), ctl.indexOf('protected function ownLightPage('));
+    assert.ok(own.indexOf("$request->header('X-PP-First')") > 0 && own.indexOf('$this->lightIssue($project, trim(rawurldecode($ref)))') > 0);
+    // and that issue's page has its children by the parent's id (not from what another page held)
+    assert.ok(issues.indexOf("$kids = $lean()->whereIn($this->dashboardQueryKey($parent), array_map('strval', $front))") > 0);
+});
+
 test('the related issues of other projects come with the page; the card is for a pointer moved onto a link; the read mark waits', () => {
     const ctl = read(path.join(PM, 'PmPortalController.php'));
     const rel = ctl.slice(ctl.indexOf('protected function buildRelations($project, $issues)'), ctl.indexOf('protected function relationFarCards('));
