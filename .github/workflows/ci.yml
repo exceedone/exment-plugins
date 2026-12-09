@@ -4,7 +4,8 @@ name: ci
 # - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
-# - phpstan:      static analysis against Exment 7 (only NEW errors fail; see .github/ci/phpstan.neon)
+# - phpstan:      static analysis against Exment 7.3 and 7.4 (only NEW errors fail; see .github/ci/phpstan.neon
+#                 and .github/ci/phpstan-74.neon)
 # - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it
 on:
   pull_request:
@@ -88,36 +89,61 @@ jobs:
         run: php php-cs-fixer.phar fix --dry-run -v --diff --config=.php-cs-fixer.dist.php
 
   phpstan:
+    name: phpstan (Exment ${{ matrix.exment }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the release of Exment 7 (composer.json: ^7.0) on the PHP of Exment SaaS
+          - exment: "7.3"
+            php: "8.2"
+            require: ""
+            config: phpstan.neon
+          # Exment 7.4 (Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
+          # develop/7.4.0. phpstan-74.neon adds the errors that only Exment 7.4 gives.
+          - exment: "7.4"
+            php: "8.3"
+            require: "exceedone/exment:dev-develop/7.4.0 exceedone/exment-admin-core:^3.0"
+            config: phpstan-74.neon
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
+          php-version: ${{ matrix.php }}
           tools: composer:v2
 
       - name: Cache Composer packages
         uses: actions/cache@v4
         with:
           path: .github/ci/vendor
-          key: phpstan-vendor-${{ hashFiles('.github/ci/composer.json') }}-${{ github.run_id }}
-          restore-keys: phpstan-vendor-${{ hashFiles('.github/ci/composer.json') }}-
+          key: phpstan-vendor-${{ matrix.exment }}-${{ hashFiles('.github/ci/composer.json') }}-${{ github.run_id }}
+          restore-keys: phpstan-vendor-${{ matrix.exment }}-${{ hashFiles('.github/ci/composer.json') }}-
 
       - name: Install Exment (for the analysis only)
         working-directory: .github/ci
-        run: composer update --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*'
+        env:
+          EXMENT_REQUIRE: ${{ matrix.require }}
+        run: |
+          if [ -n "$EXMENT_REQUIRE" ]; then
+            # shellcheck disable=SC2086
+            composer require --no-update --no-interaction $EXMENT_REQUIRE
+          fi
+          composer update --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*'
 
       - name: Execute PHPStan
         working-directory: .github/ci
+        env:
+          PHPSTAN_CONFIG: ${{ matrix.config }}
         run: |
           composer show exceedone/exment | grep -E '^versions'
           if [ -z "$(find ../.. -name '*.php' -not -path '../../.git/*' -not -path '../../.github/*' -not -name '*.blade.php' -print -quit)" ]; then
             echo "No plugin PHP files yet. Skip."
             exit 0
           fi
-          php -d memory_limit=2G vendor/bin/phpstan analyse -c phpstan.neon --no-progress
+          php -d memory_limit=2G vendor/bin/phpstan analyse -c "$PHPSTAN_CONFIG" --no-progress
 
       # The same check against the installed Exment: its base classes and the class name it
       # builds on a row with one type (PluginType::getPluginClassShortName).
