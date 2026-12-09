@@ -90,7 +90,10 @@
 
     // the portal as an installable web app. The manifest and the worker are
     // routes of the plugin, so their scope is the portal only; taken off again when it is off.
-    (function (P) {
+    // Not what the page needs first: the manifest, the icon and the worker are each a request
+    // to the server, so they are asked a while after the page has loaded and the browser is
+    // idle, not at the same time as the page's own data.
+    var ppPwa = function (P) {
         if (!P || !('serviceWorker' in navigator)) { return; }
         if (P.off) {
             navigator.serviceWorker.getRegistrations().then(function (list) {
@@ -136,7 +139,15 @@
                 window.alert(TB.iosHelp);
             }
         });
-    })(TB.pwa);
+    };
+    (function (run) {
+        var later = function () {
+            setTimeout(function () {
+                if (window.requestIdleCallback) { window.requestIdleCallback(run, { timeout: 5000 }); } else { run(); }
+            }, 3000);
+        };
+        if (document.readyState === 'complete') { later(); } else { window.addEventListener('load', later); }
+    })(function () { ppPwa(TB.pwa); });
 
     var LANG = TB.lang;
 
