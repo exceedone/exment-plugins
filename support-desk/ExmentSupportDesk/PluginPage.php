@@ -141,6 +141,11 @@ class PluginPage extends PluginPageBase
         return $this->desk()->postPmIssue(request(), $id);
     }
 
+    public function postAiReply($id)
+    {
+        return $this->desk()->postAiReply(request(), $id);
+    }
+
     public function postCallLink($id)
     {
         return $this->desk()->postCallLink(request(), $id);

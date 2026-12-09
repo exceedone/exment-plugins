@@ -39,6 +39,12 @@ class PluginEvent extends PluginEventBase
 
         $event = optional($this->pluginOptions)->event_type;
         try {
+            // the AI wrote on the ticket (BYO AI): copied to an internal note
+            if ($event === 'ai_agent_written') {
+                // the work is given by Exment 7.5 ($ai_agent_run of the event)
+                AiReply::written($model, get_object_vars($this)['ai_agent_run'] ?? null);
+                return true;
+            }
             if ($event === PluginEventTrigger::SAVING || $event === null) {
                 // After the save the model's original is the new value, so
                 // the status it had is noted here for afterSave().
@@ -74,6 +80,14 @@ class PluginEvent extends PluginEventBase
                 ChatNotices::note($model, 'new', ['from' => strval(array_get($model->value, 'requester_name') ?: array_get($model->value, 'requester_email'))]);
             } elseif ($stage !== '' && $stage !== $chat['stage'] && !ChatNotices::customerWriting()) {
                 ChatNotices::note($model, 'stage', ['from' => $chat['stage'], 'to' => $stage, 'progress' => intval(array_get($model->value, 'progress'))]);
+            }
+        }
+        // a ticket from a customer: the AI worker is asked for a draft when the settings say so (BYO AI)
+        if (isset($chat) && $chat['new']) {
+            try {
+                AiReply::onNewTicket($model);
+            } catch (\Throwable $e) {
+                Log::warning('ExmentSupportDesk: the AI draft of ticket ' . $model->id . ': ' . $e->getMessage());
             }
         }
         $status = strval(array_get($model->value, 'status'));
