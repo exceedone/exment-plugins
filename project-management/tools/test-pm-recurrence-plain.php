@@ -5,7 +5,7 @@
 //
 //   php project-management/tools/test-pm-recurrence-plain.php
 require __DIR__ . '/../ExmentPM/PortalRecurrence.php';
-require __DIR__ . '/../ExmentPM/PortalDashboardTrait.php';
+require __DIR__ . '/../ExmentPM/PlainColumns.php';
 
 use App\Plugins\ExmentPM\PortalRecurrence as R;
 
@@ -23,7 +23,7 @@ function ok($cond, $label, $extra = '')
  * the JSON at each save (as Exment's save does), and a save of a row whose JSON and typed column
  * disagree is refused (as Exment does for a row changed around it).
  */
-class FakeRow
+class RecurPlainRow
 {
     public $value;
     public $pcol = null;
@@ -109,7 +109,7 @@ class FakeRow
 
 $col = 'recurrence';
 foreach (['JSON' => false, 'plain columns' => true] as $mode => $plain) {
-    $row = (new FakeRow(['subject' => 'Weekly report', $col => 'weekdays'], $col, $plain))->reload();
+    $row = (new RecurPlainRow(['subject' => 'Weekly report', $col => 'weekdays'], $col, $plain))->reload();
     $kind = R::takeSetting($row, $col);
     ok($kind === 'weekdays', $mode . ': the setting is taken, its value returned', var_export($kind, true));
     ok(!array_key_exists($col, $row->value) && $row->shown() === null, $mode . ': gone from the JSON and from what the screen shows', json_encode([$row->value, $row->pcol]));
@@ -137,7 +137,7 @@ foreach (['JSON' => false, 'plain columns' => true] as $mode => $plain) {
 }
 
 // what the SQL on the JSON did on a plain table: the screen kept the setting and a save was refused
-$row = (new FakeRow([$col => 'weekdays'], $col, true))->reload();
+$row = (new RecurPlainRow([$col => 'weekdays'], $col, true))->reload();
 $row->rawJsonRemove();
 $row->reload();
 $refused = false;
@@ -149,7 +149,7 @@ try {
 ok($row->shown() === 'weekdays' && $refused, 'the stand-in reproduces the old fault (JSON only edited on a plain table)');
 
 // a row with the setting null in its JSON is not taken
-$row = (new FakeRow([$col => null], $col, false))->reload();
+$row = (new RecurPlainRow([$col => null], $col, false))->reload();
 ok(R::takeSetting($row, $col) === null && $row->saves === 0, 'a null setting: nothing taken');
 
 // the source: no SQL on the JSON any more, the claim under a lock
@@ -162,16 +162,13 @@ ok(strpos($copy, 'DB::transaction(function () use ($issue_table, $issue, $col) {
 ok(strpos($copy, 'static::putSetting($row, $col, $claimed);') !== false, 'copy(): a failed copy puts the setting back through the model');
 
 // the dashboard's trimmed read is left out on a table with plain columns
-$probe = new class {
-    use \App\Plugins\ExmentPM\PortalDashboardTrait;
-};
-ok($probe::hasPlainColumns(['id', 'value', 'pcol_ab12cd34', 'value_original']), 'plain columns: found');
-ok($probe::hasPlainColumns(['id', 'value', 'value_original']), 'value_original alone: found');
-ok(!$probe::hasPlainColumns(['id', 'value', 'column_ab12cd34', 'parent_id']), 'a JSON table with index columns: not');
+ok(\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'pcol_ab12cd34', 'value_original']), 'plain columns: found');
+ok(\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'value_original']), 'value_original alone: found');
+ok(!\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'column_ab12cd34', 'parent_id']), 'a JSON table with index columns: not');
 $dash = file_get_contents(__DIR__ . '/../ExmentPM/PortalDashboardTrait.php');
 $lean = substr($dash, strpos($dash, 'protected function dashboardLean('), 2500);
-ok(strpos($lean, 'if (static::hasPlainColumns($this->dash_columns[$table])) {') !== false
-    && strpos($lean, 'hasPlainColumns') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table with plain columns is read whole, before any JSON_REMOVE');
+ok(strpos($lean, 'if (PlainColumns::has($this->dash_columns[$table])) {') !== false
+    && strpos($lean, 'PlainColumns::has') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table with plain columns is read whole, before any JSON_REMOVE');
 
 echo "\n$pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);

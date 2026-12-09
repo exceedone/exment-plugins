@@ -842,7 +842,7 @@ trait PortalDashboardTrait
         if (!in_array('value', $this->dash_columns[$table], true)) {
             return $query; // no value column: nothing to trim
         }
-        if (static::hasPlainColumns($this->dash_columns[$table])) {
+        if (PlainColumns::has($this->dash_columns[$table])) {
             // A table with plain columns (Exment 7.4): the issue is read from its typed columns,
             // the description's among them, so a JSON without it would save nothing, and how
             // Exment reads such a row is left to Exment. The whole row, as on other databases.
@@ -860,22 +860,5 @@ trait PortalDashboardTrait
         return $query->select(array_map(function ($c) use ($table) {
             return $table . '.' . $c;
         }, $columns))->selectRaw('JSON_REMOVE(' . $grammar->wrap($table . '.value') . ', ?) as ' . $grammar->wrap('value'), ['$."' . addcslashes($desc, '"\\') . '"']);
-    }
-
-    /**
-     * Whether a value table keeps plain (typed) columns beside its JSON: Exment 7.4's hybrid
-     * storage, its typed columns pcol_<suuid> and value_original.
-     *
-     * @param array<int, string> $columns the table's column names
-     */
-    public static function hasPlainColumns(array $columns): bool
-    {
-        foreach ($columns as $c) {
-            if ($c === 'value_original' || strpos(strval($c), 'pcol_') === 0) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
