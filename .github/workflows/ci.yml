@@ -89,20 +89,23 @@ jobs:
         run: php php-cs-fixer.phar fix --dry-run -v --diff --config=.php-cs-fixer.dist.php
 
   phpstan:
-    name: phpstan (Exment ${{ matrix.exment }})
+    # the 7.3 run keeps the name "phpstan" (a required check of main)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         include:
           # the release of Exment 7 (composer.json: ^7.0) on the PHP of Exment SaaS
-          - exment: "7.3"
+          - name: phpstan
+            exment: "7.3"
             php: "8.2"
             require: ""
             config: phpstan.neon
           # Exment 7.4 (Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
           # develop/7.4.0. phpstan-74.neon adds the errors that only Exment 7.4 gives.
-          - exment: "7.4"
+          - name: phpstan (Exment 7.4)
+            exment: "7.4"
             php: "8.3"
             require: "exceedone/exment:dev-develop/7.4.0 exceedone/exment-admin-core:^3.0"
             config: phpstan-74.neon
