@@ -28,6 +28,8 @@ pm_asg_check('nobody asked for: the viewer', A::chosen([], 7, [3, 8]) === [7]);
 pm_asg_check('"me" is the viewer; each person once, in the order asked', A::chosen(['8', 'me', '3', '8'], 7, [3, 8]) === [8, 7, 3]);
 pm_asg_check('only people the viewer may choose (members of the projects the viewer can open)', A::chosen(['99', '3', 'x', '-1'], 7, [3, 8]) === [3]);
 pm_asg_check('nobody left after that: the viewer', A::chosen(['99'], 7, [3, 8]) === [7]);
+pm_asg_check('as=none: nobody, on purpose (「全員を外す」)', A::chosen(['none'], 7, [3, 8]) === []);
+pm_asg_check('"none" among others is not a person', A::chosen(['none', '3'], 7, [3, 8]) === [3]);
 pm_asg_check('the viewer need not be a member', A::chosen(['7'], 7, []) === [7]);
 pm_asg_check('at most ' . A::MAX_PEOPLE . ' people', count(A::chosen(range(1, 60), 7, range(1, 60))) === A::MAX_PEOPLE);
 

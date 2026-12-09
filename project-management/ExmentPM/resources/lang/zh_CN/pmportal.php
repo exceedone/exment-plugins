@@ -1827,6 +1827,7 @@ return [
         'pick_all' => '全选',
         'pick_none' => '全部取消',
         'pick_limit' => '一次最多可选 :n 人。已选择前 :n 人。',
+        'pick_people' => '请选择负责人',
     ],
     'all' => [
         'title' => '所有项目的问题',
