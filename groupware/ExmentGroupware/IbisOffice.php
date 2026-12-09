@@ -260,15 +260,20 @@ class IbisOffice
     }
 
     /**
-     * An .htaccess for Apache (rental servers such as XServer): the .wasm type,
+     * The .htaccess for Apache (rental servers such as XServer): the .wasm type,
      * a year's cache (each version has its own folder), and the .gz copies
      * sent to browsers that take gzip - or mod_deflate when they are missing.
      * Every rule sits in an IfModule, so a server without that module simply
      * skips it. nginx does not read it; see the README for nginx.
+     *
+     * The .gz copies are only served with mod_headers: without it there is no
+     * Content-Encoding header, and the browser would get gzip bytes it takes
+     * for the file itself (the editor does not load). Then the plain files are
+     * served.
      */
-    public static function writeHtaccess(string $dir): void
+    public static function htaccess(): string
     {
-        $rules = <<<'HTACCESS'
+        return <<<'HTACCESS'
 # Written by Exment Plugin Groupware when it installed ibisOffice.
 # The editor is large (the .wasm is ~90MB): send it compressed and let the browser keep it.
 # Each version has its own folder, so a year's cache is safe.
@@ -283,21 +288,24 @@ class IbisOffice
 </IfModule>
 
 # The .gz copies written at install, to browsers that accept gzip.
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteCond %{HTTP:Accept-Encoding} gzip
-    RewriteCond %{REQUEST_FILENAME}.gz -f
-    RewriteRule ^(.+\.(wasm|js|mjs|css|json|html|svg|txt|map))$ $1.gz [L]
-    # never compress a .gz again
-    RewriteRule \.gz$ - [E=no-gzip:1,E=dont-vary:1]
-</IfModule>
-<FilesMatch "\.gz$">
-    <IfModule mod_headers.c>
-        Header set Content-Encoding gzip
-        Header append Vary Accept-Encoding
+# Only with mod_headers (the Content-Encoding header): without it the plain files are served.
+<IfModule mod_headers.c>
+    <IfModule mod_rewrite.c>
+        RewriteEngine On
+        RewriteCond %{HTTP:Accept-Encoding} gzip
+        RewriteCond %{REQUEST_FILENAME}.gz -f
+        RewriteRule ^(.+\.(wasm|js|mjs|css|json|html|svg|txt|map))$ $1.gz [L]
+        # never compress a .gz again
+        RewriteRule \.gz$ - [E=no-gzip:1,E=dont-vary:1]
     </IfModule>
-</FilesMatch>
-<IfModule mod_mime.c>
+    <FilesMatch "\.gz$">
+        Header set Content-Encoding gzip
+    </FilesMatch>
+    # the answer depends on Accept-Encoding (the .gz copy or the plain file)
+    <FilesMatch "\.(wasm|m?js|css|json|html|svg|txt|map)(\.gz)?$">
+        Header append Vary Accept-Encoding
+    </FilesMatch>
+    # the type of the file itself, not of the .gz
     <FilesMatch "\.wasm\.gz$">
         ForceType application/wasm
     </FilesMatch>
@@ -321,12 +329,42 @@ class IbisOffice
     </FilesMatch>
 </IfModule>
 
-# Without the copies (or without mod_rewrite): compress on the fly.
+# Without the copies (or without mod_rewrite or mod_headers): compress on the fly.
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE application/wasm text/javascript application/javascript text/css application/json text/html image/svg+xml text/plain
 </IfModule>
+
 HTACCESS;
-        @file_put_contents($dir . '/.htaccess', $rules);
+    }
+
+    /**
+     * Write the .htaccess into $dir when it is missing or differs (an older plugin wrote
+     * another one). Returns whether it was written.
+     */
+    public static function writeHtaccess(string $dir): bool
+    {
+        $path = $dir . '/.htaccess';
+        $rules = static::htaccess();
+        if (is_file($path) && @file_get_contents($path) === $rules) {
+            return false;
+        }
+        return @file_put_contents($path, $rules) !== false;
+    }
+
+    /**
+     * The .htaccess of the installed copies brought up to date (a site installed by an older
+     * plugin keeps its .htaccess otherwise). Nothing when no version is installed here.
+     */
+    public function refreshHtaccess(): void
+    {
+        if (empty($this->installedVersions())) {
+            return;
+        }
+        try {
+            static::writeHtaccess(public_path(static::PUBLIC_DIR));
+        } catch (\Throwable $e) {
+            // the page works without it
+        }
     }
 
     /**
@@ -371,6 +409,7 @@ HTACCESS;
         }
         try {
             if ($this->isInstalled()) {
+                static::writeHtaccess(dirname($this->installDir()));
                 $this->removeOlder();
                 return;
             }

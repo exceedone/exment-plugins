@@ -301,9 +301,77 @@ namespace GwOfficeLeaseTest {
     $check('install: the SHA-256 of the download is checked', strpos($src, "hash_equals(static::SHA256, strval(hash_file('sha256', \$zipPath)))") !== false
         && (bool) preg_match('/const SHA256 = \'[0-9a-f]{64}\'/', $src));
     $check('install: one at a time', strpos($src, 'flock($lock, LOCK_EX | LOCK_NB)') !== false);
-    $check('install: a complete copy is kept', (bool) preg_match('/if \(\$this->isInstalled\(\)\) \{\s*\$this->removeOlder\(\);\s*return;/', $src));
+    $check('install: a complete copy is kept (its .htaccess brought up to date)', (bool) preg_match('/if \(\$this->isInstalled\(\)\) \{\s*static::writeHtaccess\(dirname\(\$this->installDir\(\)\)\);\s*\$this->removeOlder\(\);\s*return;/', $src));
     $check('install: moved into place in one step', strpos($src, "\$stage = dirname(\$dest) . '/.install-'") !== false && strpos($src, '@rename($stage, $dest)') !== false);
     $check('install: no removal of every other version', strpos($src, "if (\$version !== static::VERSION)") === false);
+    // ---- the .htaccess of ibisOffice ------------------------------------------------------------
+    // Each directive with the IfModule sections it sits in.
+    $ht = IbisOffice::htaccess();
+    $directives = [];
+    $stack = [];
+    $balanced = true;
+    foreach (preg_split('/\R/', $ht) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#') {
+            continue;
+        }
+        if (preg_match('#^</(\w+)>$#', $line, $m)) {
+            $open = array_pop($stack);
+            $balanced = $balanced && $open !== null && strpos($open, '<' . $m[1]) === 0;
+            continue;
+        }
+        if (preg_match('#^<(\w+)(\s[^>]*)?>$#', $line, $m)) {
+            $stack[] = $line;
+            continue;
+        }
+        $directives[] = ['line' => $line, 'in' => $stack];
+    }
+    $check('htaccess: sections balanced', $balanced && empty($stack));
+    $within = function (array $d, string $section) {
+        return in_array($section, $d['in'], true);
+    };
+    $find = function (string $re) use ($directives) {
+        return array_values(array_filter($directives, function ($d) use ($re) {
+            return preg_match($re, $d['line']) === 1;
+        }));
+    };
+    $toGz = $find('/^RewriteRule .*\$1\.gz /');
+    $check('htaccess: one rule to the .gz copies', count($toGz) === 1);
+    $check('htaccess: the .gz rule only with mod_headers', count($toGz) === 1 && $within($toGz[0], '<IfModule mod_headers.c>') && $within($toGz[0], '<IfModule mod_rewrite.c>'));
+    $check('htaccess: no rewrite outside mod_headers', empty(array_filter($find('/^Rewrite/'), function ($d) use ($within) {
+        return !$within($d, '<IfModule mod_headers.c>');
+    })));
+    $check('htaccess: .js and .wasm go to the .gz', count($toGz) === 1 && preg_match('/\bjs\b/', $toGz[0]['line']) === 1 && preg_match('/\bwasm\b/', $toGz[0]['line']) === 1);
+    $conds = array_column($find('/^RewriteCond /'), 'line');
+    $check('htaccess: only to browsers that accept gzip', in_array('RewriteCond %{HTTP:Accept-Encoding} gzip', $conds, true));
+    $check('htaccess: only when the .gz is there', in_array('RewriteCond %{REQUEST_FILENAME}.gz -f', $conds, true));
+    $enc = $find('/^Header set Content-Encoding gzip$/');
+    $check('htaccess: Content-Encoding for the .gz, with mod_headers', count($enc) === 1 && $within($enc[0], '<FilesMatch "\.gz$">') && $within($enc[0], '<IfModule mod_headers.c>'));
+    $vary = $find('/^Header (append|merge) Vary Accept-Encoding$/');
+    $check('htaccess: Vary Accept-Encoding for the plain and the .gz files', count($vary) === 1 && $within($vary[0], '<IfModule mod_headers.c>')
+        && preg_match('/js.*\(\\\.gz\)\?\$/', implode(' ', $vary[0]['in'])) === 1, $vary);
+    $jsType = $find('#^ForceType text/javascript$#');
+    $check('htaccess: the .js.gz is sent as JavaScript, with mod_headers', count($jsType) === 1 && $within($jsType[0], '<FilesMatch "\.m?js\.gz$">') && $within($jsType[0], '<IfModule mod_headers.c>'));
+    $wasmType = $find('#^ForceType application/wasm$#');
+    $check('htaccess: the .wasm.gz is sent as wasm, with mod_headers', count($wasmType) === 1 && $within($wasmType[0], '<IfModule mod_headers.c>'));
+    $check('htaccess: every ForceType with mod_headers', empty(array_filter($find('/^ForceType /'), function ($d) use ($within) {
+        return !$within($d, '<IfModule mod_headers.c>');
+    })));
+    $check('htaccess: the .wasm type and on the fly compression kept', !empty($find('#^AddType application/wasm \.wasm$#')) && !empty($find('/^AddOutputFilterByType DEFLATE /')));
+
+    $htDir = sys_get_temp_dir() . '/gw-htaccess-' . getmypid();
+    @mkdir($htDir, 0777, true);
+    $htFile = $htDir . '/.htaccess';
+    @unlink($htFile);
+    $check('htaccess: written when missing', IbisOffice::writeHtaccess($htDir) === true && file_get_contents($htFile) === $ht);
+    $check('htaccess: not written again when the same', IbisOffice::writeHtaccess($htDir) === false);
+    file_put_contents($htFile, "# an older one\n<FilesMatch \"\.gz$\">\n</FilesMatch>\n");
+    $check('htaccess: an older one is replaced', IbisOffice::writeHtaccess($htDir) === true && file_get_contents($htFile) === $ht);
+    unlink($htFile);
+    rmdir($htDir);
+    $page = file_get_contents($dir . '/PluginPage.php');
+    $check('htaccess: brought up to date on the plugin page and when Office opens', substr_count($page, '$office->refreshHtaccess();') === 2);
+
     foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $loc) {
         $lines = require $dir . '/resources/lang/' . $loc . '/groupware.php';
         $check("words in $loc", !empty($lines['mail_err']['compose_failed']) && !empty($lines['office_err']['install_running']));

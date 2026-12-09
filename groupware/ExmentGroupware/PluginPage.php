@@ -70,6 +70,8 @@ class PluginPage extends PluginPageBase
             return $this->mailDenied() ?? $this->webMail()->page();
         }
         $office = new IbisOffice($this->plugin);
+        // a site installed by an older version of the plugin gets the current .htaccess
+        $office->refreshHtaccess();
         $user = \Exment::user();
         return $this->pluginView('index', [
             'mail_used' => $mailUsed,
@@ -179,6 +181,7 @@ class PluginPage extends PluginPageBase
             return $denied;
         }
         $office = new IbisOffice($this->plugin);
+        $office->refreshHtaccess();
         $ws = intval($workspace);
         $id = intval($node);
         $user = \Exment::user();
