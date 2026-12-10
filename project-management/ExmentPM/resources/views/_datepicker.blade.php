@@ -66,9 +66,16 @@
 
     // The time an empty time field starts from when its picker is opened:
     // noon (owner's choice, 2026-11-19), rather than 00:00 or whatever minute
-    // it happens to be. The picker cannot show one time while holding none,
-    // so opening it puts this in; the clear button takes it out again.
+    // it happens to be. It is only where the spinner starts: the field stays
+    // empty until a time is picked (an arrow, a typed number, an hour from
+    // the list, Enter). Opening the picker and closing it again - or only
+    // clicking into the field - leaves it empty, and the screen sees no
+    // change; before, it filled in 12:00 and a save stored it.
     var TIME_VIEW = { hour: 12, minute: 0 };
+
+    // Keys that set a time in the flatpickr spinner; any other key (Tab,
+    // Escape, Shift) only moves through it.
+    var PICK_KEYS = /^(ArrowUp|ArrowDown|PageUp|PageDown|Enter|[0-9])$/;
 
     // The same icon set Exment passes, so the picker looks like the one on
     // every other screen rather than like a second widget.
@@ -136,6 +143,14 @@
                 escape = null;
             }
         };
+        // Whether the field was empty when the picker opened, and whether a
+        // time has been picked since. flatpickr writes its default time (noon)
+        // on more than a pick: leaving the spinner after only focusing it
+        // writes it too, and that can come after the picker has closed. So
+        // every write is checked here, and one nobody asked for is taken back
+        // before flatpickr compares the field and sends its change event.
+        var emptyAtOpen = false;
+        var picked = false;
         var config = {
             dateFormat: FP_FORMATS[type],
             // Typing a date stays possible, and emptying the field clears it:
@@ -150,6 +165,8 @@
             defaultHour: TIME_VIEW.hour,
             defaultMinute: TIME_VIEW.minute,
             onOpen: function (dates, text, instance) {
+                emptyAtOpen = type !== 'date' && !String(input.value || '').trim();
+                picked = false;
                 unfollow();
                 follow = function () {
                     // the field is gone or hidden (its pane was closed or redrawn): the
@@ -170,12 +187,45 @@
             onClose: function () { unfollow(); },
             // destroy() does not call onClose: without this the listeners stay and
             // call the destroyed instance
-            onDestroy: function () { unfollow(); }
+            onDestroy: function () { unfollow(); },
+            // A time written without a pick (see emptyAtOpen): the field and the
+            // picker go back to empty.
+            onValueUpdate: function (dates, text, instance) {
+                if (!emptyAtOpen || picked) { return; }
+                instance.selectedDates = [];
+                instance.latestSelectedDateObj = undefined;
+                input.value = '';
+            }
         };
         // Japanese, as the old picker was told; the layout loads the file of
         // the app's language, and without it the calendar stays English.
         if (l10ns.ja) { config.locale = 'ja'; }
-        window.flatpickr(input, config);
+        var fp = window.flatpickr(input, config);
+        if (type !== 'date' && fp) { watchPicks(input, fp, function () { picked = true; }); }
+    }
+
+    /**
+     * Tell the flatpickr picker of a time or datetime field when somebody
+     * picks: typing into the field, a day, an arrow of the spinner, a number
+     * typed or wheeled into it, or a key that sets it. Focusing or clicking
+     * the field or the spinner's boxes is not a pick.
+     *
+     * Capture on the calendar, so this hears the event before flatpickr's
+     * own handlers inside it write the value.
+     */
+    function watchPicks(input, fp, onPick) {
+        input.addEventListener('input', onPick);
+        var cal = fp.calendarContainer;
+        if (!cal || !cal.addEventListener) { return; }
+        cal.addEventListener('click', function (e) {
+            var t = e.target;
+            if (t && t.closest && t.closest('.flatpickr-day, .arrowUp, .arrowDown, .flatpickr-am-pm')) { onPick(); }
+        }, true);
+        cal.addEventListener('input', onPick, true);
+        cal.addEventListener('wheel', onPick, true);
+        cal.addEventListener('keydown', function (e) {
+            if (PICK_KEYS.test(String(e.key || ''))) { onPick(); }
+        }, true);
     }
 
     function build(input, type) {
@@ -273,11 +323,26 @@
             showTodayButton: type !== 'time',
             showClose: true
         });
+        // An empty time field opens with its spinner at noon, and stays empty.
+        // The library shows the time it holds even when it is cleared, so it is
+        // given noon and cleared again at once; both writes are its own
+        // (seeding), not the user's, and the bridge below does not pass them
+        // on. The arrows and the hour list then start from noon, and the first
+        // of them the user presses is what fills the field.
+        var seeding = false;
         if (type === 'time') {
             $input.on('dp.show', function () {
-                if (!String(input.value || '').trim()) {
-                    $input.data('DateTimePicker').date(window.moment(TIME_VIEW));
+                if (String(input.value || '').trim()) { return; }
+                var picker = $input.data('DateTimePicker');
+                seeding = true;
+                try {
+                    picker.date(window.moment(TIME_VIEW));
+                    picker.clear();
+                } finally {
+                    seeding = false;
                 }
+                input.value = '';
+                last = '';
             });
         }
 
@@ -325,7 +390,7 @@
         // dp.change again - without the guard that is a loop.
         var last = input.value;
         $input.on('dp.change', function () {
-            if (input.value === last) { return; }
+            if (seeding || input.value === last) { return; }
             last = input.value;
             var ev = new Event('change', { bubbles: true });
             ev.stopPropagation = function () {};
