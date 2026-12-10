@@ -442,6 +442,7 @@ return [
     ],
     'office' => [
         'download' => '下载',
+        'save' => '保存',
         'edit' => '编辑',
         'open_edit' => '在 Office 中打开（编辑）',
         'back' => '← 返回文件',
