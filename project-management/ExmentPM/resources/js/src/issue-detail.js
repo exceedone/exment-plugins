@@ -287,7 +287,7 @@
         ].concat(qfRoleProps(i), [
             ['ms', L.col_ms, ms ? '<i class="fa fa-flag-checkered" style="color:var(--bl-sub);margin-right:5px;"></i>' + esc(ms.l) : '—'],
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
-            ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
+            ['sd', L.col_sd, i.sd ? esc(startText(i)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
             // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
@@ -505,7 +505,7 @@
     // is stored under.
     var QE_COLS = {
         pr: 'priority', as: 'assignees', ms: 'milestone', cat: 'category',
-        sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
+        sd: 'start', stm: 'start_time', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
         sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
@@ -794,7 +794,7 @@
             as: (i.as || []).map(String),
             ms: i.ms == null ? '' : String(i.ms),
             cat: (i.cat || []).map(String),
-            sd: i.sd || '', dd: i.dd || '', dt: i.dt || '',
+            sd: i.sd || '', stm: i.stm || '', dd: i.dd || '', dt: i.dt || '',
             eh: i.eh == null ? '' : String(i.eh),
             ah: i.ah == null ? '' : String(i.ah),
             pg: i.pg == null ? '' : String(i.pg),
@@ -875,7 +875,17 @@
             }), QE.base.df, L.empty), 'w-sel'));
         }
         box.appendChild(qeRow(L.col_cat, qeChips('cat', cats, QE.base.cat), 'w-full'));
-        box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        // The start time beside the start date, like the due time (schema 33),
+        // where the issue table has its column.
+        if (qeCol('start_time')) {
+            var sdRow = qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date pp-qe-due');
+            var stmIn = qeInput('stm', 'time', QE.base.stm, { title: L.col_stm, 'aria-label': L.col_stm });
+            stmIn.classList.add('pp-qe-dt');
+            sdRow.querySelector('.v').appendChild(stmIn);
+            box.appendChild(sdRow);
+        } else {
+            box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        }
         // The due time sits beside the due date it belongs to, small.
         var ddRow = qeRow(L.col_dd, qeInput('dd', 'date', QE.base.dd), 'w-date pp-qe-due');
         var dtIn = qeInput('dt', 'time', QE.base.dt, { title: L.col_dt, 'aria-label': L.col_dt });
@@ -990,7 +1000,7 @@
             out[name] = String(el.value == null ? '' : el.value);
             // The due time leaves as HH:MM, and 00:00 (where the picker's
             // spinner starts) as no time at all.
-            if (name === 'dt') { out[name] = qeRowValue('dt', out[name]) || ''; }
+            if (name === 'dt' || name === 'stm') { out[name] = qeRowValue(name, out[name]) || ''; }
         });
 
         return out;
@@ -1513,6 +1523,7 @@
     function qfKeys(field) {
         if (field === 'time') { return ['eh', 'ah']; }
         if (field === 'dd') { return qeCol('due_time') ? ['dd', 'dt'] : ['dd']; }
+        if (field === 'sd') { return qeCol('start_time') ? ['sd', 'stm'] : ['sd']; }
 
         return [field];
     }
@@ -1579,9 +1590,9 @@
                 row.querySelector('.v').appendChild(quick);
             }
             fields.appendChild(row);
-        } else if (k === 'dt') {
-            w = qeInput('dt', 'time', qfValue(i, 'dt'));
-            fields.appendChild(qeRow(L.col_dt, w, 'w-time'));
+        } else if (k === 'dt' || k === 'stm') {
+            w = qeInput(k, 'time', qfValue(i, k));
+            fields.appendChild(qeRow(k === 'dt' ? L.col_dt : L.col_stm, w, 'w-time'));
         } else if (k === 'pg') {
             w = qeInput('pg', 'number', qfValue(i, 'pg'), { min: '0', max: '100', step: '1' });
             fields.appendChild(qeRow(L.lbl_pg, w, 'w-num', '%'));
@@ -1621,7 +1632,7 @@
         }
         var v = String(w.value == null ? '' : w.value);
 
-        return w.dataset.qe === 'dt' ? (qeRowValue('dt', v) || '') : v;
+        return (w.dataset.qe === 'dt' || w.dataset.qe === 'stm') ? (qeRowValue(w.dataset.qe, v) || '') : v;
     }
     // Write and draw again. undo: what to put back when the toast's undo
     // button is pressed; none for the undo itself.
@@ -1709,7 +1720,7 @@
         // would open over the buttons beside it before anything is asked.
         var first = box.querySelector('input, select, textarea, .bl-chip');
         var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|stm|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');

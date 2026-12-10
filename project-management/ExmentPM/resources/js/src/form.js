@@ -966,9 +966,9 @@
             [c.priority || null, c.milestone || null],
             [c.category || null, x.versions || null],
             [c.start || null, c.due || null],
-            // the time of the due date, under it: folded away it was not found when an
-            // issue was added
-            [null, x.due_time || null]
+            // the times of the two dates, under them: folded away the due time was not
+            // found when an issue was added
+            [x.start_time || null, x.due_time || null]
         ].filter(keep);
         // M11: a new issue asks first for what one is filed with - who,
         // by when, how urgent (and the title and text above). The rest -
@@ -985,7 +985,7 @@
         var newMore = NED.mode === 'create' ? [
             [c.status || null, c.milestone || null],
             [c.category || null, x.versions || null],
-            [c.start || null, null]
+            [c.start || null, x.start_time || null]
         ].filter(keep) : [];
         var more = [
             // Schema 27: the other people, beside the assignees.

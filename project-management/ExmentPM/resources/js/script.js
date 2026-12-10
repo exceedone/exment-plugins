@@ -528,6 +528,8 @@ window.PmPortalBoot = function () {
     }
     // The due date with its time (schema 22), e.g. 11/20 15:00.
     function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00.
+    function startText(iss) { return d2(iss.sd) + (iss.sd && iss.stm ? ' ' + iss.stm : ''); }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data
@@ -2574,7 +2576,7 @@ window.PmPortalBoot = function () {
         pr: { t: false, v: function (i) { return metaRank(D.priorities, i.pr); } },
         ms: { t: true, v: function (i) { return msSortKey(i.ms); } },
         cat: { t: true, v: function (i) { return (i.cat && i.cat.length) ? String(own(D.categories, i.cat[0]) || '') : ''; } },
-        sd: { t: false, v: function (i) { return i.sd || ''; } },
+        sd: { t: false, v: function (i) { return i.sd ? i.sd + ' ' + (i.stm || '00:00') : ''; } },
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
@@ -3184,7 +3186,7 @@ window.PmPortalBoot = function () {
                 '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
-                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(d2(i.sd)) + edPen() + '</td>' +
+                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
                 '<td' + edAttr('dd') + '>' + dueCell(i) + edPen() + '</td>' +
                 '<td>' + pbar(i.pg) + rollupBadge(ru, i.id) + '</td>' +
                 '<td class="up">' + esc(i.up) + '</td></tr>';
@@ -4291,7 +4293,7 @@ window.PmPortalBoot = function () {
         ].concat(qfRoleProps(i), [
             ['ms', L.col_ms, ms ? '<i class="fa fa-flag-checkered" style="color:var(--bl-sub);margin-right:5px;"></i>' + esc(ms.l) : '—'],
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
-            ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
+            ['sd', L.col_sd, i.sd ? esc(startText(i)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
             // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
@@ -4509,7 +4511,7 @@ window.PmPortalBoot = function () {
     // is stored under.
     var QE_COLS = {
         pr: 'priority', as: 'assignees', ms: 'milestone', cat: 'category',
-        sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
+        sd: 'start', stm: 'start_time', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
         sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
@@ -4798,7 +4800,7 @@ window.PmPortalBoot = function () {
             as: (i.as || []).map(String),
             ms: i.ms == null ? '' : String(i.ms),
             cat: (i.cat || []).map(String),
-            sd: i.sd || '', dd: i.dd || '', dt: i.dt || '',
+            sd: i.sd || '', stm: i.stm || '', dd: i.dd || '', dt: i.dt || '',
             eh: i.eh == null ? '' : String(i.eh),
             ah: i.ah == null ? '' : String(i.ah),
             pg: i.pg == null ? '' : String(i.pg),
@@ -4879,7 +4881,17 @@ window.PmPortalBoot = function () {
             }), QE.base.df, L.empty), 'w-sel'));
         }
         box.appendChild(qeRow(L.col_cat, qeChips('cat', cats, QE.base.cat), 'w-full'));
-        box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        // The start time beside the start date, like the due time (schema 33),
+        // where the issue table has its column.
+        if (qeCol('start_time')) {
+            var sdRow = qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date pp-qe-due');
+            var stmIn = qeInput('stm', 'time', QE.base.stm, { title: L.col_stm, 'aria-label': L.col_stm });
+            stmIn.classList.add('pp-qe-dt');
+            sdRow.querySelector('.v').appendChild(stmIn);
+            box.appendChild(sdRow);
+        } else {
+            box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        }
         // The due time sits beside the due date it belongs to, small.
         var ddRow = qeRow(L.col_dd, qeInput('dd', 'date', QE.base.dd), 'w-date pp-qe-due');
         var dtIn = qeInput('dt', 'time', QE.base.dt, { title: L.col_dt, 'aria-label': L.col_dt });
@@ -4994,7 +5006,7 @@ window.PmPortalBoot = function () {
             out[name] = String(el.value == null ? '' : el.value);
             // The due time leaves as HH:MM, and 00:00 (where the picker's
             // spinner starts) as no time at all.
-            if (name === 'dt') { out[name] = qeRowValue('dt', out[name]) || ''; }
+            if (name === 'dt' || name === 'stm') { out[name] = qeRowValue(name, out[name]) || ''; }
         });
 
         return out;
@@ -5517,6 +5529,7 @@ window.PmPortalBoot = function () {
     function qfKeys(field) {
         if (field === 'time') { return ['eh', 'ah']; }
         if (field === 'dd') { return qeCol('due_time') ? ['dd', 'dt'] : ['dd']; }
+        if (field === 'sd') { return qeCol('start_time') ? ['sd', 'stm'] : ['sd']; }
 
         return [field];
     }
@@ -5583,9 +5596,9 @@ window.PmPortalBoot = function () {
                 row.querySelector('.v').appendChild(quick);
             }
             fields.appendChild(row);
-        } else if (k === 'dt') {
-            w = qeInput('dt', 'time', qfValue(i, 'dt'));
-            fields.appendChild(qeRow(L.col_dt, w, 'w-time'));
+        } else if (k === 'dt' || k === 'stm') {
+            w = qeInput(k, 'time', qfValue(i, k));
+            fields.appendChild(qeRow(k === 'dt' ? L.col_dt : L.col_stm, w, 'w-time'));
         } else if (k === 'pg') {
             w = qeInput('pg', 'number', qfValue(i, 'pg'), { min: '0', max: '100', step: '1' });
             fields.appendChild(qeRow(L.lbl_pg, w, 'w-num', '%'));
@@ -5625,7 +5638,7 @@ window.PmPortalBoot = function () {
         }
         var v = String(w.value == null ? '' : w.value);
 
-        return w.dataset.qe === 'dt' ? (qeRowValue('dt', v) || '') : v;
+        return (w.dataset.qe === 'dt' || w.dataset.qe === 'stm') ? (qeRowValue(w.dataset.qe, v) || '') : v;
     }
     // Write and draw again. undo: what to put back when the toast's undo
     // button is pressed; none for the undo itself.
@@ -5713,7 +5726,7 @@ window.PmPortalBoot = function () {
         // would open over the buttons beside it before anything is asked.
         var first = box.querySelector('input, select, textarea, .bl-chip');
         var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|stm|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');
@@ -8581,7 +8594,7 @@ window.PmPortalBoot = function () {
             var day = String(v == null ? '' : v).slice(0, 10);
             return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
         }
-        if (key === 'dt') {
+        if (key === 'dt' || key === 'stm') {
             var hm = /^(\d{1,2}):(\d{2})/.exec(String(v == null ? '' : v));
             var t = hm ? ('0' + hm[1]).slice(-2) + ':' + hm[2] : '';
             // 00:00 is no time (the picker starts there): see clearMidnightDueTime.
@@ -10473,9 +10486,9 @@ window.PmPortalBoot = function () {
             [c.priority || null, c.milestone || null],
             [c.category || null, x.versions || null],
             [c.start || null, c.due || null],
-            // the time of the due date, under it: folded away it was not found when an
-            // issue was added
-            [null, x.due_time || null]
+            // the times of the two dates, under them: folded away the due time was not
+            // found when an issue was added
+            [x.start_time || null, x.due_time || null]
         ].filter(keep);
         // M11: a new issue asks first for what one is filed with - who,
         // by when, how urgent (and the title and text above). The rest -
@@ -10492,7 +10505,7 @@ window.PmPortalBoot = function () {
         var newMore = NED.mode === 'create' ? [
             [c.status || null, c.milestone || null],
             [c.category || null, x.versions || null],
-            [c.start || null, null]
+            [c.start || null, x.start_time || null]
         ].filter(keep) : [];
         var more = [
             // Schema 27: the other people, beside the assignees.

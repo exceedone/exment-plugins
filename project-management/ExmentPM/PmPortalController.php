@@ -4304,14 +4304,15 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * The due time as HH:MM, or '' when the issue has none (a whole-day due
-     * date, and every issue from before schema 22).
+     * date, and every issue from before schema 22). With $role 'start_time',
+     * the time on the start date the same way (schema 33).
      *
      * @param mixed $value the issue's value array
      * @return string
      */
-    protected function dueTime($value): string
+    protected function dueTime($value, string $role = 'due_time'): string
     {
-        $raw = strval(array_get((array) $value, strval(array_get($this->def, 'issue_extra.due_time', 'due_time')), ''));
+        $raw = strval(array_get((array) $value, strval(array_get($this->def, 'issue_extra.' . $role, $role)), ''));
 
         if (!preg_match('/^(\d{1,2}):(\d{2})/', $raw, $m)) {
             return '';
@@ -4356,6 +4357,8 @@ class PmPortalController extends AdminControllerBase
             'dd' => $this->rawDate(array_get($v, array_get($is, 'due'))),
             // Schema 22: HH:MM on the due date, or '' for the whole day.
             'dt' => $this->dueTime($v),
+            // Schema 33: HH:MM on the start date, or '' for the whole day.
+            'stm' => $this->dueTime($v, 'start_time'),
             'pg' => is_numeric(array_get($v, array_get($is, 'progress'))) ? floatval(array_get($v, array_get($is, 'progress'))) : null,
             // Numbers or nothing, like the progress above: the screen prints
             // the hours straight into the page, and a column that is not a
@@ -4418,7 +4421,7 @@ class PmPortalController extends AdminControllerBase
      * empty ones; the script puts them back (see unpackRows in script).
      */
     const ROW_DEFAULTS = [
-        'sub' => '', 'rc' => '', 'ms' => '', 'dt' => '', 'df' => '',
+        'sub' => '', 'rc' => '', 'ms' => '', 'dt' => '', 'stm' => '', 'df' => '',
         'sd' => null, 'dd' => null, 'pg' => null, 'eh' => null, 'ah' => null, 'parent' => null, 'by' => null,
         'as' => [], 'cat' => [], 'sa' => [], 'mg' => [], 'rv' => [], 'nu' => [], 'at' => [],
         'my_rv' => false, 'star' => 0, 'my_star' => false, 'my_watch' => false, 'my_fav' => false, 'al' => '', 'unread' => false,
@@ -4459,7 +4462,7 @@ class PmPortalController extends AdminControllerBase
     protected function issueExtraOn(): array
     {
         $out = [];
-        foreach (array_merge(PortalSchema::ROLE_COLUMNS, ['difficulty', 'notified_users']) as $role) {
+        foreach (array_merge(PortalSchema::ROLE_COLUMNS, ['difficulty', 'notified_users', 'start_time']) as $role) {
             $column = strval(array_get($this->def, 'issue_extra.' . $role, PortalSchema::ISSUE_COLUMNS[$role] ?? $role));
             $out[$role] = $column !== '' && CustomColumn::getEloquent($column, $this->issue_table) !== null;
         }
