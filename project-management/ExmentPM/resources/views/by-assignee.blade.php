@@ -423,7 +423,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     });
     document.addEventListener('keydown', function onKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onKey); return; }
-        if (ev.key !== 'Escape' || ev.defaultPrevented) { return; }
+        if (!(ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229) || ev.defaultPrevented) { return; }
         if (openPop) { closePop(); return; }
         // Esc leaves the meeting view - unless an issue is open over the list (Esc closes that)
         if (S.meeting && !(window.PmIssuePanel && window.PmIssuePanel.isOpen())) { meeting(false); }

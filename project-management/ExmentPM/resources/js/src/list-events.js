@@ -77,7 +77,7 @@
             document.removeEventListener('keydown', esc1);
         }
         function away(ev) { if (!box.contains(ev.target)) { close(); } }
-        function esc1(ev) { if (ev.key === 'Escape') { close(); sel.focus(); } }
+        function esc1(ev) { if (ppEscKey(ev)) { close(); sel.focus(); } }
         document.addEventListener('mousedown', away, true);
         document.addEventListener('keydown', esc1);
         box.addEventListener('click', function (ev) {
@@ -357,7 +357,7 @@
             if (window.ppDateField) { window.ppDateField(inp, 'date'); }
             inp.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); commit(inp.value.trim()); }
-                else if (e.key === 'Escape') { cancel(); }
+                else if (ppEscKey(e)) { cancel(); }
             });
             inp.addEventListener('change', function () { commit(inp.value.trim()); });
             if (window.jQuery) { jQuery(inp).on('dp.change', function () { commit(inp.value.trim()); }); }
@@ -384,7 +384,7 @@
         });
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
-        sel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cancel(); } });
+        sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
         sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
         sel.focus();
     }

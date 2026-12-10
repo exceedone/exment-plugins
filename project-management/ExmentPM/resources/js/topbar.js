@@ -386,7 +386,7 @@
     });
     document.addEventListener('keydown', function onDocKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onDocKey); return; }
-        if (ev.key === 'Escape') { closeAll(); }
+        if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { closeAll(); }
     });
 
     // ---- UX-D: the phone's one-line bar (M2) ---------------------------
@@ -1024,7 +1024,7 @@
     if (pjQ) {
         pjQ.addEventListener('input', filterProjects);
         pjQ.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') {
+            if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) {
                 if (pjQ.value !== '') { ev.stopPropagation(); pjQ.value = ''; filterProjects(); }
                 return;
             }
@@ -1163,7 +1163,7 @@
             var first = res.hidden ? null : res.querySelector('a');
             if (ev.key === 'ArrowDown' && first) { ev.preventDefault(); first.focus(); }
             if (ev.key === 'Enter' && first) { ev.preventDefault(); first.click(); }
-            if (ev.key === 'Escape') { hideResults(); q.blur(); }
+            if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { hideResults(); q.blur(); }
         });
         res.addEventListener('keydown', function (ev) {
             if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') { return; }
@@ -1370,7 +1370,7 @@
         qa.querySelector('.pp-qa-head .x').addEventListener('click', closeQa);
         qa.addEventListener('click', function (ev) { if (ev.target === qa) { closeQa(); } });
         qa.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closeQa(); }
+            if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { ev.preventDefault(); ev.stopPropagation(); closeQa(); }
         });
         // q anywhere, unless something with its own keyboard is focused or another dialog is open
         document.addEventListener('keydown', function onQuickKey(ev) {
@@ -1454,7 +1454,7 @@
                 if (ev.target === box || (ev.target.closest && ev.target.closest('.x'))) { close(); }
             });
             box.addEventListener('keydown', function (ev) {
-                if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); }
+                if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { ev.preventDefault(); ev.stopPropagation(); close(); }
             });
             document.body.appendChild(box);
             var x = box.querySelector('.x');

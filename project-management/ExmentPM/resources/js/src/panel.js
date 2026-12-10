@@ -290,7 +290,7 @@
         // and the same key would close the panel too.
         window.addEventListener('keydown', function onPpFrameEsc(ev) {
             if (!alive()) { window.removeEventListener('keydown', onPpFrameEsc, true); return; }
-            if (ev.key !== 'Escape' || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+            if (!ppEscKey(ev) || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
             if (ppPanelFrameBusy(ev.target)) { return; }
             ev.preventDefault();
             ev.stopPropagation();

@@ -810,7 +810,7 @@
         }
         document.addEventListener('keydown', function onNedKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onNedKey); return; }
-            if (ev.key === 'Escape' && !NED.el.hidden) { nedClose(); }
+            if (ppEscKey(ev) && !NED.el.hidden) { nedClose(); }
             if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter' && !NED.el.hidden) {
                 ev.preventDefault(); nedSave();
             }

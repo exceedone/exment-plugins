@@ -3,6 +3,8 @@
 // form) stays empty until a time is picked. Opening its picker - or only clicking into the
 // field - and closing it again writes nothing and is no change on the screen.
 // Escape with a picker open closes the picker only, not the screen it was opened from.
+// After it the focus is back in the field (7.2). The Escape that cancels a Japanese (IME)
+// conversion closes nothing, in the picker or in any box of ExmentPM.
 //
 //   node project-management/tools/test-pm-time-picker.js
 //
@@ -89,6 +91,10 @@ class El {
     querySelectorAll() { return []; }
     getBoundingClientRect() { return { top: 0, bottom: 20, left: 0, right: 100, width: 100, height: 20 }; }
     getClientRects() { return [1]; }
+    focus() {
+        if (this.ownerDocument) { this.ownerDocument.activeElement = this; }
+        this.dispatchEvent({ type: 'focus', target: this });
+    }
     get offsetHeight() { return 0; }
 }
 
@@ -161,8 +167,9 @@ function withOldPicker() {
                         return picker;
                     },
                     clear() { setValue(null); return picker; },
+                    // the library opens nothing on a disabled or read-only field
                     show() {
-                        if (shown) { return picker; }
+                        if (shown || el.readOnly || el.disabled) { return picker; }
                         shown = true;
                         if (String(el.value || '').trim()) { setValue(parse(el.value.trim())); }
                         else if (unset && opts.useCurrent) { setValue(NOW.clone()); }
@@ -176,6 +183,8 @@ function withOldPicker() {
                     shownTime() { return date.format(); },
                 };
                 el.__data.DateTimePicker = picker;
+                // allowInputToggle: focusing the field opens the picker
+                if (opts.allowInputToggle) { el.addEventListener('focus', () => picker.show()); }
                 return w;
             },
         };
@@ -190,6 +199,7 @@ function withOldPicker() {
 
 function oldField(win, value) {
     const input = new El('input');
+    input.ownerDocument = win.document;
     input.value = value || '';
     win.ppDateField(input, 'time');
     return { input, picker: input.__data.DateTimePicker, changes: changesOf(input) };
@@ -532,6 +542,86 @@ test('the issue panel\'s frame leaves Escape to an open date or time picker', ()
     const busy = functionSource(panel, 'ppPanelFrameBusy');
     assert.ok(busy.includes('.flatpickr-calendar.open'), 'flatpickr (7.3 and later)');
     assert.ok(busy.includes('.bootstrap-datetimepicker-widget'), 'bootstrap-datetimepicker (7.2)');
+});
+
+test('7.2: after Escape the focus is back in the field, and the picker stays closed', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    const screen = screenOf(win);
+    f.picker.show();
+    // a click in the calendar: the focus is on nothing
+    win.document.activeElement = win.document.body;
+    press(win, f.input, 'Escape');
+    assert.strictEqual(win.document.activeElement, f.input, 'the field has the focus');
+    assert.strictEqual(win.document.listeners.filter((l) => l.type === 'keydown' && l.capture).length, 0,
+        'the picker did not open again');
+    assert.strictEqual(f.input.readOnly, false, 'the field is writable again');
+    assert.strictEqual(screen.closed, 0);
+    // the second Escape is the screen's (pressed in the field, inside the quick edit)
+    press(win, win.document.activeElement, 'Escape');
+    assert.strictEqual(screen.closed, 1);
+});
+
+test('7.2: the focus left elsewhere by the user is not taken', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    const other = new El('input');
+    f.picker.show();
+    win.document.activeElement = other;
+    press(win, other, 'Escape');
+    assert.strictEqual(win.document.activeElement, other);
+});
+
+test('7.2 / 7.3: Escape that cancels an IME conversion (keyCode 229) is not the picker\'s', () => {
+    for (const make of [withOldPicker, withFlatpickr]) {
+        const win = make();
+        const f = make === withOldPicker ? oldField(win) : fpField(win);
+        if (f.picker) { f.picker.show(); } else { f.fp.open(); }
+        const ev = press(win, f.input, 'Escape', { keyCode: 229 });
+        assert.strictEqual(ev.defaultPrevented, false, make.name);
+        assert.strictEqual(win.document.listeners.filter((l) => l.type === 'keydown' && l.capture).length, 1,
+            make.name + ': the picker is still open');
+    }
+});
+
+// --- Escape that cancels a Japanese (IME) conversion closes nothing -------------------------
+
+test('ppEscKey: Escape, but not the one of an IME conversion', () => {
+    const core = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'core.js'), 'utf8');
+    // eslint-disable-next-line no-new-func
+    const esc = new Function(functionSource(core, 'ppEscKey') + '\nreturn ppEscKey;')();
+    assert.strictEqual(esc({ key: 'Escape', keyCode: 27 }), true);
+    assert.strictEqual(esc({ key: 'Escape', keyCode: 27, isComposing: true }), false, 'isComposing');
+    assert.strictEqual(esc({ key: 'Escape', keyCode: 229 }), false, 'keyCode 229');
+    assert.strictEqual(esc({ key: 'Process', keyCode: 229 }), false);
+    assert.strictEqual(esc({ key: 'Enter', keyCode: 13 }), false);
+    assert.strictEqual(esc(null), false);
+});
+
+test('every Escape handler of ExmentPM leaves an IME conversion alone', () => {
+    const files = [];
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((d) => {
+        const p = path.join(dir, d.name);
+        if (d.isDirectory()) { if (d.name !== 'vendor' && d.name !== 'node_modules') { walk(p); } return; }
+        // script.js is built from src/ (checked by build-pm-script.js --check)
+        if (/\.(js|php)$/.test(d.name) && !(d.name === 'script.js' && path.basename(dir) === 'js')) { files.push(p); }
+    });
+    walk(PM);
+    const bad = [];
+    files.forEach((p) => {
+        fs.readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+            if (!/key [!=]== '(Escape|Esc)'/.test(line)) { return; }
+            if (/ppEscKey|isComposing/.test(line)) { return; }
+            bad.push(path.relative(PM, p) + ':' + (i + 1) + ': ' + line.trim());
+        });
+    });
+    assert.deepStrictEqual(bad, [], 'Escape without the IME check');
+    const boot = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'boot.js'), 'utf8');
+    assert.ok(/onPpDockKey[\s\S]{0,200}!ppEscKey\(ev\)/.test(boot), 'the comment dock');
+    const save = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'form-save.js'), 'utf8');
+    assert.ok(/onNedKey[\s\S]{0,200}ppEscKey\(ev\) && !NED\.el\.hidden/.test(save), 'the editor');
+    const form = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'form.js'), 'utf8');
+    assert.ok(/onFmKey[\s\S]{0,200}ppEscKey\(ev\) && !FM\.el\.hidden/.test(form), 'the form');
 });
 
 // --- the screens: the change count compares times in one shape ----------------------------

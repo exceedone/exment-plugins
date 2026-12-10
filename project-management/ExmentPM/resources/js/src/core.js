@@ -23,6 +23,12 @@
     // timer that outlives the root therefore opens with this check and
     // retires itself the moment its page is gone.
     function alive() { return document.getElementById('pmportal') === root; }
+    // Escape, and not the one that cancels a Japanese (IME) conversion: that
+    // keydown comes with isComposing (keyCode 229 on some browsers) and only
+    // ends the conversion - a box or dialog must not close on it.
+    function ppEscKey(ev) {
+        return !!ev && ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229;
+    }
 
     var D = JSON.parse(document.getElementById('pmportal-data').textContent);
     // The page sends its list rows packed (PmPortalController::packRows):

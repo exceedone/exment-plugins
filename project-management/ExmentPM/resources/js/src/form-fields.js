@@ -153,7 +153,7 @@
             // Left open by a page pjax has since replaced: it would go on
             // eating Enter and the arrow keys on the page that replaced it.
             if (!alive()) { close(); return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(active + 1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(active - 1); return; }
             if (ev.key === 'Enter') { ev.preventDefault(); choose(active); }
@@ -487,7 +487,7 @@
         input.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter') { ev.preventDefault(); submit(); return; }
             // Stopped here, or the form itself would read it as "close me".
-            if (ev.key === 'Escape') { ev.stopPropagation(); box.hidden = true; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); box.hidden = true; }
         });
 
         return { btn: btn, box: box };

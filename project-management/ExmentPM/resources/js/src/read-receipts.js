@@ -203,7 +203,7 @@
         var err = box.querySelector('.pp-mailbox-err');
         box.querySelector('.pp-mailbox-back').addEventListener('click', mailClose);
         box.querySelector('.pp-mailbox-cancel').addEventListener('click', mailClose);
-        box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { mailClose(); } });
+        box.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { mailClose(); } });
         box.querySelector('.pp-mailbox-users').addEventListener('change', function () { err.textContent = ''; });
         var send = box.querySelector('.pp-mailbox-send');
         send.addEventListener('click', function () {
@@ -258,7 +258,7 @@
     document.addEventListener('mousedown', function (ev) {
         if (!ev.target.closest || !ev.target.closest('#pp-ctx')) { ctxClose(); }
     }, true);
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ctxClose(); } });
+    document.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { ctxClose(); } });
     window.addEventListener('scroll', ctxClose, true);
     window.addEventListener('blur', ctxClose);
 

@@ -231,7 +231,7 @@
         if (ev.target.closest('#pp-a-save')) { saveView(); }
     });
     document.addEventListener('mousedown', function (ev) { if (openPop && !ev.target.closest('.pp-a-f')) { closePop(); } });
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { closePop(); } });
+    document.addEventListener('keydown', function (ev) { if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { closePop(); } });
     bar.addEventListener('change', function (ev) {
         if (ev.target.id === 'pp-a-due') { F.due = ev.target.value; }
         else if (ev.target.id === 'pp-a-fav') { F.fav = ev.target.checked ? '1' : ''; }

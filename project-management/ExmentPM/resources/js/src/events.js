@@ -300,7 +300,7 @@
     }, true);
     document.addEventListener('keydown', function onHcKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onHcKey); hcHide(); return; }
-        if (ev.key === 'Escape' && HC.el && !HC.el.hidden) { hcHide(); }
+        if (ppEscKey(ev) && HC.el && !HC.el.hidden) { hcHide(); }
     });
 
     // Hover on any form-modal link warms the standby iframe for that URL
