@@ -179,7 +179,7 @@
     }
     document.addEventListener('keydown', function onPpKeyHelp(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpKeyHelp); return; }
-        if (ev.key === 'Escape' && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
+        if (ppEscKey(ev) && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
         if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
         var t = ev.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
@@ -193,7 +193,7 @@
     // - and the dock is nothing but fields.
     document.addEventListener('keydown', function onPpDockKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpDockKey); return; }
-        if (ev.key !== 'Escape' || ev.defaultPrevented) { return; }
+        if (!ppEscKey(ev) || ev.defaultPrevented) { return; }
         if (NED.el && !NED.el.hidden) { return; }
         if (!ppDockIsOpen()) { return; }
         ev.preventDefault();

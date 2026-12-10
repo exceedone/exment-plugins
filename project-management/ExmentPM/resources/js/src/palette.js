@@ -182,7 +182,7 @@
             } else if (ev.key === 'Enter') {
                 ev.preventDefault();
                 palRun(PAL.at);
-            } else if (ev.key === 'Escape') {
+            } else if (ppEscKey(ev)) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 palOpen(false);

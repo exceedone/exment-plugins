@@ -37,6 +37,12 @@ window.PmPortalBoot = function () {
     // timer that outlives the root therefore opens with this check and
     // retires itself the moment its page is gone.
     function alive() { return document.getElementById('pmportal') === root; }
+    // Escape, and not the one that cancels a Japanese (IME) conversion: that
+    // keydown comes with isComposing (keyCode 229 on some browsers) and only
+    // ends the conversion - a box or dialog must not close on it.
+    function ppEscKey(ev) {
+        return !!ev && ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229;
+    }
 
     var D = JSON.parse(document.getElementById('pmportal-data').textContent);
     // The page sends its list rows packed (PmPortalController::packRows):
@@ -947,7 +953,7 @@ window.PmPortalBoot = function () {
         // and the same key would close the panel too.
         window.addEventListener('keydown', function onPpFrameEsc(ev) {
             if (!alive()) { window.removeEventListener('keydown', onPpFrameEsc, true); return; }
-            if (ev.key !== 'Escape' || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+            if (!ppEscKey(ev) || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
             if (ppPanelFrameBusy(ev.target)) { return; }
             ev.preventDefault();
             ev.stopPropagation();
@@ -5242,7 +5248,7 @@ window.PmPortalBoot = function () {
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
-        if (ev.key === 'Escape') { ppMoreClose(); }
+        if (ppEscKey(ev)) { ppMoreClose(); }
     });
     // The issue list scrolls inside its own frame on a wide screen, so its
     // column heads can stay at the frame's top (position:sticky only works
@@ -5487,7 +5493,7 @@ window.PmPortalBoot = function () {
         menu.addEventListener('keydown', function (ev) {
             var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled])'));
             var at = items.indexOf(document.activeElement);
-            if (ev.key === 'Escape') { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
             if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                 ev.preventDefault();
                 var next = items[(at + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
@@ -5697,7 +5703,7 @@ window.PmPortalBoot = function () {
         var save = foot.querySelector('.pp-qf-save');
         foot.querySelector('.pp-qf-cancel').addEventListener('click', qfClose);
         box.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.stopPropagation(); qfClose(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); qfClose(); return; }
             // Enter in a text field saves, as a one-field form would.
             if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); save.click(); }
         });
@@ -7284,7 +7290,7 @@ window.PmPortalBoot = function () {
         document.removeEventListener('keydown', officeViewKey, true);
     }
     function officeViewKey(ev) {
-        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
+        if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
     }
     function officeViewOpen(url, name) {
         officeViewClose();
@@ -7655,7 +7661,7 @@ window.PmPortalBoot = function () {
         }
     });
     document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && document.getElementById('pp-aed')) { attachClose(); }
+        if (ppEscKey(ev) && document.getElementById('pp-aed')) { attachClose(); }
     });
     /* ------------------------------------------------ attachments seen in place ---- */
     // Next to every link to an attachment (the issue's list, a link in a comment, the wiki): small
@@ -8023,7 +8029,7 @@ window.PmPortalBoot = function () {
             pvOpen(t.getAttribute('data-pv-url'), t.getAttribute('data-pv-name'));
         });
         document.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape' && document.getElementById('pp-pv')) { pvClose(); }
+            if (ppEscKey(ev) && document.getElementById('pp-pv')) { pvClose(); }
         });
         })();
     }
@@ -8232,7 +8238,7 @@ window.PmPortalBoot = function () {
         var err = box.querySelector('.pp-mailbox-err');
         box.querySelector('.pp-mailbox-back').addEventListener('click', mailClose);
         box.querySelector('.pp-mailbox-cancel').addEventListener('click', mailClose);
-        box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { mailClose(); } });
+        box.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { mailClose(); } });
         box.querySelector('.pp-mailbox-users').addEventListener('change', function () { err.textContent = ''; });
         var send = box.querySelector('.pp-mailbox-send');
         send.addEventListener('click', function () {
@@ -8287,7 +8293,7 @@ window.PmPortalBoot = function () {
     document.addEventListener('mousedown', function (ev) {
         if (!ev.target.closest || !ev.target.closest('#pp-ctx')) { ctxClose(); }
     }, true);
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ctxClose(); } });
+    document.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { ctxClose(); } });
     window.addEventListener('scroll', ctxClose, true);
     window.addEventListener('blur', ctxClose);
 
@@ -8908,7 +8914,7 @@ window.PmPortalBoot = function () {
         // its caret and before Ctrl+Enter posts a half-typed mention.
         el.addEventListener('keydown', function (ev) {
             if (!alive() || !taIsOpen() || TA.ta !== el) { return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); taMove(1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); taMove(-1); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {
@@ -9811,7 +9817,7 @@ window.PmPortalBoot = function () {
         }
         document.addEventListener('keydown', function onFmKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onFmKey); return; }
-            if (ev.key === 'Escape' && !FM.el.hidden) { fmClose(); }
+            if (ppEscKey(ev) && !FM.el.hidden) { fmClose(); }
         });
     }
 
@@ -10793,7 +10799,7 @@ window.PmPortalBoot = function () {
                     }
                     return;
                 }
-                if (ev.key === 'Escape') {
+                if (ppEscKey(ev)) {
                     if (!dd.hidden) { ev.stopPropagation(); closeDd(); }
                     return;
                 }
@@ -10995,7 +11001,7 @@ window.PmPortalBoot = function () {
             // Left open by a page pjax has since replaced: it would go on
             // eating Enter and the arrow keys on the page that replaced it.
             if (!alive()) { close(); return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(active + 1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(active - 1); return; }
             if (ev.key === 'Enter') { ev.preventDefault(); choose(active); }
@@ -11329,7 +11335,7 @@ window.PmPortalBoot = function () {
         input.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter') { ev.preventDefault(); submit(); return; }
             // Stopped here, or the form itself would read it as "close me".
-            if (ev.key === 'Escape') { ev.stopPropagation(); box.hidden = true; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); box.hidden = true; }
         });
 
         return { btn: btn, box: box };
@@ -13559,7 +13565,7 @@ window.PmPortalBoot = function () {
         }
         document.addEventListener('keydown', function onNedKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onNedKey); return; }
-            if (ev.key === 'Escape' && !NED.el.hidden) { nedClose(); }
+            if (ppEscKey(ev) && !NED.el.hidden) { nedClose(); }
             if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter' && !NED.el.hidden) {
                 ev.preventDefault(); nedSave();
             }
@@ -14752,7 +14758,7 @@ window.PmPortalBoot = function () {
     }, true);
     document.addEventListener('keydown', function onHcKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onHcKey); hcHide(); return; }
-        if (ev.key === 'Escape' && HC.el && !HC.el.hidden) { hcHide(); }
+        if (ppEscKey(ev) && HC.el && !HC.el.hidden) { hcHide(); }
     });
 
     // Hover on any form-modal link warms the standby iframe for that URL
@@ -15363,7 +15369,7 @@ window.PmPortalBoot = function () {
             document.removeEventListener('keydown', esc1);
         }
         function away(ev) { if (!box.contains(ev.target)) { close(); } }
-        function esc1(ev) { if (ev.key === 'Escape') { close(); sel.focus(); } }
+        function esc1(ev) { if (ppEscKey(ev)) { close(); sel.focus(); } }
         document.addEventListener('mousedown', away, true);
         document.addEventListener('keydown', esc1);
         box.addEventListener('click', function (ev) {
@@ -15643,7 +15649,7 @@ window.PmPortalBoot = function () {
             if (window.ppDateField) { window.ppDateField(inp, 'date'); }
             inp.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); commit(inp.value.trim()); }
-                else if (e.key === 'Escape') { cancel(); }
+                else if (ppEscKey(e)) { cancel(); }
             });
             inp.addEventListener('change', function () { commit(inp.value.trim()); });
             if (window.jQuery) { jQuery(inp).on('dp.change', function () { commit(inp.value.trim()); }); }
@@ -15670,7 +15676,7 @@ window.PmPortalBoot = function () {
         });
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
-        sel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cancel(); } });
+        sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
         sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
         sel.focus();
     }
@@ -16004,7 +16010,7 @@ window.PmPortalBoot = function () {
             } else if (ev.key === 'Enter') {
                 ev.preventDefault();
                 palRun(PAL.at);
-            } else if (ev.key === 'Escape') {
+            } else if (ppEscKey(ev)) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 palOpen(false);
@@ -16202,7 +16208,7 @@ window.PmPortalBoot = function () {
     });
     document.addEventListener('keydown', function onPpMdEsc(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMdEsc); return; }
-        if (ev.key !== 'Escape') { return; }
+        if (!ppEscKey(ev)) { return; }
         var open = document.querySelector('.pp-md-sheet:not([hidden])');
         if (!open) { return; }
         ev.preventDefault();
@@ -16415,7 +16421,7 @@ window.PmPortalBoot = function () {
     }
     document.addEventListener('keydown', function onPpKeyHelp(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpKeyHelp); return; }
-        if (ev.key === 'Escape' && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
+        if (ppEscKey(ev) && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
         if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
         var t = ev.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
@@ -16429,7 +16435,7 @@ window.PmPortalBoot = function () {
     // - and the dock is nothing but fields.
     document.addEventListener('keydown', function onPpDockKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpDockKey); return; }
-        if (ev.key !== 'Escape' || ev.defaultPrevented) { return; }
+        if (!ppEscKey(ev) || ev.defaultPrevented) { return; }
         if (NED.el && !NED.el.hidden) { return; }
         if (!ppDockIsOpen()) { return; }
         ev.preventDefault();

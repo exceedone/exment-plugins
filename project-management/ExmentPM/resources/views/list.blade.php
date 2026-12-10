@@ -956,7 +956,7 @@
         });
         document.addEventListener('keydown', function onEsc(ev) {
             if (!document.body.contains(root)) { document.removeEventListener('keydown', onEsc); return; }
-            if (ev.key === 'Escape' && root.querySelector('.pp-pj.open')) { closeLaunch(true); }
+            if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229) && root.querySelector('.pp-pj.open')) { closeLaunch(true); }
         });
 
         var o = document.getElementById('pp-dfold-open'), c = document.getElementById('pp-dfold-close');
@@ -1600,7 +1600,7 @@
     function alive() { return document.getElementById('pp-npj') === wrap; }
     document.addEventListener('keydown', function onKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onKey); return; }
-        if (ev.key === 'Escape' && !wrap.hidden) { close(); }
+        if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229) && !wrap.hidden) { close(); }
     });
     // The top bar's プロジェクトの追加 points at this page with #new-project;
     // when this page is already open that navigation is a no-op, so the

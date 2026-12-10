@@ -174,7 +174,7 @@
     });
     document.addEventListener('keydown', function onPpMdEsc(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMdEsc); return; }
-        if (ev.key !== 'Escape') { return; }
+        if (!ppEscKey(ev)) { return; }
         var open = document.querySelector('.pp-md-sheet:not([hidden])');
         if (!open) { return; }
         ev.preventDefault();

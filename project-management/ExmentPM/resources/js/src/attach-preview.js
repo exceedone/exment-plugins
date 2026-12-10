@@ -364,7 +364,7 @@
             pvOpen(t.getAttribute('data-pv-url'), t.getAttribute('data-pv-name'));
         });
         document.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape' && document.getElementById('pp-pv')) { pvClose(); }
+            if (ppEscKey(ev) && document.getElementById('pp-pv')) { pvClose(); }
         });
         })();
     }

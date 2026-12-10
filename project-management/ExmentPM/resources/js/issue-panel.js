@@ -820,7 +820,7 @@
     }
     function onKey(ev) {
         if (!S.open || ev.defaultPrevented) { return; }
-        if (ev.key === 'Escape') { ev.preventDefault(); close(); return; }
+        if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { ev.preventDefault(); close(); return; }
         var t = ev.target;
         if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '')) { return; }
         if (ev.ctrlKey || ev.metaKey || ev.altKey) { return; }

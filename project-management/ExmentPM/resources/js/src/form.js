@@ -289,7 +289,7 @@
         }
         document.addEventListener('keydown', function onFmKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onFmKey); return; }
-            if (ev.key === 'Escape' && !FM.el.hidden) { fmClose(); }
+            if (ppEscKey(ev) && !FM.el.hidden) { fmClose(); }
         });
     }
 
@@ -1271,7 +1271,7 @@
                     }
                     return;
                 }
-                if (ev.key === 'Escape') {
+                if (ppEscKey(ev)) {
                     if (!dd.hidden) { ev.stopPropagation(); closeDd(); }
                     return;
                 }

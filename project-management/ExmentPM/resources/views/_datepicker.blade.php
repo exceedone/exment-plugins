@@ -101,9 +101,10 @@
     var warned = false;
     var host = null;
 
-    // Escape, and not one that ends an IME composition.
+    // Escape, and not one that ends an IME composition (isComposing, or
+    // keyCode 229 on some browsers).
     function isEscape(e) {
-        return !!e && (e.key === 'Escape' || e.key === 'Esc') && !e.isComposing &&
+        return !!e && (e.key === 'Escape' || e.key === 'Esc') && !e.isComposing && e.keyCode !== 229 &&
             !e.ctrlKey && !e.metaKey && !e.altKey;
     }
 
@@ -397,10 +398,25 @@
                 if (!picker) { unbindEscape(); return; }
                 stopKey(e);
                 picker.hide();
+                refocus();
             };
             document.addEventListener('keydown', escape, true);
         });
         $input.on('dp.hide', unbindEscape);
+        // After a click in the calendar the focus is on nothing (its days and
+        // arrows cannot take it), and once the calendar is gone a second
+        // Escape would reach no screen at all - the quick edit closes on an
+        // Escape pressed inside it. So the focus goes back to the field.
+        // Focusing the field opens the picker (allowInputToggle); the library
+        // does not open a read-only field, so it is read-only for that moment.
+        var refocus = function () {
+            var a = document.activeElement;
+            if (a && a !== document.body && a !== document.documentElement) { return; }
+            if (!input.isConnected || typeof input.focus !== 'function') { return; }
+            var ro = input.readOnly;
+            input.readOnly = true;
+            try { input.focus(); } catch (err) { /* ignore */ } finally { input.readOnly = ro; }
+        };
         $input.on('dp.show', function () {
             var widget = hostEl().querySelector('.bootstrap-datetimepicker-widget');
             if (!widget) { return; }

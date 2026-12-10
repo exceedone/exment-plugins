@@ -251,7 +251,7 @@
         // its caret and before Ctrl+Enter posts a half-typed mention.
         el.addEventListener('keydown', function (ev) {
             if (!alive() || !taIsOpen() || TA.ta !== el) { return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); taMove(1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); taMove(-1); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {

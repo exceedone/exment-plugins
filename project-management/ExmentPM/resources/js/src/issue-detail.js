@@ -1234,7 +1234,7 @@
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
-        if (ev.key === 'Escape') { ppMoreClose(); }
+        if (ppEscKey(ev)) { ppMoreClose(); }
     });
     // The issue list scrolls inside its own frame on a wide screen, so its
     // column heads can stay at the frame's top (position:sticky only works
@@ -1479,7 +1479,7 @@
         menu.addEventListener('keydown', function (ev) {
             var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled])'));
             var at = items.indexOf(document.activeElement);
-            if (ev.key === 'Escape') { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
             if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                 ev.preventDefault();
                 var next = items[(at + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
@@ -1689,7 +1689,7 @@
         var save = foot.querySelector('.pp-qf-save');
         foot.querySelector('.pp-qf-cancel').addEventListener('click', qfClose);
         box.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.stopPropagation(); qfClose(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); qfClose(); return; }
             // Enter in a text field saves, as a one-field form would.
             if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); save.click(); }
         });
