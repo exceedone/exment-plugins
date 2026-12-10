@@ -270,12 +270,13 @@ class PortalDefinition
 
     /**
      * Address of an asset, carrying a hash of its content: a new version of
-     * the file is a new address, so a year-long browser cache is safe.
+     * the file is a new address, so a year-long browser cache is safe. Only the
+     * content counts (AssetVersion): not the version in config.json, which does
+     * not change with each update, nor the file's time, which differs per copy.
      */
     public static function assetUrl(string $name): string
     {
-        $file = __DIR__ . '/' . (static::ASSETS[$name]['file'] ?? '');
-        $version = is_file($file) ? substr(md5((string) filemtime($file) . ':' . filesize($file) . ':' . md5_file($file)), 0, 12) : '0';
+        $version = isset(static::ASSETS[$name]) ? AssetVersion::of(__DIR__ . '/' . static::ASSETS[$name]['file']) : '0';
 
         return static::publishedAsset($name, $version) ?? (static::url('asset', $name) . '?v=' . $version);
     }

@@ -244,6 +244,8 @@ jobs:
         run: php project-management/tools/test-pm-git.php
       - name: ExmentPM web app (manifest, worker settings, icons)
         run: php project-management/tools/test-pm-pwa.php
+      - name: ExmentPM asset addresses (v is the hash of the file's content)
+        run: php project-management/tools/test-asset-version.php
       # Web Push: RFC 8291 / 8292, the push services allowed, opt-in and out, removals (fake push service)
       - name: ExmentPM Web Push (encryption, VAPID, subscriptions)
         run: php project-management/tools/test-pm-push.php
