@@ -392,7 +392,7 @@ namespace GwOfficeLeaseTest {
     rmdir($mfDir);
     $check('manifest: not written into a folder that is not there', IbisOffice::writeLoaderManifest($mfDir, '0.8.9') === false && !is_dir($mfDir));
     $src = file_get_contents($dir . '/IbisOffice.php');
-    $check('manifest: written at the install and for the copies installed before', strpos($src, 'static::writeLoaderManifest($out, static::VERSION);') !== false && strpos($src, 'static::writeLoaderManifest(public_path(static::PUBLIC_DIR . '/' . $version), $version);') !== false);
+    $check('manifest: written at the install and for the copies installed before', strpos($src, 'static::writeLoaderManifest($out, static::VERSION);') !== false && strpos($src, "static::writeLoaderManifest(public_path(static::PUBLIC_DIR . '/' . \$version), \$version);") !== false);
 
     foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $loc) {
         $lines = require $dir . '/resources/lang/' . $loc . '/groupware.php';
