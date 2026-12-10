@@ -102,7 +102,7 @@ $check('a move: an own one of the name of a shared one goes into it', A::decode(
 [$moved, $dropped] = A::move(array_merge([$flow], [$own]), $toAll, '{"5":"リリース用","50":"要件対応"}');
 $check('a move: ...but never over a shared value there is', A::decode($moved) === ['5' => 'リリース用'] && $dropped === ['開発の流れ'], [$moved, $dropped]);
 [$json, $errors] = A::check([$flow], '{"5":"要件対応"}', '{"12":"Linux"}', null, true);
-$check('a write with the shared ones only: the project's own values stay', $errors === [] && A::decode($json) === ['5' => '要件対応', '12' => 'Linux'], [$json, $errors]);
+$check('a write with the shared ones only: the own values of the project stay', $errors === [] && A::decode($json) === ['5' => '要件対応', '12' => 'Linux'], [$json, $errors]);
 
 echo PHP_EOL . ($failed === 0 ? 'all ok' : $failed . ' failed') . PHP_EOL;
 exit($failed === 0 ? 0 : 1);

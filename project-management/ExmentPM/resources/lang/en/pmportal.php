@@ -1969,7 +1969,7 @@ return [
         'unset' => 'Not set',
         'unset_required' => 'Not set (required)',
         'shared_title' => 'Shared custom attributes',
-        'shared_lead' => 'Items shown on the issues of every project (a workflow, a phase...), even where a project has its custom attributes turned off. A project's own custom attributes come after them. The values of a deleted item stay on the issues and come back when it is restored.',
+        'shared_lead' => 'Items shown on the issues of every project (a workflow, a phase...), even where a project has its custom attributes turned off. A project\'s own custom attributes come after them. The values of a deleted item stay on the issues and come back when it is restored.',
         'shared_note' => 'Shared by all projects (changed on the project management settings): ',
     ],
     // chat channels of a project
