@@ -110,6 +110,9 @@ function makeWindow() {
         addEventListener() {},
         removeEventListener() {},
         Event: function (type, init) { this.type = type; this.bubbles = !!(init && init.bubbles); },
+        // setTimeout: kept until the test runs them (runTimers)
+        timers: [],
+        setTimeout(fn) { win.timers.push(fn); return win.timers.length; },
     };
     win.window = win;
     return win;
@@ -176,13 +179,38 @@ function withOldPicker() {
                         fire('dp.show');
                         return picker;
                     },
-                    hide() { if (shown) { shown = false; fire('dp.hide'); } return picker; },
+                    // hide() ends with input.blur(), after dp.hide
+                    hide() {
+                        if (!shown) { return picker; }
+                        shown = false;
+                        fire('dp.hide');
+                        const doc = el.ownerDocument;
+                        if (doc && doc.activeElement === el) { doc.activeElement = doc.body; }
+                        return picker;
+                    },
+                    isShown() { return shown; },
+                    // a day of the calendar: picked, and the picker closes
+                    pickDay() { setValue(mom(0, 0)); picker.hide(); },
+                    // the field losing the focus to something else (a click or Tab elsewhere)
+                    blurTo(other) {
+                        const doc = el.ownerDocument;
+                        doc.activeElement = other;
+                        picker.hide();
+                        doc.activeElement = other;
+                    },
                     // the widget's own actions
                     incrementHours() { setValue(date.clone().add(1, 'h')); },
                     selectHour(h) { setValue(date.clone().hours(h)); },
                     shownTime() { return date.format(); },
                 };
                 el.__data.DateTimePicker = picker;
+                // its key bindings, on the field: a binding that is a function runs and stops
+                // the key, whether the picker is open or not (escape: hide)
+                const binds = Object.assign({ escape() { this.hide(); }, enter() { this.hide(); } }, opts.keyBinds || {});
+                el.addEventListener('keydown', (ev) => {
+                    const h = binds[String(ev.key || '').toLowerCase().replace(/^esc$/, 'escape')];
+                    if (typeof h === 'function') { h.call(picker); ev.stopPropagation(); ev.preventDefault(); }
+                });
                 // allowInputToggle: focusing the field opens the picker
                 if (opts.allowInputToggle) { el.addEventListener('focus', () => picker.show()); }
                 return w;
@@ -582,6 +610,76 @@ test('7.2 / 7.3: Escape that cancels an IME conversion (keyCode 229) is not the 
         assert.strictEqual(win.document.listeners.filter((l) => l.type === 'keydown' && l.capture).length, 1,
             make.name + ': the picker is still open');
     }
+});
+
+function runTimers(win) {
+    while (win.timers.length) { win.timers.shift()(); }
+}
+
+// The field has the focus, inside the quick edit (the screen).
+function focusedOld(win, value) {
+    const f = oldField(win, value);
+    f.screen = screenOf(win);
+    win.document.activeElement = win.document.body;
+    f.input.focus();
+    assert.ok(f.picker.isShown(), 'focusing the field opens the picker');
+    return f;
+}
+
+test('7.2: the library\'s own Escape binding is taken out (it stops the key even when closed)', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    assert.ok(f.picker.opts.keyBinds && f.picker.opts.keyBinds.escape === null, 'keyBinds.escape is null');
+});
+
+test('7.2: arrow, Escape, Escape - the picker closes, then the quick edit', () => {
+    const win = withOldPicker();
+    const f = focusedOld(win);
+    f.picker.incrementHours();
+    press(win, f.input, 'Escape');
+    runTimers(win);
+    assert.strictEqual(f.picker.isShown(), false, 'the picker is closed');
+    assert.strictEqual(win.document.activeElement, f.input, 'the focus is in the field');
+    assert.strictEqual(f.screen.closed, 0);
+    press(win, win.document.activeElement, 'Escape');
+    assert.strictEqual(f.screen.closed, 1, 'the second Escape closes the quick edit');
+    assert.strictEqual(f.input.value, '13:00', 'the picked time is kept');
+});
+
+test('7.2: a day picked closes the picker; the focus is back in the field, the picker stays closed', () => {
+    const win = withOldPicker();
+    const f = focusedOld(win);
+    f.picker.pickDay();
+    assert.strictEqual(win.document.activeElement, win.document.body, 'the library blurred the field');
+    runTimers(win);
+    assert.strictEqual(win.document.activeElement, f.input, 'the focus is back in the field');
+    assert.strictEqual(f.picker.isShown(), false, 'and the picker did not open again');
+    assert.strictEqual(f.input.readOnly, false);
+    press(win, f.input, 'Escape');
+    assert.strictEqual(f.screen.closed, 1, 'Escape closes the quick edit');
+});
+
+test('7.2: the picker closed by a click or Tab elsewhere leaves the focus there', () => {
+    const win = withOldPicker();
+    const f = focusedOld(win);
+    const other = new El('input');
+    f.picker.blurTo(other);
+    runTimers(win);
+    assert.strictEqual(win.document.activeElement, other);
+    // a click on nothing (the page around): the focus is on <body>, and stays there
+    const g = focusedOld(win);
+    g.picker.blurTo(win.document.body);
+    runTimers(win);
+    assert.strictEqual(win.document.activeElement, win.document.body);
+});
+
+test('7.2: a field gone (its quick edit closed) is not focused', () => {
+    const win = withOldPicker();
+    const f = focusedOld(win);
+    f.picker.pickDay();
+    f.input.isConnected = false;
+    runTimers(win);
+    assert.strictEqual(win.document.activeElement, win.document.body);
 });
 
 // --- Escape that cancels a Japanese (IME) conversion closes nothing -------------------------
