@@ -203,8 +203,10 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         }
 
         if (cfg.file) {
-            // an attachment of a record: read only, no versions, no lock
-            info = { name: cfg.file.name, can_edit: !!cfg.file.edit, version: cfg.file.base || '1', version_no: 1, urls: { download: cfg.file.download, version: cfg.file.save_url } };
+            // an attachment of a record: read only, no versions, no lock. The bytes come from the
+            // plugin's own address (cfg.file.content): Exment's files/{uuid} may redirect to the
+            // storage (S3), which a fetch() from this page may not read (CORS)
+            info = { name: cfg.file.name, can_edit: !!cfg.file.edit, version: cfg.file.base || '1', version_no: 1, urls: { download: cfg.file.content || cfg.file.download, version: cfg.file.save_url } };
         } else {
             const r = await call(cfg.infoUrl);
             if (!r.ok) {

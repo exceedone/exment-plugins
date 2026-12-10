@@ -524,6 +524,11 @@ jobs:
       - name: Groupware Office check outs and mail parts (ExmentGroupware)
         run: php groupware/tools/test-gw-office-lease.php
 
+      # the bytes of an attachment for the Office editor from the site itself (file/{uuid}, not a
+      # redirect to S3): who may read it, the headers, a large file read in pieces (plain PHP)
+      - name: Groupware Office attachment content (ExmentGroupware)
+        run: php groupware/tools/test-gw-office-file.php
+
       # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php
