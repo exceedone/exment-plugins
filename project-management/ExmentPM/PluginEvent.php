@@ -78,12 +78,13 @@ class PluginEvent extends PluginEventBase
     }
 
     /**
-     * A due time of 00:00 is stored as no time.
+     * A due time (or start time) of 00:00 is stored as no time.
      *
      * The time picker starts its spinner at 00:00:00, so a click that only
      * meant to open it writes midnight - and midnight would make the issue
      * overdue from the first minute of its due date. Nobody means "due at
-     * the very start of the day"; an empty time is the whole day.
+     * the very start of the day"; an empty time is the whole day. A start
+     * at 00:00 is the start of the day, which is what no time says too.
      */
     protected static function clearMidnightDueTime(CustomValue $model): void
     {
@@ -91,13 +92,15 @@ class PluginEvent extends PluginEventBase
         if ($model->custom_table->table_name !== strval(array_get($def, 'issue_table'))) {
             return;
         }
-        $column = strval(array_get($def, 'issue_extra.due_time', 'due_time'));
         $value = (array) $model->getAttribute('value');
-        if (!array_key_exists($column, $value)) {
-            return;
-        }
-        if (preg_match('/^0{1,2}:00(:00)?$/', trim(strval($value[$column])))) {
-            $model->setValue([$column => null]);
+        foreach (['due_time', 'start_time'] as $role) {
+            $column = strval(array_get($def, 'issue_extra.' . $role, $role));
+            if (!array_key_exists($column, $value)) {
+                continue;
+            }
+            if (preg_match('/^0{1,2}:00(:00)?$/', trim(strval($value[$column])))) {
+                $model->setValue([$column => null]);
+            }
         }
     }
 

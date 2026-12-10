@@ -183,6 +183,8 @@
     }
     // The due date with its time (schema 22), e.g. 11/20 15:00.
     function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00.
+    function startText(iss) { return d2(iss.sd) + (iss.sd && iss.stm ? ' ' + iss.stm : ''); }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data

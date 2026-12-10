@@ -256,6 +256,11 @@ jobs:
         run: php project-management/tools/test-pm-notices.php
       - name: Simple by default (ExmentPM schema 30)
         run: php project-management/tools/test-pm-features.php
+      # the time on the start date (schema 33): the column, the rule start <= due, the screens
+      - name: Start time (ExmentPM schema 33)
+        run: |
+          php project-management/tools/test-pm-start-time.php
+          node project-management/tools/test-pm-start-time.js
       # the data of a project's page kept for a person while nothing changed: what changes its word,
       # a person's copy is never another's, nothing kept without a working cache
       - name: Kept project data (ExmentPM)
