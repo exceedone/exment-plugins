@@ -894,6 +894,8 @@ return [
         'group_lists' => 'Opciones de incidencias',
         'group_lists_note' => 'Las incidencias de todos los proyectos eligen de las mismas listas.',
         'group_system' => 'Sistema',
+        'group_attributes' => 'Campos de las incidencias',
+        'group_attributes_note' => 'Añade los mismos campos a las incidencias de todos los proyectos.',
         'readonly' => 'No tiene permiso para editar esta lista. Solo puede verla.',
         'add' => 'Agregar',
         'save' => 'Guardar',
@@ -1956,6 +1958,11 @@ return [
         'err_options' => 'Introduzca al menos una opción.',
         'err_too_many' => 'Hasta :max campos.',
         'err_type' => 'No se puede usar este tipo.',
+        'unset' => 'Sin definir',
+        'unset_required' => 'Sin definir (obligatorio)',
+        'shared_title' => 'Atributos personalizados comunes',
+        'shared_lead' => 'Campos que aparecen en las incidencias de todos los proyectos (flujo, fase, etc.), aunque un proyecto tenga desactivados sus atributos personalizados. Los atributos propios de cada proyecto van después. Los valores de un campo eliminado se conservan en las incidencias y vuelven a mostrarse al restaurarlo.',
+        'shared_note' => 'Comunes a todos los proyectos (se cambian en la configuración de la gestión de proyectos): ',
     ],
     // chat channels of a project
     // the portal as an installable web app

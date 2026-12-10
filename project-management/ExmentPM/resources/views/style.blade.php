@@ -1815,6 +1815,10 @@ body.pp-ib-open{overflow:hidden;}
   font-size:11px;color:var(--bl-faint);opacity:0;transition:opacity .12s;}
 .pmportal .bl-props .pp-qf-v:hover::after,.pmportal .bl-props .pp-qf-v:focus-visible::after{opacity:1;}
 @media (hover:none){.pmportal .bl-props .pp-qf-v::after{opacity:.6;}}
+/* a custom attribute with no value: 未設定, a required one marked */
+.pmportal .bl-props .pp-at-unset{color:var(--bl-faint);}
+.pmportal .bl-props .pp-at-unset.req{color:var(--bl-red);font-weight:700;background:rgba(217,83,79,.08);border-radius:3px;padding:1px 6px;}
+.pmportal .bl-qe textarea.bl-qe-in{width:100%;min-height:64px;resize:vertical;}
 .pmportal .bl-props > .pp-qf,.pmportal .bl-props > .pp-qf-unset{grid-column:1 / -1;}
 .pmportal .pp-qf-unset{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 0 2px;font-size:12px;}
 .pmportal .pp-qf-unset .k{color:var(--bl-faint);font-size:11.5px;}

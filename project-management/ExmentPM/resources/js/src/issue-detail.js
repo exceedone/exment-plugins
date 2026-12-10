@@ -508,7 +508,9 @@
         sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
-        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users'
+        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
+        // the custom attributes' values, one JSON (an attribute set in place: qfOpen)
+        at: 'attributes'
     };
     // Column names live in the def map, not in this file: an install that
     // renamed one overrides the map instead of patching code. The columns the
@@ -1495,6 +1497,8 @@
     // somebody who may edit the issue, and only for a column the table has.
     function qfField(key, res) {
         if (!res || !res.editable) { return ''; }
+        // a custom attribute: where the issue table has their column
+        if (atQfDef(key)) { return qeCol('attributes') ? key : ''; }
         var cols = { as: 'assignees', pr: 'priority', ms: 'milestone', cat: 'category', sd: 'start', dd: 'due', pg: 'progress' };
         if (own(cols, key)) { return qeCol(cols[key]) ? key : ''; }
         if (key === 'time') { return (qeCol('estimate') || qeCol('actual')) ? 'time' : ''; }
@@ -1514,6 +1518,8 @@
     }
     // What a field holds now, in the shape the widgets read back.
     function qfValue(i, k) {
+        var atd = atQfDef(k);
+        if (atd) { return atQfValue(i, atd); }
         var v = i[k];
         if (Array.isArray(v)) { return v.map(String); }
         if (k === 'as' || k === 'cat' || k === 'sa' || k === 'mg' || k === 'rv' || k === 'nu') { return []; }
@@ -1536,6 +1542,12 @@
     function qfWidget(k, i, fields) {
         var w;
         var people = function (v) { var u = own(D.users, v); return u ? String(u.n) : qeUnlisted(v); };
+        var atd = atQfDef(k);
+        if (atd) {
+            w = atQfWidget(atd, atQfValue(i, atd));
+            fields.appendChild(qeRow(atd.l, w, atQfSize(atd), atd.t === 'number' && atd.u ? atd.u : undefined));
+            return w;
+        }
         if (k === 'eh' || k === 'ah') {
             w = qeInput(k, 'number', qfValue(i, k), { min: '0', step: '0.5' });
             fields.appendChild(qeRow(k === 'eh' ? L.lbl_eh_only : L.lbl_ah_only, w, 'w-num', 'h'));
@@ -1679,6 +1691,12 @@
                 if (!qeSame(now, was)) { changed[k] = now; undo[k] = was; }
             });
             if (!Object.keys(changed).length) { qfClose(); return; }
+            var atd = atQfDef(field);
+            if (atd) {
+                // a custom attribute: the whole column, the issue's other values kept
+                changed = { at: atQfJson(i, atd, changed[field]) };
+                undo = { at: atJson([], atDecode(i.at || {}), {}) };
+            }
             save.disabled = true;
             msg.textContent = L.dock_saving;
             qfApply(issueId, changed, undo, function (r) {
@@ -1689,8 +1707,9 @@
         });
         // The first field takes the focus - but not a date, whose calendar
         // would open over the buttons beside it before anything is asked.
-        var first = box.querySelector('input, select, .bl-chip');
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && /^(sd|dd|dt)$/.test(first.dataset.qe || ''))) {
+        var first = box.querySelector('input, select, textarea, .bl-chip');
+        var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');

@@ -65,8 +65,11 @@ const index = view('index.blade.php');
 /* ---------------------------------------------- UX-C: the issue screen -- */
 const STUBS = `
     var D = { issue_cols: { assignees: 'as_col', priority: 'pr_col', milestone: 'ms_col', category: 'cat_col', start: 'sd_col',
-        due: 'dd_col', due_time: 'dt_col', progress: 'pg_col', estimate: 'eh_col' }, issue_extra_on: { reviewers: 1 },
-        issue_extra_cols: { reviewers: 'rv_col' }, project: { name: 'Web <b>', manager: 1 }, urls: { projects: '/admin/plugins/exment_pm' },
+        due: 'dd_col', due_time: 'dt_col', progress: 'pg_col', estimate: 'eh_col' }, issue_extra_on: { reviewers: 1, attributes: 1 },
+        issue_extra_cols: { reviewers: 'rv_col', attributes: 'pm_attributes' }, urls: { projects: '/admin/plugins/exment_pm' },
+        project: { name: 'Web <b>', manager: 1, attributes: [
+            { id: 12, l: '工程', t: 'select', o: ['設計', 'テスト'], r: true, u: '', d: 0, mx: 0, s: true },
+            { id: 31, l: '確認者', t: 'user', o: [], r: false, u: '', d: 0, mx: 0, s: false }] },
         today: '2026-11-30' };
     var L = { tab_issues: '課題', bc_root: 'プロジェクト管理', bc_label: 'here', lbl_reviewers: 'レビュアー', lbl_difficulty: '難易度' };
     var QF_ROLES = [['sa', 'sub_assignees', 'lbl_sub_assignees'], ['mg', 'managers', 'lbl_managers'], ['rv', 'reviewers', 'lbl_reviewers']];
@@ -77,7 +80,10 @@ const STUBS = `
     function qfPeople(ids) { return (ids || []).join(',') || '—'; }
     function crumbParents() { return ''; }
     function crumbAncestors() { return []; }
-`;
+    function atEmpty(v) { return v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length); }
+    function atDefs() { return D.project.attributes; }
+    function atDef(id) { return atDefs().filter(function (d) { return String(d.id) === String(id); })[0] || null; }
+` + ['atQfDef', 'atQfValue'].map((n) => functionSource(read('attributes.js'), n)).join('\n');
 const ux = load(detail, ['qfField', 'qfKeys', 'qfValue', 'qfDayFrom', 'propsShown', 'crumbs', 'qfRoleProps'], STUBS);
 
 test('S19: the trail names the portal, the project and its issues, each a link', () => {
@@ -104,6 +110,17 @@ test('M1: only an editable issue and a column the table has get an editor', () =
     assert.deepStrictEqual(ux.qfKeys('dd'), ['dd', 'dt'], 'the due time with its date');
     assert.deepStrictEqual(ux.qfKeys('time'), ['eh', 'ah']);
     assert.deepStrictEqual(ux.qfKeys('pr'), ['pr']);
+    // a custom attribute, the empty ones too, while the issue table has their column
+    assert.strictEqual(ux.qfField('at12', res), 'at12');
+    assert.strictEqual(ux.qfField('at31', res), 'at31');
+    assert.strictEqual(ux.qfField('at99', res), '', 'an attribute the project does not show');
+    assert.strictEqual(ux.qfField('at12', { editable: false }), '', 'not for somebody who may not edit');
+    assert.deepStrictEqual(ux.qfKeys('at12'), ['at12']);
+});
+
+test('M1: a custom attribute without its column gets no editor', () => {
+    const off = load(detail, ['qfField'], STUBS.replace("attributes: 1 }", "attributes: 0 }"));
+    assert.strictEqual(off.qfField('at12', { editable: true }), '');
 });
 
 test('M1: the values as the widgets read them back', () => {
@@ -111,6 +128,10 @@ test('M1: the values as the widgets read them back', () => {
     assert.deepStrictEqual(ux.qfValue({}, 'cat'), []);
     assert.strictEqual(ux.qfValue({ pr: 2 }, 'pr'), '2');
     assert.strictEqual(ux.qfValue({ dd: null }, 'dd'), '');
+    assert.strictEqual(ux.qfValue({ at: { 12: '設計' } }, 'at12'), '設計');
+    assert.strictEqual(ux.qfValue({ at: {} }, 'at12'), '', 'empty');
+    assert.deepStrictEqual(ux.qfValue({ at: { 31: [4, 5] } }, 'at31'), ['4', '5']);
+    assert.deepStrictEqual(ux.qfValue({}, 'at31'), []);
 });
 
 test('M1: today, tomorrow and next week count from the server\'s today', () => {

@@ -59,11 +59,11 @@ trait PortalExportTrait
         }
 
         $columns = $this->exportColumns($all);
-        // the project's custom attributes, a column each, after the others
+        // the custom attributes (the shared ones, then the project's own), a column each, after the others
         $attrNames = [];
-        if (PortalAttributes::projectOn($project)) {
+        if (PortalAttributes::active($project)) {
             $people = [];
-            foreach (PortalAttributes::forProject(intval($project->id)) as $d) {
+            foreach (PortalAttributes::forIssues($project) as $d) {
                 $columns['attr:' . $d['id']] = ['label' => $d['label'], 'type' => $d['type'] === 'number' ? 'number' : ($d['type'] === 'date' ? 'date' : 'text'), 'col' => null, 'attr' => $d];
                 if ($d['type'] === 'user') {
                     foreach ($issues as $issue) {

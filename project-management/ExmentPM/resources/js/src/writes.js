@@ -246,6 +246,8 @@
         if (det && typeof seq === 'number' && !(det._seq > seq)) { det._seq = seq; }
         rows.forEach(function (issue) {
             Object.keys(QE_COLS).forEach(function (key) {
+                // the custom attributes: taken back only from a save that wrote them
+                if (key === 'at' && !Object.prototype.hasOwnProperty.call(changed, 'at')) { return; }
                 var col = qeCol(QE_COLS[key]);
                 if (row && col && Object.prototype.hasOwnProperty.call(row, col)) {
                     issue[key] = qeRowValue(key, row[col]);
@@ -291,6 +293,7 @@
     }
     // A stored value in the shape the list rows carry it (buildIssueRow).
     function qeRowValue(key, v) {
+        if (key === 'at') { return atDecode(v); }
         var list = Array.isArray(v) ? v : ((v === null || v === undefined || v === '') ? [] : [v]);
         if (key === 'as' || key === 'sa' || key === 'mg' || key === 'rv' || key === 'nu') {
             return list.map(Number).filter(function (n) { return isFinite(n) && n > 0; });

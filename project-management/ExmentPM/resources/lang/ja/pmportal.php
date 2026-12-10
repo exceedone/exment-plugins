@@ -901,6 +901,8 @@ return [
         'group_lists' => '課題の選択肢',
         'group_lists_note' => 'どのプロジェクトの課題でも、同じ一覧から選びます。',
         'group_system' => 'システム',
+        'group_attributes' => '課題の項目',
+        'group_attributes_note' => 'すべてのプロジェクトの課題に、同じ項目を追加します。',
         'readonly' => 'この一覧の編集権限がありません。内容の確認のみ行えます。',
         'add' => '追加',
         'save' => '保存',
@@ -2024,6 +2026,11 @@ return [
         'err_options' => '選べるものを 1 つ以上入力してください。',
         'err_too_many' => '項目は :max 個までです。',
         'err_type' => 'この種類は使えません。',
+        'unset' => '未設定',
+        'unset_required' => '未設定（必須）',
+        'shared_title' => '共通のカスタム属性',
+        'shared_lead' => 'すべてのプロジェクトの課題に出す項目です（開発の流れ・工程など）。プロジェクトの「カスタム属性」がオフでも出ます。プロジェクトごとのカスタム属性は、この後ろに並びます。削除した項目の値は課題に残り、元に戻すと再び表示されます。',
+        'shared_note' => '全プロジェクト共通の項目（プロジェクト管理の設定で変更します）：',
     ],
     // chat channels of a project
     // the portal as an installable web app

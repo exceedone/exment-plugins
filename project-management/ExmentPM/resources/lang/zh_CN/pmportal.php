@@ -894,6 +894,8 @@ return [
         'group_lists' => '任务选项',
         'group_lists_note' => '所有项目中的任务都从相同的列表中选择。',
         'group_system' => '系统',
+        'group_attributes' => '课题的项目',
+        'group_attributes_note' => '为所有项目的课题添加相同的项目。',
         'readonly' => '您没有编辑此列表的权限，只能查看。',
         'add' => '添加',
         'save' => '保存',
@@ -1956,6 +1958,11 @@ return [
         'err_options' => '请至少输入一个选项。',
         'err_too_many' => '最多 :max 个项目。',
         'err_type' => '无法使用此类型。',
+        'unset' => '未设置',
+        'unset_required' => '未设置（必填）',
+        'shared_title' => '通用自定义属性',
+        'shared_lead' => '显示在所有项目的课题上的项目（开发流程、工序等），即使项目关闭了「自定义属性」也会显示。各项目自己的自定义属性排在其后。已删除项目的值保留在课题上，恢复后会再次显示。',
+        'shared_note' => '所有项目通用的项目（在项目管理设置中更改）：',
     ],
     // chat channels of a project
     // the portal as an installable web app

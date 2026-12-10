@@ -894,6 +894,8 @@ return [
         'group_lists' => '이슈 선택 항목',
         'group_lists_note' => '모든 프로젝트의 이슈가 같은 목록에서 선택합니다.',
         'group_system' => '시스템',
+        'group_attributes' => '과제 항목',
+        'group_attributes_note' => '모든 프로젝트의 과제에 같은 항목을 추가합니다.',
         'readonly' => '이 목록을 편집할 권한이 없습니다. 보기만 할 수 있습니다.',
         'add' => '추가',
         'save' => '저장',
@@ -1956,6 +1958,11 @@ return [
         'err_options' => '선택지를 하나 이상 입력해 주세요.',
         'err_too_many' => '항목은 :max개까지입니다.',
         'err_type' => '이 종류는 사용할 수 없습니다.',
+        'unset' => '미설정',
+        'unset_required' => '미설정 (필수)',
+        'shared_title' => '공통 사용자 정의 속성',
+        'shared_lead' => '모든 프로젝트의 과제에 표시되는 항목입니다(개발 흐름, 공정 등). 프로젝트의 「사용자 정의 속성」이 꺼져 있어도 표시됩니다. 프로젝트별 사용자 정의 속성은 그 뒤에 표시됩니다. 삭제한 항목의 값은 과제에 남으며 복원하면 다시 표시됩니다.',
+        'shared_note' => '모든 프로젝트 공통 항목(프로젝트 관리 설정에서 변경): ',
     ],
     // chat channels of a project
     // the portal as an installable web app

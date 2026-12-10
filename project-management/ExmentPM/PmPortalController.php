@@ -1541,13 +1541,14 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // The custom attributes: those the new project has too (the same name and kind).
+        // The custom attributes: the shared ones as they are, the project's own where the new
+        // project has one of the same name and kind.
         $attrColumn = PortalAttributes::column();
         if (PortalAttributes::exists() && !is_nullorempty(array_get($issue->value, $attrColumn))) {
             $members = array_map('intval', array_keys(PortalMembership::roles((array) $target->value)));
             [$moved] = PortalAttributes::move(
-                PortalAttributes::forProject(intval($project->id), true),
-                PortalAttributes::forProject(intval($target->id)),
+                PortalAttributes::all(intval($project->id), true),
+                PortalAttributes::all(intval($target->id)),
                 array_get($issue->value, $attrColumn),
                 empty($members) ? null : $members
             );
@@ -3091,13 +3092,14 @@ class PmPortalController extends AdminControllerBase
         // the custom attributes: {"12": value or "__none__"}, merged into each row
         if (array_key_exists('at', $set)) {
             $defs = [];
-            foreach (PortalAttributes::forProject(intval($project->id)) as $d) {
+            // the shared ones and, while the project's switch is on, its own
+            foreach (PortalAttributes::forIssues($project) as $d) {
                 $defs[strval($d['id'])] = $d;
             }
             $merge = [];
             foreach ((array) $set['at'] as $attrId => $raw) {
                 $d = $defs[strval($attrId)] ?? null;
-                if ($d === null || !PortalAttributes::projectOn($project)) {
+                if ($d === null) {
                     return [[], PortalDefinition::trans('message.invalid_params')];
                 }
                 // "__none__" (the screen) or an empty value (the API) empties it
@@ -3701,8 +3703,9 @@ class PmPortalController extends AdminControllerBase
                 'viewers' => $viewer_ids,
                 'edit_url' => admin_url('data', [$this->project_table->table_name, $project->id, 'edit']),
                 'features' => $features,
-                // the custom attributes of the project's issues, while it uses them
-                'attributes' => !empty($features['attributes']) ? PortalAttributes::payload(intval($project->id)) : [],
+                // the custom attributes of the project's issues: the shared ones, then the
+                // project's own while it uses them
+                'attributes' => PortalAttributes::payload($project),
                 // Read-only while archived: the comment, attachment and bulk
                 // routes refuse, so the screen can say so before anyone types.
                 'archived' => $archived,
@@ -4460,6 +4463,9 @@ class PmPortalController extends AdminControllerBase
             $column = strval(array_get($this->def, 'issue_extra.' . $role, PortalSchema::ISSUE_COLUMNS[$role] ?? $role));
             $out[$role] = $column !== '' && CustomColumn::getEloquent($column, $this->issue_table) !== null;
         }
+        // the column of the custom attributes' values: set in place from the issue's info box
+        $column = PortalAttributes::column();
+        $out['attributes'] = PortalAttributes::exists() && $column !== '' && CustomColumn::getEloquent($column, $this->issue_table) !== null;
 
         return $out;
     }

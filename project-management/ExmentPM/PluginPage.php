@@ -959,6 +959,12 @@ class PluginPage extends PluginPageBase
         return $this->settingsController()->upgradeUndo(request());
     }
 
+    // 「共通のカスタム属性」 of the settings: the attributes every project's issues show
+    public function postSharedAttributes()
+    {
+        return $this->settingsController()->sharedAttributes(request());
+    }
+
     // 「プロジェクトを作る」 of a won deal (PortalDealProject): the project page, or the deal again
     public function postDealProject($id)
     {

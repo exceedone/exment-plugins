@@ -1072,9 +1072,10 @@ window.PmPortalBoot = function () {
     }
     /* ------------------------------------------------ custom attributes -- */
     // The items a project adds to its issues, as Backlog's
-    // 「カスタム属性」. The definitions are D.project.attributes, each
-    // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
-    // mx: max length}; an issue row carries its values in `at`, keyed by the
+    // 「カスタム属性」. The definitions are D.project.attributes - the shared
+    // ones (s: true, the same in every project) first, then the project's
+    // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
+    // d: decimals, mx: max length, s: shared}; an issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -1467,12 +1468,72 @@ window.PmPortalBoot = function () {
     }
 
     /* ---- the issue detail ---- */
-    // A row of the info box for each attribute the issue has a value of.
+    // A row of the info box for each attribute, the empty ones too: 未設定
+    // (a required one marked), and set in place like the other rows (qfOpen).
     function atProps(i) {
+        var T = L.attributes || {};
         return atDefs().map(function (d) {
             var t = atText(d, own(i.at, String(d.id)), atUserName);
-            return ['at' + d.id, d.l, t === '' ? '' : esc(t)];
+            if (t !== '') { return ['at' + d.id, d.l, esc(t)]; }
+            return ['at' + d.id, d.l, atUnsetHtml(d, T)];
         });
+    }
+    function atUnsetHtml(d, T) {
+        return d.r
+            ? '<span class="pp-at-unset req"><i class="fa fa-exclamation-circle"></i> ' + esc(T.unset_required || T.unset || '') + '</span>'
+            : '<span class="pp-at-unset">' + esc(T.unset || '') + '</span>';
+    }
+    // The editor of one attribute in the info box (qfOpen): the key of its
+    // row is "at" and the definition's id.
+    function atQfDef(key) {
+        var m = /^at([1-9][0-9]{0,9})$/.exec(String(key == null ? '' : key));
+        return m ? atDef(m[1]) : null;
+    }
+    // Its value in the shape the widgets read back (qfRead): a list for the
+    // ones that hold several, else a string.
+    function atQfValue(i, def) {
+        var v = own((i && i.at) || {}, String(def.id));
+        if (def.t === 'multi_select' || def.t === 'user') {
+            return (Array.isArray(v) ? v : (atEmpty(v) ? [] : [v])).map(String);
+        }
+        return atEmpty(v) ? '' : String(v);
+    }
+    // The dock's widgets, named "at<id>" (no key of QE_COLS: the dock's own
+    // save never reads them).
+    function atQfWidget(def, value) {
+        var name = 'at' + def.id;
+        var choices = (def.o || []).map(function (o) { return [String(o), String(o)]; });
+        if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
+        if (def.t === 'multi_select') { return qeChips(name, choices, value); }
+        if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
+        if (def.t === 'date') { return qeInput(name, 'date', value); }
+        if (def.t === 'number') {
+            return qeInput(name, 'number', value, { step: def.d > 0 ? String(Math.pow(10, -def.d)) : '1' });
+        }
+        if (Number(def.mx) > AT_TEXT_AREA) {
+            var ta = document.createElement('textarea');
+            ta.className = 'bl-qe-in';
+            ta.dataset.qe = name;
+            ta.rows = 3;
+            ta.maxLength = Number(def.mx) || 1000;
+            ta.value = value == null ? '' : String(value);
+            return ta;
+        }
+        return qeInput(name, 'text', value, { maxlength: String(Number(def.mx) || 1000) });
+    }
+    // How much room its row is worth (see .bl-qe).
+    function atQfSize(def) {
+        if (def.t === 'date') { return 'w-date'; }
+        if (def.t === 'number') { return 'w-num'; }
+        if (def.t === 'select') { return 'w-sel'; }
+        return 'w-full';
+    }
+    // The column's new value with one attribute changed: the issue's other
+    // values (the hidden ones too) as they are.
+    function atQfJson(i, def, value) {
+        var values = {};
+        values[String(def.id)] = value;
+        return atJson([def], atDecode((i && i.at) || {}), values);
     }
 
     /* ---- the list ---- */
@@ -4451,7 +4512,9 @@ window.PmPortalBoot = function () {
         sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
-        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users'
+        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
+        // the custom attributes' values, one JSON (an attribute set in place: qfOpen)
+        at: 'attributes'
     };
     // Column names live in the def map, not in this file: an install that
     // renamed one overrides the map instead of patching code. The columns the
@@ -5438,6 +5501,8 @@ window.PmPortalBoot = function () {
     // somebody who may edit the issue, and only for a column the table has.
     function qfField(key, res) {
         if (!res || !res.editable) { return ''; }
+        // a custom attribute: where the issue table has their column
+        if (atQfDef(key)) { return qeCol('attributes') ? key : ''; }
         var cols = { as: 'assignees', pr: 'priority', ms: 'milestone', cat: 'category', sd: 'start', dd: 'due', pg: 'progress' };
         if (own(cols, key)) { return qeCol(cols[key]) ? key : ''; }
         if (key === 'time') { return (qeCol('estimate') || qeCol('actual')) ? 'time' : ''; }
@@ -5457,6 +5522,8 @@ window.PmPortalBoot = function () {
     }
     // What a field holds now, in the shape the widgets read back.
     function qfValue(i, k) {
+        var atd = atQfDef(k);
+        if (atd) { return atQfValue(i, atd); }
         var v = i[k];
         if (Array.isArray(v)) { return v.map(String); }
         if (k === 'as' || k === 'cat' || k === 'sa' || k === 'mg' || k === 'rv' || k === 'nu') { return []; }
@@ -5479,6 +5546,12 @@ window.PmPortalBoot = function () {
     function qfWidget(k, i, fields) {
         var w;
         var people = function (v) { var u = own(D.users, v); return u ? String(u.n) : qeUnlisted(v); };
+        var atd = atQfDef(k);
+        if (atd) {
+            w = atQfWidget(atd, atQfValue(i, atd));
+            fields.appendChild(qeRow(atd.l, w, atQfSize(atd), atd.t === 'number' && atd.u ? atd.u : undefined));
+            return w;
+        }
         if (k === 'eh' || k === 'ah') {
             w = qeInput(k, 'number', qfValue(i, k), { min: '0', step: '0.5' });
             fields.appendChild(qeRow(k === 'eh' ? L.lbl_eh_only : L.lbl_ah_only, w, 'w-num', 'h'));
@@ -5622,6 +5695,12 @@ window.PmPortalBoot = function () {
                 if (!qeSame(now, was)) { changed[k] = now; undo[k] = was; }
             });
             if (!Object.keys(changed).length) { qfClose(); return; }
+            var atd = atQfDef(field);
+            if (atd) {
+                // a custom attribute: the whole column, the issue's other values kept
+                changed = { at: atQfJson(i, atd, changed[field]) };
+                undo = { at: atJson([], atDecode(i.at || {}), {}) };
+            }
             save.disabled = true;
             msg.textContent = L.dock_saving;
             qfApply(issueId, changed, undo, function (r) {
@@ -5632,8 +5711,9 @@ window.PmPortalBoot = function () {
         });
         // The first field takes the focus - but not a date, whose calendar
         // would open over the buttons beside it before anything is asked.
-        var first = box.querySelector('input, select, .bl-chip');
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && /^(sd|dd|dt)$/.test(first.dataset.qe || ''))) {
+        var first = box.querySelector('input, select, textarea, .bl-chip');
+        var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');
@@ -8444,6 +8524,8 @@ window.PmPortalBoot = function () {
         if (det && typeof seq === 'number' && !(det._seq > seq)) { det._seq = seq; }
         rows.forEach(function (issue) {
             Object.keys(QE_COLS).forEach(function (key) {
+                // the custom attributes: taken back only from a save that wrote them
+                if (key === 'at' && !Object.prototype.hasOwnProperty.call(changed, 'at')) { return; }
                 var col = qeCol(QE_COLS[key]);
                 if (row && col && Object.prototype.hasOwnProperty.call(row, col)) {
                     issue[key] = qeRowValue(key, row[col]);
@@ -8489,6 +8571,7 @@ window.PmPortalBoot = function () {
     }
     // A stored value in the shape the list rows carry it (buildIssueRow).
     function qeRowValue(key, v) {
+        if (key === 'at') { return atDecode(v); }
         var list = Array.isArray(v) ? v : ((v === null || v === undefined || v === '') ? [] : [v]);
         if (key === 'as' || key === 'sa' || key === 'mg' || key === 'rv' || key === 'nu') {
             return list.map(Number).filter(function (n) { return isFinite(n) && n > 0; });

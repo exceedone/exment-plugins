@@ -1,8 +1,9 @@
     /* ------------------------------------------------ custom attributes -- */
     // The items a project adds to its issues, as Backlog's
-    // 「カスタム属性」. The definitions are D.project.attributes, each
-    // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
-    // mx: max length}; an issue row carries its values in `at`, keyed by the
+    // 「カスタム属性」. The definitions are D.project.attributes - the shared
+    // ones (s: true, the same in every project) first, then the project's
+    // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
+    // d: decimals, mx: max length, s: shared}; an issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -395,12 +396,72 @@
     }
 
     /* ---- the issue detail ---- */
-    // A row of the info box for each attribute the issue has a value of.
+    // A row of the info box for each attribute, the empty ones too: 未設定
+    // (a required one marked), and set in place like the other rows (qfOpen).
     function atProps(i) {
+        var T = L.attributes || {};
         return atDefs().map(function (d) {
             var t = atText(d, own(i.at, String(d.id)), atUserName);
-            return ['at' + d.id, d.l, t === '' ? '' : esc(t)];
+            if (t !== '') { return ['at' + d.id, d.l, esc(t)]; }
+            return ['at' + d.id, d.l, atUnsetHtml(d, T)];
         });
+    }
+    function atUnsetHtml(d, T) {
+        return d.r
+            ? '<span class="pp-at-unset req"><i class="fa fa-exclamation-circle"></i> ' + esc(T.unset_required || T.unset || '') + '</span>'
+            : '<span class="pp-at-unset">' + esc(T.unset || '') + '</span>';
+    }
+    // The editor of one attribute in the info box (qfOpen): the key of its
+    // row is "at" and the definition's id.
+    function atQfDef(key) {
+        var m = /^at([1-9][0-9]{0,9})$/.exec(String(key == null ? '' : key));
+        return m ? atDef(m[1]) : null;
+    }
+    // Its value in the shape the widgets read back (qfRead): a list for the
+    // ones that hold several, else a string.
+    function atQfValue(i, def) {
+        var v = own((i && i.at) || {}, String(def.id));
+        if (def.t === 'multi_select' || def.t === 'user') {
+            return (Array.isArray(v) ? v : (atEmpty(v) ? [] : [v])).map(String);
+        }
+        return atEmpty(v) ? '' : String(v);
+    }
+    // The dock's widgets, named "at<id>" (no key of QE_COLS: the dock's own
+    // save never reads them).
+    function atQfWidget(def, value) {
+        var name = 'at' + def.id;
+        var choices = (def.o || []).map(function (o) { return [String(o), String(o)]; });
+        if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
+        if (def.t === 'multi_select') { return qeChips(name, choices, value); }
+        if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
+        if (def.t === 'date') { return qeInput(name, 'date', value); }
+        if (def.t === 'number') {
+            return qeInput(name, 'number', value, { step: def.d > 0 ? String(Math.pow(10, -def.d)) : '1' });
+        }
+        if (Number(def.mx) > AT_TEXT_AREA) {
+            var ta = document.createElement('textarea');
+            ta.className = 'bl-qe-in';
+            ta.dataset.qe = name;
+            ta.rows = 3;
+            ta.maxLength = Number(def.mx) || 1000;
+            ta.value = value == null ? '' : String(value);
+            return ta;
+        }
+        return qeInput(name, 'text', value, { maxlength: String(Number(def.mx) || 1000) });
+    }
+    // How much room its row is worth (see .bl-qe).
+    function atQfSize(def) {
+        if (def.t === 'date') { return 'w-date'; }
+        if (def.t === 'number') { return 'w-num'; }
+        if (def.t === 'select') { return 'w-sel'; }
+        return 'w-full';
+    }
+    // The column's new value with one attribute changed: the issue's other
+    // values (the hidden ones too) as they are.
+    function atQfJson(i, def, value) {
+        var values = {};
+        values[String(def.id)] = value;
+        return atJson([def], atDecode((i && i.at) || {}), values);
     }
 
     /* ---- the list ---- */
