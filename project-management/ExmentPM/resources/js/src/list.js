@@ -330,7 +330,7 @@
         pr: { t: false, v: function (i) { return metaRank(D.priorities, i.pr); } },
         ms: { t: true, v: function (i) { return msSortKey(i.ms); } },
         cat: { t: true, v: function (i) { return (i.cat && i.cat.length) ? String(own(D.categories, i.cat[0]) || '') : ''; } },
-        sd: { t: false, v: function (i) { return i.sd || ''; } },
+        sd: { t: false, v: function (i) { return i.sd ? i.sd + ' ' + (i.stm || '00:00') : ''; } },
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
@@ -940,7 +940,7 @@
                 '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
-                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(d2(i.sd)) + edPen() + '</td>' +
+                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
                 '<td' + edAttr('dd') + '>' + dueCell(i) + edPen() + '</td>' +
                 '<td>' + pbar(i.pg) + rollupBadge(ru, i.id) + '</td>' +
                 '<td class="up">' + esc(i.up) + '</td></tr>';

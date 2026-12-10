@@ -147,8 +147,11 @@ class PortalSchema
      *
      * 32: the project's switch cross_parent: its issues may have a parent issue in another
      * project the user may open. On at first (empty is on too).
+     *
+     * 33: issues get start_time, an optional time on the start date, like
+     * due_time on the due date. Empty means the start of the day, as before.
      */
-    const VERSION = 32;
+    const VERSION = 33;
 
     /** Schema 30: the per project switches a new project starts without. */
     const QUIET_FEATURES = ['use_wiki', 'use_gantt'];
@@ -192,6 +195,8 @@ class PortalSchema
         'recurrence' => 'recurrence',
         // Schema 22: the time on the due date, or empty for the whole day.
         'due_time' => 'due_time',
+        // Schema 33: the time on the start date, or empty for the whole day.
+        'start_time' => 'start_time',
         // Schema 26: where an imported issue came from (Backlog and the like).
         'source_key' => 'source_key',
         'source_url' => 'source_url',
@@ -845,6 +850,10 @@ class PortalSchema
             // API, and an issue without a time is exactly what it was.
             static::column($ic['due_time'], 'issue.due_time', 'time', [
                 'help' => PortalDefinition::trans('schema.help.due_time'),
+            ], 24),
+            // Schema 33: the same beside the start date.
+            static::column($ic['start_time'], 'issue.start_time', 'time', [
+                'help' => PortalDefinition::trans('schema.help.start_time'),
             ], 24),
         ];
 

@@ -150,6 +150,7 @@ trait PortalExportTrait
             'milestone' => $screen['milestone'],
             'parent' => ['label' => $t('parent'), 'type' => 'text', 'col' => $is['parent'] ?? null],
             'start' => $screen['start'],
+            'start_time' => ['label' => $t('start_time'), 'type' => 'text', 'col' => $extra['start_time'] ?? 'start_time'],
             'due' => $screen['due'],
             'due_time' => ['label' => $t('due_time'), 'type' => 'text', 'col' => $extra['due_time'] ?? 'due_time'],
             'progress' => $screen['progress'],
@@ -281,8 +282,8 @@ trait PortalExportTrait
             $d = $this->rawDate($raw);
             return $d === '' || $d === null ? null : $d;
         }
-        if ($key === 'due_time') {
-            return $this->dueTime($issue->value);
+        if ($key === 'due_time' || $key === 'start_time') {
+            return $this->dueTime($issue->value, $key);
         }
         if (is_nullorempty($raw)) {
             return '';
