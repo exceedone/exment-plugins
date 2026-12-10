@@ -351,19 +351,60 @@ HTACCESS;
         return @file_put_contents($path, $rules) !== false;
     }
 
+    /** The file the loader of ibisOffice asks for beside index.html (docs/web-embedding.md). */
+    public const MANIFEST_NAME = 'loader-manifest.json';
+
     /**
-     * The .htaccess of the installed copies brought up to date (a site installed by an older
-     * plugin keeps its .htaccess otherwise). Nothing when no version is installed here.
+     * The loader-manifest.json of a copy served as released: the .wasm as the one file it is
+     * (no parts) and no blocks of fonts. The loader of ibisOffice asks for this file every
+     * time the editor starts; without it the server answers 404, which the loader takes as
+     * "no parts" but the browser shows as an error in the console. With this manifest the
+     * loader does the same as without one (chunked-fetch.js: a manifest without the wasm and
+     * with "subsets" fetches the wasm as one file). "app" must be the version of the copy: a
+     * manifest of another version stops the start.
+     */
+    public static function loaderManifest(string $version): string
+    {
+        return json_encode([
+            'schema' => 1,
+            'app' => $version,
+            'files' => [],
+            'subsets' => ['schema' => 1, 'fonts' => []],
+        ], JSON_UNESCAPED_SLASHES) . "\n";
+    }
+
+    /**
+     * Write loader-manifest.json into the folder of a version when it has none. One that is
+     * there (shipped in the release, or one with parts made by web-loader-setup.mjs) is kept.
+     * Returns whether it was written.
+     */
+    public static function writeLoaderManifest(string $dir, string $version): bool
+    {
+        $path = $dir . '/' . static::MANIFEST_NAME;
+        if (!is_dir($dir) || file_exists($path)) {
+            return false;
+        }
+        return @file_put_contents($path, static::loaderManifest($version)) !== false;
+    }
+
+    /**
+     * The .htaccess and the loader-manifest.json of the installed copies brought up to date (a
+     * site installed by an older plugin keeps its .htaccess and has no manifest otherwise).
+     * Nothing when no version is installed here.
      */
     public function refreshHtaccess(): void
     {
-        if (empty($this->installedVersions())) {
+        $versions = $this->installedVersions();
+        if (empty($versions)) {
             return;
         }
         try {
             static::writeHtaccess(public_path(static::PUBLIC_DIR));
+            foreach ($versions as $version) {
+                static::writeLoaderManifest(public_path(static::PUBLIC_DIR . '/' . $version), $version);
+            }
         } catch (\Throwable $e) {
-            // the page works without it
+            // the page works without them
         }
     }
 
@@ -410,6 +451,7 @@ HTACCESS;
         try {
             if ($this->isInstalled()) {
                 static::writeHtaccess(dirname($this->installDir()));
+                static::writeLoaderManifest($this->installDir(), static::VERSION);
                 $this->removeOlder();
                 return;
             }
@@ -467,6 +509,8 @@ HTACCESS;
             if (!is_file($out . '/ibisoffice-host.js')) {
                 throw new \RuntimeException('The zip has no ibisoffice-host.js.');
             }
+            // the manifest the loader asks for (no 404 in the browser's console)
+            static::writeLoaderManifest($out, static::VERSION);
 
             $dest = $this->installDir();
             if (!@mkdir(dirname($dest), 0777, true) && !is_dir(dirname($dest))) {
