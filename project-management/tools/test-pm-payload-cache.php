@@ -31,6 +31,8 @@ namespace {
         'asked' => [],
         // issue id => its project; comment id => its issue
         'issues' => [101 => 20, 102 => 20, 201 => 21, 202 => 21], 'comments' => [501 => 101, 502 => 201],
+        // pm_portal_attributes: whether the table is there, and its rows (project_id => [rows, deleted, newest id, newest change])
+        'attrs_table' => true, 'attrs' => [0 => [2, 0, 7, '2026-12-10 15:00:00'], 20 => [1, 0, 5, '2026-12-01 09:00:00'], 21 => [3, 1, 9, '2026-12-02 09:00:00']],
     ];
     eval(<<<'STUBS'
 namespace Illuminate\Support\Facades {
@@ -156,6 +158,15 @@ namespace Illuminate\Support\Facades {
 
                         return $row === null ? null : (object) ['options' => $row[3], 'custom_options' => null];
                     }
+                    if ($this->name === 'pm_portal_attributes') {
+                        $n = 0; $d = 0; $id = 0; $at = '';
+                        foreach ((array) $this->in as $pid) {
+                            $r = $GLOBALS['t']['attrs'][$pid] ?? [0, 0, 0, ''];
+                            $n += $r[0]; $d += $r[1]; $id = max($id, $r[2]); $at = max($at, $r[3]);
+                        }
+
+                        return (object) ['pm_n' => $n, 'pm_d' => $d, 'pm_id' => $id, 'pm_at' => $at];
+                    }
                     list($n, $id, $at) = explode('/', $GLOBALS['t']['rows'][$this->name]);
 
                     return (object) ['pm_n' => $n, 'pm_id' => $id, 'pm_at' => $at];
@@ -215,6 +226,16 @@ namespace App\Plugins\ExmentPM {
         public static function now()
         {
             return new \DateTime();
+        }
+    }
+    class PortalAttributes
+    {
+        const TABLE = 'pm_portal_attributes';
+        const SHARED = 0;
+
+        public static function exists()
+        {
+            return $GLOBALS['t']['attrs_table'];
         }
     }
     class PortalIssueGen
@@ -297,6 +318,7 @@ namespace {
 STUBS
     );
 
+    require __DIR__ . '/../ExmentPM/AssetVersion.php';
     require __DIR__ . '/../ExmentPM/PortalPayloadCache.php';
 
     $fail = 0;
@@ -338,6 +360,26 @@ STUBS
     $keep();
     $check($cache::get($project, $parts()) === $json && $cache::$why === 'hit', 'kept: the text comes back as it was (hit)');
     $check($cache::get($project, $parts(null, '2001/2026-12-08 10:00:05/8/2026-12-01')) === null && $cache::$why === 'key-changed:stamp', 'an issue of the project or its own row moved: key-changed:stamp');
+
+    // ---- the custom attributes: rows written by SQL, past the settings' save (no number moves)
+    $check($p['attributes'] === '3/0/7/2026-12-10 15:00:00', 'the attributes of the project and the shared ones (project_id 0) are a part', $p['attributes']);
+    $check(in_array(['pm_portal_attributes', 'project_id', [0, 20]], $GLOBALS['t']['asked'], true), 'read for the shared ones and the ones of this project only');
+    $GLOBALS['t']['attrs'][0] = [3, 0, 12, '2026-12-10 15:00:00'];
+    $check($state() === ['key-changed:attributes', 'key-changed:attributes'], 'a shared attribute added by SQL (INSERT, updated_at as it was): the copy of every project is not used');
+    $keep();
+    $GLOBALS['t']['attrs'][20] = [1, 1, 5, '2026-12-01 09:00:00'];
+    $check($state() === ['key-changed:attributes', 'hit'], 'an attribute of the project marked deleted by SQL without updated_at: the copy of that project only');
+    $keep();
+    $GLOBALS['t']['attrs'][21] = [3, 1, 9, '2026-12-10 16:00:00'];
+    $check($state() === ['hit', 'key-changed:attributes'], 'an attribute of the other project changed (updated_at): the copy of the other project only');
+    $keep();
+    $GLOBALS['t']['attrs_table'] = false;
+    $check($parts()['attributes'] === '', 'no attributes table (a site before them): an empty part, nothing breaks');
+    $GLOBALS['t']['attrs_table'] = true;
+    $plugin = $cache::version();
+    $check(preg_match('/\A[0-9a-f]{32}:[0-9a-f]{12}\z/', $plugin) === 1, 'the plugin part: config.json and the content of the code', $plugin);
+    $code = array_merge(glob(__DIR__ . '/../ExmentPM/*.php'), glob(__DIR__ . '/../ExmentPM/resources/lang/*/*.php'));
+    $check(substr($plugin, 33) === \App\Plugins\ExmentPM\AssetVersion::ofFiles($code), 'the hash of the code is the one of its PHP files and its words');
 
     // ---- a save moves the number of the project it belongs to
     $saves = [

@@ -63,6 +63,61 @@ class AssetVersion
     }
 
     /**
+     * One hash of the content of several files (the plugin's code): 12 hex characters, '0' when
+     * none can be read. Kept like of(): for the request, and in Laravel's cache under the files'
+     * paths, times and sizes - so the files are read once after one of them changes; on the
+     * other requests only their times and sizes are looked at.
+     *
+     * @param array<int, string> $files
+     */
+    public static function ofFiles(array $files): string
+    {
+        sort($files);
+        $stats = [];
+        foreach ($files as $file) {
+            $mtime = is_file($file) ? @filemtime($file) : false;
+            $size = $mtime !== false ? @filesize($file) : false;
+            $stats[] = $file . '|' . ($mtime === false ? '-' : $mtime) . '|' . ($size === false ? '-' : $size);
+        }
+        $key = 'files:' . md5(implode("\n", $stats));
+        if (isset(static::$memo[$key])) {
+            return static::$memo[$key];
+        }
+
+        $cacheKey = 'exment_pm_code_v:' . md5($key);
+        $hash = null;
+        try {
+            $hit = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_string($hit) && preg_match('/\A[0-9a-f]{12}\z/', $hit) === 1) {
+                $hash = $hit;
+            }
+        } catch (\Throwable $e) {
+            // no cache: read the files
+        }
+        if ($hash === null) {
+            $each = [];
+            foreach ($files as $file) {
+                $one = is_file($file) ? @md5_file($file) : false;
+                if (is_string($one) && $one !== '') {
+                    // the name inside the plugin and the content: not where the plugin is
+                    $each[] = basename(dirname($file)) . '/' . basename($file) . '=' . $one;
+                }
+            }
+            if (empty($each)) {
+                return '0';
+            }
+            $hash = substr(md5(implode("\n", $each)), 0, 12);
+            try {
+                \Illuminate\Support\Facades\Cache::put($cacheKey, $hash, 60 * 60 * 24 * 30);
+            } catch (\Throwable $e) {
+                // kept for this request only
+            }
+        }
+
+        return static::$memo[$key] = $hash;
+    }
+
+    /**
      * The hash of the file's content, read now (no cache).
      */
     public static function hash(string $file): ?string

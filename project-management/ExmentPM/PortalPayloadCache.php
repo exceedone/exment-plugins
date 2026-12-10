@@ -46,7 +46,15 @@ use Illuminate\Support\Facades\DB;
  *  - plugins: which plugins there are, in which version, switched on or off, and this
  *    plugin's own settings - not when a row was written: another plugin that keeps its own
  *    notes in its row (when it last ran) wrote there every few minutes;
- *  - columns: the columns of the issues' and the projects' tables (count and newest row).
+ *  - columns: the columns of the issues' and the projects' tables (count and newest row);
+ *  - attributes: the custom attributes of this project and the shared ones (project_id 0) in
+ *    pm_portal_attributes (count, deleted marks, newest row, newest change), read each time: a row added or
+ *    deleted there by SQL, past the settings' save, is seen at once (an UPDATE by SQL only when
+ *    it also sets updated_at);
+ *  - plugin: the plugin as it is installed - its config.json and the content of its code (the
+ *    PHP files and the words). An update that keeps the version in config.json (it is raised
+ *    only at a release) is a new plugin all the same: a copy built by the code before is not
+ *    used by the code after.
  * A copy also notes the other projects it shows issues of (children and related issues
  * elsewhere) with the number of saves of each: it is not used once one of them has moved.
  *
@@ -56,6 +64,12 @@ use Illuminate\Support\Facades\DB;
  * save through the models), the time shown beside somebody's reading when they read an issue
  * again, a person's picture or their own notice settings, a view of a table. The "refresh"
  * button and the reading that follows a person's own change never use a kept copy.
+ *
+ * The copies and the numbers are in Laravel's cache store (CACHE_STORE / CACHE_DRIVER): on a
+ * site whose cache is Redis, memcached or the database, deleting storage/framework/cache/data
+ * does not reach them. After writing rows by SQL, `php artisan cache:clear` (as the user PHP
+ * runs as) ends every copy, whatever the store; a save of the portal's settings ends the copies
+ * of every project (portalChanged).
  *
  * A copy is one person's, under a key that holds the person and the site: it is never given to
  * anybody else. It is kept as the text the page sends (JSON), compressed.
@@ -327,6 +341,7 @@ class PortalPayloadCache
                 'site-settings' => static::siteSettingsStamp(),
                 'plugins' => static::pluginsStamp(),
                 'columns' => static::rowsStamp('custom_columns', 'custom_table_id', static::tableIds($shareTypes)),
+                'attributes' => static::attributesStamp($pid),
             ];
         } catch (\Throwable $e) {
             static::$why = 'store-failed';
@@ -606,6 +621,26 @@ class PortalPayloadCache
     }
 
     /**
+     * The custom attributes the project's issues show (its own and the shared ones), as rows of
+     * pm_portal_attributes: count, newest row, newest change. '' without the table.
+     */
+    protected static function attributesStamp(int $projectId): string
+    {
+        try {
+            if (!class_exists(PortalAttributes::class) || !PortalAttributes::exists()) {
+                return '';
+            }
+            // a row's deleted mark counts too: the settings set it with updated_at, SQL perhaps without
+            $row = DB::table(PortalAttributes::TABLE)->whereIn('project_id', [PortalAttributes::SHARED, $projectId])
+                ->selectRaw('count(*) as pm_n, count(deleted_at) as pm_d, max(id) as pm_id, max(updated_at) as pm_at')->first();
+
+            return intval($row->pm_n ?? 0) . '/' . intval($row->pm_d ?? 0) . '/' . intval($row->pm_id ?? 0) . '/' . strval($row->pm_at ?? '');
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
      * @param array<int, string> $tableNames
      * @return array<int, int>
      */
@@ -639,9 +674,12 @@ class PortalPayloadCache
     }
 
     /**
-     * The plugin as it is installed: what its config.json says. Not where its files are or
-     * when they were written - a site that keeps its plugins elsewhere and copies them in gives
-     * them another place or time on each copy, and nothing kept under those was ever found again.
+     * The plugin as it is installed: what its config.json says and the content of its code (the
+     * PHP files that build the data, and its words). Not where its files are or when they were
+     * written - a site that keeps its plugins elsewhere and copies them in gives them another
+     * place or time on each copy, and nothing kept under those was ever found again. The code
+     * counts because the version in config.json stays the same between releases: a copy built
+     * by the code before an update was used after it (until its ten minutes ended).
      */
     public static function version(): string
     {
@@ -649,6 +687,14 @@ class PortalPayloadCache
         if ($version === null) {
             $file = __DIR__ . '/config.json';
             $version = is_file($file) ? strval(@md5_file($file)) : '';
+            try {
+                if (class_exists(AssetVersion::class)) {
+                    $code = array_merge(glob(__DIR__ . '/*.php') ?: [], glob(__DIR__ . '/resources/lang/*/*.php') ?: []);
+                    $version .= ':' . AssetVersion::ofFiles($code);
+                }
+            } catch (\Throwable $e) {
+                // config.json alone
+            }
         }
 
         return $version;
