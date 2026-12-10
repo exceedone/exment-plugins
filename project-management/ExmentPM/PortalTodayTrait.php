@@ -64,6 +64,7 @@ trait PortalTodayTrait
         $issueTable = $this->issue_table->table_name;
         $boot = [
             'view' => $view,
+            'me' => $me,
             'today' => $today,
             'days' => $view === 'upcoming' ? $days : [$today],
             'rows' => $rows,
@@ -720,6 +721,7 @@ trait PortalTodayTrait
             $row['inbox'] = PortalInbox::isInbox($issue->parent_id);
             $out[] = $row;
         }
+        $out = $this->dashboardParents($out, $cards);
         usort($out, function ($a, $b) {
             return [strval($a['due']), $a['time'] === '' ? '99' : $a['time'], intval($a['id'])]
                 <=> [strval($b['due']), $b['time'] === '' ? '99' : $b['time'], intval($b['id'])];

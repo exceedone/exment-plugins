@@ -6,7 +6,7 @@
     foreach (['title', 'help', 'pick', 'group', 'group_pj', 'group_as', 'meeting', 'meeting_off', 'print', 'csv', 'more', 'late', 'remove', 'pick_all', 'pick_none', 'pick_limit', 'pick_people'] as $k) {
         $texts[$k] = strval(PortalDefinition::trans('asg.' . $k));
     }
-    foreach (['me', 'status', 'due', 'due_any', 'due_overdue', 'due_week', 'count', 'none', 'loading', 'fail', 'all', 'pick', 'col_key', 'col_subject', 'col_project', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up'] as $k) {
+    foreach (['me', 'status', 'due', 'due_any', 'due_overdue', 'due_week', 'count', 'none', 'loading', 'fail', 'all', 'pick', 'col_key', 'col_subject', 'col_project', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up', 'parent', 'by_parent', 'by_parent_help', 'no_parent'] as $k) {
         $texts['a_' . $k] = strval(PortalDefinition::trans('all.' . $k));
     }
 @endphp
@@ -61,6 +61,18 @@
 .pp-asg td.due .w{font-size:11px;color:var(--g-mute);}
 .pp-asg tr.late td.due .d,.pp-asg tr.late td.due .w{color:var(--g-red);font-weight:700;}
 .pp-asg td.up{white-space:nowrap;color:var(--g-mute);}
+/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+.pp-asg .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.pp-asg td.sub .pa{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--g-mute);}
+.pp-asg td.sub a.pa{color:var(--g-mute);}
+.pp-asg td.sub a.pa:hover{color:var(--g-text);}
+.pp-asg td.sub .pa .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
+.pp-asg tr.pa-h th{padding:5px 8px;background:color-mix(in srgb, var(--g-soft) 60%, var(--g-box));border-bottom:1px solid var(--g-line);color:var(--g-text);font-size:12px;font-weight:700;white-space:normal;}
+.pp-asg tr.pa-h th a{color:inherit;}
+.pp-asg tr.pa-h th .k{font-family:Menlo,Consolas,monospace;color:#3c8dbc;margin-right:6px;}
+.pp-asg tr.pa-h th .n{font-weight:400;color:var(--g-mute);margin-left:6px;}
+.pp-asg tr.pa-h th .fa{color:var(--g-mute);margin-right:4px;}
+.pp-asg tbody tr.pa-h:hover th{background:color-mix(in srgb, var(--g-soft) 60%, var(--g-box));}
 .pp-asg .chip{display:inline-block;border-radius:9px;padding:1px 8px;color:#fff;font-size:11px;white-space:nowrap;}
 .pp-asg .pp-g-none{padding:28px;text-align:center;color:var(--g-mute);background:var(--g-box);border:1px solid var(--g-line);border-radius:7px;margin-top:12px;}
 .pp-asg .pp-g-exit{display:none;}
@@ -80,6 +92,7 @@ html.pp-asg-meeting .pp-asg .pp-g-gh{font-size:20px;padding:10px 14px;}
 html.pp-asg-meeting .pp-asg .pp-g-gh .n,html.pp-asg-meeting .pp-asg .pp-g-gh .late,html.pp-asg-meeting .pp-asg .pp-g-sum{font-size:15px;}
 html.pp-asg-meeting .pp-asg .chip{font-size:14px;padding:2px 11px;border-radius:12px;}
 html.pp-asg-meeting .pp-asg td.due .w{font-size:13px;}
+html.pp-asg-meeting .pp-asg td.sub .pa,html.pp-asg-meeting .pp-asg tr.pa-h th{font-size:14px;}
 html.pp-asg-meeting .pp-asg .pp-g-chip{font-size:15px;}
 html.pp-asg-meeting .pp-asg .pp-g-chip button{display:none;}
 html.pp-asg-meeting .pp-asg .pp-g-chip{padding:4px 12px;}
@@ -99,6 +112,10 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
   .pp-asg td{border:0;padding:0;width:auto;}
   .pp-asg td.sub{flex:1 1 100%;font-size:14px;order:-1;}
   .pp-asg td.sub a::after{content:"";position:absolute;inset:0;}
+  .pp-asg td.sub a.pa{position:relative;z-index:1;padding:4px 0;}
+  .pp-asg td.sub a.pa::after{content:none;}
+  .pp-asg tbody tr.pa-h{display:block;padding:0;}
+  .pp-asg tr.pa-h th{display:block;padding:8px 10px;}
   .pp-asg td.due .d,.pp-asg td.due .w{display:inline;}
   .pp-asg td.up{display:none;}
   .pp-asg tr.late{box-shadow:inset 3px 0 0 var(--g-red);background:#fff6f5;}
@@ -163,6 +180,11 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
     // said once after 「全員を選ぶ」 took only the first of more people than may be listed at once
     var limitNote = false;
     S.meeting = new URLSearchParams(location.search).get('meeting') === '1';
+    // 「親ごと」: kept in this browser per person, for each list (pp_bypar.u<id>: asg, today, dash, all)
+    var PA_KEY = 'pp_bypar.u' + String(D.me || 0);
+    function paPrefs() { try { var v = JSON.parse(localStorage.getItem(PA_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+    function paSave(on) { var v = paPrefs(); if (on) { v.asg = 1; } else { delete v.asg; } try { localStorage.setItem(PA_KEY, JSON.stringify(v)); } catch (e) { /* full or blocked */ } }
+    S.byPa = !!paPrefs().asg;
 
     function query(forFile) {
         var p = new URLSearchParams();
@@ -199,6 +221,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             '<span class="pp-g-seg pp-g-hide" role="group" aria-label="' + esc(L.group) + '">' + [['pj', L.group_pj], ['as', L.group_as]].map(function (o) {
                 return '<button type="button" data-group="' + o[0] + '" class="' + (S.group === o[0] ? 'on' : '') + '" aria-pressed="' + (S.group === o[0] ? 'true' : 'false') + '">' + esc(o[1]) + '</button>';
             }).join('') + '</span>' +
+            '<button type="button" class="pp-g-btn pp-g-hide' + (S.byPa ? ' on' : '') + '" id="pp-g-bypa" aria-pressed="' + (S.byPa ? 'true' : 'false') + '" title="' + esc(L.a_by_parent_help) + '"><i class="fa fa-sitemap"></i> ' + esc(L.a_by_parent) + '</button>' +
             '<span class="pp-g-tools">' +
             '<button type="button" class="pp-g-btn pp-g-hide" id="pp-g-meeting"><i class="fa fa-television"></i> ' + esc(L.meeting) + '</button>' +
             '<button type="button" class="pp-g-btn pp-g-exit" id="pp-g-exit"><i class="fa fa-compress"></i> ' + esc(L.meeting_off) + '</button>' +
@@ -210,6 +233,29 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             var home = bar.querySelector('[data-f="' + openPop.getAttribute('data-kind') + '"]');
             if (home) { home.appendChild(openPop); } else { openPop = null; }
         }
+    }
+    // The parent issue of a row, small above its subject: its key and a short subject, a link to it.
+    function paLine(r) {
+        if (!r.pa || !r.pa.u) { return ''; }
+        return '<a class="pa" href="' + esc(r.pa.u) + '" data-pp-aside data-pp-subject="' + esc(r.pa.s) + '" title="' + esc(L.a_parent + ': ' + r.pa.k + ' ' + r.pa.s) + '">' +
+            '<span class="pp-sr">' + esc(L.a_parent) + ': </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">' + esc(r.pa.k) + '</span>' + esc(r.pa.s) + '</a>';
+    }
+    // The rows by parent, in their order: a parent where its first row was, 「親なし」 last.
+    function byParent(rows) {
+        var out = [], at = {}, none = null;
+        rows.forEach(function (r) {
+            var id = r.pa && r.pa.id ? String(r.pa.id) : '';
+            if (!id) { (none = none || { pa: null, rows: [] }).rows.push(r); return; }
+            if (!at[id]) { at[id] = { pa: r.pa, rows: [] }; out.push(at[id]); }
+            at[id].rows.push(r);
+        });
+        if (none) { out.push(none); }
+        return out;
+    }
+    function paHead(g, cols) {
+        return '<tr class="pa-h"><th colspan="' + cols + '" scope="colgroup">' + (g.pa
+            ? '<i class="fa fa-level-up" aria-hidden="true"></i><span class="pp-sr">' + esc(L.a_parent) + ': </span><a href="' + esc(g.pa.u) + '" data-pp-aside data-pp-subject="' + esc(g.pa.s) + '"><span class="k">' + esc(g.pa.k) + '</span>' + esc(g.pa.s) + '</a>'
+            : esc(L.a_no_parent)) + '<span class="n">' + esc(String(L.a_count).replace(':n', g.rows.length)) + '</span></th></tr>';
     }
     function chip(m) { return m && m.l ? '<span class="chip" style="background:' + esc(color(m.c)) + '">' + esc(m.l) + '</span>' : ''; }
     function drawList() {
@@ -234,6 +280,16 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
         // with one person listed and grouped by project, a column of that one name says nothing
         var withAs = S.group === 'pj' && S.as.length > 1;
         var withPj = S.group === 'as';
+        var cols = 6 + (withAs ? 1 : 0) + (withPj ? 1 : 0);
+        function rowHtml(r) {
+            return '<tr class="' + (r.late ? 'late' : '') + '">' + (withPj ? '<td class="pj">' + esc(r.project) + '</td>' : '') +
+                '<td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
+                '<td class="sub">' + (S.byPa ? '' : paLine(r)) + '<a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
+                (withAs ? '<td class="as">' + esc((r.as || []).map(nameOf).join(', ')) + '</td>' : '') +
+                '<td>' + chip(r.status) + '</td>' +
+                '<td class="due"><span class="d">' + esc(r.due || '') + '</span>' + (r.due_label ? ' <span class="w">' + (r.late ? '<i class="fa fa-exclamation-circle"></i> ' : '') + esc(r.due_label) + '</span>' : '') + '</td>' +
+                '<td>' + chip(r.priority) + '</td><td class="up">' + esc(r.up || '') + '</td></tr>';
+        }
         listEl.innerHTML = groups.map(function (g) {
             return '<section class="pp-g-group"><div class="pp-g-gh"><i class="fa ' + (S.group === 'as' ? 'fa-user' : 'fa-folder-open-o') + '"></i><span>' + esc(g.name) + '</span>' +
                 '<span class="n">' + esc(String(L.a_count).replace(':n', g.count)) + '</span>' +
@@ -242,15 +298,9 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
                 (!g.rows.length ? '</section>' : '<table><colgroup>' + (withPj ? '<col class="c-pj">' : '') + '<col class="c-key"><col>' + (withAs ? '<col class="c-as">' : '') +
                 '<col class="c-st"><col class="c-due"><col class="c-pr"><col class="c-up"></colgroup><thead><tr>' + (withPj ? '<th>' + esc(L.a_col_project) + '</th>' : '') + '<th>' + esc(L.a_col_key) + '</th><th>' + esc(L.a_col_subject) + '</th>' +
                 (withAs ? '<th>' + esc(L.a_col_as) + '</th>' : '') + '<th>' + esc(L.a_col_status) + '</th><th>' + esc(L.a_col_due) + '</th><th>' + esc(L.a_col_priority) + '</th><th>' + esc(L.a_col_up) + '</th></tr></thead><tbody>' +
-                g.rows.map(function (r) {
-                    return '<tr class="' + (r.late ? 'late' : '') + '">' + (withPj ? '<td class="pj">' + esc(r.project) + '</td>' : '') +
-                        '<td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
-                        '<td class="sub"><a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
-                        (withAs ? '<td class="as">' + esc((r.as || []).map(nameOf).join(', ')) + '</td>' : '') +
-                        '<td>' + chip(r.status) + '</td>' +
-                        '<td class="due"><span class="d">' + esc(r.due || '') + '</span>' + (r.due_label ? ' <span class="w">' + (r.late ? '<i class="fa fa-exclamation-circle"></i> ' : '') + esc(r.due_label) + '</span>' : '') + '</td>' +
-                        '<td>' + chip(r.priority) + '</td><td class="up">' + esc(r.up || '') + '</td></tr>';
-                }).join('') + '</tbody></table></section>');
+                // 「親ごと」: the rows of each parent under a line of its own, in the order they were
+                (S.byPa ? byParent(g.rows).map(function (pg) { return paHead(pg, cols) + pg.rows.map(rowHtml).join(''); }).join('') : g.rows.map(rowHtml).join('')) +
+                '</tbody></table></section>');
         }).join('');
     }
     function draw() { drawBar(); drawList(); }
@@ -354,6 +404,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
         }
         var group = ev.target.closest('[data-group]');
         if (group) { S.group = group.getAttribute('data-group'); closePop(); load(); return; }
+        // 「親ごと」: drawn again from the rows already here (nothing asked of the server)
+        if (ev.target.closest('#pp-g-bypa')) { S.byPa = !S.byPa; paSave(S.byPa); closePop(); draw(); return; }
         if (ev.target.closest('#pp-g-meeting')) { closePop(); meeting(true); return; }
         if (ev.target.closest('#pp-g-exit')) { meeting(false); return; }
         if (ev.target.closest('#pp-g-print')) { closePop(); window.print(); return; }

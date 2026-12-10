@@ -1890,6 +1890,10 @@ return [
         'dl_csv_screen' => 'CSV (the fields of the list)',
         'archived' => ' (archived)',
         'sep' => ' · ',
+        'parent' => 'Parent issue',
+        'by_parent' => 'By parent',
+        'by_parent_help' => 'Group the issues by their parent issue',
+        'no_parent' => 'No parent',
     ],
     // the page of a project the user cannot open
     'not_member' => [

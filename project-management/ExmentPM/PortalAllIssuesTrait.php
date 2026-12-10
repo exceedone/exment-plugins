@@ -344,6 +344,7 @@ trait PortalAllIssuesTrait
             $row['up'] = $this->fmtAt($issue->updated_at ?? $issue->created_at);
             $rows[] = $row;
         }
+        $rows = $this->dashboardParents($rows, $cards);
 
         return response()->json(['ok' => true, 'rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages]);
     }

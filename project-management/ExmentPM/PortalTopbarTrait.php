@@ -439,6 +439,8 @@ trait PortalTopbarTrait
                 's' => strval(array_get($issue->value, array_get($is, 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
+                // the parent issue (pa), read below for all the items at once
+                'pa_id' => $this->dashboardParentId($issue->value, $is),
             ];
             // the very issue that was asked for: by its issue key or PROJECTKEY-id, first
             // the bare number is the issue's own id, which is one issue in the whole site
@@ -452,7 +454,7 @@ trait PortalTopbarTrait
         }
 
         return response()->json([
-            'items' => $items,
+            'items' => $this->dashboardParents($items, $cards),
             'more' => count($rows) > $limit,
         ]);
     }

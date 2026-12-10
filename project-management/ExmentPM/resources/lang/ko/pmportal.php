@@ -1882,6 +1882,10 @@ return [
         'dl_csv_screen' => 'CSV(목록과 같은 항목)',
         'archived' => ' (보관됨)',
         'sep' => ' · ',
+        'parent' => '상위 이슈',
+        'by_parent' => '상위 이슈별',
+        'by_parent_help' => '상위 이슈별로 묶어 표시',
+        'no_parent' => '상위 이슈 없음',
     ],
     // the page of a project the user cannot open
     'not_member' => [

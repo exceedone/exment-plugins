@@ -16,6 +16,13 @@
             p: String((D.project && D.project.name) || ''),
             t: Date.now()
         };
+        // its parent issue, when it is one of this project's (the lists of 最近見た show it)
+        var parent = i.parent ? issueById(i.parent) : null;
+        if (parent) {
+            entry.pk = String(parent.key || '');
+            entry.ps = String(parent.subject || '').replace(/\s+/g, ' ').slice(0, 60);
+            entry.pu = pageUrl().replace(/^https?:\/\/[^\/]+/, '') + '#issue-' + keyRef(parent);
+        }
         var key = 'pp_recent.u' + String(D.me || 0);
         var list = [];
         try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { list = []; }

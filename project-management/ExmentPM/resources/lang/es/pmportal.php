@@ -1882,6 +1882,10 @@ return [
         'dl_csv_screen' => 'CSV (los campos de la lista)',
         'archived' => ' (archivado)',
         'sep' => ' · ',
+        'parent' => 'Incidencia principal',
+        'by_parent' => 'Por principal',
+        'by_parent_help' => 'Agrupar las incidencias por su incidencia principal',
+        'no_parent' => 'Sin principal',
     ],
     // the page of a project the user cannot open
     'not_member' => [

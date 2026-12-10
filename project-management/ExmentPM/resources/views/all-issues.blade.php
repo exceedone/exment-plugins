@@ -8,7 +8,7 @@
     $texts = [];
     foreach (['projects', 'assignees', 'me', 'status', 'open', 'priority', 'type', 'due', 'due_any', 'due_overdue', 'due_today', 'due_week', 'due_none',
               'words', 'sort_due', 'sort_pr', 'sort_up', 'sort_key', 'count', 'none', 'loading', 'fail', 'prev', 'next', 'clear', 'save', 'save_ask',
-              'saved', 'del', 'all', 'pick', 'fav_only', 'dl', 'dl_xlsx_all', 'dl_xlsx_screen', 'dl_csv_all', 'dl_csv_screen', 'col_key', 'col_subject', 'col_project', 'col_type', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up', 'archived', 'sep'] as $k) {
+              'saved', 'del', 'all', 'pick', 'fav_only', 'dl', 'dl_xlsx_all', 'dl_xlsx_screen', 'dl_csv_all', 'dl_csv_screen', 'col_key', 'col_subject', 'col_project', 'col_type', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up', 'archived', 'sep', 'parent', 'by_parent', 'by_parent_help', 'no_parent'] as $k) {
         $texts[$k] = strval($a($k));
     }
 @endphp
@@ -42,6 +42,20 @@
 .pp-all tr:hover td{background:#f2f8f5;}
 .pp-all td.key a{font-family:Menlo,Consolas,monospace;font-weight:700;color:#3c8dbc;white-space:nowrap;}
 .pp-all td.sub a{color:var(--a-text);}
+/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+.pp-all .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.pp-all td.sub .pa{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--a-mute);}
+.pp-all td.sub a.pa{color:var(--a-mute);}
+.pp-all td.sub a.pa:hover{color:var(--a-text);}
+.pp-all td.sub .pa .k,.pp-all tr.pa-h th .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
+.pp-all tr.pa-h th{background:color-mix(in srgb, var(--a-soft) 60%, var(--a-box));font-size:12px;white-space:normal;padding:5px 8px;}
+.pp-all tr.pa-h th a{color:inherit;}
+.pp-all tr.pa-h th .k{color:#3c8dbc;}
+.pp-all tr.pa-h th .n{font-weight:400;color:var(--a-mute);margin-left:6px;}
+.pp-all tr.pa-h th .fa{color:var(--a-mute);margin-right:4px;}
+.pp-all tr.pa-h:hover th{background:color-mix(in srgb, var(--a-soft) 60%, var(--a-box));}
+.pp-all .pp-a-bypa{border:1px solid var(--a-line);background:var(--a-box);border-radius:4px;padding:3px 9px;cursor:pointer;font-size:12.5px;color:var(--a-text);}
+.pp-all .pp-a-bypa.on{border-color:var(--a-accent);font-weight:700;background:color-mix(in srgb, var(--a-accent) 10%, var(--a-box));}
 .pp-all .chip{display:inline-block;border-radius:9px;padding:1px 8px;color:#fff;font-size:11px;white-space:nowrap;}
 .pp-all .late{color:var(--a-red);font-weight:700;}
 .pp-all .mute{color:var(--a-mute);}
@@ -53,6 +67,9 @@
   .pp-all .pp-a-head .pp-a-dl a{white-space:normal;overflow-wrap:anywhere;}
   .pp-all #pp-a-list tbody tr{position:relative;}
   .pp-all #pp-a-list td.sub a::after{content:"";position:absolute;inset:0;}
+  .pp-all #pp-a-list td.sub a.pa{position:relative;z-index:1;padding:4px 0;}
+  .pp-all #pp-a-list td.sub a.pa::after{content:none;}
+  .pp-all .pp-a-bypa{min-height:44px;}
   /* iOS zooms into a field under 16px: the keyword, the selects and the pickers' search */
   .pp-all .pp-a-bar input.q,.pp-all .pp-a-bar select,.pp-all .pp-a-pop input[type=search]{font-size:16px;}
 }
@@ -62,6 +79,8 @@
   .pp-all table,.pp-all tbody,.pp-all tr,.pp-all td{display:block;width:100%;}
   .pp-all tr{border-bottom:1px solid var(--a-line);padding:6px 0;}
   .pp-all td{border:0;padding:2px 8px;}
+  .pp-all tr.pa-h{padding:0;}
+  .pp-all tr.pa-h th{display:block;padding:8px;}
   .pp-all td.c-pj,.pp-all td.c-up{font-size:11.5px;color:var(--a-mute);}
   /* the downloads on a line of their own (they ran off the screen),
      taps of 44px for the filters, the pages and the favourites box */
@@ -84,6 +103,8 @@
         <div class="pp-a-bar" id="pp-a-bar"></div>
         <div class="pp-a-sv" id="pp-a-sv"></div>
         <div class="pp-a-head"><span id="pp-a-count"></span>
+            {{-- 「親ごと」: the rows of each parent issue together (kept per person in this browser) --}}
+            <button type="button" class="pp-a-bypa" id="pp-a-bypa" aria-pressed="false" title="{{ $texts['by_parent_help'] }}"><i class="fa fa-sitemap"></i> {{ $texts['by_parent'] }}</button>
             {{-- the same list as a file --}}
             <span class="pp-a-dl" id="pp-a-dl"></span>
             <span class="pg" id="pp-a-pg"></span></div>
@@ -98,6 +119,12 @@
     var B = JSON.parse(document.getElementById('pp-a-boot').textContent);
     var D = B.boot, L = B.L;
     var KEY = 'pmportal.all.u' + String(D.me || 0);
+    // 「親ごと」: kept in this browser per person, for each list (pp_bypar.u<id>: asg, today, dash, all)
+    var PA_KEY = 'pp_bypar.u' + String(D.me || 0);
+    function paPrefs() { try { var v = JSON.parse(localStorage.getItem(PA_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+    function paSave(on) { var v = paPrefs(); if (on) { v.all = 1; } else { delete v.all; } try { localStorage.setItem(PA_KEY, JSON.stringify(v)); } catch (e) { /* full or blocked */ } }
+    var byPa = !!paPrefs().all;
+    var lastRes = null;
     function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function tx(k, n) { return String(L[k] || k).replace(':n', n); }
 
@@ -269,7 +296,42 @@
             return '<a href="' + esc(D.export_url + '?' + (q ? q + '&' : '') + 'fmt=' + d[0] + '&cols=' + d[1]) + '">' + esc(d[2]) + '</a>';
         }).join('');
     }
+    // The rows by parent, in their order: a parent where its first row was, 「親なし」 last.
+    function byParent(rows) {
+        var out = [], at = {}, none = null;
+        rows.forEach(function (r) {
+            var id = r.pa && r.pa.id ? String(r.pa.id) : '';
+            if (!id) { (none = none || { pa: null, rows: [] }).rows.push(r); return; }
+            if (!at[id]) { at[id] = { pa: r.pa, rows: [] }; out.push(at[id]); }
+            at[id].rows.push(r);
+        });
+        if (none) { out.push(none); }
+        return out;
+    }
+    // the parent issue of a row, small above its subject: its key and a short subject, a link to it
+    function paLine(r) {
+        if (byPa || !r.pa || !r.pa.u) { return ''; }
+        return '<a class="pa" href="' + esc(r.pa.u) + '" data-pp-aside data-pp-subject="' + esc(r.pa.s) + '" title="' + esc(L.parent + ': ' + r.pa.k + ' ' + r.pa.s) + '">' +
+            '<span class="pp-sr">' + esc(L.parent) + ': </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">' + esc(r.pa.k) + '</span>' + esc(r.pa.s) + '</a>';
+    }
+    function paHead(g) {
+        return '<tr class="pa-h"><th colspan="9" scope="colgroup">' + (g.pa
+            ? '<i class="fa fa-level-up" aria-hidden="true"></i><span class="pp-sr">' + esc(L.parent) + ': </span><a href="' + esc(g.pa.u) + '" data-pp-aside data-pp-subject="' + esc(g.pa.s) + '"><span class="k">' + esc(g.pa.k) + '</span>' + esc(g.pa.s) + '</a>'
+            : esc(L.no_parent)) + '<span class="n">' + esc(tx('count', g.rows.length)) + '</span></th></tr>';
+    }
+    var bypaBtn = document.getElementById('pp-a-bypa');
+    function paintBypa() {
+        if (!bypaBtn) { return; }
+        bypaBtn.classList.toggle('on', byPa);
+        bypaBtn.setAttribute('aria-pressed', byPa ? 'true' : 'false');
+    }
+    if (bypaBtn) {
+        // drawn again from the rows already here (nothing asked of the server)
+        bypaBtn.addEventListener('click', function () { byPa = !byPa; paSave(byPa); paintBypa(); if (lastRes) { draw(lastRes); } });
+    }
+    paintBypa();
     function draw(res) {
+        lastRes = res;
         F.page = res.page || 1;
         drawDl();
         document.getElementById('pp-a-count').textContent = tx('count', res.total);
@@ -282,14 +344,14 @@
         if (!res.rows.length) { box.innerHTML = '<div class="mute" style="padding:24px;text-align:center;">' + esc(L.none) + '</div>'; return; }
         box.innerHTML = '<table><thead><tr>' + th('key', L.col_key) + th('', L.col_subject) + th('', L.col_project) + th('', L.col_type) + th('', L.col_status) +
             th('pr', L.col_priority) + th('', L.col_as) + th('due', L.col_due) + th('up', L.col_up) + '</tr></thead><tbody>' +
-            res.rows.map(function (r) {
+            (byPa ? byParent(res.rows) : [{ rows: res.rows, flat: true }]).map(function (g) { return (g.flat ? '' : paHead(g)) + g.rows.map(function (r) {
                 return '<tr><td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
-                    '<td class="sub"><a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
+                    '<td class="sub">' + paLine(r) + '<a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
                     '<td class="c-pj">' + esc(r.project) + '</td><td>' + chip(r.type) + '</td><td>' + chip(r.status) + '</td><td>' + chip(r.priority) + '</td>' +
                     '<td>' + esc((r.as || []).join(', ')) + '</td>' +
                     '<td class="' + (r.late ? 'late' : '') + '" style="white-space:nowrap;">' + esc(r.due || '') + '</td>' +
                     '<td class="c-up mute" style="white-space:nowrap;">' + esc(r.up || '') + '</td></tr>';
-            }).join('') + '</tbody></table>';
+            }).join(''); }).join('') + '</tbody></table>';
     }
     box.addEventListener('click', function (ev) {
         var h = ev.target.closest('th[data-sort]');

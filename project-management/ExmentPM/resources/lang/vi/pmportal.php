@@ -1882,6 +1882,10 @@ return [
         'dl_csv_screen' => 'CSV (các mục giống danh sách)',
         'archived' => ' (đã lưu trữ)',
         'sep' => ' · ',
+        'parent' => 'Vấn đề cha',
+        'by_parent' => 'Theo vấn đề cha',
+        'by_parent_help' => 'Nhóm các vấn đề theo vấn đề cha',
+        'no_parent' => 'Không có vấn đề cha',
     ],
     // the page of a project the user cannot open
     'not_member' => [

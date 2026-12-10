@@ -10,6 +10,9 @@
         $myLang[$k] = strval($q($k));
     }
     $myLang['locale'] = str_replace('_', '-', app()->getLocale());
+    foreach (['parent', 'by_parent', 'by_parent_help', 'no_parent'] as $k) {
+        $myLang[$k] = strval(PortalDefinition::trans('all.' . $k));
+    }
 @endphp
 <style>
 .pp-my{--d-line:#dfe5ea;--d-text:#33434f;--d-sub:#8a97a3;--d-accent:var(--exm-ui-accent,#4cae93);--d-accent-d:var(--exm-ui-accent-strong,#3d9a80);--d-chip:#eef3f6;
@@ -50,8 +53,20 @@
 .pp-my .pp-my-row .mv{flex:none;border:1px solid var(--d-line);background:#fff;border-radius:5px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;color:inherit;}
 .pp-my .pp-my-row .mvbox{display:flex;gap:6px;align-items:center;}
 .pp-my .pp-my-row .mvbox select{max-width:220px;padding:2px 4px;border:1px solid var(--d-line);border-radius:5px;}
+/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+.pp-my .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.pp-my .pp-my-row .sj .pa{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--d-sub);}
+.pp-my .pp-my-row .sj .pa .k,.pp-my .pp-my-pah .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
+.pp-my .pp-my-pah{display:flex;align-items:baseline;gap:6px;padding:6px 8px 4px;font-size:12px;font-weight:700;color:var(--d-text);background:#fbfcfd;border-bottom:1px solid #f1f4f6;}
+.pp-my .pp-my-pah a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pp-my .pp-my-pah a:hover{text-decoration:underline;}
+.pp-my .pp-my-pah .k{color:#3c8dbc;}
+.pp-my .pp-my-pah .c{color:var(--d-sub);font-weight:400;font-size:11.5px;white-space:nowrap;}
+.pp-my .pp-my-pah .fa{color:var(--d-sub);}
+.pp-my .pp-my-bypa{border:1px solid var(--d-line);background:#fff;border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:6px;}
+.pp-my .pp-my-bypa.on{border-color:var(--d-accent);color:var(--d-accent-d);font-weight:700;background:var(--bl-hover,var(--exm-ui-accent-soft,#f2f8f5));}
 .pp-my .pp-my-more{padding:8px 16px;color:var(--d-sub);font-size:12px;}
-@media (max-width:640px){.pp-my .pp-my-row{flex-wrap:wrap;}.pp-my .pp-my-row .sj{flex:1 1 100%;white-space:normal;}.pp-my .pp-my-add{margin-left:0;}
+@media (max-width:640px){.pp-my .pp-my-row{flex-wrap:wrap;}.pp-my .pp-my-bypa{min-height:44px;}.pp-my .pp-my-row .sj .pa{padding:4px 0;}.pp-my .pp-my-row .sj{flex:1 1 100%;white-space:normal;}.pp-my .pp-my-add{margin-left:0;}
     .pp-my .pp-my-row .dt{width:40px;height:34px;}}
 </style>
 
@@ -65,6 +80,8 @@
                 <a href="{{ $urls['upcoming'] }}" class="{{ $view === 'upcoming' ? 'on' : '' }}" @if($view === 'upcoming') aria-current="page" @endif><i class="fa fa-calendar"></i>{{ $q('view_upcoming') }}</a>
                 <a href="{{ $urls['inbox'] }}" class="{{ $view === 'inbox' ? 'on' : '' }}" @if($view === 'inbox') aria-current="page" @endif><i class="fa fa-inbox"></i>{{ $q('view_inbox') }}</a>
             </nav>
+            {{-- 「親ごと」: the rows of each parent issue together (kept per person in this browser) --}}
+            <button type="button" class="pp-my-bypa" id="pp-my-bypa" aria-pressed="false" title="{{ PortalDefinition::trans('all.by_parent_help') }}"><i class="fa fa-sitemap"></i> {{ PortalDefinition::trans('all.by_parent') }}</button>
             <button type="button" class="pp-my-add" onclick="window.ppQuickAdd && window.ppQuickAdd()"><i class="fa fa-bolt"></i> {{ $q('button') }} <small>q</small></button>
         </div>
         <div class="pp-my-help">{{ $q('help_' . $view) }}@if($view !== 'inbox') {{ $q('drag_help') }}@endif</div>
@@ -84,6 +101,12 @@
     var token = document.querySelector('meta[name="csrf-token"]');
     var CSRF = token ? token.getAttribute('content') : '';
     var dragId = null;
+    // 「親ごと」: kept in this browser per person, for each list (pp_bypar.u<id>: asg, today, dash, all)
+    var PA_KEY = 'pp_bypar.u' + String(B.me || 0);
+    var bypaBtn = document.getElementById('pp-my-bypa');
+    function paPrefs() { try { var v = JSON.parse(localStorage.getItem(PA_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } }
+    function paSave(on) { var v = paPrefs(); if (on) { v.today = 1; } else { delete v.today; } try { localStorage.setItem(PA_KEY, JSON.stringify(v)); } catch (e) { /* full or blocked */ } }
+    var byPa = !!paPrefs().today;
 
     function h(s) {
         return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -119,21 +142,45 @@
             : '';
         var inboxDue = B.view === 'inbox' && r.due ? '<span class="meta">' + h(dayTitle(r.due)) + '</span>' : '';
         var mv = B.view === 'inbox' && r.can_edit && B.move_base ? '<button type="button" class="mv"><i class="fa fa-share"></i> ' + h(L.move) + '</button>' : '';
+        // the parent issue, small above the subject (with 「親ごと」 it heads the rows instead)
+        var pa = !byPa && r.pa && r.pa.u
+            ? '<a class="pa" href="' + h(r.pa.u) + '" data-pp-aside data-pp-subject="' + h(r.pa.s) + '" title="' + h(L.parent + ': ' + r.pa.k + ' ' + r.pa.s) + '"><span class="pp-sr">' + h(L.parent) + ': </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">' + h(r.pa.k) + '</span>' + h(r.pa.s) + '</a>'
+            : '';
         return '<div class="pp-my-row" data-id="' + h(r.id) + '"' + (drag ? ' draggable="true"' : '') + '>' + pr +
-            '<span class="sj"><a href="' + h(r.url) + '">' + h(r.subject) + '</a></span>' +
+            '<span class="sj">' + pa + '<a href="' + h(r.url) + '">' + h(r.subject) + '</a></span>' +
             (r.time ? '<span class="tm">' + h(r.time) + '</span>' : '') + late + inboxDue +
             '<span class="meta">' + h(r.key) + (B.view !== 'inbox' ? ' · ' + h(r.project) : '') + '</span>' + st + date + mv + '</div>';
+    }
+    // The rows by parent, in their order: a parent where its first row was, 「親なし」 last.
+    function byParent(rows) {
+        var out = [], at = {}, none = null;
+        rows.forEach(function (r) {
+            var id = r.pa && r.pa.id ? String(r.pa.id) : '';
+            if (!id) { (none = none || { pa: null, rows: [] }).rows.push(r); return; }
+            if (!at[id]) { at[id] = { pa: r.pa, rows: [] }; out.push(at[id]); }
+            at[id].rows.push(r);
+        });
+        if (none) { out.push(none); }
+        return out;
+    }
+    function rowsHtml(rows) {
+        if (!byPa) { return rows.map(rowHtml).join(''); }
+        return byParent(rows).map(function (g) {
+            return '<div class="pp-my-pah">' + (g.pa
+                ? '<i class="fa fa-level-up" aria-hidden="true"></i><span class="pp-sr">' + h(L.parent) + ': </span><a href="' + h(g.pa.u) + '" data-pp-aside data-pp-subject="' + h(g.pa.s) + '"><span class="k">' + h(g.pa.k) + '</span>' + h(g.pa.s) + '</a>'
+                : '<span>' + h(L.no_parent) + '</span>') + '<span class="c">' + g.rows.length + '</span></div>' + g.rows.map(rowHtml).join('');
+        }).join('');
     }
     function section(cls, title, day, rows, emptyText) {
         return '<section class="pp-my-sec ' + cls + '"' + (day ? ' data-day="' + h(day) + '"' : '') + '>' +
             '<div class="pp-my-sh">' + h(title) + ' <span class="c">' + rows.length + '</span></div>' +
-            (rows.length ? rows.map(rowHtml).join('') : (emptyText ? '<div class="pp-my-none">' + h(emptyText) + '</div>' : '')) + '</section>';
+            (rows.length ? rowsHtml(rows) : (emptyText ? '<div class="pp-my-none">' + h(emptyText) + '</div>' : '')) + '</section>';
     }
     function draw() {
         var html = '';
         var rows = B.rows;
         if (B.view === 'inbox') {
-            html = rows.length ? '<section class="pp-my-sec">' + rows.map(rowHtml).join('') + '</section>'
+            html = rows.length ? '<section class="pp-my-sec">' + rowsHtml(rows) + '</section>'
                 : '<div class="pp-my-none" style="padding:14px 16px">' + h(L.empty_inbox) + '</div>';
         } else {
             var late = rows.filter(function (r) { return r.due && r.due < B.today; });
@@ -148,6 +195,13 @@
         }
         if (rows.length >= B.limit) { html += '<div class="pp-my-more">' + h(L.more.replace(':n', B.limit)) + '</div>'; }
         body.innerHTML = html;
+        if (bypaBtn) {
+            bypaBtn.classList.toggle('on', byPa);
+            bypaBtn.setAttribute('aria-pressed', byPa ? 'true' : 'false');
+        }
+    }
+    if (bypaBtn) {
+        bypaBtn.addEventListener('click', function () { byPa = !byPa; paSave(byPa); draw(); });
     }
     function rowOf(id) {
         for (var i = 0; i < B.rows.length; i++) { if (String(B.rows[i].id) === String(id)) { return B.rows[i]; } }

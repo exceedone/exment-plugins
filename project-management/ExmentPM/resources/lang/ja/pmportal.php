@@ -1892,6 +1892,10 @@ return [
         'dl_csv_screen' => 'CSV（一覧と同じ項目）',
         'archived' => '（アーカイブ）',
         'sep' => ' ・ ',
+        'parent' => '親課題',
+        'by_parent' => '親ごと',
+        'by_parent_help' => '親の課題ごとにまとめる',
+        'no_parent' => '親なし',
     ],
     // the page of a project the user cannot open
     'not_member' => [
