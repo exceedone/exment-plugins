@@ -442,6 +442,7 @@ Tel 02-000-0000',
     ],
     'office' => [
         'download' => '다운로드',
+        'save' => '저장',
         'edit' => '편집',
         'open_edit' => 'Office에서 열기(편집)',
         'back' => '← 파일로 돌아가기',

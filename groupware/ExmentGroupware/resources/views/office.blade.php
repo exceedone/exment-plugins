@@ -18,6 +18,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 .gw-spacer { flex: 1; }
 .gw-btn { font: inherit; font-size: 13px; padding: 4px 12px; border: 1px solid #c6ccd4; border-radius: 4px; background: #fff; color: inherit; cursor: pointer; text-decoration: none; }
 .gw-btn:hover { background: #f0f2f5; }
+.gw-btn:disabled, .gw-btn:disabled:hover { opacity: .45; cursor: default; background: transparent; }
 .gw-powered { font-size: 11px; color: #5f6b7a; white-space: nowrap; }
 .gw-powered a { color: inherit; }
 .gw-frame { position: absolute; top: 44px; left: 0; right: 0; bottom: 0; }
@@ -36,6 +37,9 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
 <div class="gw-bar">
     @if (!empty($file))
         <a class="gw-btn" href="{{ $file['download'] }}" data-gw="download">{{ $t('download') }}</a>
+        @if (!$view)
+            <button type="button" class="gw-btn" data-gw="save" disabled hidden>{{ $t('save') }}</button>
+        @endif
         @if (!empty($edit_url))
             <a class="gw-btn" href="{{ $edit_url }}" data-gw="edit">{{ $t('edit') }}</a>
         @endif
@@ -43,6 +47,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         <a class="gw-btn" href="{{ $edit_url }}" target="_blank" rel="noopener" data-gw="edit">{{ $t('open_edit') }}</a>
     @else
         <a class="gw-btn" href="{{ $back_url }}" data-gw="back">{{ $t('back') }}</a>
+        <button type="button" class="gw-btn" data-gw="save" disabled hidden>{{ $t('save') }}</button>
     @endif
     <span class="gw-name" data-gw="name"></span>
     <span class="gw-state" data-gw="state">{{ $t('loading') }}</span>
@@ -129,6 +134,53 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
     let info = null;
     let checkedOutHere = false;
     let dirty = false;
+    let saving = false;
+    let editable = false;
+
+    // The 保存 button of the bar: on while there are changes not saved (the editor's dirty event)
+    // and no save is running.
+    function saveButtonEnabled(s) {
+        return !!(s && s.editable && s.dirty && !s.saving);
+    }
+    function refreshSaveButton() {
+        const b = $('save');
+        if (!b) { return; }
+        b.hidden = !editable;
+        b.disabled = !saveButtonEnabled({ editable: editable, dirty: dirty, saving: saving });
+    }
+    // The editor's own Save key: Ctrl+S, ⌘S where the browser is a Mac's (the editor tells the
+    // two apart the same way, from navigator.platform and the user agent).
+    function isMacBrowser(nav) {
+        return /Mac/.test(String((nav && nav.platform) || '')) || /Mac/.test(String((nav && nav.userAgent) || ''));
+    }
+    function saveKeyInit(isMac) {
+        return { key: 's', code: 'KeyS', ctrlKey: !isMac, metaKey: !!isMac, bubbles: true, cancelable: true, composed: true };
+    }
+    // The element of the editor that reads the keys: the hidden textarea its window adds to the
+    // body of the frame. Null when the frame cannot be reached (an editor served from another address).
+    function editorKeyTarget(iframe) {
+        let doc = null;
+        try { doc = iframe.contentDocument; } catch (e) { return null; }
+        if (!doc || !doc.body) { return null; }
+        const list = Array.prototype.filter.call(doc.body.children || [], (el) => String(el.tagName).toUpperCase() === 'TEXTAREA');
+        return list.length ? list[list.length - 1] : null;
+    }
+    // Presses Save in the editor, as the user's Ctrl+S would: the editor saves through saveFile
+    // as always and keeps its own version and its "changed" mark. True when the editor took the
+    // key (it cancels a key it handles).
+    function pressEditorSave(iframe, isMac) {
+        const el = editorKeyTarget(iframe);
+        if (!el) { return false; }
+        let Key = null;
+        try { Key = iframe.contentWindow && iframe.contentWindow.KeyboardEvent; } catch (e) { Key = null; }
+        Key = Key || KeyboardEvent;
+        const init = saveKeyInit(isMac);
+        const taken = !el.dispatchEvent(new Key('keydown', init));
+        // and let the keys go again: the editor keeps the modifiers it saw last
+        el.dispatchEvent(new Key('keyup', init));
+        el.dispatchEvent(new Key('keyup', { key: isMac ? 'Meta' : 'Control', code: isMac ? 'MetaLeft' : 'ControlLeft', bubbles: true, cancelable: true, composed: true }));
+        return taken;
+    }
 
     // The check out is kept as the editor's while this page is open: a page that ends without
     // closing (the browser stops) leaves it, and the plugin releases it after a while.
@@ -261,6 +313,31 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         }
 
         let version = String(info.version);
+        // Save: the bytes to the plugin as a new version on top of baseVersion (a 409 when somebody
+        // saved first). The editor's saveFile and the bar's 保存 (when it saves by itself) both use it.
+        async function postSave(bytes, baseVersion) {
+            const fd = new FormData();
+            fd.append('file', new Blob([bytes]), info.name);
+            fd.append('base_version', baseVersion || version);
+            fd.append('comment', t('edit_comment'));
+            state(t('saving'));
+            saving = true;
+            refreshSaveButton();
+            try {
+                const s = await call(info.urls.version, 'POST', fd);
+                if (s.ok) {
+                    version = String(s.json.version);
+                    state(cfg.file ? t('saved') : tf('saved_version', { v: s.json.version_no }));
+                    return { ok: true, version: version };
+                }
+                const reasons = { 409: 'conflict', 423: 'locked', 403: 'noPermission', 404: 'notFound', 413: 'tooLarge', 401: 'unauthorized', 419: 'unauthorized' };
+                state(t('save_failed'), 'error');
+                return { ok: false, reason: reasons[s.status] || 'other', message: s.json.message || t('save_failed_dot') };
+            } finally {
+                saving = false;
+                refreshSaveButton();
+            }
+        }
         const attach = {
             options: {
                 locale: cfg.locale,
@@ -270,21 +347,8 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
                 features: { localFiles: false },
             },
             host: {
-                async saveFile({ bytes, baseVersion }) {
-                    const fd = new FormData();
-                    fd.append('file', new Blob([bytes]), info.name);
-                    fd.append('base_version', baseVersion || version);
-                    fd.append('comment', t('edit_comment'));
-                    state(t('saving'));
-                    const s = await call(info.urls.version, 'POST', fd);
-                    if (s.ok) {
-                        version = String(s.json.version);
-                        state(cfg.file ? t('saved') : tf('saved_version', { v: s.json.version_no }));
-                        return { ok: true, version: version };
-                    }
-                    const reasons = { 409: 'conflict', 423: 'locked', 403: 'noPermission', 404: 'notFound', 413: 'tooLarge', 401: 'unauthorized', 419: 'unauthorized' };
-                    state(t('save_failed'), 'error');
-                    return { ok: false, reason: reasons[s.status] || 'other', message: s.json.message || t('save_failed_dot') };
+                saveFile({ bytes, baseVersion }) {
+                    return postSave(bytes, baseVersion);
                 },
                 async openUrl({ url }) {
                     if (/^(https?:|mailto:)/i.test(url)) { window.open(url, '_blank', 'noopener'); }
@@ -296,6 +360,7 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
                     dirty = !!event.dirty;
                     window.gwDirty = dirty; // the screen around an attachment asks before it closes this
                     if (dirty) { state(t('unsaved'), 'warn'); }
+                    refreshSaveButton();
                 } else if (event.type === 'closeRequested') {
                     // an attachment shown inside another screen: that screen closes it;
                     // the preview of the file page has nothing to close
@@ -355,6 +420,45 @@ html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Se
         state(readOnly ? t('read_only') : (cfg.file ? t('editing_attach') : tf('editing_version', { v: info.version_no })), readOnly ? 'warn' : '');
         if (blank && !readOnly) {
             handle.notify({ level: 'info', message: t('blank_opened'), id: 'gw-blank' });
+        }
+
+        // The bar's 保存. It presses the editor's own Save; when the frame cannot be reached (the
+        // editor served from another address) or the editor did not take the key, the page saves
+        // the current contents itself and opens them as the new version (so the editor's next
+        // save starts from it and its "changed" mark is cleared).
+        editable = !readOnly && !cfg.view;
+        refreshSaveButton();
+        async function saveFromPage() {
+            saving = true;
+            refreshSaveButton();
+            handle.setReadOnly(true, t('saving'));
+            let reopened = false;
+            try {
+                const snap = await handle.snapshot();
+                const r = await postSave(snap.bytes, version);
+                if (r.ok) {
+                    await handle.load({ name: info.name, bytes: snap.bytes, version: r.version, readOnly: false });
+                    reopened = true;
+                    dirty = false;
+                    window.gwDirty = false;
+                } else {
+                    handle.notify({ level: 'error', message: r.message || t('save_failed_dot'), id: 'gw-save' });
+                }
+            } catch (e) {
+                state(t('save_failed'), 'error');
+                handle.notify({ level: 'error', message: t('save_failed_dot'), id: 'gw-save' });
+            } finally {
+                if (!reopened) { handle.setReadOnly(false); }
+                saving = false;
+                refreshSaveButton();
+            }
+        }
+        if ($('save')) {
+            $('save').addEventListener('click', () => {
+                if (!saveButtonEnabled({ editable: editable, dirty: dirty, saving: saving })) { return; }
+                if (pressEditorSave(iframe, isMacBrowser(navigator))) { return; }
+                saveFromPage();
+            });
         }
 
         window.addEventListener('beforeunload', (e) => {
