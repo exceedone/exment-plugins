@@ -442,6 +442,7 @@ Tel. +34 900 000 000',
     ],
     'office' => [
         'download' => 'Descargar',
+        'save' => 'Guardar',
         'edit' => 'Editar',
         'open_edit' => 'Abrir en Office (editar)',
         'back' => '← Volver al archivo',

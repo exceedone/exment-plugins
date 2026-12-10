@@ -534,6 +534,11 @@ jobs:
       - name: Groupware Office attachment content (ExmentGroupware)
         run: php groupware/tools/test-gw-office-file.php
 
+      # the 保存 button of the Office page: on while there are changes not saved, presses the
+      # editor's own Save (Ctrl+S / ⌘S), the page's script parses
+      - name: Groupware Office save button (ExmentGroupware)
+        run: node groupware/tools/test-gw-office-save.js
+
       # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php

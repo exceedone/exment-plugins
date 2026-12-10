@@ -442,6 +442,7 @@ Tel +1 555 0100',
     ],
     'office' => [
         'download' => 'Tải xuống',
+        'save' => 'Lưu',
         'edit' => 'Sửa',
         'open_edit' => 'Mở trong Office (sửa)',
         'back' => '← Quay lại tệp',
