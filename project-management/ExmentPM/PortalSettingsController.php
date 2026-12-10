@@ -75,10 +75,13 @@ class PortalSettingsController extends AdminControllerBase
             'schema' => $this->schemaState(),
             'migrate' => $this->migrateState($migrate),
             // Web Push (off at first): 「鍵を再生成」 of the site's key pair
+            // 「共通のカスタム属性」: the attributes every project's issues show (null before the upgrade made the table)
+            'shared_attributes' => PortalAttributes::exists() ? PortalAttributes::state(PortalAttributes::SHARED) : null,
             'push' => PortalPush::enabled() ? ['url' => PortalDefinition::url('settings', 'push-keys'), 'renewed' => $request->query('push_keys') === 'renewed', 'https' => PortalPush::siteUrl() !== null] : null,
             'urls' => [
                 'lightapi' => PortalDefinition::url('lightapi'),
                 'upgrade' => PortalDefinition::url('settings', 'upgrade'),
+                'shared_attributes' => PortalDefinition::url('settings', 'shared-attributes'),
                 'upgrade_undo' => PortalDefinition::url('settings', 'upgrade', 'undo'),
                 'portal' => PortalDefinition::url(),
                 'migrate_export' => PortalDefinition::url('settings', 'migrate', 'export'),
@@ -222,6 +225,37 @@ class PortalSettingsController extends AdminControllerBase
         Log::error('pm_portal migrate ' . $what . ' failed: ' . $e->getMessage(), ['exception' => $e]);
 
         return strval(PortalDefinition::trans('migrate.failed'));
+    }
+
+    /**
+     * 「共通のカスタム属性」: one change of the attributes every project's issues show (save,
+     * delete, restore, order), as a project's pane does for its own. A system administrator's.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function sharedAttributes(Request $request)
+    {
+        if (!static::isSystemAdmin()) {
+            return PortalDefinition::jsonError(403, 'forbidden');
+        }
+        if (!PortalAttributes::exists()) {
+            return PortalDefinition::jsonError(404, 'not_found');
+        }
+        $action = strval($request->input('action', ''));
+        try {
+            [$status, $error, $message] = PortalAttributes::apply(PortalAttributes::SHARED, $action, (array) $request->all(), intval(\Exment::getUserId()));
+        } catch (\Throwable $e) {
+            Log::error('pm_portal shared attributes: ' . $action . ' failed (' . get_class($e) . ': ' . $e->getMessage() . ')');
+
+            return PortalDefinition::jsonError(500, 'server_error');
+        }
+        if ($error !== null) {
+            return PortalDefinition::jsonError($status, $error, $message !== null ? ['message' => $message] : []);
+        }
+        // every project's page shows them: its kept data is old now
+        PortalPayloadCache::portalChanged();
+
+        return response()->json(['ok' => true, 'attributes' => PortalAttributes::state(PortalAttributes::SHARED)]);
     }
 
     /**

@@ -894,6 +894,8 @@ return [
         'group_lists' => 'Ticketoptionen',
         'group_lists_note' => 'Tickets in allen Projekten wählen aus denselben Listen.',
         'group_system' => 'System',
+        'group_attributes' => 'Ticketfelder',
+        'group_attributes_note' => 'Dieselben Felder für die Tickets aller Projekte hinzufügen.',
         'readonly' => 'Sie haben keine Berechtigung, diese Liste zu bearbeiten. Sie können sie nur ansehen.',
         'add' => 'Hinzufügen',
         'save' => 'Speichern',
@@ -1956,6 +1958,11 @@ return [
         'err_options' => 'Geben Sie mindestens einen Auswahlwert ein.',
         'err_too_many' => 'Höchstens :max Felder.',
         'err_type' => 'Diese Art kann nicht verwendet werden.',
+        'unset' => 'Nicht gesetzt',
+        'unset_required' => 'Nicht gesetzt (Pflicht)',
+        'shared_title' => 'Gemeinsame benutzerdefinierte Attribute',
+        'shared_lead' => 'Felder, die bei den Tickets aller Projekte erscheinen (Ablauf, Phase usw.), auch wenn ein Projekt seine benutzerdefinierten Attribute ausgeschaltet hat. Die eigenen Attribute eines Projekts folgen danach. Die Werte eines gelöschten Felds bleiben an den Tickets und erscheinen wieder, wenn es wiederhergestellt wird.',
+        'shared_note' => 'Für alle Projekte gemeinsam (in den Einstellungen der Projektverwaltung geändert): ',
     ],
     // chat channels of a project
     // the portal as an installable web app

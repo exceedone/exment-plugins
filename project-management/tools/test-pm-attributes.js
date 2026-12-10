@@ -68,8 +68,10 @@ const STUBS = `
 const A = load(at + '\n' + list, [
     'atDefs', 'atDef', 'atEmpty', 'atDecode', 'atNormalize', 'atJson', 'atNumber', 'atText', 'atUserName',
     'atSortValue', 'atSortCol', 'atSortRegister', 'atFilterParse', 'atFilterString', 'atFilterKeep', 'atMatch',
-    'atRowMatch', 'atBulkValue', 'cmpText', 'sortBlank', 'sortCmp'
-], STUBS + 'function setSort(by, dir) { SORT.by = by; SORT.dir = dir; } function cols() { return SORT_COLS; }', ['setSort', 'cols']);
+    'atRowMatch', 'atBulkValue', 'cmpText', 'sortBlank', 'sortCmp', 'atProps', 'atUnsetHtml', 'atQfDef', 'atQfValue',
+    'atQfSize', 'atQfJson'
+], STUBS + 'var L = { attributes: { unset: "未設定", unset_required: "未設定（必須）" } }; function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }'
+    + ' function setSort(by, dir) { SORT.by = by; SORT.dir = dir; } function cols() { return SORT_COLS; }', ['setSort', 'cols']);
 const def = (id) => DEFS.filter((d) => d.id === id)[0];
 const name = (id) => ({ 7: '山田', 9: 'Ann' })[id] || '#' + id;
 
@@ -118,10 +120,37 @@ test('the choices of a multi-select and the users are joined with 、', () => {
     assert.strictEqual(A.atUserName(9), 'Ann');
     assert.strictEqual(A.atUserName(4), '#4');
 });
-test('an empty value reads as nothing (the detail hides the row)', () => {
+test('an empty value reads as nothing (the detail says 未設定 instead)', () => {
     assert.strictEqual(A.atText(def(12), undefined, name), '');
     assert.strictEqual(A.atText(def(15), [], name), '');
     assert.strictEqual(A.atText(def(17), 'メモ', name), 'メモ');
+});
+
+/* ---------------------------------------------------- the detail --- */
+test('the info box has a row for every attribute: 未設定 when empty, a required one marked', () => {
+    const rows = A.atProps({ at: { 12: 'Linux', 15: ['a'] } });
+    assert.deepStrictEqual(rows.map((r) => r[0]), ['at12', 'at13', 'at14', 'at15', 'at16', 'at17'], 'all, in their order');
+    assert.strictEqual(rows[0][2], 'Linux');
+    assert.ok(/class="pp-at-unset req"/.test(rows[1][2]) && rows[1][2].indexOf('未設定（必須）') > 0, 'the required one, empty');
+    assert.strictEqual(rows[2][2], '<span class="pp-at-unset">未設定</span>');
+    assert.ok(A.atProps({ at: [] }).every((r) => r[2] !== ''), 'a row with no values (packed as []) shows them all');
+});
+test('the editor in place: its definition by the row key, its value, its room', () => {
+    assert.strictEqual(A.atQfDef('at13').l, '工数');
+    assert.strictEqual(A.atQfDef('at88'), null);
+    assert.strictEqual(A.atQfDef('pr'), null);
+    assert.strictEqual(A.atQfDef('at0'), null);
+    assert.deepStrictEqual(A.atQfValue({ at: { 16: [7, 9] } }, def(16)), ['7', '9']);
+    assert.strictEqual(A.atQfValue({ at: { 13: 2.5 } }, def(13)), '2.5');
+    assert.strictEqual(A.atQfValue({}, def(12)), '');
+    assert.strictEqual(A.atQfSize(def(14)), 'w-date');
+    assert.strictEqual(A.atQfSize(def(16)), 'w-full');
+});
+test('a save in place writes the whole column, the other values (hidden ones too) kept', () => {
+    const i = { at: { 12: 'Linux', 99: 'hidden' } };
+    assert.strictEqual(A.atQfJson(i, def(13), '2'), '{"12":"Linux","13":2,"99":"hidden"}');
+    assert.strictEqual(A.atQfJson(i, def(12), ''), '{"99":"hidden"}', 'emptied');
+    assert.strictEqual(A.atQfJson({ at: [] }, def(16), ['9']), '{"16":[9]}');
 });
 
 /* ---------------------------------------------------- the filters --- */
@@ -222,6 +251,18 @@ test('the views and the build know the attributes', () => {
     assert.ok(/attributes: paneAttributes/.test(settings));
     assert.ok(settings.indexOf("'at' => PortalDefinition::trans('attributes')") > 0);
     assert.ok(settings.indexOf("['attributes', $st('tab_attributes'), 'fa-tags']") > 0);
+    assert.ok(settings.indexOf('AT.shared') > 0, "a project's pane names the shared ones");
+    // 「共通のカスタム属性」 on the portal's settings (system administrators)
+    const portal = view('settings.blade.php');
+    assert.ok(portal.indexOf('id="pp-shared-at"') > 0 && portal.indexOf("@if(!empty($shared_attributes))") > 0);
+    assert.ok(portal.indexOf("api('POST', urls.shared_attributes, body)") > 0);
+    const config = JSON.parse(fs.readFileSync(path.join(PM, 'config.json'), 'utf8'));
+    const routes = JSON.stringify(config);
+    assert.ok(routes.indexOf('"uri":"settings/shared-attributes","function":"postSharedAttributes"') > 0);
+    assert.ok(routes.indexOf('settings/shared-attributes') < routes.indexOf('{id}/attributes'), 'before the project routes that would take "settings" for an id');
+    // the info box's editor writes the column through QE_COLS
+    assert.ok(/at: 'attributes'/.test(functionSource(read('issue-detail.js'), 'qfOpen') + read('issue-detail.js')));
+    assert.ok(functionSource(read('writes.js'), 'qeRowValue').indexOf("key === 'at'") > 0);
     const build = fs.readFileSync(path.join(__dirname, 'build-pm-script.js'), 'utf8');
     assert.ok(build.indexOf("'attributes.js'") > build.indexOf("'errors.js'") && build.indexOf("'attributes.js'") < build.indexOf("'list.js'"));
     assert.ok(/FILTER_FIELDS = \[[^\]]*'at'/.test(list), 'the filter rides with the others');

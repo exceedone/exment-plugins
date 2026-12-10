@@ -901,6 +901,8 @@ return [
         'group_lists' => 'Issue options',
         'group_lists_note' => 'Issues in every project choose from the same lists.',
         'group_system' => 'System',
+        'group_attributes' => 'Issue items',
+        'group_attributes_note' => 'Add the same items to the issues of every project.',
         'readonly' => 'You do not have permission to edit this list. You can only view it.',
         'add' => 'Add',
         'save' => 'Save',
@@ -1964,6 +1966,11 @@ return [
         'err_options' => 'Enter at least one choice.',
         'err_too_many' => 'Up to :max fields.',
         'err_type' => 'This kind cannot be used.',
+        'unset' => 'Not set',
+        'unset_required' => 'Not set (required)',
+        'shared_title' => 'Shared custom attributes',
+        'shared_lead' => 'Items shown on the issues of every project (a workflow, a phase...), even where a project has its custom attributes turned off. A project\'s own custom attributes come after them. The values of a deleted item stay on the issues and come back when it is restored.',
+        'shared_note' => 'Shared by all projects (changed on the project management settings): ',
     ],
     // chat channels of a project
     // the portal as an installable web app

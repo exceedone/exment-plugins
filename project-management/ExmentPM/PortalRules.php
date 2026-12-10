@@ -783,7 +783,10 @@ class PortalRules
     /**
      * The custom attributes of the project: each value as its definition says, the
      * required ones filled, a person one of the project's. A new issue is checked even when the
-     * write has no attributes at all (a required one is then missing).
+     * write has no attributes at all (a required one is then missing). The shared attributes count
+     * in every project; the project's own while its switch is on. A change of an issue there is
+     * may leave a required one empty that was empty already (made required later): only a new
+     * issue, or emptying a value, is refused.
      *
      * @param array<string, mixed> $input
      * @param array<string, mixed> $def
@@ -796,10 +799,11 @@ class PortalRules
             return [];
         }
         $project = static::findRow(strval(array_get($def, 'project_table')), $projectId, true);
-        if (!$project || !PortalAttributes::projectOn($project)) {
+        if (!$project) {
             return [];
         }
-        $defs = PortalAttributes::forProject(intval($projectId), true);
+        // the shared ones, and the project's own while its switch is on
+        $defs = PortalAttributes::forIssues($project, true);
         if (empty($defs)) {
             return [];
         }
@@ -812,7 +816,7 @@ class PortalRules
         }
         $stored = (!$creating && !static::moving($current)) ? array_get(PortalMembership::storedValue($current), $column) : '';
         $members = array_map('intval', array_keys(PortalMembership::roles((array) $project->value)));
-        [, $problems] = PortalAttributes::check($defs, $input[$column], $stored, empty($members) ? null : $members);
+        [, $problems] = PortalAttributes::check($defs, $input[$column], $stored, empty($members) ? null : $members, !$creating);
         if (empty($problems)) {
             return [];
         }

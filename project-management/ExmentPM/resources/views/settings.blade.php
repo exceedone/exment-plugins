@@ -124,6 +124,20 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         #pp-settings .pp-mig-counts { max-width: 420px; }
         #pp-settings .pp-mig-bad { color: var(--bl-red); }
 
+        /* 「共通のカスタム属性」: a card per attribute, as the project's own pane */
+        #pp-settings .pp-sat-card { border: 1px solid var(--bl-line); border-radius: 4px; padding: 10px 12px; margin: 0 0 10px; }
+        #pp-settings .pp-sat-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+        #pp-settings .pp-sat-type { font-size: 11.5px; color: var(--bl-sub); background: var(--bl-chip); border-radius: 3px; padding: 1px 6px; }
+        #pp-settings .pp-sat-f { margin: 0 0 10px; }
+        #pp-settings .pp-sat-f > label { display: block; font-weight: 700; font-size: 12.5px; margin: 0 0 4px; }
+        #pp-settings .pp-sat-f .pp-cfg-hint { margin: 4px 0 0; }
+        #pp-settings .pp-sat-ck { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; margin: 0; cursor: pointer; }
+        #pp-settings .pp-sat-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+        #pp-settings .pp-sat-sub { font-weight: 700; font-size: 12.5px; margin: 14px 0 8px; }
+        #pp-settings .pp-sat-gone { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--bl-line); }
+        #pp-settings .pp-sat-gone .nm { flex: 1 1 auto; min-width: 0; }
+        #pp-settings .pp-sat-err { color: var(--bl-red); font-size: 12.5px; margin: 0 0 10px; }
+
         @media (max-width: 640px) {
             #pp-settings .pp-cfg-guide { flex-wrap: wrap; }
             #pp-settings .pp-cfg-guide .go { margin-left: 28px; }
@@ -184,6 +198,28 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             </section>
             @endforeach
         </div>
+    </div>
+    @endif
+
+    {{-- 「共通のカスタム属性」: the items every project's issues show (the table comes with the upgrade) --}}
+    @if(!empty($shared_attributes))
+    <div class="pp-cfg-group">
+        <div class="pp-cfg-gh">
+            <h2>{{ PD::trans('settings.group_attributes') }}</h2>
+            <p>{{ PD::trans('settings.group_attributes_note') }}</p>
+        </div>
+        <section class="pp-cfg-card" id="pp-shared-at">
+            <div class="pp-cfg-head">
+                <i class="fa fa-tags"></i>
+                <h3>{{ PD::trans('attributes.shared_title') }}</h3>
+                <span class="sp"></span>
+                <span class="pp-cfg-count" id="pp-shared-at-count"></span>
+            </div>
+            <div class="pp-cfg-body">
+                <p class="pp-cfg-hint">{{ PD::trans('attributes.shared_lead') }}</p>
+                <div id="pp-shared-at-body"></div>
+            </div>
+        </section>
     </div>
     @endif
 
@@ -988,6 +1024,211 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             });
         });
     }
+
+    // ---- 「共通のカスタム属性」 ------------------------------------------
+    // The attributes every project's issues show. Each change is posted on its
+    // own and the answer is the whole list again, which is drawn anew.
+    var SA = @json($shared_attributes ?? null);
+    var SAT = @json(PD::trans('attributes'));
+    function saEl(tag, cls, txt) {
+        var n = document.createElement(tag);
+        if (cls) { n.className = cls; }
+        if (txt !== undefined && txt !== null) { n.textContent = String(txt); }
+        return n;
+    }
+    function saInput(type, value) {
+        var i = saEl('input', 'pp-cfg-in');
+        i.type = type;
+        i.value = value === undefined || value === null ? '' : String(value);
+        return i;
+    }
+    function saField(label, input, help) {
+        var f = saEl('div', 'pp-sat-f');
+        f.appendChild(saEl('label', null, label));
+        f.appendChild(input);
+        if (help) { f.appendChild(saEl('p', 'pp-cfg-hint', help)); }
+        return f;
+    }
+    function saButton(label, main) {
+        var b = saEl('button', 'pp-cfg-btn' + (main ? ' main' : ''), label);
+        b.type = 'button';
+        return b;
+    }
+    // The inputs of one definition (its type is fixed once made); read()
+    // gives the fields of its save.
+    function saForm(d) {
+        var box = saEl('div');
+        var label = saInput('text', d.l);
+        label.maxLength = 40;
+        box.appendChild(saField(SAT.label, label));
+        var opts = null, unit = null, dec = null, mx = null;
+        if (d.t === 'select' || d.t === 'multi_select') {
+            opts = saEl('textarea', 'pp-cfg-in');
+            opts.rows = 4;
+            opts.value = (d.o || []).join('\n');
+            box.appendChild(saField(SAT.options, opts, SAT.options_help));
+        }
+        if (d.t === 'number') {
+            unit = saInput('text', d.u);
+            unit.maxLength = 10;
+            box.appendChild(saField(SAT.unit, unit));
+            dec = saInput('number', d.d || 0);
+            dec.min = '0';
+            dec.max = '4';
+            box.appendChild(saField(SAT.decimals, dec));
+        }
+        if (d.t === 'text') {
+            mx = saInput('number', d.mx || 1000);
+            mx.min = '1';
+            mx.max = '1000';
+            box.appendChild(saField(SAT.max, mx));
+        }
+        var ck = saEl('label', 'pp-sat-ck');
+        var req = saEl('input');
+        req.type = 'checkbox';
+        req.checked = !!d.r;
+        ck.appendChild(req);
+        ck.appendChild(document.createTextNode(SAT.required || ''));
+        var reqRow = saEl('div', 'pp-sat-f');
+        reqRow.appendChild(ck);
+        box.appendChild(reqRow);
+        return {
+            el: box,
+            read: function () {
+                return {
+                    label: label.value,
+                    required: req.checked,
+                    options: opts ? opts.value.split(/\r\n|\r|\n/).map(function (o) { return o.trim(); }).filter(function (o) { return o !== ''; }) : [],
+                    unit: unit ? unit.value : '',
+                    decimals: dec ? (parseInt(dec.value, 10) || 0) : 0,
+                    max: mx ? (parseInt(mx.value, 10) || 1000) : 0
+                };
+            }
+        };
+    }
+    function saPost(body, btn) {
+        var err = document.getElementById('pp-shared-at-err');
+        if (err) { err.hidden = true; }
+        if (btn) { btn.disabled = true; }
+        api('POST', urls.shared_attributes, body).then(function (result) {
+            if (result.ok && result.json && result.json.ok) {
+                SA = result.json.attributes || SA;
+                saDraw();
+                notify(SAT.saved || text.saved, 'success');
+                return;
+            }
+            if (btn) { btn.disabled = false; }
+            if (err) {
+                err.textContent = failure(result);
+                err.hidden = false;
+            } else {
+                notify(failure(result), 'error');
+            }
+        });
+    }
+    function saCard(d, i, live) {
+        var card = saEl('div', 'pp-sat-card');
+        var head = saEl('div', 'pp-sat-head');
+        head.appendChild(saEl('strong', null, d.l));
+        head.appendChild(saEl('span', 'pp-sat-type', SAT['type_' + d.t] || d.t));
+        card.appendChild(head);
+        var form = saForm(d);
+        card.appendChild(form.el);
+        var bar = saEl('div', 'pp-sat-bar');
+        var save = saButton(SAT.save, true);
+        save.addEventListener('click', function () {
+            var b = form.read();
+            b.action = 'save';
+            b.id = d.id;
+            b.type = d.t;
+            saPost(b, save);
+        });
+        var ids = live.map(function (x) { return x.id; });
+        var move = function (to, btn) {
+            var order = ids.slice();
+            order.splice(i, 1);
+            order.splice(to, 0, d.id);
+            saPost({ action: 'order', ids: order }, btn);
+        };
+        var up = saButton(SAT.up);
+        up.disabled = i === 0;
+        up.addEventListener('click', function () { move(i - 1, up); });
+        var down = saButton(SAT.down);
+        down.disabled = i === live.length - 1;
+        down.addEventListener('click', function () { move(i + 1, down); });
+        var del = saButton(SAT['delete']);
+        del.addEventListener('click', function () {
+            if (window.confirm(SAT.delete_confirm || '')) { saPost({ action: 'delete', id: d.id }, del); }
+        });
+        [save, up, down, del].forEach(function (b) { bar.appendChild(b); });
+        card.appendChild(bar);
+        return card;
+    }
+    function saAddForm(live) {
+        var card = saEl('div', 'pp-sat-card');
+        card.appendChild(saEl('div', 'pp-sat-sub', SAT.add_label));
+        if (live.length >= (SA.max || 30)) {
+            card.appendChild(saEl('div', 'pp-cfg-hint', SAT.max_reached));
+            return card;
+        }
+        var type = saEl('select', 'pp-cfg-in');
+        (SA.types || []).forEach(function (t) {
+            var o = document.createElement('option');
+            o.value = t;
+            o.textContent = SAT['type_' + t] || t;
+            type.appendChild(o);
+        });
+        card.appendChild(saField(SAT.type, type));
+        var slot = saEl('div');
+        card.appendChild(slot);
+        var form = null;
+        var draw = function () {
+            form = saForm({ id: 0, t: type.value, l: '', o: [], r: false, u: '', d: 0, mx: 1000 });
+            slot.textContent = '';
+            slot.appendChild(form.el);
+        };
+        type.addEventListener('change', draw);
+        draw();
+        var add = saButton(SAT.add, true);
+        add.addEventListener('click', function () {
+            var b = form.read();
+            b.action = 'save';
+            b.id = 0;
+            b.type = type.value;
+            saPost(b, add);
+        });
+        card.appendChild(add);
+        return card;
+    }
+    function saDraw() {
+        var box = document.getElementById('pp-shared-at-body');
+        if (!box || !SA) { return; }
+        var defs = SA.defs || [];
+        var live = defs.filter(function (d) { return !d.del; });
+        var gone = defs.filter(function (d) { return d.del; });
+        var count = document.getElementById('pp-shared-at-count');
+        if (count) { count.textContent = live.length ? String(text.count || ':count').replace(':count', String(live.length)) : ''; }
+        box.textContent = '';
+        var err = saEl('div', 'pp-sat-err');
+        err.id = 'pp-shared-at-err';
+        err.hidden = true;
+        box.appendChild(err);
+        live.forEach(function (d, i) { box.appendChild(saCard(d, i, live)); });
+        box.appendChild(saAddForm(live));
+        if (gone.length) {
+            box.appendChild(saEl('div', 'pp-sat-sub', SAT.deleted));
+            gone.forEach(function (d) {
+                var row = saEl('div', 'pp-sat-gone');
+                row.appendChild(saEl('span', 'nm', d.l));
+                row.appendChild(saEl('span', 'pp-sat-type', SAT['type_' + d.t] || d.t));
+                var back = saButton(SAT.restore);
+                back.addEventListener('click', function () { saPost({ action: 'restore', id: d.id }, back); });
+                row.appendChild(back);
+                box.appendChild(row);
+            });
+        }
+    }
+    saDraw();
 
     sections.forEach(function (spec) { new Section(spec); });
 })();

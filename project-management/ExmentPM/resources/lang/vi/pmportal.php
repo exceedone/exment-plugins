@@ -894,6 +894,8 @@ return [
         'group_lists' => 'Tùy chọn vấn đề',
         'group_lists_note' => 'Vấn đề trong mọi dự án đều chọn từ cùng các danh sách này.',
         'group_system' => 'Hệ thống',
+        'group_attributes' => 'Các mục của công việc',
+        'group_attributes_note' => 'Thêm cùng các mục cho công việc của mọi dự án.',
         'readonly' => 'Bạn không có quyền chỉnh sửa danh sách này. Bạn chỉ có thể xem.',
         'add' => 'Thêm',
         'save' => 'Lưu',
@@ -1956,6 +1958,11 @@ return [
         'err_options' => 'Hãy nhập ít nhất một lựa chọn.',
         'err_too_many' => 'Tối đa :max mục.',
         'err_type' => 'Không dùng được loại này.',
+        'unset' => 'Chưa đặt',
+        'unset_required' => 'Chưa đặt (bắt buộc)',
+        'shared_title' => 'Thuộc tính tùy chỉnh dùng chung',
+        'shared_lead' => 'Các mục hiển thị trên công việc của mọi dự án (luồng phát triển, công đoạn...), kể cả khi dự án đã tắt thuộc tính tùy chỉnh. Thuộc tính riêng của từng dự án hiển thị sau đó. Giá trị của mục đã xóa vẫn được giữ trên công việc và hiển thị lại khi khôi phục.',
+        'shared_note' => 'Dùng chung cho mọi dự án (thay đổi trong cài đặt quản lý dự án): ',
     ],
     // chat channels of a project
     // the portal as an installable web app

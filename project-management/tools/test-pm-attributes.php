@@ -81,5 +81,28 @@ $check('a move: the others named', $dropped === ['見積', 'メモ'], $dropped);
 [$moved, $dropped] = A::move($defs, $to, '{"12":"Windows"}');
 $check('a move: a choice the new list has not is dropped', $moved === '' && $dropped === ['OS']);
 
+// ---- a required one, on a change of an issue there is
+[, $errors] = A::check($defs, '{"12":"Linux"}', '{"13":2}', null, true);
+$check('a change: a required one empty before may stay empty', $errors === [], $errors);
+[, $errors] = A::check($defs, '{"12":"Linux"}', '{"14":"2026-12-01"}', null, true);
+$check('a change: emptying a required one is refused', $errors === [['リリース日', 'attr_required']], $errors);
+
+// ---- the shared attributes (project_id 0): the same in every project
+$flow = A::definition(['id' => 5, 'label' => '開発の流れ', 'type' => 'select', 'options' => ['要件対応', 'Prototype', 'リリース用'], 'shared' => true]);
+$phase = A::definition(['id' => 6, 'label' => '工程', 'type' => 'select', 'options' => ['設計・調査', 'コーディング'], 'shared' => true, 'deleted' => true]);
+$check('a definition says whether it is shared', $flow['shared'] === true && $os['shared'] === false && A::SHARED === 0);
+$fromAll = array_merge([$flow, $phase], $defs);
+$toAll = array_merge([$flow, $phase], $to);
+[$moved, $dropped] = A::move($fromAll, $toAll, '{"5":"Prototype","6":"コーディング","12":"Linux","17":"x"}', [9]);
+$check('a move: the shared values kept as they are (a deleted one too), the own ones by name', A::decode($moved) === ['5' => 'Prototype', '6' => 'コーディング', '40' => 'Linux'], $moved);
+$check('a move: only the own ones are named as dropped', $dropped === ['メモ'], $dropped);
+$own = A::definition(['id' => 50, 'label' => '開発の流れ', 'type' => 'select', 'options' => ['要件対応'], 'project' => 1]);
+[$moved, $dropped] = A::move([$own], $toAll, '{"50":"要件対応"}');
+$check('a move: an own one of the name of a shared one goes into it', A::decode($moved) === ['5' => '要件対応'], $moved);
+[$moved, $dropped] = A::move(array_merge([$flow], [$own]), $toAll, '{"5":"リリース用","50":"要件対応"}');
+$check('a move: ...but never over a shared value there is', A::decode($moved) === ['5' => 'リリース用'] && $dropped === ['開発の流れ'], [$moved, $dropped]);
+[$json, $errors] = A::check([$flow], '{"5":"要件対応"}', '{"12":"Linux"}', null, true);
+$check('a write with the shared ones only: the own values of the project stay', $errors === [] && A::decode($json) === ['5' => '要件対応', '12' => 'Linux'], [$json, $errors]);
+
 echo PHP_EOL . ($failed === 0 ? 'all ok' : $failed . ' failed') . PHP_EOL;
 exit($failed === 0 ? 0 : 1);
