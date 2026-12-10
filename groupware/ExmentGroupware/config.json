@@ -63,6 +63,11 @@
         },
         {
             "method": "get",
+            "uri": "file/{uuid}",
+            "function": "officeFile"
+        },
+        {
+            "method": "get",
             "uri": "mail",
             "function": "mail"
         },

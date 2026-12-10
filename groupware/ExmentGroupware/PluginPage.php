@@ -289,6 +289,36 @@ class PluginPage extends PluginPageBase
     }
 
     /**
+     * The bytes of an attachment for the editor (file/{uuid}), sent by the
+     * site itself. Exment's files/{uuid} redirects to the storage when it has
+     * temporary URLs (Amazon S3), and the editor's fetch() of that address is
+     * refused by the storage (CORS). The same readers as view/{uuid}; the
+     * file is read from the disk piece by piece, never whole in memory.
+     *
+     * @param string $uuid
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function officeFile($uuid)
+    {
+        list($file) = $this->attachment($uuid);
+        $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
+        $path = strval($file->path);
+        try {
+            $exists = $path !== '' && $disk->exists($path);
+        } catch (\Throwable $e) {
+            \Log::warning('[ExmentGroupware] office file: storage check failed: ' . get_class($e));
+            $exists = false;
+        }
+        if (!$exists) {
+            return response('', 404);
+        }
+
+        return response()->stream(function () use ($disk, $path) {
+            OfficeAttachment::send($disk, $path);
+        }, 200, OfficeAttachment::headers(strval($file->filename), OfficeAttachment::size($disk, $path)));
+    }
+
+    /**
      * Save from the editor: the attachment keeps its address (links to it in
      * comments and descriptions go on working) and gets the new content. The
      * content it had is kept as a file of its own on the same record - not
@@ -351,8 +381,8 @@ class PluginPage extends PluginPageBase
     }
 
     /**
-     * The attachment and the record it hangs on, or 404. Keep this in step
-     * with core FileController::downloadFile (the same getData and
+     * The attachment and the record it hangs on, or 404 (OfficeAttachment::find).
+     * Keep this in step with core FileController::downloadFile (the same getData and
      * hasPermissionData), only stricter: only a file attached to a record of
      * a table that still exists, and that this user may read - anything else
      * answers as if it were not there, so no page names a file it cannot
@@ -363,21 +393,12 @@ class PluginPage extends PluginPageBase
      */
     protected function attachment($uuid): array
     {
-        $uuid = strval($uuid);
-        $file = \Exceedone\Exment\Model\File::getData([$uuid, pathinfo($uuid, PATHINFO_FILENAME)]);
-        if (!$file || !isset($file->parent_id) || !isset($file->parent_type)) {
-            abort(404);
-        }
-        $custom_table = \Exceedone\Exment\Model\CustomTable::getEloquent($file->parent_type);
-        if (!isset($custom_table) || !$custom_table->hasPermissionData($file->parent_id)) {
-            abort(404);
-        }
-        $record = $custom_table->getValueModel($file->parent_id);
-        if (!isset($record) || !IbisOffice::opens(strval($file->filename))) {
+        $found = OfficeAttachment::find($uuid);
+        if ($found === null) {
             abort(404);
         }
 
-        return [$file, $record];
+        return $found;
     }
 
     /**
@@ -489,10 +510,11 @@ class PluginPage extends PluginPageBase
     {
         $office = new IbisOffice($this->plugin);
         $uuid = strval($file->uuid);
+        // the button 「ダウンロード」 and 「戻る」: Exment's own address of the file
         $download = admin_url('files', [$uuid]);
         $hash = '';
         if ($edit) {
-            $hash = hash('sha256', strval(\Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'))->get($file->path)));
+            $hash = OfficeAttachment::hash(\Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk')), strval($file->path));
         }
 
         return response(view('exment_exment_groupware::office', [
@@ -500,6 +522,9 @@ class PluginPage extends PluginPageBase
             'file' => [
                 'name' => strval($file->filename),
                 'download' => $download,
+                // what the editor reads: from the site itself (file/{uuid}), never a
+                // redirect to the storage, which the browser's fetch() cannot follow (CORS)
+                'content' => $this->plugin->getFullUrl('file', $uuid),
                 'edit' => $edit,
                 'base' => $hash,
                 'save_url' => $edit ? $this->plugin->getFullUrl('edit', $uuid, 'save') : null,
