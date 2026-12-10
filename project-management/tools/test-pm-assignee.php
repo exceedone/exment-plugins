@@ -105,7 +105,7 @@ pm_asg_check('the overdue count of the whole list is of the issues, each once', 
 pm_asg_check('the file is the CSV of the other downloads (UTF-8 with the byte order mark)', strpos($trait, '$this->exportCsv($heads, PortalAssigneeList::lines(') !== false
     && strpos(file_get_contents($dir . 'PortalExportTrait.php'), 'fwrite($out, "\xEF\xBB\xBF");') !== false);
 $view = file_get_contents($dir . 'resources/views/by-assignee.blade.php');
-pm_asg_check('the rows are links inside one list for the panel an issue opens in', strpos($view, '<div id="pp-g-list" data-pp-issue-list></div>') !== false && strpos($view, '<td class="sub"><a href="\' + esc(r.url) + \'">') !== false);
+pm_asg_check('the rows are links inside one list for the panel an issue opens in', strpos($view, '<div id="pp-g-list" data-pp-issue-list></div>') !== false && strpos($view, '<td class="sub">\' + (S.byPa ? \'\' : paLine(r)) + \'<a href="\' + esc(r.url) + \'">') !== false);
 pm_asg_check('a meeting view and a print style', strpos($view, 'html.pp-asg-meeting .main-sidebar') !== false && strpos($view, '@media print{') !== false);
 pm_asg_check('nothing of the list is put into the page as markup by the server (text through esc)', strpos($view, '{!! json_encode(') !== false && substr_count($view, '{!!') === 1);
 pm_asg_check('a link on the dashboard and on the list of every project', strpos(file_get_contents($dir . 'resources/views/list.blade.php'), "PortalDefinition::url('issues', 'assignees')") !== false
