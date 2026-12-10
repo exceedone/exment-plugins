@@ -42,6 +42,18 @@ $def = file_get_contents($pm . 'PortalDefinition.php');
 $check('PortalDefinition::assetUrl takes the v from AssetVersion', strpos($def, "AssetVersion::of(__DIR__ . '/' . static::ASSETS[\$name]['file'])") !== false);
 $check('not from the time of the file any more', strpos($def, 'md5((string) filemtime($file)') === false);
 
+// ofFiles: one hash of the content of several files (the code of the plugin, PortalPayloadCache::version)
+clearstatcache();
+$all = V::ofFiles([$a, $b]);
+$check('ofFiles: 12 hex characters', preg_match('/\A[0-9a-f]{12}\z/', $all) === 1, $all);
+$check('ofFiles: the order the files are given in does not matter', V::ofFiles([$b, $a]) === $all);
+file_put_contents($b, "console.log('two, changed');\n");
+clearstatcache(true, $b);
+$check('ofFiles: one of the files changed: a new hash', V::ofFiles([$a, $b]) !== $all);
+$check('ofFiles: none of the files can be read: 0', V::ofFiles([$dir . '/none.js']) === '0');
+$pmCode = glob($pm . '*.php');
+$check('ofFiles: the code of ExmentPM', preg_match('/\A[0-9a-f]{12}\z/', V::ofFiles($pmCode)) === 1);
+
 foreach ([$a, $b, $c] as $f) {
     @unlink($f);
 }
