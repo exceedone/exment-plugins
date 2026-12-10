@@ -178,6 +178,7 @@
     .pp-dash .pp-star{min-width:36px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;}
     .pp-dash .pp-pj-more,.pp-dash .pp-pjlist .pp-pj-more{width:44px;height:44px;}
     .pp-dash .pp-ph-right a,.pp-dash .pp-dfold a{display:inline-flex;align-items:center;min-height:44px;}
+    .pp-dash .pp-bypa{min-height:44px;}
     .pp-dash .pp-tabs button{min-height:44px;}
     .pp-dash .pp-pjh span{white-space:normal;line-height:1.15;overflow-wrap:anywhere;}
 }
@@ -270,7 +271,22 @@
     .pp-dash .pp-row .sts{order:2;width:auto;}
     .pp-dash .pp-row .due{order:3;width:auto;}
     .pp-dash .pp-row .sub{order:4;flex:1 1 100%;}
+    .pp-dash .pp-row .pa{order:4;flex:1 1 100%;max-width:none;}
 }
+/* the parent issue beside the subject (above it on a narrow panel); 「親ごと」 puts the rows of
+   each parent under a line of its own */
+.pp-dash .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.pp-dash .pp-row .pa{flex:0 1 auto;max-width:32%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--d-mute);}
+.pp-dash .pp-row .pa .k,.pp-dash .pp-pah .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
+.pp-dash.pp-bypa-on .pp-row .pa{display:none;}
+.pp-dash .pp-pah{display:flex;align-items:baseline;gap:6px;padding:6px 16px 4px;font-size:12px;font-weight:700;background:#fbfcfd;border-bottom:1px solid var(--d-line2);}
+.pp-dash .pp-pah a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;}
+.pp-dash .pp-pah a:hover{text-decoration:underline;}
+.pp-dash .pp-pah .k{color:#3c8dbc;}
+.pp-dash .pp-pah .c{color:var(--d-mute);font-weight:400;font-size:11.5px;white-space:nowrap;}
+.pp-dash .pp-pah .fa{color:var(--d-mute);}
+.pp-dash .pp-bypa{border:1px solid var(--d-line);background:#fff;border-radius:5px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;color:inherit;white-space:nowrap;}
+.pp-dash .pp-bypa[aria-pressed="true"]{border-color:var(--d-accent);color:var(--d-accent-d);font-weight:700;}
 .pp-dash .pp-empty{padding:26px 16px;text-align:center;color:var(--d-mute);font-size:12.5px;}
 .pp-dash .pp-more{padding:8px 16px;font-size:11.5px;color:var(--d-mute);background:#fbfcfd;border-top:1px solid var(--d-line2);}
 
@@ -436,7 +452,11 @@
         <div class="pp-left" data-pcol="left">
             <section class="pp-panel" data-panel="mine">
                 <div class="pp-ph"><i class="fa fa-user-circle-o"></i> {{ $t('mine') }}
-                    <span class="pp-ph-right"><a href="{{ PortalDefinition::url('issues') }}"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
+                    <span class="pp-ph-right">
+                        {{-- 「親ごと」: the rows of each parent issue together (kept per person in this browser) --}}
+                        <button type="button" class="pp-bypa" id="pp-bypa" aria-pressed="false" title="{{ PortalDefinition::trans('all.by_parent_help') }}"
+                                data-none="{{ PortalDefinition::trans('all.no_parent') }}" data-parent="{{ PortalDefinition::trans('all.parent') }}"><i class="fa fa-sitemap"></i> {{ PortalDefinition::trans('all.by_parent') }}</button>
+                        <a href="{{ PortalDefinition::url('issues') }}" style="margin-left:12px;"><i class="fa fa-list-ul"></i> {{ PortalDefinition::trans('all.link') }}</a>
                         <a href="{{ PortalDefinition::url('issues', 'assignees') }}" style="margin-left:12px;"><i class="fa fa-users"></i> {{ PortalDefinition::trans('asg.link') }}</a>
                         <a href="{{ PortalDefinition::url('issues') }}?fav=1" style="margin-left:12px;"><i class="fa fa-bookmark"></i> {{ PortalDefinition::trans('all.fav_link') }}</a>
                         {{-- every project in one gantt (Exment 7.3, exment#2298) --}}
@@ -463,9 +483,12 @@
                     @if($key === 'unread')
                     <div class="pp-urow" data-id="{{ $row['id'] }}" data-read="{{ $row['read_url'] }}" data-reads="{{ $row['reads_url'] }}">
                     @endif
-                    <a class="pp-row" href="{{ $row['url'] }}">
+                    @php $pa = $row['pa'] ?? null; @endphp
+                    <a class="pp-row" href="{{ $row['url'] }}" @if($pa) data-pa-id="{{ $pa['id'] }}" data-pa-k="{{ $pa['k'] }}" data-pa-s="{{ $pa['s'] }}" data-pa-u="{{ $pa['u'] }}" @endif>
                         <span class="pj" title="{{ $row['project'] }}">{{ $row['project'] }}</span>
                         <span class="key" title="{{ $row['key'] }}">{{ $row['key'] }}</span>
+                        {{-- the parent issue: its key and a short subject --}}
+                        @if($pa)<span class="pa" title="{{ PortalDefinition::trans('all.parent') }}: {{ $pa['k'] }} {{ $pa['s'] }}"><span class="pp-sr">{{ PortalDefinition::trans('all.parent') }}: </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">{{ $pa['k'] }}</span>{{ $pa['s'] }}</span>@endif
                         <span class="sub" title="{{ $row['subject'] }}">{{ $row['subject'] }}</span>
                         {{-- slots, filled or not, so the columns hold --}}
                         <span class="prs">@if($row['priority'])<span class="pr" style="background:{{ $row['priority']['c'] }}">{{ $row['priority']['l'] }}</span>@endif</span>
@@ -1269,10 +1292,128 @@
             sub.className = 'sub';
             sub.textContent = String(e.s || '');
             sub.title = sub.textContent;
-            a.appendChild(pj); a.appendChild(key); a.appendChild(sub);
+            a.appendChild(pj); a.appendChild(key);
+            // the parent issue, when the issue screen knew it (recentPush: pk, ps, pu)
+            if (e.pu && e.pk) {
+                a.setAttribute('data-pa-id', String(e.pu));
+                a.setAttribute('data-pa-k', String(e.pk));
+                a.setAttribute('data-pa-s', String(e.ps || ''));
+                a.setAttribute('data-pa-u', String(e.pu));
+                var pa = document.createElement('span');
+                pa.className = 'pa';
+                var paWord = document.getElementById('pp-bypa');
+                paWord = paWord ? String(paWord.getAttribute('data-parent') || '') : '';
+                pa.title = paWord + ': ' + String(e.pk) + ' ' + String(e.ps || '');
+                var sr = document.createElement('span');
+                sr.className = 'pp-sr';
+                sr.textContent = paWord + ': ';
+                var ic = document.createElement('i');
+                ic.className = 'fa fa-level-up';
+                ic.setAttribute('aria-hidden', 'true');
+                var pk = document.createElement('span');
+                pk.className = 'k';
+                pk.textContent = String(e.pk);
+                pa.appendChild(sr); pa.appendChild(ic); pa.appendChild(document.createTextNode(' ')); pa.appendChild(pk);
+                pa.appendChild(document.createTextNode(String(e.ps || '')));
+                a.appendChild(pa);
+            }
+            a.appendChild(sub);
             body.appendChild(a);
         });
         count.textContent = String(body.children.length);
+    })();
+
+    // ---- 親ごと: the rows of each tab under their parent issue ----------
+    // Kept in this browser per person, for each list (pp_bypar.u<id>: asg, today, dash, all).
+    // The rows are moved, not drawn again: the order they came in is kept (data-pp-i) and put
+    // back when it is turned off. Everything goes through textContent.
+    (function () {
+        var btn = document.getElementById('pp-bypa');
+        if (!btn) { return; }
+        var KEY = 'pp_bypar.u' + String(ME);
+        var prefs = function () { try { var v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (e) { return {}; } };
+        var on = !!prefs().dash;
+        var NONE = String(btn.getAttribute('data-none') || '');
+        var WORD = String(btn.getAttribute('data-parent') || '');
+        function itemsOf(body) {
+            return Array.prototype.filter.call(body.children, function (c) {
+                return c.classList.contains('pp-urow') || (c.tagName === 'A' && c.classList.contains('pp-row'));
+            });
+        }
+        function paOf(item) {
+            var a = item.classList.contains('pp-urow') ? item.querySelector('a.pp-row') : item;
+            return a && a.getAttribute('data-pa-id') ? { id: a.getAttribute('data-pa-id'), k: a.getAttribute('data-pa-k') || '', s: a.getAttribute('data-pa-s') || '', u: a.getAttribute('data-pa-u') || '' } : null;
+        }
+        function head(pa, n) {
+            var d = document.createElement('div');
+            d.className = 'pp-pah';
+            if (pa) {
+                var ic = document.createElement('i');
+                ic.className = 'fa fa-level-up';
+                ic.setAttribute('aria-hidden', 'true');
+                d.appendChild(ic);
+                var a = document.createElement('a');
+                a.href = pa.u;
+                a.setAttribute('data-pp-aside', '');
+                a.setAttribute('data-pp-subject', pa.s);
+                var sr = document.createElement('span');
+                sr.className = 'pp-sr';
+                sr.textContent = WORD + ': ';
+                var k = document.createElement('span');
+                k.className = 'k';
+                k.textContent = pa.k;
+                a.appendChild(sr); a.appendChild(k); a.appendChild(document.createTextNode(pa.s));
+                d.appendChild(a);
+            } else {
+                var t = document.createElement('span');
+                t.textContent = NONE;
+                d.appendChild(t);
+            }
+            var c = document.createElement('span');
+            c.className = 'c';
+            c.textContent = String(n);
+            d.appendChild(c);
+            return d;
+        }
+        function apply() {
+            root.classList.toggle('pp-bypa-on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            root.querySelectorAll('[data-body]').forEach(function (body) {
+                Array.prototype.forEach.call(body.querySelectorAll(':scope > .pp-pah'), function (h) { body.removeChild(h); });
+                var items = itemsOf(body);
+                if (!items.length) { return; }
+                items.forEach(function (it, i) { if (!it.hasAttribute('data-pp-i')) { it.setAttribute('data-pp-i', String(i)); } });
+                items.sort(function (x, y) { return Number(x.getAttribute('data-pp-i')) - Number(y.getAttribute('data-pp-i')); });
+                var ref = body.querySelector(':scope > .pp-more');
+                var frag = document.createDocumentFragment();
+                if (!on) {
+                    items.forEach(function (it) { frag.appendChild(it); });
+                } else {
+                    // a parent where its first row was, 「親なし」 last
+                    var groups = [], at = {}, none = null;
+                    items.forEach(function (it) {
+                        var pa = paOf(it);
+                        if (!pa) { (none = none || { pa: null, rows: [] }).rows.push(it); return; }
+                        if (!at[pa.id]) { at[pa.id] = { pa: pa, rows: [] }; groups.push(at[pa.id]); }
+                        at[pa.id].rows.push(it);
+                    });
+                    if (none) { groups.push(none); }
+                    groups.forEach(function (g) {
+                        frag.appendChild(head(g.pa, g.rows.length));
+                        g.rows.forEach(function (it) { frag.appendChild(it); });
+                    });
+                }
+                body.insertBefore(frag, ref);
+            });
+        }
+        btn.addEventListener('click', function () {
+            on = !on;
+            var v = prefs();
+            if (on) { v.dash = 1; } else { delete v.dash; }
+            try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) { /* full or blocked */ }
+            apply();
+        });
+        if (on) { apply(); }
     })();
 
     // ---- star ---------------------------------------------------------

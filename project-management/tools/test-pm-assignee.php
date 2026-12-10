@@ -99,7 +99,7 @@ foreach (['issues/assignees' => 'assigneeIssues', 'issues/assignees/data' => 'as
 $trait = file_get_contents($dir . 'PortalAssigneeTrait.php');
 pm_asg_check('the projects the viewer can open, the archived ones left out', strpos($trait, '$this->topbarCards()') !== false && strpos($trait, "empty(\$c['archived'])") !== false);
 pm_asg_check('read through the table\'s own model (Exment\'s row permissions), open issues only', strpos($trait, '$this->issue_table->getValueModel()->query()') !== false && strpos($trait, '$this->dashboardWhereOpen($query, $status_key, $done_ids)') !== false);
-pm_asg_check('the ids first, then the rows; kept until an issue changes', strpos($trait, 'static::takeSorted($query, PortalAssigneeList::MAX_ROWS + 1)') !== false && strpos($trait, "\$this->pmCached('asg_rows2', [\$this->issueStamp()") !== false);
+pm_asg_check('the ids first, then the rows; kept until an issue changes', strpos($trait, 'static::takeSorted($query, PortalAssigneeList::MAX_ROWS + 1)') !== false && strpos($trait, "\$this->pmCached('asg_rows3', [\$this->issueStamp()") !== false);
 pm_asg_check('later than tomorrow the row says the days left', strpos($trait, "if (\$days !== null && \$days >= 2) {") !== false && strpos($trait, "PortalDefinition::trans('asg.days_left', ['n' => \$days])") !== false);
 pm_asg_check('the overdue count of the whole list is of the issues, each once', strpos($trait, "'late' => count(array_filter(\$read['rows']") !== false);
 pm_asg_check('the file is the CSV of the other downloads (UTF-8 with the byte order mark)', strpos($trait, '$this->exportCsv($heads, PortalAssigneeList::lines(') !== false

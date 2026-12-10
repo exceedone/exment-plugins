@@ -1882,6 +1882,10 @@ return [
         'dl_csv_screen' => 'CSV (Felder der Liste)',
         'archived' => ' (archiviert)',
         'sep' => ' · ',
+        'parent' => 'Übergeordnetes Ticket',
+        'by_parent' => 'Nach übergeordnetem Ticket',
+        'by_parent_help' => 'Tickets nach ihrem übergeordneten Ticket gruppieren',
+        'no_parent' => 'Ohne übergeordnetes Ticket',
     ],
     // the page of a project the user cannot open
     'not_member' => [

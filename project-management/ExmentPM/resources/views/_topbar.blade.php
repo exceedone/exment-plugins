@@ -29,6 +29,7 @@
         'no_results' => $tt('no_results'),
         'more_results' => $tt('more_results'),
         'no_recent' => $tt('no_recent'),
+        'parent' => PortalDefinition::trans('all.parent'),
         'no_projects' => $tt('no_projects'),
         'pj_loading' => $tt('pj_loading'),
         'pj_no_match' => $tt('pj_no_match'),

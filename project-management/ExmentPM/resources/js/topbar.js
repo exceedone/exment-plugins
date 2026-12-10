@@ -272,6 +272,26 @@
         s.textContent = String(text == null ? '' : text);
         return s;
     }
+    // The subject of an issue in a menu, with its parent issue small above it when there is one
+    // (key and a short subject). Text only: the whole line is the link to the issue.
+    function subjectWithParent(subject, pk, ps) {
+        if (!pk) { return span('nm', subject); }
+        var nm = document.createElement('span');
+        nm.className = 'nm pp-top-wpa';
+        var pa = span('pp-top-pa', '');
+        var sr = span('pp-top-sr', String(LANG.parent || '') + ': ');
+        var ic = document.createElement('i');
+        ic.className = 'fa fa-level-up';
+        ic.setAttribute('aria-hidden', 'true');
+        pa.appendChild(sr);
+        pa.appendChild(ic);
+        pa.appendChild(document.createTextNode(' '));
+        pa.appendChild(span('k', pk));
+        pa.appendChild(document.createTextNode(String(ps == null ? '' : ps)));
+        nm.appendChild(pa);
+        nm.appendChild(span('t', subject));
+        return nm;
+    }
 
     // ---- the notices: mail / Teams ---------------------------
     bar.querySelectorAll('.pp-notify-by').forEach(function (item) {
@@ -579,7 +599,7 @@
             a.href = String(e.u);
             a.title = String(e.s || '');
             a.appendChild(span('cd', e.k));
-            a.appendChild(span('nm', e.s));
+            a.appendChild(subjectWithParent(e.s, e.pk, e.ps));
             a.appendChild(span('pj', e.p));
             menu.appendChild(a);
             shown++;
@@ -1100,7 +1120,7 @@
                 a.href = String(it.u || '#');
                 a.title = String(it.s || '');
                 a.appendChild(span('cd', it.k));
-                a.appendChild(span('nm', it.s));
+                a.appendChild(subjectWithParent(it.s, it.pa && it.pa.k, it.pa && it.pa.s));
                 a.appendChild(span('pj', it.p));
                 res.appendChild(a);
             });

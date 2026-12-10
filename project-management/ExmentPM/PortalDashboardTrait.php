@@ -265,7 +265,8 @@ trait PortalDashboardTrait
                 }
             }
 
-            return $out;
+            // the parent issues: one query per list
+            return $this->dashboardParents($out, $cards);
         };
 
         // Due first, and undated last rather than first - an issue with no due
@@ -279,10 +280,10 @@ trait PortalDashboardTrait
         // Both filter every open issue on columns computed from its JSON;
         // kept until an issue changes, or the day or the cards do.
         $listKey = [$this->issueStamp(), $done_ids, $today, md5(json_encode([$cards, $status_meta, $priority_meta]))];
-        $assigned = $this->pmCached('assigned', $listKey, function () use ($map, $byDue, $open, $assignee_key, $me) {
+        $assigned = $this->pmCached('assigned2', $listKey, function () use ($map, $byDue, $open, $assignee_key, $me) {
             return $map($byDue($open()->whereInArrayString($assignee_key, $me)));
         });
-        $created = $this->pmCached('created', $listKey, function () use ($map, $byDue, $open, $me) {
+        $created = $this->pmCached('created2', $listKey, function () use ($map, $byDue, $open, $me) {
             return $map($byDue($open()->where('created_user_id', $me)));
         });
 
@@ -407,7 +408,63 @@ trait PortalDashboardTrait
             'soon' => $due !== null && $due >= $today && $due <= \Carbon\Carbon::parse($today)->addDay()->format('Y-m-d'),
             'progress' => is_numeric(array_get($v, array_get($is, 'progress')))
                 ? intval(array_get($v, array_get($is, 'progress'))) : null,
+            // the parent issue's id: dashboardParents() puts the parent itself in its place (pa)
+            'pa_id' => $this->dashboardParentId($v, $is),
         ];
+    }
+
+    /**
+     * The id of an issue's parent issue, or null.
+     *
+     * @param array<string, mixed>|mixed $v the issue's value
+     * @param array<string, mixed> $is
+     */
+    protected function dashboardParentId($v, array $is): ?int
+    {
+        $column = strval(array_get($is, 'parent', ''));
+        $id = $column !== '' ? array_get((array) $v, $column) : null;
+
+        return is_scalar($id) && intval($id) > 0 ? intval($id) : null;
+    }
+
+    /**
+     * The parent issues of the rows of a list (dashboardRow), put on the rows: one query for the
+     * whole list. A parent is shown when the user can read it (Exment's row permissions, through
+     * getValueModel()) and open its project ($cards); otherwise the row has none (pa = null).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, array<string, mixed>> $cards
+     * @return array<int, array<string, mixed>>
+     */
+    protected function dashboardParents(array $rows, array $cards): array
+    {
+        $ids = PortalIssueParents::ids($rows);
+        $parents = [];
+        if (!empty($ids)) {
+            $is = $this->def['issue'];
+            try {
+                $found = $this->dashboardLean($this->issue_table->getValueModel()->query())
+                    ->where('parent_type', $this->project_table->table_name)
+                    ->whereIn('id', $ids)->get();
+            } catch (\Throwable $e) {
+                \Log::warning('pm_portal: the parent issues of a list could not be read: ' . $e->getMessage());
+                $found = [];
+            }
+            foreach ($found as $parent) {
+                $card = array_get($cards, strval(intval($parent->parent_id)));
+                if (!isset($card)) {
+                    continue;
+                }
+                $parents[intval($parent->id)] = [
+                    'id' => intval($parent->id),
+                    'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $parent->id,
+                    's' => PortalIssueParents::short(strval(array_get($parent->value, array_get($is, 'subject'), ''))),
+                    'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($parent)),
+                ];
+            }
+        }
+
+        return PortalIssueParents::attach($rows, $parents);
     }
 
     /**
@@ -657,6 +714,7 @@ trait PortalDashboardTrait
             $who[] = $row['by'];
             $rows[] = $row;
         }
+        $rows = $this->dashboardParents($rows, $cards);
         $users = $this->usersFor($who);
         foreach ($rows as $i => $row) {
             $rows[$i]['who'] = strval(array_get($users, strval($row['by']) . '.n', ''));

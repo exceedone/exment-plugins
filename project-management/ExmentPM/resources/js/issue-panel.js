@@ -100,6 +100,8 @@
         // text of a row with several parts (a line of the feed: who, when, the project ...): the
         // head then waits for the issue's own page to say its subject.
         var s = a.querySelector ? a.querySelector('.sub,.nm,.sj') : null;
+        // a subject with its parent issue above it (the menus of the bar): the subject's own part
+        if (s && s.querySelector && s.querySelector('.t')) { s = s.querySelector('.t'); }
         var plain = !a.children || !a.children.length;
         var subject = s ? textOf(s) : (String(a.getAttribute('data-pp-subject') || a.getAttribute('title') || '') || (plain ? textOf(a) : ''));
         if (subject === key || subject.toUpperCase() === String(hit.ref).toUpperCase()) { subject = ''; }
@@ -126,11 +128,15 @@
     // The issues of the list the link is in, in the order of the screen: { items, index }.
     function listAround(a, hit, base, origin) {
         var edge = edgeOf(a, base, origin);
-        var links = edge ? Array.prototype.slice.call(edge.querySelectorAll('a[href]')) : [a];
+        // A link beside the rows (the parent issue over a row, data-pp-aside) is not one of the
+        // list's issues: left out of the walk, and opened on its own.
+        var aside = !!(a.hasAttribute && a.hasAttribute('data-pp-aside'));
+        var links = edge && !aside ? Array.prototype.slice.call(edge.querySelectorAll('a[href]')) : [a];
         var items = [];
         var index = -1;
         links.forEach(function (link) {
             if (link !== a && !visible(link)) { return; }
+            if (link !== a && link.hasAttribute && link.hasAttribute('data-pp-aside')) { return; }
             var h = link === a ? hit : parseIssueUrl(link.href, base, origin);
             if (!h) { return; }
             var at = -1;

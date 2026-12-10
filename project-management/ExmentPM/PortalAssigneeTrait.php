@@ -156,7 +156,7 @@ trait PortalAssigneeTrait
             return empty($c['archived']);
         });
         $today = PortalTime::today();
-        $read = $this->pmCached('asg_rows2', [$this->issueStamp(), $chosen, $labels, $due, $today, md5(json_encode($open))], function () use ($open, $chosen, $labels, $due, $today) {
+        $read = $this->pmCached('asg_rows3', [$this->issueStamp(), $chosen, $labels, $due, $today, md5(json_encode($open))], function () use ($open, $chosen, $labels, $due, $today) {
             return $this->assigneeRows($open, $chosen, $labels, $due, $today);
         });
 
@@ -263,6 +263,6 @@ trait PortalAssigneeTrait
             $rows[] = $row;
         }
 
-        return ['rows' => $rows, 'names' => $names, 'more' => $more];
+        return ['rows' => $this->dashboardParents($rows, $cards), 'names' => $names, 'more' => $more];
     }
 }

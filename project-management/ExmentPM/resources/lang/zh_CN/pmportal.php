@@ -1882,6 +1882,10 @@ return [
         'dl_csv_screen' => 'CSV（与列表相同的项目）',
         'archived' => '（已归档）',
         'sep' => ' · ',
+        'parent' => '父任务',
+        'by_parent' => '按父任务',
+        'by_parent_help' => '按父任务分组显示',
+        'no_parent' => '无父任务',
     ],
     // the page of a project the user cannot open
     'not_member' => [
