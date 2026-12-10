@@ -347,7 +347,13 @@
             // without the clear button a picker can only ever be changed.
             showClear: true,
             showTodayButton: type !== 'time',
-            showClose: true
+            showClose: true,
+            // The library's own Escape binding hides the picker and stops the
+            // key - also when the picker is closed, so an Escape in the field
+            // never reached the screen around it (the quick edit). Escape is
+            // handled below instead, only while the picker is open.
+            // (A function or nothing: null removes the binding.)
+            keyBinds: { escape: null }
         });
         // An empty time field opens with its spinner at noon, and stays empty.
         // The library shows the time it holds even when it is cleared, so it is
@@ -403,16 +409,26 @@
             document.addEventListener('keydown', escape, true);
         });
         $input.on('dp.hide', unbindEscape);
-        // After a click in the calendar the focus is on nothing (its days and
-        // arrows cannot take it), and once the calendar is gone a second
-        // Escape would reach no screen at all - the quick edit closes on an
-        // Escape pressed inside it. So the focus goes back to the field.
+        // When the picker closes, the library blurs the field (hide() ends
+        // with input.blur()), and the focus is on nothing: an Escape would
+        // then reach no screen at all - the quick edit closes on an Escape
+        // pressed inside it. So the focus goes back to the field: after
+        // Escape, and after a pick that closes the picker (a day). Not when
+        // the picker closed because the field lost the focus (a click or Tab
+        // elsewhere): the field no longer has it when dp.hide comes, and the
+        // focus stays where the user put it.
         // Focusing the field opens the picker (allowInputToggle); the library
         // does not open a read-only field, so it is read-only for that moment.
+        $input.on('dp.hide', function () {
+            if (document.activeElement !== input) { return; }
+            // after the library's blur, which comes after this event
+            setTimeout(refocus, 0);
+        });
         var refocus = function () {
             var a = document.activeElement;
             if (a && a !== document.body && a !== document.documentElement) { return; }
             if (!input.isConnected || typeof input.focus !== 'function') { return; }
+            if (input.getClientRects && input.getClientRects().length === 0) { return; }
             var ro = input.readOnly;
             input.readOnly = true;
             try { input.focus(); } catch (err) { /* ignore */ } finally { input.readOnly = ro; }
