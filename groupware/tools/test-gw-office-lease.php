@@ -370,7 +370,29 @@ namespace GwOfficeLeaseTest {
     unlink($htFile);
     rmdir($htDir);
     $page = file_get_contents($dir . '/PluginPage.php');
-    $check('htaccess: brought up to date on the plugin page and when Office opens', substr_count($page, '$office->refreshHtaccess();') === 2);
+    $check('htaccess: brought up to date on the plugin page and when Office opens (a file or an attachment)', substr_count($page, '$office->refreshHtaccess();') === 3);
+
+    // loader-manifest.json: the loader of ibisOffice asks for it at every start (a 404 in the
+    // console without it). It must say what no manifest says: the wasm as one file, no font blocks.
+    $manifest = json_decode(IbisOffice::loaderManifest('0.8.9'), true);
+    $check('manifest: schema 1 and the version of the copy (another version stops the start)', is_array($manifest) && ($manifest['schema'] ?? null) === 1 && ($manifest['app'] ?? null) === '0.8.9');
+    // chunked-fetch.js: no wasm listed, no files and "subsets" -> the wasm is fetched as one file
+    $check('manifest: no parts of the wasm (fetched as the one file)', ($manifest['files'] ?? null) === [] && !empty($manifest['subsets']));
+    // subset-fetch.js: subsets of schema 1 with a list of fonts; the list is empty
+    $check('manifest: no blocks of fonts', ($manifest['subsets']['schema'] ?? null) === 1 && ($manifest['subsets']['fonts'] ?? null) === []);
+    $mfDir = sys_get_temp_dir() . '/gw-manifest-' . getmypid();
+    @mkdir($mfDir, 0777, true);
+    $mfFile = $mfDir . '/' . IbisOffice::MANIFEST_NAME;
+    @unlink($mfFile);
+    $check('manifest: named as the loader asks for it', IbisOffice::MANIFEST_NAME === 'loader-manifest.json');
+    $check('manifest: written when missing', IbisOffice::writeLoaderManifest($mfDir, '0.8.9') === true && file_get_contents($mfFile) === IbisOffice::loaderManifest('0.8.9'));
+    file_put_contents($mfFile, '{"schema":1,"app":"0.8.9","files":[{"role":"wasm","chunks":[]}]}');
+    $check('manifest: one that is there (parts made by the site) is kept', IbisOffice::writeLoaderManifest($mfDir, '0.8.9') === false && strpos(file_get_contents($mfFile), '"role":"wasm"') !== false);
+    unlink($mfFile);
+    rmdir($mfDir);
+    $check('manifest: not written into a folder that is not there', IbisOffice::writeLoaderManifest($mfDir, '0.8.9') === false && !is_dir($mfDir));
+    $src = file_get_contents($dir . '/IbisOffice.php');
+    $check('manifest: written at the install and for the copies installed before', strpos($src, 'static::writeLoaderManifest($out, static::VERSION);') !== false && strpos($src, 'static::writeLoaderManifest(public_path(static::PUBLIC_DIR . '/' . $version), $version);') !== false);
 
     foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $loc) {
         $lines = require $dir . '/resources/lang/' . $loc . '/groupware.php';

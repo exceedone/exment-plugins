@@ -509,6 +509,7 @@ class PluginPage extends PluginPageBase
     protected function attachmentPage($file, bool $edit, bool $offerEdit)
     {
         $office = new IbisOffice($this->plugin);
+        $office->refreshHtaccess();
         $uuid = strval($file->uuid);
         // the button 「ダウンロード」 and 「戻る」: Exment's own address of the file
         $download = admin_url('files', [$uuid]);
