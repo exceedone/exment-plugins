@@ -1,0 +1,455 @@
+#!/usr/bin/env node
+// ExmentPM: an empty time field (the start time and the due time, and any time column of the
+// form) stays empty until a time is picked. Opening its picker - or only clicking into the
+// field - and closing it again writes nothing and is no change on the screen.
+//
+//   node project-management/tools/test-pm-time-picker.js
+//
+// The script of _datepicker.blade.php is run with small stand-ins for the DOM and for the two
+// pickers it drives (eonasdan's bootstrap-datetimepicker on Exment 7.2, flatpickr on 7.3). The
+// stand-ins copy what the libraries do with an empty time field: the old picker shows the time
+// it holds even when it is cleared; flatpickr writes its default time when its spinner loses
+// the focus, even after only being focused, and sends change only when the field's text moved.
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const PM = path.join(__dirname, '..', 'ExmentPM');
+const VIEW = fs.readFileSync(path.join(PM, 'resources', 'views', '_datepicker.blade.php'), 'utf8');
+const FORM = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'form-fields.js'), 'utf8');
+
+let failed = 0;
+function test(name, fn) {
+    try {
+        fn();
+        console.log('ok   ' + name);
+    } catch (e) {
+        failed++;
+        console.log('FAIL ' + name + '\n     ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n     '));
+    }
+}
+
+const SCRIPT = (() => {
+    const m = /<script>([\s\S]*?)<\/script>/.exec(VIEW);
+    assert.ok(m, 'the script of _datepicker.blade.php');
+    return m[1];
+})();
+
+// --- the DOM -------------------------------------------------------------------------------
+
+class El {
+    constructor(tag, cls) {
+        this.tagName = String(tag || 'div').toUpperCase();
+        this.value = '';
+        this.type = 'text';
+        this.placeholder = '';
+        this.readOnly = false;
+        this.disabled = false;
+        this.className = cls || '';
+        this.attrs = {};
+        this.listeners = [];
+        this.children = [];
+        this.parentNode = null;
+        this.style = {};
+        this.isConnected = true;
+        const self = this;
+        this.classList = {
+            add(c) { if (!self.has(c)) { self.className = (self.className + ' ' + c).trim(); } },
+            remove(c) { self.className = self.className.split(' ').filter((x) => x !== c).join(' '); },
+            toggle(c, on) { if (on) { this.add(c); } else { this.remove(c); } },
+            contains(c) { return self.has(c); },
+        };
+    }
+    has(c) { return this.className.split(' ').indexOf(c) >= 0; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return this.attrs[k]; }
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; }
+    addEventListener(type, fn, capture) { this.listeners.push({ type, fn, capture: !!capture }); }
+    removeEventListener(type, fn) { this.listeners = this.listeners.filter((l) => !(l.type === type && l.fn === fn)); }
+    // Capture listeners first, then the others, as on an ancestor of the target.
+    dispatchEvent(ev) {
+        if (!ev.target) { ev.target = this; }
+        this.listeners.filter((l) => l.type === ev.type && l.capture).forEach((l) => l.fn.call(this, ev));
+        this.listeners.filter((l) => l.type === ev.type && !l.capture).forEach((l) => l.fn.call(this, ev));
+        return true;
+    }
+    closest(sel) {
+        const classes = sel.split(',').map((s) => s.trim().replace(/^\./, ''));
+        for (let n = this; n; n = n.parentNode) {
+            if (n.className && classes.some((c) => n.has && n.has(c))) { return n; }
+        }
+        return null;
+    }
+    matches() { return false; }
+    querySelector() { return null; }
+    querySelectorAll() { return []; }
+    getBoundingClientRect() { return { top: 0, bottom: 20, left: 0, right: 100, width: 100, height: 20 }; }
+    getClientRects() { return [1]; }
+    get offsetHeight() { return 0; }
+}
+
+function makeWindow() {
+    const doc = new El('#document');
+    doc.body = new El('body');
+    doc.documentElement = { clientWidth: 1200, clientHeight: 800 };
+    doc.createElement = (tag) => new El(tag);
+    const win = {
+        document: doc,
+        console: { warn() {} },
+        listeners: [],
+        addEventListener() {},
+        removeEventListener() {},
+        Event: function (type, init) { this.type = type; this.bubbles = !!(init && init.bubbles); },
+    };
+    win.window = win;
+    return win;
+}
+
+// Every change event the screen hears from a field.
+function changesOf(input) {
+    const seen = [];
+    input.addEventListener('change', () => { seen.push(input.value); });
+    return seen;
+}
+
+// --- eonasdan's picker -----------------------------------------------------------------------
+
+function pad(n) { return ('0' + n).slice(-2); }
+function mom(h, m) {
+    return {
+        h, m,
+        clone() { return mom(this.h, this.m); },
+        hours(x) { this.h = x; return this; },
+        add(n, unit) {
+            const t = (this.h * 60 + this.m + (unit === 'h' ? n * 60 : n) + 1440) % 1440;
+            this.h = Math.floor(t / 60); this.m = t % 60;
+            return this;
+        },
+        format() { return pad(this.h) + ':' + pad(this.m); },
+    };
+}
+
+function withOldPicker() {
+    const win = makeWindow();
+    const NOW = mom(8, 17);
+    function jq(el) {
+        el.__data = el.__data || {};
+        el.__on = el.__on || {};
+        const w = {
+            data(k) { return el.__data[k]; },
+            on(type, fn) { (el.__on[type] = el.__on[type] || []).push(fn); return w; },
+            datetimepicker(opts) {
+                const fire = (type) => (el.__on[type] || []).forEach((fn) => fn({ type }));
+                // what the library holds: a date, and whether it is unset
+                let date = NOW.clone();
+                let unset = true;
+                const setValue = (t) => {
+                    if (!t) { unset = true; el.value = ''; fire('dp.change'); return; }
+                    date = t; unset = false; el.value = date.format(); fire('dp.change');
+                };
+                const parse = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s); return m ? mom(+m[1], +m[2]) : null; };
+                let shown = false;
+                const picker = {
+                    opts,
+                    date(v) {
+                        if (arguments.length === 0) { return unset ? null : date.clone(); }
+                        setValue(v ? mom(v.h, v.m) : null);
+                        return picker;
+                    },
+                    clear() { setValue(null); return picker; },
+                    show() {
+                        if (shown) { return picker; }
+                        shown = true;
+                        if (String(el.value || '').trim()) { setValue(parse(el.value.trim())); }
+                        else if (unset && opts.useCurrent) { setValue(NOW.clone()); }
+                        fire('dp.show');
+                        return picker;
+                    },
+                    hide() { if (shown) { shown = false; fire('dp.hide'); } return picker; },
+                    // the widget's own actions
+                    incrementHours() { setValue(date.clone().add(1, 'h')); },
+                    selectHour(h) { setValue(date.clone().hours(h)); },
+                    shownTime() { return date.format(); },
+                };
+                el.__data.DateTimePicker = picker;
+                return w;
+            },
+        };
+        return w;
+    }
+    jq.fn = { datetimepicker: true };
+    win.jQuery = jq;
+    win.moment = (o) => mom(o.hour, o.minute);
+    vm.runInNewContext(SCRIPT, win);
+    return win;
+}
+
+function oldField(win, value) {
+    const input = new El('input');
+    input.value = value || '';
+    win.ppDateField(input, 'time');
+    return { input, picker: input.__data.DateTimePicker, changes: changesOf(input) };
+}
+
+// --- flatpickr ----------------------------------------------------------------------------
+
+function withFlatpickr() {
+    const win = makeWindow();
+    win.flatpickr = function (input, config) {
+        const cal = new El('div', 'flatpickr-calendar');
+        const time = cal.appendChild(new El('div', 'flatpickr-time'));
+        const hour = time.appendChild(new El('input', 'flatpickr-hour'));
+        const up = time.appendChild(new El('span', 'arrowUp'));
+        const parse = (s) => { const m = /^(\d{1,2}):(\d{2})/.exec(s); return m ? { h: +m[1], m: +m[2] } : null; };
+        const fmt = (d) => pad(d.h) + ':' + pad(d.m);
+        const fp = {
+            config, calendarContainer: cal, isOpen: false, selectedDates: [], latestSelectedDateObj: undefined,
+            hourElement: hour, arrowUp: up,
+            open() {
+                if (fp.isOpen) { return; }
+                fp.isOpen = true;
+                config.onOpen(fp.selectedDates, input.value, fp);
+            },
+            close() {
+                if (!fp.isOpen) { return; }
+                fp.isOpen = false;
+                config.onClose(fp.selectedDates, input.value, fp);
+            },
+            updateValue() {
+                input.value = fp.selectedDates.length ? fmt(fp.selectedDates[0]) : '';
+                if (config.onValueUpdate) { config.onValueUpdate(fp.selectedDates, input.value, fp); }
+            },
+            // flatpickr's updateTime(): an empty picker takes the default time first
+            updateTime(hourTyped) {
+                if (!fp.selectedDates.length) {
+                    fp.selectedDates = [{ h: config.defaultHour, m: config.defaultMinute }];
+                    fp.latestSelectedDateObj = fp.selectedDates[0];
+                }
+                if (hourTyped !== undefined) { fp.selectedDates[0].h = hourTyped; }
+                const prev = input.value;
+                fp.updateValue();
+                if (input.value !== prev) { input.dispatchEvent(new win.Event('change', { bubbles: true })); }
+            },
+            setDate(s) {
+                const d = parse(String(s || ''));
+                fp.selectedDates = d ? [d] : [];
+                fp.updateValue();
+            },
+            // a mousedown outside: documentClick()
+            clickOutside() {
+                if (config.allowInput) { fp.setDate(input.value); }
+                if (input.value !== '') { fp.updateTime(); }
+                fp.close();
+            },
+            // the spinner losing the focus (bound with capture on the time box)
+            blurSpinner() { fp.updateTime(); },
+            clickArrowUp() {
+                cal.dispatchEvent({ type: 'click', target: up });
+                if (!fp.selectedDates.length) { fp.updateTime(); }
+                fp.selectedDates[0].h = (fp.selectedDates[0].h + 1) % 24;
+                fp.updateTime();
+            },
+            typeHour(n) {
+                cal.dispatchEvent({ type: 'keydown', key: String(n).slice(-1), target: hour });
+                cal.dispatchEvent({ type: 'input', target: hour });
+            },
+            focusHour() {
+                cal.dispatchEvent({ type: 'focus', target: hour });
+                cal.dispatchEvent({ type: 'click', target: hour });
+            },
+            pressTab() { cal.dispatchEvent({ type: 'keydown', key: 'Tab', target: hour }); },
+        };
+        const d0 = parse(input.value);
+        if (d0) { fp.selectedDates = [d0]; }
+        input._flatpickr = fp;
+        return fp;
+    };
+    vm.runInNewContext(SCRIPT, win);
+    return win;
+}
+
+function fpField(win, value) {
+    const input = new El('input');
+    input.value = value || '';
+    win.ppDateField(input, 'time');
+    return { input, fp: input._flatpickr, changes: changesOf(input) };
+}
+
+// --- Exment 7.2: bootstrap-datetimepicker ---------------------------------------------------
+
+test('7.2: opening an empty time field leaves it empty, the spinner at noon, no change', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    f.picker.show();
+    assert.strictEqual(f.input.value, '');
+    assert.strictEqual(f.picker.date(), null, 'the picker holds no time');
+    assert.strictEqual(f.picker.shownTime(), '12:00', 'the spinner starts from noon');
+    f.picker.hide();
+    assert.strictEqual(f.input.value, '');
+    assert.deepStrictEqual(f.changes, [], 'no change event');
+});
+
+test('7.2: closing and opening again is still nothing', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    f.picker.show(); f.picker.hide();
+    f.picker.show(); f.picker.hide();
+    assert.strictEqual(f.input.value, '');
+    assert.deepStrictEqual(f.changes, []);
+});
+
+test('7.2: an arrow of the spinner picks, from noon', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    f.picker.show();
+    f.picker.incrementHours();
+    assert.strictEqual(f.input.value, '13:00');
+    assert.deepStrictEqual(f.changes, ['13:00'], 'one change, with the picked time');
+});
+
+test('7.2: an hour from the list picks - noon too', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    f.picker.show();
+    f.picker.selectHour(12);
+    assert.strictEqual(f.input.value, '12:00');
+    assert.deepStrictEqual(f.changes, ['12:00']);
+});
+
+test('7.2: a field with a time keeps it when opened; the clear button empties it', () => {
+    const win = withOldPicker();
+    const f = oldField(win, '09:30');
+    f.picker.show();
+    assert.strictEqual(f.input.value, '09:30');
+    assert.deepStrictEqual(f.changes, []);
+    f.picker.clear();
+    assert.strictEqual(f.input.value, '');
+    assert.deepStrictEqual(f.changes, ['']);
+});
+
+// --- Exment 7.3: flatpickr ----------------------------------------------------------------
+
+test('7.3: clicking into an empty time field and out again writes nothing', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    f.fp.clickOutside();
+    assert.strictEqual(f.input.value, '');
+    assert.deepStrictEqual(f.changes, []);
+    assert.strictEqual(f.fp.config.defaultHour, 12, 'the spinner still starts from noon');
+});
+
+test('7.3: focusing the spinner without picking, then leaving it, writes nothing', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    f.fp.focusHour();
+    f.fp.pressTab();
+    f.fp.clickOutside();
+    // flatpickr's blur on the time box comes after the close
+    f.fp.blurSpinner();
+    assert.strictEqual(f.input.value, '');
+    assert.strictEqual(f.fp.selectedDates.length, 0, 'the picker holds no time either');
+    assert.deepStrictEqual(f.changes, []);
+});
+
+test('7.3: an arrow picks, from noon', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    f.fp.clickArrowUp();
+    assert.strictEqual(f.input.value, '13:00');
+    assert.ok(f.changes.length >= 1 && f.changes[f.changes.length - 1] === '13:00', 'a change with the picked time');
+});
+
+test('7.3: a typed hour picks', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    f.fp.typeHour(9);
+    f.fp.updateTime(9);
+    assert.strictEqual(f.input.value, '09:00');
+    assert.deepStrictEqual(f.changes, ['09:00']);
+});
+
+test('7.3: typing the time into the field itself is kept', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    f.input.value = '10:15';
+    f.input.dispatchEvent({ type: 'input' });
+    f.fp.clickOutside();
+    assert.strictEqual(f.input.value, '10:15');
+});
+
+test('7.3: a field with a time keeps it when opened and closed', () => {
+    const win = withFlatpickr();
+    const f = fpField(win, '09:30');
+    f.fp.open();
+    f.fp.focusHour();
+    f.fp.clickOutside();
+    f.fp.blurSpinner();
+    assert.strictEqual(f.input.value, '09:30');
+    assert.deepStrictEqual(f.changes, []);
+});
+
+test('7.3: a second open of a field left empty is guarded again', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open(); f.fp.clickArrowUp(); f.fp.clickOutside();
+    assert.strictEqual(f.input.value, '13:00');
+    // emptied by hand, then opened and closed without a pick
+    f.fp.setDate('');
+    f.fp.open(); f.fp.focusHour(); f.fp.clickOutside(); f.fp.blurSpinner();
+    assert.strictEqual(f.input.value, '');
+});
+
+// --- the screens: the change count compares times in one shape ----------------------------
+
+function functionSource(source, name) {
+    const start = source.indexOf('function ' + name + '(');
+    assert.ok(start >= 0, 'function ' + name + ' is not in the source');
+    let depth = 0;
+    for (let i = source.indexOf('{', start); i < source.length; i++) {
+        if (source[i] === '{') { depth++; }
+        if (source[i] === '}' && --depth === 0) { return source.slice(start, i + 1); }
+    }
+    throw new Error('function ' + name + ' does not end');
+}
+
+test('the form: a time is compared as HH:MM, blank as empty', () => {
+    // eslint-disable-next-line no-new-func
+    const norm = new Function(functionSource(FORM, 'nedTimeNorm') + '\nreturn nedTimeNorm;')();
+    assert.strictEqual(norm('14:30:00'), '14:30');
+    assert.strictEqual(norm('9:05'), '09:05');
+    assert.strictEqual(norm(' '), '');
+    assert.strictEqual(norm(null), '');
+    assert.strictEqual(norm(undefined), '');
+    assert.strictEqual(norm('00:00'), '00:00', 'midnight stays a time in a plain time column');
+});
+
+test('the form: the change count reads and compares time columns through it', () => {
+    // eslint-disable-next-line no-new-func
+    const run = new Function('NED', 'nedInputEl', functionSource(FORM, 'nedTimeNorm') + '\n' +
+        functionSource(FORM, 'nedCollect') + '\n' + functionSource(FORM, 'nedBuildDiff') + '\nreturn nedBuildDiff();');
+    const inputs = { start_time: { tagName: 'INPUT', value: '' }, due_time: { tagName: 'INPUT', value: '14:30' } };
+    const NED = {
+        initial: JSON.stringify({ start_time: null, due_time: '14:30:00' }),
+        columns: [{ name: 'start_time', type: 'time' }, { name: 'due_time', type: 'time' }],
+    };
+    assert.deepStrictEqual(run(NED, (n) => inputs[n]), {}, 'empty to empty and 14:30:00 to 14:30 are no change');
+    inputs.start_time.value = '12:00';
+    assert.deepStrictEqual(run(NED, (n) => inputs[n]), { start_time: '12:00' }, 'a picked time is');
+});
+
+test('the quick edit and the in-place edit compare the start and due times as HH:MM', () => {
+    const detail = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'issue-detail.js'), 'utf8');
+    assert.ok(detail.includes("if (name === 'dt' || name === 'stm') { out[name] = qeRowValue(name, out[name]) || ''; }"), 'the quick edit');
+    assert.ok(detail.includes("return (w.dataset.qe === 'dt' || w.dataset.qe === 'stm') ? (qeRowValue(w.dataset.qe, v) || '') : v;"), 'the in-place edit');
+});
+
+console.log(failed ? '\n' + failed + ' failed' : '\nall passed');
+process.exit(failed ? 1 : 0);
