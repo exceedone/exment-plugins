@@ -101,6 +101,19 @@
     var warned = false;
     var host = null;
 
+    // Escape, and not one that ends an IME composition.
+    function isEscape(e) {
+        return !!e && (e.key === 'Escape' || e.key === 'Esc') && !e.isComposing &&
+            !e.ctrlKey && !e.metaKey && !e.altKey;
+    }
+
+    // A key the picker took: nobody after it hears it.
+    function stopKey(e) {
+        if (e.preventDefault) { e.preventDefault(); }
+        if (e.stopImmediatePropagation) { e.stopImmediatePropagation(); }
+        if (e.stopPropagation) { e.stopPropagation(); }
+    }
+
     function hasOldPicker() {
         return !!(window.jQuery && window.jQuery.fn && window.jQuery.fn.datetimepicker && window.moment);
     }
@@ -175,10 +188,22 @@
                     if (!input.isConnected || input.getClientRects().length === 0) { instance.close(); return; }
                     instance._positionCalendar();
                 };
-                // Escape closes the calendar even when the pane takes the key first
-                // (the comment dock closes on Escape)
+                // Escape closes the calendar and nothing else. Heard on the
+                // document in the capture phase, before the field and the
+                // screen around it: the editor, the quick edit, the comment
+                // dock and the issue panel all close on Escape too, and the
+                // key is kept from them - closing the calendar must not close
+                // the screen it was opened from. With the calendar closed,
+                // Escape is theirs again (this listener is gone).
                 escape = function (e) {
-                    if (e.key === 'Escape' && instance.isOpen) { instance.close(); }
+                    if (!isEscape(e) || !instance.isOpen) { return; }
+                    stopKey(e);
+                    // the focus is back in the field, as flatpickr's own Escape leaves it
+                    var cal = instance.calendarContainer;
+                    if (cal && cal.contains && cal.contains(document.activeElement)) {
+                        try { input.focus(); } catch (err) { /* ignore */ }
+                    }
+                    instance.close();
                 };
                 window.addEventListener('scroll', follow, true);
                 window.addEventListener('resize', follow);
@@ -354,6 +379,28 @@
         // Both handlers are bound here rather than once at the top so they
         // run after the resize handler the library binds in show().
         var follow = null;
+        // Escape closes the calendar and nothing else, as on flatpickr (see
+        // buildFlatpickr). The library hides on Escape only while the field
+        // has the focus; this hears it wherever the focus is, before the
+        // screen around the field does.
+        var escape = null;
+        var unbindEscape = function () {
+            if (!escape) { return; }
+            document.removeEventListener('keydown', escape, true);
+            escape = null;
+        };
+        $input.on('dp.show', function () {
+            unbindEscape();
+            escape = function (e) {
+                if (!isEscape(e)) { return; }
+                var picker = $input.data('DateTimePicker');
+                if (!picker) { unbindEscape(); return; }
+                stopKey(e);
+                picker.hide();
+            };
+            document.addEventListener('keydown', escape, true);
+        });
+        $input.on('dp.hide', unbindEscape);
         $input.on('dp.show', function () {
             var widget = hostEl().querySelector('.bootstrap-datetimepicker-widget');
             if (!widget) { return; }

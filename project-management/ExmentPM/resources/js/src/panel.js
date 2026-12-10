@@ -410,7 +410,9 @@
         if ((typeof NED !== 'undefined' && NED.el && !NED.el.hidden) || (typeof FM !== 'undefined' && FM.el && !FM.el.hidden)) { return true; }
         if (typeof ppDockIsOpen === 'function' && ppDockIsOpen()) { return true; }
         var open = '.pp-more > .m:not([hidden]), .pp-st-menu, #pp-ctx, .pp-pal, .pp-keyhelp, .pp-mailbox, .pp-aed, #pp-pv, .pp-officebox, .pp-ib, ' +
-            '.pp-md-sheet, #pp-issue .pp-qf, .pp-fpick, .pp-rxpick, #pp-d-timeline .cedit, .pp-move:not([hidden]), .modal.in, .modal.show, .swal2-container';
+            '.pp-md-sheet, #pp-issue .pp-qf, .pp-fpick, .pp-rxpick, #pp-d-timeline .cedit, .pp-move:not([hidden]), .modal.in, .modal.show, .swal2-container, ' +
+            // a date or time picker that is open: its Escape closes only the picker
+            '.flatpickr-calendar.open, .bootstrap-datetimepicker-widget';
         return Array.prototype.some.call(document.querySelectorAll(open), function (el) {
             return el.offsetParent !== null || (el.getClientRects && el.getClientRects().length > 0);
         });

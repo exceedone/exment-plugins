@@ -2,6 +2,7 @@
 // ExmentPM: an empty time field (the start time and the due time, and any time column of the
 // form) stays empty until a time is picked. Opening its picker - or only clicking into the
 // field - and closing it again writes nothing and is no change on the screen.
+// Escape with a picker open closes the picker only, not the screen it was opened from.
 //
 //   node project-management/tools/test-pm-time-picker.js
 //
@@ -405,6 +406,132 @@ test('7.3: a second open of a field left empty is guarded again', () => {
     f.fp.setDate('');
     f.fp.open(); f.fp.focusHour(); f.fp.clickOutside(); f.fp.blurSpinner();
     assert.strictEqual(f.input.value, '');
+});
+
+// --- Escape: closes the picker, not the screen it was opened from --------------------------
+
+// A key pressed in `target`, the way the browser sends it: the document's capture listeners,
+// then the target's, then the document's others - unless one of them stops it.
+function press(win, target, key, extra) {
+    const ev = Object.assign({
+        type: 'keydown', key, target, defaultPrevented: false, stopped: false, immediate: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.stopped = true; },
+        stopImmediatePropagation() { this.stopped = true; this.immediate = true; },
+    }, extra || {});
+    const run = (node, which) => {
+        for (const l of node.listeners.slice()) {
+            if (ev.immediate) { return; }
+            if (l.type === 'keydown' && which(l)) { l.fn.call(node, ev); }
+        }
+    };
+    const doc = win.document;
+    run(doc, (l) => l.capture);
+    if (ev.stopped) { return ev; }
+    run(target, () => true);
+    if (ev.stopped) { return ev; }
+    run(doc, (l) => !l.capture);
+    return ev;
+}
+
+// The screen around the field: the editor, the quick edit and the comment dock all close on
+// any Escape that reaches the document (they do not look at defaultPrevented).
+function screenOf(win) {
+    const screen = { closed: 0 };
+    win.document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { screen.closed++; } });
+    return screen;
+}
+
+test('7.3: Escape with the time picker open closes the picker only', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    const screen = screenOf(win);
+    f.fp.open();
+    const ev = press(win, f.fp.hourElement, 'Escape');
+    assert.strictEqual(f.fp.isOpen, false, 'the picker is closed');
+    assert.strictEqual(screen.closed, 0, 'the screen did not hear it');
+    assert.ok(ev.defaultPrevented, 'the key is used');
+    assert.strictEqual(f.input.value, '', 'and nothing was written');
+});
+
+test('7.3: Escape pressed in the field itself, with the picker open, closes the picker only', () => {
+    const win = withFlatpickr();
+    const f = fpField(win, '09:30');
+    const screen = screenOf(win);
+    f.fp.open();
+    press(win, f.input, 'Escape');
+    assert.strictEqual(f.fp.isOpen, false);
+    assert.strictEqual(screen.closed, 0);
+    assert.strictEqual(f.input.value, '09:30');
+});
+
+test('7.3: Escape with the picker closed is the screen\'s, as before', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    const screen = screenOf(win);
+    press(win, f.input, 'Escape');
+    assert.strictEqual(screen.closed, 1, 'never opened');
+    f.fp.open();
+    press(win, f.input, 'Escape');
+    assert.strictEqual(screen.closed, 1, 'the first Escape closes the picker');
+    press(win, f.input, 'Escape');
+    assert.strictEqual(screen.closed, 2, 'the second one closes the screen');
+    assert.strictEqual(win.document.listeners.filter((l) => l.type === 'keydown' && l.capture).length, 0,
+        'no listener is left behind');
+});
+
+test('7.3: Escape that ends an IME composition is not the picker\'s', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    f.fp.open();
+    const ev = press(win, f.input, 'Escape', { isComposing: true });
+    assert.strictEqual(f.fp.isOpen, true);
+    assert.strictEqual(ev.defaultPrevented, false);
+});
+
+test('7.3: other keys still reach the screen while the picker is open', () => {
+    const win = withFlatpickr();
+    const f = fpField(win);
+    let heard = 0;
+    win.document.addEventListener('keydown', () => { heard++; });
+    f.fp.open();
+    press(win, f.fp.hourElement, 'Tab');
+    assert.strictEqual(heard, 1);
+    assert.strictEqual(f.fp.isOpen, true);
+});
+
+test('7.2: Escape with the picker open closes the picker only', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    const screen = screenOf(win);
+    let hidden = 0;
+    f.input.__on['dp.hide'].push(() => { hidden++; });
+    f.picker.show();
+    const ev = press(win, f.input, 'Escape');
+    assert.strictEqual(hidden, 1, 'the picker is closed');
+    assert.strictEqual(screen.closed, 0, 'the screen did not hear it');
+    assert.ok(ev.defaultPrevented);
+    assert.strictEqual(f.input.value, '');
+});
+
+test('7.2: Escape with the picker closed is the screen\'s, as before', () => {
+    const win = withOldPicker();
+    const f = oldField(win);
+    const screen = screenOf(win);
+    press(win, f.input, 'Escape');
+    assert.strictEqual(screen.closed, 1);
+    f.picker.show();
+    press(win, f.input, 'Escape');
+    press(win, f.input, 'Escape');
+    assert.strictEqual(screen.closed, 2, 'the first closes the picker, the second the screen');
+    assert.strictEqual(win.document.listeners.filter((l) => l.type === 'keydown' && l.capture).length, 0);
+});
+
+test('the issue panel\'s frame leaves Escape to an open date or time picker', () => {
+    const panel = fs.readFileSync(path.join(PM, 'resources', 'js', 'src', 'panel.js'), 'utf8');
+    const busy = functionSource(panel, 'ppPanelFrameBusy');
+    assert.ok(busy.includes('.flatpickr-calendar.open'), 'flatpickr (7.3 and later)');
+    assert.ok(busy.includes('.bootstrap-datetimepicker-widget'), 'bootstrap-datetimepicker (7.2)');
 });
 
 // --- the screens: the change count compares times in one shape ----------------------------
