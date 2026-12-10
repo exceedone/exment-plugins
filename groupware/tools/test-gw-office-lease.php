@@ -301,7 +301,7 @@ namespace GwOfficeLeaseTest {
     $check('install: the SHA-256 of the download is checked', strpos($src, "hash_equals(static::SHA256, strval(hash_file('sha256', \$zipPath)))") !== false
         && (bool) preg_match('/const SHA256 = \'[0-9a-f]{64}\'/', $src));
     $check('install: one at a time', strpos($src, 'flock($lock, LOCK_EX | LOCK_NB)') !== false);
-    $check('install: a complete copy is kept (its .htaccess brought up to date)', (bool) preg_match('/if \(\$this->isInstalled\(\)\) \{\s*static::writeHtaccess\(dirname\(\$this->installDir\(\)\)\);\s*\$this->removeOlder\(\);\s*return;/', $src));
+    $check('install: a complete copy is kept (its .htaccess and loader-manifest.json brought up to date)', (bool) preg_match('/if \(\$this->isInstalled\(\)\) \{\s*static::writeHtaccess\(dirname\(\$this->installDir\(\)\)\);\s*static::writeLoaderManifest\(\$this->installDir\(\), static::VERSION\);\s*\$this->removeOlder\(\);\s*return;/', $src));
     $check('install: moved into place in one step', strpos($src, "\$stage = dirname(\$dest) . '/.install-'") !== false && strpos($src, '@rename($stage, $dest)') !== false);
     $check('install: no removal of every other version', strpos($src, "if (\$version !== static::VERSION)") === false);
     // ---- the .htaccess of ibisOffice ------------------------------------------------------------
