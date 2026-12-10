@@ -220,6 +220,33 @@ class PortalDefinition
     }
 
     /**
+     * The link to one issue that goes out of the portal: mails, bells,
+     * chats, webhooks, the links a record of another table shows, and
+     * "copy link". The portal's own address with the issue key after the #,
+     * without the project (/plugins/exment_pm#issue-ISS01304), so the link
+     * stays right when the issue moves to another project or the project's
+     * code changes. The portal's first page sends it on to /view/<key>
+     * (issue-panel.js), which finds the issue's project.
+     *
+     * An issue with no key that can stand in an address keeps the project's
+     * page with its id (issuePageUrl()): the id alone does not name an issue
+     * outside its project.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue|object $issue
+     * @param \Exceedone\Exment\Model\CustomValue|null $project the issue's project, when the caller has it
+     */
+    public static function issueLinkUrl($issue, $project = null): string
+    {
+        $key = static::issueKeyOf($issue);
+        if ($key !== '') {
+            return static::url() . '#issue-' . rawurlencode($key);
+        }
+        $page = isset($project) ? static::projectUrl($project) : static::projectUrlById($issue->parent_id ?? null);
+
+        return $page . '#issue-' . rawurlencode(strval($issue->id));
+    }
+
+    /**
      * The portal's script and stylesheet, served as files of their own so the
      * browser keeps them between pages instead of reading half a megabyte of
      * inline code on every one. Neither holds anything per request: the text
@@ -944,10 +971,11 @@ class PortalDefinition
         if ($custom_value->parent_type !== $def['project_table'] || is_nullorempty($custom_value->parent_id)) {
             return null;
         }
-        $anchor = $table_name === $def['issue_table']
-            ? '#issue-' . rawurlencode(static::issueAnchor($custom_value))
-            : '#wiki-' . $custom_value->id;
-        return static::projectUrlById($custom_value->parent_id) . $anchor;
+        // an issue: the portal's link without the project (issueLinkUrl())
+        if ($table_name === $def['issue_table']) {
+            return static::issueLinkUrl($custom_value);
+        }
+        return static::projectUrlById($custom_value->parent_id) . '#wiki-' . $custom_value->id;
     }
 
     /**
