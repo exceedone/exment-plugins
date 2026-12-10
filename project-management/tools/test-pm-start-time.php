@@ -73,15 +73,13 @@ eval('namespace PmStartTimeTest;
 class CustomValue { public $value = []; }
 class PortalDefinition { public static function trans($k) { return $k; } }
 class R {
+    public static function row(array $v) { $c = new CustomValue(); $c->value = $v; return $c; }
     ' . $hm . '
     ' . str_replace('protected static function', 'public static function', $order) . '
 }');
 $R = 'PmStartTimeTest\\R';
-$row = function (array $value) {
-    $c = new \PmStartTimeTest\CustomValue();
-    $c->value = $value;
-
-    return $c;
+$row = function (array $value) use ($R) {
+    return $R::row($value);
 };
 $check = function (array $input, $current) use ($R) {
     return $R::dateOrder($input, $current, 'start_date', 'due_date', 'start_time', 'due_time');
