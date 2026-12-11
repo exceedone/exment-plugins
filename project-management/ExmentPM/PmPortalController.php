@@ -3594,9 +3594,13 @@ class PmPortalController extends AdminControllerBase
         list($type_meta) = $this->selectMeta($this->issue_table, array_get($is, 'type'), $project);
         list($priority_meta, $priority_order) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), $project);
         $this->assignPriorityArrows($priority_meta, $priority_order);
+        // The part "meta" of the header, cut into its pieces (ISS03038: 1.1 s of 1.7 s on the
+        // first opening of a project of 5,000 issues, in 28 queries): what costs is then seen.
+        PortalTiming::mark('meta-select');
 
         $milestones = $this->buildMilestones($project, $issues);
         $categories = $this->buildLookup($this->def['category_table'], $issues, array_get($is, 'category'), $project);
+        PortalTiming::mark('meta-lists');
 
         $star_counts = Star::counts(Star::TYPE_STAR, $issue_name, $issue_ids);
         $my_stars = Star::mine(Star::TYPE_STAR, $issue_name, $issue_ids, $me);
@@ -3604,9 +3608,11 @@ class PmPortalController extends AdminControllerBase
         // list can offer ウォッチ中 the way the dashboard does.
         $my_watches = Star::mine(Star::TYPE_WATCH, $issue_name, $issue_ids, $me);
         $unread = $this->unreadIssues($issues, $me);
+        PortalTiming::mark('meta-marks');
 
         // Lean rows: what the page's script rebuilds is not built at all.
         $rows = $this->issueRowsWith($project, $issues, $star_counts, $my_stars, $my_watches, $unread, true);
+        PortalTiming::mark('meta-rows');
 
         // A switched-off feature costs nothing: the tab is not rendered and
         // the data behind it is not read. Nothing is deleted either - turning
@@ -3616,9 +3622,11 @@ class PmPortalController extends AdminControllerBase
         $wiki = ($features['wiki'] && $light === null)
             ? $this->buildWiki($project, $me)
             : ['enabled' => false, 'pages' => [], 'create_url' => null];
+        PortalTiming::mark('meta-wiki');
         $files = ($features['file'] && $light === null)
             ? $this->buildFiles($project, $issues, $rows, $wiki)
             : ['rows' => [], 'partial' => false];
+        PortalTiming::mark('meta-files');
         // 「最近の更新」 is read after the page, ten at a time (projectFeed).
         $feed = null;
         $archived = $this->projectIsArchived($project);
@@ -4250,12 +4258,12 @@ class PmPortalController extends AdminControllerBase
         $built = $this->pmCached('rows', [intval($project->id), $this->issueStamp(intval($project->id)), $lean, md5(implode(',', $ids))], function () use ($project, $issues, $lean) {
             $built = [];
             foreach ($issues as $issue) {
-                $built[strval($issue->id)] = json_decode((string) json_encode($this->buildIssueRow($project, $issue, $lean)), true);
+                $built[strval($issue->id)] = $this->buildIssueRow($project, $issue, $lean);
             }
             return $built;
         });
         foreach ($issues as $issue) {
-            $row = $built[strval($issue->id)] ?? json_decode((string) json_encode($this->buildIssueRow($project, $issue, $lean)), true);
+            $row = $built[strval($issue->id)] ?? $this->buildIssueRow($project, $issue, $lean);
             $row['my_rv'] = isset($review[intval($issue->id)]);
             $row['star'] = intval(array_get($star_counts, strval($issue->id), 0));
             $row['my_star'] = isset($my_stars[strval($issue->id)]);
@@ -4350,9 +4358,11 @@ class PmPortalController extends AdminControllerBase
             'ty' => strval(array_get($v, array_get($is, 'type'), '')),
             'st' => strval(array_get($v, array_get($is, 'status'), '')),
             'pr' => strval(array_get($v, array_get($is, 'priority'), '')),
-            'as' => collect((array) array_get($v, array_get($is, 'assignees'), []))->map(function ($v) { return intval($v); })->values(),
+            // plain arrays (no Collection): the rows are kept in the cache as they are, without a
+            // JSON round trip per row (ISS03038)
+            'as' => array_values(array_map('intval', (array) array_get($v, array_get($is, 'assignees'), []))),
             'ms' => strval(array_get($v, array_get($is, 'milestone'), '')),
-            'cat' => collect((array) array_get($v, array_get($is, 'category'), []))->map('strval')->values(),
+            'cat' => array_values(array_map('strval', (array) array_get($v, array_get($is, 'category'), []))),
             'sd' => $this->rawDate(array_get($v, array_get($is, 'start'))),
             'dd' => $this->rawDate(array_get($v, array_get($is, 'due'))),
             // Schema 22: HH:MM on the due date, or '' for the whole day.
