@@ -15,7 +15,8 @@ namespace App\Plugins\ExmentPM;
  * A name the site changed is the site's own: it is shown as it is.
  *
  * A row of a master table may also carry the site's own name in other languages (the priorities
- * and the reasons to close: the columns name_en, name_vi, PortalTranslations). That comes first
+ * and the reasons to close: the column name_i18n, and name_en / name_vi of schema 34,
+ * PortalTranslations). That comes first
  * for a reader of that language (rowLabel(), labelOf() with the row's values, masterNames()).
  */
 class PortalI18n
@@ -111,7 +112,7 @@ class PortalI18n
     /**
      * The label of a row: in the reader's language when it is a row of a master table (a state,
      * a kind, a priority, a reason to close): the name the site gave it in that language
-     * (PortalTranslations: the columns name_en, name_vi...), else the line of the lang file when
+     * (PortalTranslations: the column name_i18n, and name_en / name_vi of schema 34), else the line of the lang file when
      * ExmentPM named it, else as stored. Other rows (issues, projects, users...) are people's own
      * words: as they are.
      *
@@ -159,7 +160,7 @@ class PortalI18n
     }
 
     /**
-     * The translations a row of a master table keeps (the columns name_<locale> of its map; none
+     * The translations a row of a master table keeps (name_i18n, name_en, name_vi of its map; none
      * for a table whose map has none, as the states and the kinds now).
      *
      * @param array<string, mixed> $values
@@ -173,7 +174,8 @@ class PortalI18n
     }
 
     /**
-     * The columns of the translations of a master table's name: locale => column.
+     * The columns of the translations of a master table's name: PortalTranslations::JSON_ROLE => the
+     * JSON column (schema 35), locale => a column of schema 34.
      *
      * @return array<string, string>
      */
@@ -186,7 +188,13 @@ class PortalI18n
             }
             $map = (array) array_get(PortalDefinition::config(), $key, []);
             $out = [];
-            foreach (PortalTranslations::LOCALES as $locale) {
+            // schema 35: one JSON column, any language
+            $json = $map[PortalTranslations::jsonKey('name')] ?? null;
+            if (is_string($json) && $json !== '') {
+                $out[PortalTranslations::JSON_ROLE] = $json;
+            }
+            // schema 34: a column per language, read under it
+            foreach (PortalTranslations::LEGACY_LOCALES as $locale) {
                 $column = $map[PortalTranslations::key('name', $locale)] ?? null;
                 if (is_string($column) && $column !== '') {
                     $out[$locale] = $column;

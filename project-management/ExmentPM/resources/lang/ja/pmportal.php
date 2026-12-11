@@ -945,8 +945,13 @@ return [
         'count' => ':count 件',
         'new_name' => '新しい名称を入力…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'English・Tiếng Việt の名称は、その言語を使う人の画面（課題の一覧・詳細・ボード・ガントチャート・絞り込み）に出ます。空欄なら上の名称のままです。課題に保存される値は変わりません。',
+        'translation_hint' => 'ほかの言語の名称は、その言語を使う人の画面（課題の一覧・詳細・ボード・ガントチャート・絞り込み）に出ます。空欄なら上の名称のままです。課題に保存される値は変わりません。',
         'translation_empty' => '（空欄なら元の名称）',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => 'このサイトで使う言葉',
+        'languages_lead' => '優先度・完了理由・共通のカスタム属性に、チェックした言語の名称の欄が出ます。チェックを外しても入力済みの名称は消えず、その言語を使う人には今までどおり表示されます。日本語は元の名称です。',
+        'languages_default' => 'まだ保存していないので、サイトの既定の言語・利用者が選んでいる言語・名称が入力済みの言語にチェックが入っています。',
+        'languages_saved' => '使う言葉を保存しました。',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -1003,6 +1008,7 @@ return [
         'step_notifies' => '通知を :count 件作成しました。',
         'step_resolutions' => '完了理由を :count 件登録しました。',
         'step_repair_names' => '翻訳キーのまま保存されていた選択肢を :count 件修復しました。',
+        'step_translations' => '優先度・完了理由 :count 件に、ほかの言語の名称を入れました。',
         'step_code_required' => 'プロジェクトキーを必須項目にしました。',
         'step_kanban_keys' => 'カンバン :count 件から、古い選択肢を指す設定を削除しました。',
         'step_issue_defaults' => '状態または種別が空の課題 :count 件に、プロジェクトの初期値を設定しました。',
@@ -1147,6 +1153,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => '名称（ほかの言語）',
                 'en' => '名称（English）',
                 'vi' => '名称（Tiếng Việt）',
             ],
@@ -1234,6 +1242,7 @@ return [
         ],
         'help' => [
             'translation' => 'その言語を使う人に出す名称です。空欄なら元の名称が出ます。',
+            'translation_i18n' => 'ほかの言語の名称（JSON）です。プロジェクト管理の設定画面で編集します。',
             'color' => '#RRGGBB 形式で指定します。一覧やカンバンの表示色になります。',
             'ai_hint' => 'AI が分類するときに読む 1 行の説明です。英語でも日本語でも構いません。他の行と同じキーワードを使わないでください。空欄なら名前で判定します。',
             'default_assignee' => 'このカテゴリーの課題を AI が割り当てるときの既定の担当者です。プロジェクトの参加者である必要があります。',

@@ -945,8 +945,13 @@ return [
         'count' => ':count items',
         'new_name' => 'Enter a new name…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'The names in English and Tiếng Việt are shown to the people who use that language (the issue list, the details, the board, the Gantt chart, the filters). Left empty, the name above is shown. What the issues store does not change.',
+        'translation_hint' => 'The names in other languages are shown to the people who use that language (the issue list, the details, the board, the Gantt chart, the filters). Left empty, the name above is shown. What the issues store does not change.',
         'translation_empty' => '(empty: the name as it is)',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => 'Languages used on this site',
+        'languages_lead' => 'The priorities, the close reasons and the shared custom attributes get a name field for each language ticked. Unticking a language does not delete the names already entered: people who use that language still see them. Japanese is the original name.',
+        'languages_default' => 'Not saved yet: ticked are the site\'s default language, the languages users have chosen, and the languages that already have names.',
+        'languages_saved' => 'The languages were saved.',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -1003,6 +1008,7 @@ return [
         'step_notifies' => 'Created :count notifications.',
         'step_resolutions' => 'Registered :count resolutions.',
         'step_repair_names' => 'Repaired :count options that were saved as translation keys.',
+        'step_translations' => 'Added names in other languages to :count priorities and close reasons.',
         'step_code_required' => 'Made the project key a required field.',
         'step_kanban_keys' => 'Removed settings pointing to old options from :count Kanban boards.',
         'step_issue_defaults' => 'Set the project defaults on :count issues with an empty status or issue type.',
@@ -1147,6 +1153,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => 'Name (other languages)',
                 'en' => 'Name (English)',
                 'vi' => 'Name (Tiếng Việt)',
             ],
@@ -1234,6 +1242,7 @@ return [
         ],
         'help' => [
             'translation' => 'The name shown to the people who use this language. Empty: the name as it is.',
+            'translation_i18n' => 'The names in other languages (JSON). Edit them on the Project Management settings screen.',
             'color' => 'Specify in #RRGGBB format. Used as the display color in lists and the Kanban board.',
             'ai_hint' => 'A one-line description the AI reads when classifying. English or Japanese is fine. Do not use the same keywords as other rows. If left blank, the name is used.',
             'default_assignee' => 'The default assignee when the AI assigns issues in this category. Must be a project member.',
@@ -1314,7 +1323,7 @@ return [
                 'wontfix' => 'Won\'t fix',
                 'invalid' => 'Invalid',
                 'duplicate' => 'Duplicate',
-                'cannot_reproduce' => 'Cannot reproduce',
+                'cannot_reproduce' => 'Can\'t reproduce',
                 'pending' => 'On hold',
             ],
         ],

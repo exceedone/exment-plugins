@@ -284,6 +284,54 @@ test('the views and the build know the attributes', () => {
     assert.ok(/FILTER_FIELDS = \[[^\]]*'at'/.test(list), 'the filter rides with the others');
 });
 
+/* ------------------- the names in other languages on the settings (schema 35) -------- */
+// The list of priorities / reasons on settings.blade.php: a field per language of
+// 「このサイトで使う言葉」, saved back into the one JSON column (name_i18n) whole.
+function settingsTr() {
+    const src = view('settings.blade.php');
+    const from = src.indexOf('function trParse(');
+    const to = src.indexOf('// row: the row the cell is of');
+    assert.ok(from > 0 && to > from, 'the helpers of the JSON column are in settings.blade.php');
+    return new Function('function Section(spec) { this.spec = spec; }\n' + src.slice(from, to) +
+        '\nreturn { trParse: trParse, trOfRow: trOfRow, trText: trText, Section: Section };')();
+}
+test('settings: a field per language reads the JSON column, under it the column of schema 34', () => {
+    const t = settingsTr();
+    const row = { name: '高', name_i18n: '{"de":"Hoch","en":"High (35)"}', name_en: 'High (34)', name_vi: 'Cao' };
+    const field = { json: 'name_i18n', locale: 'de', legacies: { en: 'name_en', vi: 'name_vi' } };
+    assert.deepStrictEqual(t.trOfRow(row, field), { de: 'Hoch', en: 'High (35)', vi: 'Cao' });
+    assert.deepStrictEqual(t.trParse('not json'), {});
+    assert.deepStrictEqual(t.trParse(''), {});
+    assert.strictEqual(t.trText({ vi: 'Cao', en: 'High' }), '{"en":"High","vi":"Cao"}');
+    assert.strictEqual(t.trText({}), '');
+});
+test('settings: a save writes the JSON column whole, the languages not shown kept', () => {
+    const t = settingsTr();
+    const fields = [
+        { name: 'name', role: 'name' },
+        { name: 'name_i18n:de', json: 'name_i18n', locale: 'de', legacy: null, legacies: { en: 'name_en' } },
+        { name: 'name_i18n:en', json: 'name_i18n', locale: 'en', legacy: 'name_en', legacies: { en: 'name_en' } },
+    ];
+    const s = new t.Section({ fields: fields });
+    const row = { name: '高', name_i18n: '{"de":"Hoch","fr":"Haute","ko":"높음"}', name_en: '' };
+    // de emptied (taken off), en typed (and its column of 34 too); fr and ko are not on screen: kept
+    const out = s.pack({ name: '高!', 'name_i18n:de': '  ', 'name_i18n:en': ' Very  high ' }, row);
+    assert.deepStrictEqual(out, { name: '高!', name_en: 'Very high', name_i18n: '{"en":"Very high","fr":"Haute","ko":"높음"}' });
+    // a new row: only what was typed
+    assert.deepStrictEqual(s.pack({ name: 'すぐ', 'name_i18n:de': 'Sofort', 'name_i18n:en': '' }, null), { name: 'すぐ', name_en: '', name_i18n: '{"de":"Sofort"}' });
+    // the shared attributes' fields keep the languages not shown too
+    assert.ok(/Object\.keys\(values \|\| \{\}\)\.forEach\(function \(k\) \{\s*if \(!inputs\[k\]/.test(functionSource(view('settings.blade.php'), 'trInputs')));
+});
+test('settings: 「このサイトで使う言葉」 is saved through its own route', () => {
+    const portal = view('settings.blade.php');
+    assert.ok(portal.indexOf("api('POST', urls.languages, { locales: locales })") > 0);
+    assert.ok(portal.indexOf('data-pp-lang') > 0);
+    const routes = JSON.stringify(JSON.parse(fs.readFileSync(path.join(PM, 'config.json'), 'utf8')));
+    assert.ok(routes.indexOf('"uri":"settings/languages","function":"postLanguages"') > 0);
+    assert.ok(routes.indexOf('settings/languages') < routes.indexOf('"{id}"'), 'before the project routes that would take "settings" for an id');
+    assert.ok(fs.readFileSync(path.join(PM, 'PluginPage.php'), 'utf8').indexOf('public function postLanguages()') > 0);
+});
+
 if (failed) {
     console.log('\n' + failed + ' failed');
     process.exit(1);

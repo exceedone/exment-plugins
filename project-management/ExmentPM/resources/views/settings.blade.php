@@ -144,6 +144,8 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         #pp-settings .pp-tr-choice { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--bl-line); }
         #pp-settings .pp-tr-stored { flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         #pp-settings .pp-cfg-tbl .c-tr .pp-cfg-in::placeholder, #pp-settings .pp-tr-row .pp-cfg-in::placeholder { color: var(--bl-faint); }
+        /* 「このサイトで使う言葉」: a check box per language of Exment */
+        #pp-settings .pp-lang-list { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 12px; }
 
         @media (max-width: 640px) {
             #pp-settings .pp-cfg-guide { flex-wrap: wrap; }
@@ -166,6 +168,35 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             {{ PD::trans('settings.guide_link') }} <i class="fa fa-angle-right"></i>
         </a>
     </div>
+
+    {{-- 「このサイトで使う言葉」: the languages the lists and the shared attributes below give a
+         name a field in (PortalTranslations). Only the fields: a translation of a language left
+         out is kept, and still shown to its readers. --}}
+    @if(!empty($languages['available']) && (count($sections) > 0 || !empty($shared_attributes)))
+    <div class="pp-cfg-group">
+        <section class="pp-cfg-card" id="pp-languages">
+            <div class="pp-cfg-head">
+                <i class="fa fa-language"></i>
+                <h3>{{ PD::trans('settings.languages_title') }}</h3>
+            </div>
+            <div class="pp-cfg-body">
+                <p class="pp-cfg-hint">{{ PD::trans('settings.languages_lead') }}</p>
+                @if(empty($languages['saved']))
+                <p class="pp-cfg-hint">{{ PD::trans('settings.languages_default') }}</p>
+                @endif
+                <div class="pp-lang-list">
+                    @foreach($languages['available'] as $l)
+                    <label class="pp-sat-ck" lang="{{ str_replace('_', '-', $l['k']) }}">
+                        <input type="checkbox" value="{{ $l['k'] }}" data-pp-lang @if(in_array($l['k'], $languages['selected'], true)) checked @endif>
+                        {{ $l['n'] }}
+                    </label>
+                    @endforeach
+                </div>
+                <button type="button" class="pp-cfg-btn main" id="pp-languages-save"><i class="fa fa-save"></i> <span>{{ PD::trans('settings.save') }}</span></button>
+            </div>
+        </section>
+    </div>
+    @endif
 
     @if(count($sections) > 0)
     <div class="pp-cfg-group">
@@ -714,16 +745,78 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         return el;
     };
 
+    // ---- the names in other languages in one JSON column (PortalTranslations, schema 35) ----
+    // A field {json: 'name_i18n', locale: 'de', legacy: 'name_en' | null, legacies: {en: 'name_en'}}
+    // shows one language of the column; the save writes the column whole, so the languages the
+    // screen does not show are kept (and a column of schema 34 of that language, while the site
+    // has it, gets the same text).
+    function trParse(raw) {
+        var out = {};
+        var v = raw;
+        if (typeof v === 'string') {
+            try { v = v.trim() === '' ? {} : JSON.parse(v); } catch (e) { v = {}; }
+        }
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+            Object.keys(v).forEach(function (k) {
+                if (typeof v[k] === 'string' && v[k].trim() !== '') { out[k] = v[k]; }
+            });
+        }
+        return out;
+    }
+    // what a row keeps, every language: the JSON column, and under it the columns of schema 34
+    function trOfRow(row, field) {
+        var out = trParse(row ? row[field.json] : null);
+        Object.keys(field.legacies || {}).forEach(function (l) {
+            var v = row ? row[field.legacies[l]] : null;
+            if (!Object.prototype.hasOwnProperty.call(out, l) && typeof v === 'string' && v.trim() !== '') { out[l] = v; }
+        });
+        return out;
+    }
+    function trText(t) {
+        var out = {};
+        Object.keys(t).sort().forEach(function (k) { out[k] = t[k]; });
+        return Object.keys(out).length ? JSON.stringify(out) : '';
+    }
+
+    Section.prototype.fieldNamed = function (name) {
+        for (var i = 0; i < this.spec.fields.length; i++) {
+            if (this.spec.fields[i].name === name) { return this.spec.fields[i]; }
+        }
+        return null;
+    };
+
+    // The values of a save as the row's columns: the fields of one language put back into their
+    // JSON column (row: the row as read; none for a new one).
+    Section.prototype.pack = function (values, row) {
+        var self = this;
+        var out = {};
+        var json = {};
+        Object.keys(values).forEach(function (name) {
+            var field = self.fieldNamed(name);
+            if (!field || !field.json) { out[name] = values[name]; return; }
+            if (!json[field.json]) { json[field.json] = trOfRow(row, field); }
+            var v = String(values[name] == null ? '' : values[name]).replace(/\s+/g, ' ').trim();
+            if (v === '') { delete json[field.json][field.locale]; } else { json[field.json][field.locale] = v; }
+            if (field.legacy) { out[field.legacy] = v; }
+        });
+        Object.keys(json).forEach(function (column) { out[column] = trText(json[column]); });
+        return out;
+    };
+
     // row: the row the cell is of (none for the new one)
     Section.prototype.cell = function (field, value, row) {
         var td = document.createElement('td');
         td.className = 'c-' + field.type;
+        if (field.json) {
+            var kept = trOfRow(row, field);
+            value = Object.prototype.hasOwnProperty.call(kept, field.locale) ? kept[field.locale] : '';
+        }
         var el = this.input(field, value);
         // The name in another language (field.locale): typed in that language, and while it is
         // empty the name as it is stands in its place - what a reader of that language reads.
         if (field.locale) {
             td.className += ' c-tr';
-            el.lang = field.locale;
+            el.lang = String(field.locale).replace('_', '-');
             var name = this.field('name');
             var stored = row && name ? String(row[name.name] == null ? '' : row[name.name]) : '';
             el.placeholder = stored !== '' ? stored : text.trEmpty;
@@ -816,12 +909,14 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             if (!values) { notify(text.required, 'error'); return; }
             var changed = self.changes(tr, values);
             if (!Object.keys(changed).length) { notify(text.noChange, 'success'); return; }
+            // the fields of the languages back into their JSON column
+            var packed = self.pack(changed, row);
             busy = true;
             mark();
             // With the version the row was read at: a row someone else saved
             // in between is refused rather than overwritten.
             api('PATCH', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table) + '/' + row.id,
-                { value: changed, updated_at: row.updated_at })
+                { value: packed, updated_at: row.updated_at })
                 .then(function (result) {
                     busy = false;
                     if (result.status === 409 && result.json && result.json.error === 'stale') {
@@ -837,6 +932,8 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                         if (el) { el.setAttribute('data-pp-initial', String(changed[name])); }
                     });
                     if (result.json && result.json.updated_at) { row.updated_at = result.json.updated_at; }
+                    // the JSON column as written: the next save of this line starts from it
+                    Object.keys(packed).forEach(function (column) { row[column] = packed[column]; });
                     mark();
                     notify(text.saved, 'success');
                     // A new 並び順 moves the row; redraw so the list shows the
@@ -914,7 +1011,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             }
 
             add.disabled = true;
-            api('POST', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table), { value: values })
+            api('POST', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table), { value: self.pack(values, null) })
                 .then(function (result) {
                     add.disabled = false;
                     if (!result.ok) { notify(failure(result), 'error'); return; }
@@ -1089,7 +1186,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             var cell = saEl('label', 'pp-tr-cell');
             cell.appendChild(saEl('span', 'pp-tr-lang', l.n));
             var i = saInput('text', (values || {})[l.k]);
-            i.lang = l.k;
+            i.lang = String(l.k).replace('_', '-');
             i.maxLength = maxLength || 100;
             i.placeholder = stored || text.trEmpty;
             cell.appendChild(i);
@@ -1100,7 +1197,11 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             el: row,
             stored: function (s) { TRL.forEach(function (l) { inputs[l.k].placeholder = s || text.trEmpty; }); },
             read: function () {
+                // the languages not shown (left out of 「このサイトで使う言葉」) are kept as they are
                 var out = {};
+                Object.keys(values || {}).forEach(function (k) {
+                    if (!inputs[k] && typeof values[k] === 'string' && values[k] !== '') { out[k] = values[k]; }
+                });
                 TRL.forEach(function (l) {
                     var v = inputs[l.k].value.trim();
                     if (v !== '') { out[l.k] = v; }
@@ -1343,6 +1444,28 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         }
     }
     saDraw();
+
+    // ---- 「このサイトで使う言葉」 ------------------------------------------
+    // The languages ticked are saved, and the page is drawn again with a field for each.
+    var langSave = document.getElementById('pp-languages-save');
+    if (langSave) {
+        langSave.addEventListener('click', function () {
+            var locales = [];
+            root.querySelectorAll('[data-pp-lang]').forEach(function (box) {
+                if (box.checked) { locales.push(box.value); }
+            });
+            langSave.disabled = true;
+            api('POST', urls.languages, { locales: locales }).then(function (result) {
+                if (result.ok && result.json && result.json.ok) {
+                    notify(result.json.message || text.saved, 'success');
+                    window.location.reload();
+                    return;
+                }
+                langSave.disabled = false;
+                notify(failure(result), 'error');
+            });
+        });
+    }
 
     sections.forEach(function (spec) { new Section(spec); });
 })();

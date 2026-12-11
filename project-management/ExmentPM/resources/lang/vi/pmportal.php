@@ -938,8 +938,13 @@ return [
         'count' => ':count mục',
         'new_name' => 'Nhập tên mới…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'Tên bằng English và Tiếng Việt được hiển thị cho người dùng ngôn ngữ đó (danh sách vấn đề, chi tiết, bảng, biểu đồ Gantt, bộ lọc). Để trống thì hiển thị tên ở trên. Giá trị lưu trong vấn đề không thay đổi.',
+        'translation_hint' => 'Tên bằng ngôn ngữ khác được hiển thị cho người dùng ngôn ngữ đó (danh sách vấn đề, chi tiết, bảng, biểu đồ Gantt, bộ lọc). Để trống thì hiển thị tên ở trên. Giá trị lưu trong vấn đề không thay đổi.',
         'translation_empty' => '(để trống: giữ tên gốc)',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => 'Ngôn ngữ dùng trên trang này',
+        'languages_lead' => 'Độ ưu tiên, lý do hoàn thành và thuộc tính tùy chỉnh dùng chung có ô tên cho mỗi ngôn ngữ được chọn. Bỏ chọn một ngôn ngữ không xóa các tên đã nhập: người dùng ngôn ngữ đó vẫn thấy chúng. Tiếng Nhật là tên gốc.',
+        'languages_default' => 'Chưa lưu: đang chọn ngôn ngữ mặc định của trang, các ngôn ngữ người dùng đã chọn và các ngôn ngữ đã có tên.',
+        'languages_saved' => 'Đã lưu các ngôn ngữ.',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -996,6 +1001,7 @@ return [
         'step_notifies' => 'Đã tạo :count thông báo.',
         'step_resolutions' => 'Đã đăng ký :count lý do hoàn thành.',
         'step_repair_names' => 'Đã sửa :count tùy chọn bị lưu dưới dạng khóa dịch.',
+        'step_translations' => 'Đã thêm tên bằng ngôn ngữ khác cho :count độ ưu tiên và lý do hoàn thành.',
         'step_code_required' => 'Đã đặt khóa dự án thành trường bắt buộc.',
         'step_kanban_keys' => 'Đã gỡ các cài đặt trỏ đến tùy chọn cũ khỏi :count bảng Kanban.',
         'step_issue_defaults' => 'Đã đặt giá trị mặc định của dự án cho :count vấn đề có trạng thái hoặc loại vấn đề trống.',
@@ -1139,6 +1145,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => 'Tên (ngôn ngữ khác)',
                 'en' => 'Tên (English)',
                 'vi' => 'Tên (Tiếng Việt)',
             ],
@@ -1226,6 +1234,7 @@ return [
         ],
         'help' => [
             'translation' => 'Tên hiển thị cho người dùng ngôn ngữ này. Để trống thì hiển thị tên gốc.',
+            'translation_i18n' => 'Tên bằng ngôn ngữ khác (JSON). Chỉnh sửa trên màn hình cài đặt Quản lý dự án.',
             'color' => 'Chỉ định theo định dạng #RRGGBB. Được dùng làm màu hiển thị trong danh sách và bảng Kanban.',
             'ai_hint' => 'Mô tả một dòng mà AI đọc khi phân loại. Có thể dùng tiếng Anh hoặc tiếng Nhật. Không dùng cùng từ khóa với các hàng khác. Nếu để trống, tên sẽ được sử dụng.',
             'default_assignee' => 'Người phụ trách mặc định khi AI giao vấn đề thuộc danh mục này. Phải là thành viên dự án.',
@@ -1298,15 +1307,15 @@ return [
             'priority' => [
                 'urgent' => 'Khẩn cấp',
                 'high' => 'Cao',
-                'normal' => 'Bình thường',
+                'normal' => 'Trung bình',
                 'low' => 'Thấp',
             ],
             'resolution' => [
-                'fixed' => 'Đã sửa',
-                'wontfix' => 'Không sửa',
+                'fixed' => 'Đã xử lý',
+                'wontfix' => 'Không xử lý',
                 'invalid' => 'Không hợp lệ',
                 'duplicate' => 'Trùng lặp',
-                'cannot_reproduce' => 'Không thể tái hiện',
+                'cannot_reproduce' => 'Không tái hiện được',
                 'pending' => 'Tạm hoãn',
             ],
         ],
@@ -2758,7 +2767,7 @@ return [
                 'priority' => [
                     'urgent' => 'Khẩn cấp',
                     'high' => 'Cao',
-                    'normal' => 'Bình thường',
+                    'normal' => 'Trung bình',
                     'low' => 'Thấp',
                 ],
             ],

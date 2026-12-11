@@ -938,8 +938,13 @@ return [
         'count' => ':count개 항목',
         'new_name' => '새 이름 입력…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'English·Tiếng Việt 이름은 그 언어를 쓰는 사람의 화면(과제 목록·상세·보드·간트 차트·필터)에 나옵니다. 비워 두면 위의 이름이 그대로 나옵니다. 과제에 저장되는 값은 바뀌지 않습니다.',
+        'translation_hint' => '다른 언어의 이름은 그 언어를 쓰는 사람의 화면(과제 목록·상세·보드·간트 차트·필터)에 나옵니다. 비워 두면 위의 이름이 그대로 나옵니다. 과제에 저장되는 값은 바뀌지 않습니다.',
         'translation_empty' => '(비우면 원래 이름)',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => '이 사이트에서 쓰는 언어',
+        'languages_lead' => '우선순위·완료 사유·공통 사용자 정의 속성에 체크한 언어마다 이름 칸이 나옵니다. 체크를 해제해도 입력한 이름은 지워지지 않으며, 그 언어를 쓰는 사람에게는 그대로 보입니다. 일본어는 원래 이름입니다.',
+        'languages_default' => '아직 저장하지 않아 사이트의 기본 언어, 사용자가 선택한 언어, 이름이 입력된 언어가 체크되어 있습니다.',
+        'languages_saved' => '언어를 저장했습니다.',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -996,6 +1001,7 @@ return [
         'step_notifies' => '알림 :count개를 만들었습니다.',
         'step_resolutions' => '완료 사유 :count개를 등록했습니다.',
         'step_repair_names' => '번역 키로 저장되어 있던 선택 항목 :count개를 복구했습니다.',
+        'step_translations' => '우선순위·완료 사유 :count개에 다른 언어의 이름을 넣었습니다.',
         'step_code_required' => '프로젝트 키를 필수 항목으로 지정했습니다.',
         'step_kanban_keys' => '칸반 보드 :count개에서 이전 선택 항목을 가리키는 설정을 제거했습니다.',
         'step_issue_defaults' => '상태 또는 이슈 유형이 비어 있는 이슈 :count건에 프로젝트 기본값을 설정했습니다.',
@@ -1139,6 +1145,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => '이름(다른 언어)',
                 'en' => '이름(English)',
                 'vi' => '이름(Tiếng Việt)',
             ],
@@ -1226,6 +1234,7 @@ return [
         ],
         'help' => [
             'translation' => '그 언어를 쓰는 사람에게 보여 주는 이름입니다. 비우면 원래 이름이 나옵니다.',
+            'translation_i18n' => '다른 언어의 이름(JSON)입니다. 프로젝트 관리 설정 화면에서 편집합니다.',
             'color' => '#RRGGBB 형식으로 지정합니다. 목록과 칸반 보드의 표시 색상으로 사용됩니다.',
             'ai_hint' => 'AI가 분류할 때 읽는 한 줄 설명입니다. 영어나 일본어 모두 가능합니다. 다른 행과 같은 키워드를 사용하지 마십시오. 비워 두면 이름이 사용됩니다.',
             'default_assignee' => 'AI가 이 카테고리의 이슈를 할당할 때의 기본 담당자입니다. 프로젝트 멤버여야 합니다.',
@@ -1302,11 +1311,11 @@ return [
                 'low' => '낮음',
             ],
             'resolution' => [
-                'fixed' => '수정됨',
+                'fixed' => '해결됨',
                 'wontfix' => '수정 안 함',
                 'invalid' => '무효',
                 'duplicate' => '중복',
-                'cannot_reproduce' => '재현 불가',
+                'cannot_reproduce' => '재현 안 됨',
                 'pending' => '보류',
             ],
         ],
