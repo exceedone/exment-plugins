@@ -57,9 +57,10 @@ $call = function (string $method, ...$args) use ($ctl) {
         return $this->{$method}(...$args);
     }, $ctl, PmPortalController::class)();
 };
-$weights = \Closure::bind(function () {
-    return static::$rank_weights;
-}, null, PmPortalController::class)();
+// the weights of the ranking (a protected static of the controller), read by reflection
+$weightsProperty = new \ReflectionProperty(PmPortalController::class, 'rank_weights');
+$weightsProperty->setAccessible(true);
+$weights = $weightsProperty->getValue();
 
 \DB::beginTransaction();
 try {
@@ -67,7 +68,7 @@ try {
     $suuid = function () {
         return substr(md5(uniqid('', true) . mt_rand()), 0, 20);
     };
-    $at = function (int $daysAgo, int $sec) use ($now) {
+    $at = function (int $daysAgo, int $sec) {
         return Carbon::today()->subDays($daysAgo)->addSeconds($sec)->format('Y-m-d H:i:s');
     };
     $projects = [];
