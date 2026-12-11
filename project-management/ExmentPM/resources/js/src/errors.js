@@ -182,10 +182,21 @@
         if (src.asg) { out.push(esc(L.src_assignees) + ' ' + esc(src.asg)); }
         return out.join('<br>');
     }
-    // The due date with its time (schema 22), e.g. 11/20 15:00.
-    function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
-    // The start date with its time (schema 33), e.g. 11/20 9:00.
-    function startText(iss) { return d2(iss.sd) + (iss.sd && iss.stm ? ' ' + iss.stm : ''); }
+    // A date (2026-12-11) or a date and time (2026/12/11 09:30) the short way: without the
+    // year in the year of `today` (12/11, 12/11 09:30), with it otherwise (2027/01/05), so a
+    // date of another year never reads as this year's. '' for nothing.
+    function dateShort(s, today) {
+        var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(s || '').trim());
+        if (!m) { return String(s || ''); }
+        var md = ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + m[4];
+        return String(today || '').slice(0, 4) === m[1] ? md : m[1] + '/' + md;
+    }
+    // The due date with its time (schema 22), e.g. 11/20 15:00; the year only when it is
+    // not this year's (dateShort).
+    function dueText(iss) { return (iss.dd ? dateShort(iss.dd, D.today) : '—') + (iss.dd && iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00; '' for none (the list leaves
+    // the cell empty, the issue's own box says — itself).
+    function startText(iss) { return iss.sd ? dateShort(iss.sd, D.today) + (iss.stm ? ' ' + iss.stm : '') : ''; }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data
@@ -227,6 +238,20 @@
         if (!isFinite(n)) { return '—'; }
         return '<span class="bl-pbar" style="display:inline-block;width:70px;vertical-align:middle;"><i style="width:' + Math.max(0, Math.min(100, n)) + '%"></i></span>' +
             ' <small style="color:var(--bl-sub);">' + n + '%</small>';
+    }
+    // The progress in the issue list: the bar and the number on one line. An issue with
+    // children shows only the progress of the whole (`ru`, its entry of rollupMap), the tip
+    // saying so; 0% is the faint bar alone, and no progress at all an empty cell.
+    function pgLine(pg, ru) {
+        var whole = !!ru;
+        if (!whole && (pg === null || pg === undefined || pg === '')) { return ''; }
+        var n = Number(whole ? ru.pg : pg);
+        if (!isFinite(n)) { return ''; }
+        n = Math.max(0, Math.min(100, n));
+        var tip = whole ? String(L.rollup || '') + ' ' + n + '%' + (L.rollup_tip ? ' - ' + fmt(L.rollup_tip, ru.n) : '') : n + '%';
+        return '<span class="pp-pg' + (n === 0 ? ' zero' : '') + (whole ? ' whole' : '') + '" title="' + esc(tip) + '">' +
+            '<span class="bl-pbar"><i style="width:' + n + '%"></i></span>' +
+            (n === 0 ? '<span class="pp-sr">0%</span>' : '<small>' + n + '%</small>') + '</span>';
     }
     // The progress of what hangs under each issue (issues nest up to five
     // levels): the average of its descendant leaves, a leaf of a done status

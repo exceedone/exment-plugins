@@ -1831,6 +1831,8 @@ return [
     'lbl_notified' => 'Notified',
     'f_rl' => 'Role',
     'oc_menu' => 'Columns to show',
+    'lv_menu' => 'View',
+    'lv_wrap' => 'Wrap subjects',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
