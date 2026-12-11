@@ -2090,9 +2090,12 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $key = $this->dashboardQueryKey($parentColumn);
+        // All the issues of the project are the parents asked about: their ids are also the
+        // children that are NOT in another project, and need not be read (ISS03038).
+        $own = $only === null ? array_flip($parentIds) : null;
         $kids = collect();
         foreach (array_chunk($parentIds, 1000) as $chunk) {
-            $kids = $kids->merge($this->crossChildrenOf($project, $key, $chunk));
+            $kids = $kids->merge($this->crossChildrenOf($project, $key, $chunk, $own));
         }
         $kids = $kids->sortBy('id')->take(2000)->values();
         if ($kids->isEmpty()) {
@@ -2143,8 +2146,38 @@ class PmPortalController extends AdminControllerBase
      * @param array<int, string> $parentIds
      * @return \Illuminate\Support\Collection
      */
-    protected function crossChildrenOf($project, string $key, array $parentIds)
+    protected function crossChildrenOf($project, string $key, array $parentIds, ?array $own = null)
     {
+        $base = $this->issue_table->getValueModel()->query()->getQuery();
+        $named = strpos($key, 'value->') !== 0 && preg_match('/^[A-Za-z0-9_]+$/', $key) === 1 && method_exists($base, 'forceIndex');
+        if ($named && $own !== null) {
+            // The ids of the children only, from the index of the parent column (it holds the id: no
+            // row is read), less the issues of this project; then the few that are left are read with
+            // the conditions below. Asked with the conditions at once, every child of every issue was
+            // read and most were dropped (being in this project): 172 ms of a project of 5,000 issues
+            // (ISS03038).
+            try {
+                $query = $this->issue_table->getValueModel()->query()->withoutGlobalScopes();
+                call_user_func([$query->getQuery(), 'forceIndex'], 'index_' . $key);
+                $candidates = [];
+                foreach ($query->whereIn($key, $parentIds)->pluck('id') as $id) {
+                    if (!isset($own[strval(intval($id))])) {
+                        $candidates[] = intval($id);
+                    }
+                }
+                if (empty($candidates)) {
+                    return collect();
+                }
+                return $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+                    ->whereIn('id', $candidates)
+                    ->whereNull('deleted_at')
+                    ->where('parent_type', $this->project_table->table_name)
+                    ->where('parent_id', '<>', $project->id)
+                    ->orderBy('id')->limit(2000)->get();
+            } catch (\Illuminate\Database\QueryException $e) {
+                // no index of that name here: as before
+            }
+        }
         $build = function (bool $named) use ($project, $key, $parentIds) {
             $query = $this->issue_table->getValueModel()->query()->withoutGlobalScopes();
             if ($named) {
