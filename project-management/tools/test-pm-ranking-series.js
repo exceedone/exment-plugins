@@ -145,5 +145,26 @@ test('nothing counted: says so', () => {
     assert.ok(p.els['pp-ts-line'].innerHTML.indexOf('None') > 0 && p.els['pp-ts-table'].innerHTML === '');
 });
 
+test('the charts fit their box: no bar over the numbers on the left (the 0), none past the right edge', () => {
+    [1, 3, 12, 90].forEach((n) => {
+        const labels = Array.from({ length: n }, (_, i) => '12/' + (i + 1));
+        const values = labels.map((_, i) => (i * 7) % 11);
+        const svg = F.barSvg(labels, values, 'red');
+        const W = +svg.match(/viewBox="0 0 (\d+) /)[1];
+        const numbers = [...svg.matchAll(/<text x="([\d.]+)"[^>]*text-anchor="end">/g)].map((m) => +m[1]);
+        assert.ok(numbers.length > 1,n + ': the numbers on the left are there');
+        const rects = [...svg.matchAll(/<rect x="([\d.-]+)" y="[\d.-]+" width="([\d.]+)"/g)].map((m) => [+m[1], +m[1] + +m[2]]);
+        assert.strictEqual(rects.length, n);
+        rects.forEach(([l, r]) => {
+            assert.ok(l > Math.max(...numbers) + 4, n + ': a bar starts right of the numbers (' + l + ')');
+            assert.ok(r <= W - 4, n + ': a bar ends inside the box (' + r + ' of ' + W + ')');
+        });
+        // the last label under the chart, about 6px a letter, half of it right of its middle
+        const under = [...svg.matchAll(/<text x="([\d.]+)" y="[\d.]+" text-anchor="middle">([^<]*)</g)];
+        const last = under[under.length - 1];
+        assert.ok(+last[1] + last[2].length * 3.3 <= W, n + ': the last label under the chart fits');
+    });
+});
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
 console.log('all passed');

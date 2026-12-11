@@ -98,11 +98,15 @@
     // every k-th label under the chart, so that they do not run into each other
     function labelEvery(n) { return Math.max(1, Math.ceil(n / 12)); }
 
-    var W = 760, PL = 40, PR = 12, PT = 10, PB = 24;
+    // PL: room for the numbers on the left (they end 6px before the plot); PR: half of the last
+    // period label under the chart. Each period has a slot of its own and its point or bar is in the
+    // middle of it, so the first bar does not cover the numbers (the 0 was hidden under it) and
+    // the last does not run off the right edge; the line and the bars of a period stand in a line.
+    var W = 760, PL = 44, PR = 20, PT = 10, PB = 24;
     function frame(labels, H, scale) {
-        var n = labels.length;
+        var n = Math.max(1, labels.length);
         var inner = W - PL - PR;
-        var X = function (i) { return n === 1 ? PL + inner / 2 : PL + i * inner / (n - 1); };
+        var X = function (i) { return PL + (i + 0.5) * inner / n; };
         var Y = function (v) { return PT + (1 - v / scale.max) * (H - PT - PB); };
         var s = '';
         for (var t = 0; t <= scale.max; t += scale.step) {
@@ -115,7 +119,7 @@
                 s += '<text x="' + X(i) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(l) + '</text>';
             }
         });
-        return { X: X, Y: Y, s: s, slot: inner / Math.max(1, n) };
+        return { X: X, Y: Y, s: s, slot: inner / n };
     }
 
     function lineSvg(labels, lines) {
