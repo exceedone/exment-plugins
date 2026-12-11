@@ -499,7 +499,8 @@ window.PmPortalBoot = function () {
     }
     function tag(ty) {
         var t = own(D.types, ty);
-        return t ? '<span class="bl-tag" style="background:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
+        // the type's colour as a tint behind dark text (style.blade.php, .bl-tag)
+        return t ? '<span class="bl-tag" style="--bl-tag-c:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
     }
     function prio(p, iconOnly) {
         var o = own(D.priorities, p);
@@ -1085,7 +1086,10 @@ window.PmPortalBoot = function () {
     // 「カスタム属性」. The definitions are D.project.attributes - the shared
     // ones (s: true, the same in every project) first, then the project's
     // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
-    // d: decimals, mx: max length, s: shared}; an issue row carries its values in `at`, keyed by the
+    // d: decimals, mx: max length, s: shared, on: the choices that read differently in the
+    // reader's language, kept => shown}; l is already in the reader's language (the name the
+    // settings gave it there, PortalTranslations). A value keeps the choice as it is in o, so
+    // only what is shown goes through atChoice(). An issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -1174,6 +1178,16 @@ window.PmPortalBoot = function () {
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return parts.join('.');
     }
+    // A choice as the reader reads it: its name in the reader's language when the settings gave
+    // it one (def.on), else as it is kept.
+    function atChoice(def, o) {
+        var shown = own(def && def.on, String(o));
+        return typeof shown === 'string' && shown !== '' ? shown : String(o);
+    }
+    // The choices of a select as [value, shown] for a list.
+    function atChoices(def) {
+        return (def.o || []).map(function (o) { return [String(o), atChoice(def, o)]; });
+    }
     // A value as a person reads it. nameOf(id) names a user.
     function atText(def, value, nameOf) {
         if (atEmpty(value)) { return ''; }
@@ -1181,8 +1195,10 @@ window.PmPortalBoot = function () {
             case 'number':
                 var s = atNumber(value, def.d);
                 return def.u ? s + ' ' + def.u : s;
+            case 'select':
+                return typeof value === 'object' ? '' : atChoice(def, value);
             case 'multi_select':
-                return (Array.isArray(value) ? value : [value]).map(String).join('、');
+                return (Array.isArray(value) ? value : [value]).map(function (o) { return atChoice(def, o); }).join('、');
             case 'user':
                 return (Array.isArray(value) ? value : [value]).map(function (id) { return nameOf(id); }).join('、');
             default:
@@ -1325,7 +1341,7 @@ window.PmPortalBoot = function () {
         var w;
         if (def.t === 'select' || def.t === 'user') {
             w = document.createElement('select');
-            var pick = def.t === 'user' ? atPeople() : (def.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = def.t === 'user' ? atPeople() : atChoices(def);
             var cur = def.t === 'user' ? (Array.isArray(value) ? value : (atEmpty(value) ? [] : [value])).map(String) : [String(value == null ? '' : value)];
             if (def.t === 'user') {
                 w.multiple = true;
@@ -1355,7 +1371,7 @@ window.PmPortalBoot = function () {
                 box.checked = on.indexOf(String(o)) >= 0;
                 box.disabled = readonly;
                 lab.appendChild(box);
-                lab.appendChild(document.createTextNode(String(o)));
+                lab.appendChild(document.createTextNode(atChoice(def, o)));
                 w.appendChild(lab);
             });
         } else if (def.t === 'text' && Number(def.mx) > AT_TEXT_AREA) {
@@ -1512,7 +1528,7 @@ window.PmPortalBoot = function () {
     // save never reads them).
     function atQfWidget(def, value) {
         var name = 'at' + def.id;
-        var choices = (def.o || []).map(function (o) { return [String(o), String(o)]; });
+        var choices = atChoices(def);
         if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
         if (def.t === 'multi_select') { return qeChips(name, choices, value); }
         if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
@@ -1608,7 +1624,7 @@ window.PmPortalBoot = function () {
             sel.setAttribute('data-at', k);
             sel.setAttribute('data-part', 'v');
             atOpt(sel, '', d.l + ': ' + T.filter_any, false);
-            var pick = d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = d.t === 'user' ? atPeople() : atChoices(d);
             pick.forEach(function (p) { atOpt(sel, p[0], d.l + ': ' + p[1], false); });
             span.appendChild(sel);
         }
@@ -1710,7 +1726,7 @@ window.PmPortalBoot = function () {
             pick.className = 'pp-bk-atval';
             atOpt(pick, '', d.l + ': ' + L.bk_keep, true);
             atOpt(pick, '__none__', d.l + ': ' + T.bulk_clear, false);
-            (d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; }))
+            (d.t === 'user' ? atPeople() : atChoices(d))
                 .forEach(function (p) { atOpt(pick, p[0], p[1], false); });
             slot.appendChild(pick);
             return;
@@ -2953,7 +2969,7 @@ window.PmPortalBoot = function () {
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
             esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
-            esc(L.f_not_done || '完了以外') + '<span class="ct">' +
+            esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
         (D.statuses || []).forEach(function (s) {
@@ -3052,7 +3068,6 @@ window.PmPortalBoot = function () {
         setVal('pp-f-rl', FILTER.rl);
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
-        setVal('pp-jump', FILTER.kw);
         setVal('pp-pg-size', String(PAGE.size));
         // Offered only when there is something to clear, so the row does not
         // carry a permanently dead link.
@@ -3105,6 +3120,13 @@ window.PmPortalBoot = function () {
 
             return true;
         }).sort(sortCmp());
+    }
+    // The priority in the list: the middle one (中, Backlog's arrow to the right) shows no
+    // mark, so the ones that differ stand out; it is still read out and still edited in place.
+    function prioListMark(p) {
+        var o = own(D.priorities, p);
+        if (o && o.arrow === 'right') { return '<span class="pp-sr">' + esc(o.l) + '</span>'; }
+        return prio(p);
     }
     function renderIssues() {
         dropCarriedFilterIfEmpty();
@@ -3165,7 +3187,7 @@ window.PmPortalBoot = function () {
                     ? '<a href="javascript:void(0);" role="button" class="pp-tgl" data-tgl="' + esc(i.id) +
                         '" aria-expanded="' + (folded ? 'false' : 'true') + '" title="' +
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
-                        (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
+                        '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
                 // ▼/▶ (with the child count) there, a leaf child shows "└"
@@ -3174,7 +3196,9 @@ window.PmPortalBoot = function () {
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
-                (TREE_ON && item.n > 0 ? ' pp-tpar' : '');
+                (TREE_ON && item.n > 0 ? ' pp-tpar' : '') +
+                // an issue with children (in the tree or not): its subject in bold
+                (ru['i' + i.id] ? ' pp-haskid' : '');
             var ms = own(D.milestones, i.ms);
             rows += '<tr data-issue="' + esc(i.id) + '"' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>' +
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
@@ -3191,7 +3215,7 @@ window.PmPortalBoot = function () {
                 '<td>' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
                 '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
+                '<td' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
@@ -14632,7 +14656,7 @@ window.PmPortalBoot = function () {
         return label ? '<span class="bl-pill" style="background:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function plainTag(label) {
-        return label ? '<span class="bl-tag" style="background:#95a5a6">' + esc(label) + '</span>' : '';
+        return label ? '<span class="bl-tag" style="--bl-tag-c:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function hcIssueHtml(i) {
         var parent = i.parent ? issueById(i.parent) : null;
@@ -15793,17 +15817,6 @@ window.PmPortalBoot = function () {
             toast((e && e.message) || L.f_dl_fail, true);
         });
     }
-    document.getElementById('pp-jump').addEventListener('input', function () {
-        FILTER.kw = this.value;
-        if (parseHash().path !== 'issues') {
-            if (!this.value) { return; }
-            // Switching to the list from another tab: the hash change re-routes,
-            // and route() renders and mirrors the filter into the URL from there.
-            ppHashGo('issues');
-            return;
-        }
-        afterFilterChange();
-    });
     document.getElementById('pp-bd-select').addEventListener('change', function () {
         renderBurndown(parseInt(this.value, 10) || 0);
     });
@@ -15870,12 +15883,16 @@ window.PmPortalBoot = function () {
         if (document.querySelector(addSel)) {
             out.push({ g: L.kh_list, l: L.add_issue, k: 'a', run: palPress(addSel) });
         }
-        if (document.getElementById('pp-jump')) {
+        if (document.getElementById('pp-f-kw')) {
             out.push({ g: L.kh_list, l: L.kh_search, k: '/', run: function () {
-                var jump = document.getElementById('pp-jump');
+                // the keyword filter of the issue list (the list first, when another screen is shown)
                 var tab = root.querySelector('.bl-tab[data-scr="issues"]');
-                if (tab && String(currentScreen) !== 'issues') { tab.click(); }
-                if (jump) { jump.focus(); }
+                var go = tab && String(currentScreen) !== 'issues';
+                if (go) { tab.click(); }
+                setTimeout(function () {
+                    var kw = document.getElementById('pp-f-kw');
+                    if (kw) { kw.focus(); }
+                }, go ? 60 : 0);
             } });
         }
         if (String(currentScreen) === 'issue' && currentIssue !== null) {
@@ -16313,9 +16330,11 @@ window.PmPortalBoot = function () {
                 return;
             }
         }
+        // / : the keyword filter of the issue list while the list is shown; on the other
+        // screens the top bar's search has it (topbar.js), which finds issues of every project.
         if (ev.key === '/') {
-            var jump = document.getElementById('pp-jump');
-            if (jump) { ev.preventDefault(); jump.focus(); }
+            var kw = document.getElementById('pp-f-kw');
+            if (kw && kw.offsetParent !== null) { ev.preventDefault(); kw.focus(); kw.select(); }
         }
     });
 

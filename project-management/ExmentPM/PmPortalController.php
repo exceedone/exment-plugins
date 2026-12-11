@@ -3109,7 +3109,7 @@ class PmPortalController extends AdminControllerBase
                 }
                 [$value, $why] = PortalAttributes::normalize($d, $raw);
                 if ($why !== null || $value === null) {
-                    return [[], PortalDefinition::trans('rules.' . ($why ?? 'attr_required'), ['label' => $d['label']])];
+                    return [[], PortalDefinition::trans('rules.' . ($why ?? 'attr_required'), ['label' => PortalAttributes::labelFor($d, PortalI18n::locale())])];
                 }
                 $merge[strval($attrId)] = $value;
             }
@@ -5051,7 +5051,9 @@ class PmPortalController extends AdminControllerBase
                 $label = strval($row->getLabel());
             }
             // the names ExmentPM gave the states, kinds and priorities, in the reader's language
-            $label = PortalI18n::labelOf($target->table_name, $label);
+            $before = PortalI18n::labelOf($target->table_name, $label);
+            // and the names the site gave a priority or a reason in that language (PortalTranslations)
+            $label = PortalI18n::labelOf($target->table_name, $label, is_array($row->value) ? $row->value : (array) $row->value);
 
             $color = isset($map['color']) ? strval(array_get($row->value, $map['color'], '')) : '';
             $entry = [
@@ -5059,6 +5061,11 @@ class PmPortalController extends AdminControllerBase
                 'c' => $this->safeColor($color, $index),
                 'o' => $index,
             ];
+            // b: the name as it read before (the lists of all the projects filter by it: their
+            // addresses and saved conditions stay the same when a translation is added)
+            if ($before !== $label) {
+                $entry['b'] = $before;
+            }
             if (isset($map['done'])) {
                 $entry['done'] = boolval(array_get($row->value, $map['done']));
             }
@@ -5643,15 +5650,17 @@ class PmPortalController extends AdminControllerBase
             $names[intval($uid)] = strval(is_array($u) ? ($u['n'] ?? '') : $u);
         }
         $rows = [];
+        // in the reader's language: the name and the choices the site gave it (PortalTranslations)
+        $locale = PortalI18n::locale();
         foreach ($ids as $id) {
             $d = $defs[$id] ?? null;
             if ($d === null || json_encode($old[$id] ?? null) === json_encode($new[$id] ?? null)) {
                 continue;
             }
             $rows[] = [
-                $d['label'],
-                mb_strimwidth(PortalAttributes::text($d, $old[$id] ?? null, $names), 0, 40, '…'),
-                mb_strimwidth(PortalAttributes::text($d, $new[$id] ?? null, $names), 0, 40, '…'),
+                PortalAttributes::labelFor($d, $locale),
+                mb_strimwidth(PortalAttributes::text($d, $old[$id] ?? null, $names, $locale), 0, 40, '…'),
+                mb_strimwidth(PortalAttributes::text($d, $new[$id] ?? null, $names, $locale), 0, 40, '…'),
             ];
         }
         return $rows;

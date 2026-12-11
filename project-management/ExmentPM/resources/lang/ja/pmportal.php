@@ -150,7 +150,7 @@ return [
         'ranking' => 'ランキング',
         'recent' => '最近見た課題',
         'add_issue' => '課題を追加',
-        'search_ph' => '課題を検索（キー・件名）',
+        'search_ph' => 'すべてのプロジェクトから探す',
         'searching' => '検索中…',
         'no_results' => '該当する課題はありません',
         'more_results' => 'ほかにも該当があります。キーワードを絞り込んでください',
@@ -305,7 +305,7 @@ return [
     'feed_wiki_add' => 'が Wiki %s を追加しました',
     'feed_project' => 'がプロジェクト %s の設定を変更しました',
     'f_all' => 'すべて',
-    'f_kw' => 'キーワード',
+    'f_kw' => 'この一覧をしぼる（番号・件名）',
     'f_as' => '担当者',
     'f_multi' => '複数選ぶ…',
     'f_multi_n' => ':n 件',
@@ -346,11 +346,11 @@ return [
     // Quick filters - the same cuts the dashboard offers, on the project's
     // own list.
     'q_overdue' => '期限切れ',
-    'q_soon' => '今日・明日',
+    'q_soon' => '期限が今日・明日',
     'q_created' => '自分が作成',
-    'q_watch' => 'ウォッチ中',
+    'q_watch' => '見守り中',
     'q_unread' => '未読',
-    'q_review' => '確認待ち',
+    'q_review' => '確認を頼まれた',
 
     // Paging
     'pg_size' => '表示件数',
@@ -373,6 +373,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count 件選択中',
+    'bk_pick_page' => 'このページの課題をすべて選ぶ',
     'bk_keep' => '変更しない',
     'bk_none' => '（なし）',
     'bk_apply' => '一括更新',
@@ -494,7 +495,7 @@ return [
     'fs_no_access' => 'このプロジェクトのワークスペースを開く権限がありません。',
     'lbl_pg' => '進捗率',
     // the progress of the issues under one (issues nest up to five levels): shown, never saved
-    'rollup' => '子の進捗',
+    'rollup' => '全体',
     'rollup_tip' => 'この課題の下にある、子のない課題 %s 件の進捗率の平均です（完了の状態は 100%）。保存はしません。',
     'lbl_parent' => '親課題',
     'lbl_watch' => 'ウォッチ',
@@ -508,7 +509,7 @@ return [
     'df_easy' => '易しい',
     'df_normal' => '普通',
     'df_hard' => '難しい',
-    'lbl_custom_fields' => 'カスタム属性',
+    'lbl_custom_fields' => '追加の項目',
     'src_created' => '登録',
     'src_updated' => '更新',
     'src_assignees' => '担当者',
@@ -609,8 +610,8 @@ return [
     'tree_ctx_close_all' => 'ツリーをすべてたたむ',
     'tree_ctx_open_w' => '下のページを表示する',
     'tree_ctx_close_w' => '下のページをたたむ',
-    'f_not_done' => '完了以外',
-    'tree_view' => 'ツリー表示',
+    'f_not_done' => '終わっていないもの',
+    'tree_view' => '親子で表示',
     'tree_open_all' => 'すべて開く',
     'tree_close_all' => 'すべて閉じる',
     'tree_expand' => '開く',
@@ -943,6 +944,13 @@ return [
         'no_change' => '変更はありません。',
         'count' => ':count 件',
         'new_name' => '新しい名称を入力…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'English・Tiếng Việt の名称は、その言語を使う人の画面（課題の一覧・詳細・ボード・ガントチャート・絞り込み）に出ます。空欄なら上の名称のままです。課題に保存される値は変わりません。',
+        'translation_empty' => '（空欄なら元の名称）',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'プロジェクト管理の設定はシステム管理者のみ開けます。管理者に依頼してください。',
         'section' => [
             'priority' => '優先度',
@@ -953,6 +961,7 @@ return [
             'resolution' => '課題を完了するときに選ぶ理由です。並び順の数字が小さいものから順に並びます。',
         ],
         'field' => [
+            'translation' => '名称（:language）',
             'name' => '名称',
             'color' => '色',
             'order' => '並び順',
@@ -1136,6 +1145,11 @@ return [
             'related' => '課題どうしの関連を表します。',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => '名称（English）',
+                'vi' => '名称（Tiếng Việt）',
+            ],
             'status' => [
                 'name' => '状態名',
                 'color' => '色',
@@ -1219,6 +1233,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'その言語を使う人に出す名称です。空欄なら元の名称が出ます。',
             'color' => '#RRGGBB 形式で指定します。一覧やカンバンの表示色になります。',
             'ai_hint' => 'AI が分類するときに読む 1 行の説明です。英語でも日本語でも構いません。他の行と同じキーワードを使わないでください。空欄なら名前で判定します。',
             'default_assignee' => 'このカテゴリーの課題を AI が割り当てるときの既定の担当者です。プロジェクトの参加者である必要があります。',
@@ -1504,9 +1519,9 @@ return [
         'list_statuses_hint' => '課題の進み具合を表す一覧で、このプロジェクトだけに使われます。「完了扱い」にチェックを付けた状態は、バーンダウンや期限切れの判定で「完了」として数えられます。',
         'list_done' => '完了扱い',
         'list_done_tip' => 'チェックを付けると、この状態の課題は完了として数えられます',
-        'list_done_final' => '課題一覧の「完了以外」で隠れるのは「:name」の課題です（並びで最後の完了扱いの状態）。',
-        'list_done_others' => 'ほかの完了扱いの状態（:names）は「完了以外」でも表示されます。',
-        'list_done_none' => '完了扱いの状態がないので、「完了以外」では何も隠れません。',
+        'list_done_final' => '課題一覧の「終わっていないもの」で隠れるのは「:name」の課題です（並びで最後の完了扱いの状態）。',
+        'list_done_others' => 'ほかの完了扱いの状態（:names）は「終わっていないもの」でも表示されます。',
+        'list_done_none' => '完了扱いの状態がないので、「終わっていないもの」では何も隠れません。',
         'list_types_title' => '種別の一覧',
         'list_types_hint' => '課題の種類を表す一覧で、このプロジェクトだけに使われます。テンプレートを登録しておくと、その種別で課題を追加するときに件名と詳細の初期値として入ります。',
         'list_tpl' => 'テンプレート',
@@ -1805,7 +1820,7 @@ return [
         'back' => '戻る',
         'mode' => 'パネルで開く',
         'mode_menu' => '課題をパネルで開く（オフ：課題のページで開く）',
-        'mode_list' => '課題をパネルで開く',
+        'mode_list' => '横に開く',
         'title' => '課題',
         'own' => '課題のページで開く',
         'missing' => '課題が見つかりません。削除されたか、閲覧権限がありません。',
@@ -2029,6 +2044,9 @@ return [
         'label' => '名前',
         'options' => '選べるもの',
         'options_help' => '1 行に 1 つ（50 個まで）',
+        'label_translations' => 'ほかの言語の名前',
+        'translations_help' => '空欄なら上の名前のままです。課題の値・Excel は変わりません。',
+        'options_translations' => 'ほかの言語の選べるもの',
         'required' => '必須',
         'unit' => '単位',
         'decimals' => '小数の桁',

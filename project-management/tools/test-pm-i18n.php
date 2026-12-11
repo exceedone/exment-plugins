@@ -77,5 +77,20 @@ $doing = $line('schema.values.status.doing', 'ja');
 $check('a state row in vi', $in('vi', fn () => PortalI18n::labelOf($roles['status_table'], $doing)) === $line('schema.values.status.doing', 'vi'));
 $check('an issue named like a state stays', $in('vi', fn () => PortalI18n::labelOf($roles['issue_table'] ?? 'pm_issue', $doing)) === $doing);
 
+// 6. the names a site gave a priority or a reason in other languages (PortalTranslations, schema 34)
+$check('a priority has name_en and name_vi', PortalI18n::translationColumns($roles['priority_table']) === ['en' => 'name_en', 'vi' => 'name_vi']);
+$check('a reason has name_en and name_vi', PortalI18n::translationColumns($roles['resolution_table']) === ['en' => 'name_en', 'vi' => 'name_vi']);
+$check('a state has none (yet)', PortalI18n::translationColumns($roles['status_table']) === []);
+$high = $line('schema.values.priority.high', 'ja');
+$values = ['name' => $high, 'name_en' => 'High (site)', 'name_vi' => ''];
+$check('en: the site\'s name first', $in('en', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $values)) === 'High (site)');
+$check('en_US: the same', $in('en_US', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $values)) === 'High (site)');
+$check('vi: empty, the line of the lang file as before', $in('vi', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $values)) === $line('schema.values.priority.high', 'vi'));
+$check('ja: as stored', $in('ja', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $values)) === $high);
+$check('de: no field, as before', $in('de', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $values)) === $line('schema.values.priority.high', 'de'));
+$check('a reason the site named, in vi', $in('vi', fn () => PortalI18n::labelOf($roles['resolution_table'], '仕様どおり', ['name' => '仕様どおり', 'name_vi' => 'Đúng đặc tả'])) === 'Đúng đặc tả');
+$check('a reason the site named, no vi: as stored', $in('vi', fn () => PortalI18n::labelOf($roles['resolution_table'], '仕様どおり', ['name' => '仕様どおり'])) === '仕様どおり');
+$check('without the values: as before', $in('en', fn () => PortalI18n::labelOf($roles['priority_table'], $high)) === $line('schema.values.priority.high', 'en'));
+
 echo "\n$ok OK, $bad NG\n";
 exit($bad === 0 ? 0 : 1);

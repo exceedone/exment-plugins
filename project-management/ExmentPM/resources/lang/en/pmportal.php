@@ -150,7 +150,7 @@ return [
         'ranking' => 'Ranking',
         'recent' => 'Recently viewed issues',
         'add_issue' => 'Add issue',
-        'search_ph' => 'Search issues (key, subject)',
+        'search_ph' => 'Search all projects',
         'searching' => 'Searching…',
         'no_results' => 'No matching issues',
         'more_results' => 'There are more matches. Please narrow your keywords',
@@ -305,7 +305,7 @@ return [
     'feed_wiki_add' => 'added Wiki %s',
     'feed_project' => 'changed the settings of project %s',
     'f_all' => 'All',
-    'f_kw' => 'Keyword',
+    'f_kw' => 'Filter this list (number, subject)',
     'f_as' => 'Assignee',
     'f_multi' => 'Choose several…',
     'f_multi_n' => ':n chosen',
@@ -346,11 +346,11 @@ return [
     // Quick filters - the same cuts the dashboard offers, on the project's
     // own list.
     'q_overdue' => 'Overdue',
-    'q_soon' => 'Today / tomorrow',
+    'q_soon' => 'Due today or tomorrow',
     'q_created' => 'Created by me',
     'q_watch' => 'Watching',
     'q_unread' => 'Unread',
-    'q_review' => 'Awaiting review',
+    'q_review' => 'Asked to review',
 
     // Paging
     'pg_size' => 'Per page',
@@ -373,6 +373,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count selected',
+    'bk_pick_page' => 'Select all issues on this page',
     'bk_keep' => 'No change',
     'bk_none' => '(None)',
     'bk_apply' => 'Bulk update',
@@ -494,7 +495,7 @@ return [
     'fs_no_access' => 'You may not open the workspace of this project.',
     'lbl_pg' => 'Progress',
     // the progress of the issues under one (issues nest up to five levels): shown, never saved
-    'rollup' => 'Progress of children',
+    'rollup' => 'Overall',
     'rollup_tip' => 'The average progress of the %s issues without children under this issue (a closed status counts as 100%). It is not saved.',
     'lbl_parent' => 'Parent issue',
     'lbl_watch' => 'Watch',
@@ -508,7 +509,7 @@ return [
     'df_easy' => 'Easy',
     'df_normal' => 'Normal',
     'df_hard' => 'Hard',
-    'lbl_custom_fields' => 'Custom fields',
+    'lbl_custom_fields' => 'More fields',
     'src_created' => 'Created',
     'src_updated' => 'Updated',
     'src_assignees' => 'Assignees',
@@ -609,8 +610,8 @@ return [
     'tree_ctx_close_all' => 'Collapse the whole tree',
     'tree_ctx_open_w' => 'Show the pages below',
     'tree_ctx_close_w' => 'Collapse the pages below',
-    'f_not_done' => 'Not closed',
-    'tree_view' => 'Tree view',
+    'f_not_done' => 'Not done yet',
+    'tree_view' => 'Show parents and children',
     'tree_open_all' => 'Expand all',
     'tree_close_all' => 'Collapse all',
     'tree_expand' => 'Expand',
@@ -943,6 +944,13 @@ return [
         'no_change' => 'No changes.',
         'count' => ':count items',
         'new_name' => 'Enter a new name…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'The names in English and Tiếng Việt are shown to the people who use that language (the issue list, the details, the board, the Gantt chart, the filters). Left empty, the name above is shown. What the issues store does not change.',
+        'translation_empty' => '(empty: the name as it is)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Only system administrators can open the Project Management settings. Ask your administrator.',
         'section' => [
             'priority' => 'Priority',
@@ -953,6 +961,7 @@ return [
             'resolution' => 'Reasons chosen when closing an issue. They are listed in ascending order of the sort number.',
         ],
         'field' => [
+            'translation' => 'Name (:language)',
             'name' => 'Name',
             'color' => 'Color',
             'order' => 'Sort order',
@@ -1136,6 +1145,11 @@ return [
             'related' => 'Represents relations between issues.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Name (English)',
+                'vi' => 'Name (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Status name',
                 'color' => 'Color',
@@ -1219,6 +1233,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'The name shown to the people who use this language. Empty: the name as it is.',
             'color' => 'Specify in #RRGGBB format. Used as the display color in lists and the Kanban board.',
             'ai_hint' => 'A one-line description the AI reads when classifying. English or Japanese is fine. Do not use the same keywords as other rows. If left blank, the name is used.',
             'default_assignee' => 'The default assignee when the AI assigns issues in this category. Must be a project member.',
@@ -1502,9 +1517,9 @@ return [
         'list_statuses_hint' => 'A list representing issue progress, used only in this project. Statuses checked as "Counts as closed" are counted as closed in the burndown and overdue checks.',
         'list_done' => 'Counts as closed',
         'list_done_tip' => 'When checked, issues in this status are counted as closed',
-        'list_done_final' => 'The "Not closed" filter in the issue list hides issues in ":name" (the last status in order that counts as closed).',
-        'list_done_others' => 'Other statuses that count as closed (:names) are still shown with "Not closed".',
-        'list_done_none' => 'No status counts as closed, so "Not closed" hides nothing.',
+        'list_done_final' => 'The "Not done yet" filter in the issue list hides issues in ":name" (the last status in order that counts as closed).',
+        'list_done_others' => 'Other statuses that count as closed (:names) are still shown with "Not done yet".',
+        'list_done_none' => 'No status counts as closed, so "Not done yet" hides nothing.',
         'list_types_title' => 'Issue types',
         'list_types_hint' => 'A list of issue kinds, used only in this project. If you register templates, they are used as the initial subject and description when adding an issue of that type.',
         'list_tpl' => 'Template',
@@ -1803,7 +1818,7 @@ return [
         'back' => 'Back',
         'mode' => 'Open in the panel',
         'mode_menu' => 'Open issues in the panel (off: on their own page)',
-        'mode_list' => 'Open issues in the panel',
+        'mode_list' => 'Open at the side',
         'title' => 'Issue',
         'own' => 'Open in its own page',
         'missing' => 'The issue was not found. It was deleted, or you may not see it.',
@@ -1969,6 +1984,9 @@ return [
         'label' => 'Name',
         'options' => 'Choices',
         'options_help' => 'One per line (up to 50)',
+        'label_translations' => 'Name in other languages',
+        'translations_help' => 'Left empty, the name above is shown. The values of the issues and the Excel file do not change.',
+        'options_translations' => 'Choices in other languages',
         'required' => 'Required',
         'unit' => 'Unit',
         'decimals' => 'Decimal places',

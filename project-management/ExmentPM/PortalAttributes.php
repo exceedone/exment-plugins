@@ -23,6 +23,11 @@ use Illuminate\Support\Facades\Log;
  * show them, before the project's own, whether its switch is on or off. Their ids come from the
  * same sequence as the others, so one JSON holds both without a clash, and a move to another
  * project keeps their values as they are.
+ *
+ * A definition may name itself and its choices in other languages (PortalTranslations::LOCALES):
+ * options.i18n = {"label": {"en": "...", "vi": "..."}, "choices": {"<choice>": {"en": "..."}}}.
+ * Only what is shown changes (labelFor(), choiceFor(), payload()): an issue keeps the choice as it
+ * is typed in the list, and the Excel / CSV export, the filters and a move read it as before.
  */
 class PortalAttributes
 {
@@ -151,6 +156,7 @@ class PortalAttributes
             'sort' => intval($row->sort),
             'deleted' => $row->deleted_at !== null,
             'shared' => intval($row->project_id) === static::SHARED,
+            'i18n' => $o['i18n'] ?? [],
         ]);
     }
 
@@ -173,6 +179,16 @@ class PortalAttributes
             }
             $options = array_slice($options, 0, static::MAX_OPTIONS);
         }
+        // the names in other languages: of the label, and of the choices the list has
+        $i18n = is_array($d['i18n'] ?? null) ? $d['i18n'] : [];
+        $choices = [];
+        foreach ((array) ($i18n['choices'] ?? []) as $choice => $t) {
+            $choice = mb_substr(trim(strval($choice)), 0, static::MAX_OPTION_LENGTH);
+            $t = PortalTranslations::clean($t, static::MAX_OPTION_LENGTH);
+            if (in_array($choice, $options, true) && !empty($t)) {
+                $choices[$choice] = $t;
+            }
+        }
 
         return [
             'id' => intval($d['id'] ?? 0),
@@ -186,7 +202,56 @@ class PortalAttributes
             'sort' => intval($d['sort'] ?? 0),
             'deleted' => !empty($d['deleted']),
             'shared' => !empty($d['shared']),
+            'i18n' => ['label' => PortalTranslations::clean($i18n['label'] ?? [], static::MAX_LABEL), 'choices' => $choices],
         ];
+    }
+
+    /**
+     * The name of a definition a reader of $locale reads: its translation, else as typed.
+     *
+     * @param array<string, mixed> $d
+     */
+    public static function labelFor(array $d, ?string $locale): string
+    {
+        return PortalTranslations::label(strval($d['label']), (array) ($d['i18n']['label'] ?? []), $locale);
+    }
+
+    /**
+     * A choice of a definition as a reader of $locale reads it: its translation, else as kept.
+     *
+     * @param array<string, mixed> $d
+     */
+    public static function choiceFor(array $d, string $choice, ?string $locale): string
+    {
+        return PortalTranslations::label($choice, (array) ($d['i18n']['choices'][$choice] ?? []), $locale);
+    }
+
+    /**
+     * The choices that read differently in $locale: kept => shown (empty: none).
+     *
+     * @param array<string, mixed> $d
+     * @return array<string, string>
+     */
+    public static function choicesFor(array $d, ?string $locale): array
+    {
+        $out = [];
+        foreach ($d['options'] as $o) {
+            $shown = static::choiceFor($d, $o, $locale);
+            if ($shown !== $o) {
+                $out[$o] = $shown;
+            }
+        }
+        return $out;
+    }
+
+    /** The reader's locale (the app's), without Laravel in the CI. */
+    protected static function readerLocale(): ?string
+    {
+        try {
+            return class_exists(PortalI18n::class) ? PortalI18n::locale() : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
@@ -194,10 +259,19 @@ class PortalAttributes
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function payload($project): array
+    public static function payload($project, ?string $locale = null): array
     {
-        return array_map(function ($d) {
-            return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 's' => $d['shared']];
+        $locale = $locale ?? static::readerLocale();
+
+        return array_map(function ($d) use ($locale) {
+            // l: the name in the reader's language; o: the choices as kept (the values), on: those
+            // that read differently in that language, kept => shown
+            $p = ['id' => $d['id'], 'l' => static::labelFor($d, $locale), 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 's' => $d['shared']];
+            $on = static::choicesFor($d, $locale);
+            if (!empty($on)) {
+                $p['on'] = $on;
+            }
+            return $p;
         }, static::forIssues($project));
     }
 
@@ -345,7 +419,7 @@ class PortalAttributes
                 $why = 'attr_required';
             }
             if ($why !== null) {
-                $errors[] = [$d['label'], $why];
+                $errors[] = [static::labelFor($d, static::readerLocale()), $why];
                 continue;
             }
             if ($value === null) {
@@ -364,18 +438,25 @@ class PortalAttributes
      * @param array<string, mixed> $d
      * @param mixed $value
      * @param array<int, string> $userNames
+     * @param string|null $locale the reader's, to show a choice in that language; null: as kept
+     *     (the Excel / CSV export)
      */
-    public static function text(array $d, $value, array $userNames = []): string
+    public static function text(array $d, $value, array $userNames = [], ?string $locale = null): string
     {
         if ($value === null || $value === '' || $value === []) {
             return '';
         }
+        $choice = function ($v) use ($d, $locale) {
+            return $locale === null ? strval($v) : static::choiceFor($d, strval($v), $locale);
+        };
         switch ($d['type']) {
             case 'number':
                 $s = number_format(floatval($value), $d['decimals']);
                 return $d['unit'] !== '' ? $s . ' ' . $d['unit'] : $s;
+            case 'select':
+                return is_scalar($value) ? $choice($value) : '';
             case 'multi_select':
-                return implode('、', array_map('strval', (array) $value));
+                return implode('、', array_map($choice, (array) $value));
             case 'user':
                 return implode('、', array_map(function ($id) use ($userNames) {
                     return $userNames[intval($id)] ?? ('#' . intval($id));
@@ -536,9 +617,18 @@ class PortalAttributes
         if ($id === 0 && count(static::forProject($projectId)) >= static::MAX_PER_PROJECT) {
             return [null, 'too_many'];
         }
+        // the names in other languages: as sent, or (a pane that sends none) those it had, for the
+        // choices the list still has
+        if (!array_key_exists('i18n', $input) && $old !== null) {
+            $d = static::definition(['i18n' => $old['i18n']] + $d);
+        }
+        $kept = ['choices' => $d['options'], 'unit' => $d['unit'], 'decimals' => $d['decimals'], 'max' => $d['max']];
+        if (!empty($d['i18n']['label']) || !empty($d['i18n']['choices'])) {
+            $kept['i18n'] = $d['i18n'];
+        }
         $values = [
             'label' => $d['label'],
-            'options' => json_encode(['choices' => $d['options'], 'unit' => $d['unit'], 'decimals' => $d['decimals'], 'max' => $d['max']], JSON_UNESCAPED_UNICODE),
+            'options' => json_encode($kept, JSON_UNESCAPED_UNICODE),
             'required' => $d['required'] ? 1 : 0,
             'updated_user_id' => $userId,
             'updated_at' => now(),
@@ -594,7 +684,7 @@ class PortalAttributes
             'types' => static::TYPES,
             'max' => static::MAX_PER_PROJECT,
             'defs' => array_map(function ($d) {
-                return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 'del' => $d['deleted']];
+                return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 'del' => $d['deleted'], 'i18n' => $d['i18n']];
             }, $defs),
             // a project's pane names the shared ones (they show first on its issues)
             'shared' => $projectId === static::SHARED ? [] : array_map(function ($d) {
@@ -618,7 +708,7 @@ class PortalAttributes
                 if (is_string($options)) {
                     $options = preg_split('/\r\n|\r|\n/', $options) ?: [];
                 }
-                [, $why] = static::save($projectId, [
+                $fields = [
                     'id' => $input['id'] ?? 0,
                     'type' => $input['type'] ?? '',
                     'label' => $input['label'] ?? '',
@@ -627,7 +717,12 @@ class PortalAttributes
                     'unit' => $input['unit'] ?? '',
                     'decimals' => $input['decimals'] ?? 0,
                     'max' => $input['max'] ?? static::TEXT_MAX,
-                ], $userId);
+                ];
+                // the names in other languages, when the pane sends them (the shared ones' does)
+                if (array_key_exists('i18n', $input)) {
+                    $fields['i18n'] = is_array($input['i18n']) ? $input['i18n'] : [];
+                }
+                [, $why] = static::save($projectId, $fields, $userId);
                 if ($why !== null) {
                     return [422, 'attribute_' . $why, strval(PortalDefinition::trans('attributes.err_' . $why, ['max' => static::MAX_PER_PROJECT]))];
                 }

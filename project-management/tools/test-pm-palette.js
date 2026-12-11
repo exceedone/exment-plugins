@@ -84,7 +84,7 @@ test('the key: Ctrl+K or ⌘K, not with Shift or Alt', () => {
 });
 test('every action presses what is on the screen, and the forms keep the key', () => {
     const cmds = functionSource(pal, 'palCommands');
-    ['.bl-tab[data-scr]', '.pp-top-addmain', 'pp-jump', '.pp-next-status', 'ppStMenuFromKey', 'palAssignMe', '.pp-mlink', 'ppDockOpen', '.pp-watch', '.pp-fav', '.pp-linkcopy', '.bl-inav', 'keyHelp'].forEach((s) => {
+    ['.bl-tab[data-scr]', '.pp-top-addmain', 'pp-f-kw', '.pp-next-status', 'ppStMenuFromKey', 'palAssignMe', '.pp-mlink', 'ppDockOpen', '.pp-watch', '.pp-fav', '.pp-linkcopy', '.bl-inav', 'keyHelp'].forEach((s) => {
         assert.ok(cmds.indexOf(s) >= 0, s);
     });
     assert.ok(/tab\.offsetParent === null/.test(cmds), 'a hidden tab is not offered');

@@ -372,6 +372,7 @@ return [
 
     // Bulk edit
     'bk_selected' => '已选择 :count 个',
+    'bk_pick_page' => '选择本页的所有问题',
     'bk_keep' => '不更改',
     'bk_none' => '（无）',
     'bk_apply' => '批量更新',
@@ -936,6 +937,13 @@ return [
         'no_change' => '没有更改。',
         'count' => ':count 项',
         'new_name' => '请输入新名称…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'English 和 Tiếng Việt 的名称会显示给使用该语言的用户（问题列表、详情、看板、甘特图、筛选）。留空则显示上面的名称。问题中保存的值不会改变。',
+        'translation_empty' => '（留空：使用原名称）',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => '只有系统管理员可以打开项目管理设置。请联系管理员。',
         'section' => [
             'priority' => '优先级',
@@ -946,6 +954,7 @@ return [
             'resolution' => '完成任务时选择的原因。按排序号升序排列。',
         ],
         'field' => [
+            'translation' => '名称（:language）',
             'name' => '名称',
             'color' => '颜色',
             'order' => '排序',
@@ -1128,6 +1137,11 @@ return [
             'related' => '表示任务之间的关联。',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => '名称（English）',
+                'vi' => '名称（Tiếng Việt）',
+            ],
             'status' => [
                 'name' => '状态名称',
                 'color' => '颜色',
@@ -1211,6 +1225,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => '显示给使用该语言的用户的名称。留空则显示原名称。',
             'color' => '请以 #RRGGBB 格式指定。用作列表和看板中的显示颜色。',
             'ai_hint' => 'AI 分类时读取的一行说明。可使用英语或日语。请勿使用与其他行相同的关键词。留空时使用名称。',
             'default_assignee' => 'AI 为此类别的任务分配负责人时的默认负责人。必须是项目成员。',
@@ -1961,6 +1976,9 @@ return [
         'label' => '名称',
         'options' => '选项',
         'options_help' => '每行一个（最多 50 个）',
+        'label_translations' => '其他语言的名称',
+        'translations_help' => '留空则显示上面的名称。问题的值和 Excel 不会改变。',
+        'options_translations' => '其他语言的选项',
         'required' => '必填',
         'unit' => '单位',
         'decimals' => '小数位数',

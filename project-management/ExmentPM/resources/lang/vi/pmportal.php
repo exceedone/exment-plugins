@@ -150,7 +150,7 @@ return [
         'ranking' => 'Bảng xếp hạng',
         'recent' => 'Vấn đề xem gần đây',
         'add_issue' => 'Thêm vấn đề',
-        'search_ph' => 'Tìm vấn đề (khóa, tiêu đề)',
+        'search_ph' => 'Tìm trong tất cả dự án',
         'searching' => 'Đang tìm…',
         'no_results' => 'Không có vấn đề phù hợp',
         'more_results' => 'Còn nhiều kết quả khác. Vui lòng thu hẹp từ khóa',
@@ -304,7 +304,7 @@ return [
     'feed_wiki_add' => 'đã thêm Wiki %s',
     'feed_project' => 'đã thay đổi cài đặt của dự án %s',
     'f_all' => 'Tất cả',
-    'f_kw' => 'Từ khóa',
+    'f_kw' => 'Lọc danh sách này (số, tiêu đề)',
     'f_as' => 'Người phụ trách',
     'f_multi' => 'Chọn nhiều…',
     'f_multi_n' => 'Đã chọn :n',
@@ -345,11 +345,11 @@ return [
     // Quick filters - the same cuts the dashboard offers, on the project's
     // own list.
     'q_overdue' => 'Quá hạn',
-    'q_soon' => 'Hôm nay / ngày mai',
+    'q_soon' => 'Hạn hôm nay, ngày mai',
     'q_created' => 'Do tôi tạo',
     'q_watch' => 'Đang theo dõi',
     'q_unread' => 'Chưa đọc',
-    'q_review' => 'Chờ xem xét',
+    'q_review' => 'Được nhờ xem lại',
 
     // Paging
     'pg_size' => 'Mỗi trang',
@@ -372,6 +372,7 @@ return [
 
     // Bulk edit
     'bk_selected' => 'Đã chọn :count',
+    'bk_pick_page' => 'Chọn tất cả vấn đề trên trang này',
     'bk_keep' => 'Không thay đổi',
     'bk_none' => '(Không có)',
     'bk_apply' => 'Cập nhật hàng loạt',
@@ -493,7 +494,7 @@ return [
     'fs_no_access' => 'Bạn không có quyền mở không gian làm việc của dự án này.',
     'lbl_pg' => 'Tiến độ',
     // the progress of the issues under one (issues nest up to five levels): shown, never saved
-    'rollup' => 'Tiến độ của con',
+    'rollup' => 'Tổng thể',
     'rollup_tip' => 'Trung bình tỷ lệ tiến độ của %s vấn đề không có con nằm dưới vấn đề này (trạng thái hoàn thành tính là 100%). Không được lưu.',
     'lbl_parent' => 'Vấn đề cha',
     'lbl_watch' => 'Theo dõi',
@@ -507,7 +508,7 @@ return [
     'df_easy' => 'Dễ',
     'df_normal' => 'Trung bình',
     'df_hard' => 'Khó',
-    'lbl_custom_fields' => 'Trường tùy chỉnh',
+    'lbl_custom_fields' => 'Mục bổ sung',
     'src_created' => 'Ngày tạo',
     'src_updated' => 'Ngày cập nhật',
     'src_assignees' => 'Người phụ trách',
@@ -936,6 +937,13 @@ return [
         'no_change' => 'Không có thay đổi.',
         'count' => ':count mục',
         'new_name' => 'Nhập tên mới…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'Tên bằng English và Tiếng Việt được hiển thị cho người dùng ngôn ngữ đó (danh sách vấn đề, chi tiết, bảng, biểu đồ Gantt, bộ lọc). Để trống thì hiển thị tên ở trên. Giá trị lưu trong vấn đề không thay đổi.',
+        'translation_empty' => '(để trống: giữ tên gốc)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Chỉ quản trị viên hệ thống mới có thể mở cài đặt Quản lý dự án. Vui lòng liên hệ quản trị viên.',
         'section' => [
             'priority' => 'Độ ưu tiên',
@@ -946,6 +954,7 @@ return [
             'resolution' => 'Lý do được chọn khi đóng một vấn đề. Được liệt kê theo thứ tự tăng dần của số thứ tự.',
         ],
         'field' => [
+            'translation' => 'Tên (:language)',
             'name' => 'Tên',
             'color' => 'Màu',
             'order' => 'Thứ tự sắp xếp',
@@ -1128,6 +1137,11 @@ return [
             'related' => 'Biểu thị quan hệ giữa các vấn đề.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Tên (English)',
+                'vi' => 'Tên (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Tên trạng thái',
                 'color' => 'Màu',
@@ -1211,6 +1225,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'Tên hiển thị cho người dùng ngôn ngữ này. Để trống thì hiển thị tên gốc.',
             'color' => 'Chỉ định theo định dạng #RRGGBB. Được dùng làm màu hiển thị trong danh sách và bảng Kanban.',
             'ai_hint' => 'Mô tả một dòng mà AI đọc khi phân loại. Có thể dùng tiếng Anh hoặc tiếng Nhật. Không dùng cùng từ khóa với các hàng khác. Nếu để trống, tên sẽ được sử dụng.',
             'default_assignee' => 'Người phụ trách mặc định khi AI giao vấn đề thuộc danh mục này. Phải là thành viên dự án.',
@@ -1494,9 +1509,9 @@ return [
         'list_statuses_hint' => 'Danh sách thể hiện tiến trình của vấn đề, chỉ dùng trong dự án này. Các trạng thái được đánh dấu "Tính là đã đóng" được tính là đã đóng trong biểu đồ Burndown và khi kiểm tra quá hạn.',
         'list_done' => 'Tính là đã đóng',
         'list_done_tip' => 'Khi được đánh dấu, các vấn đề ở trạng thái này được tính là đã đóng',
-        'list_done_final' => 'Bộ lọc "Chưa đóng" trong danh sách vấn đề sẽ ẩn các vấn đề ở ":name" (trạng thái cuối cùng theo thứ tự được tính là đã đóng).',
-        'list_done_others' => 'Các trạng thái khác được tính là đã đóng (:names) vẫn được hiển thị với "Chưa đóng".',
-        'list_done_none' => 'Không có trạng thái nào được tính là đã đóng nên "Chưa đóng" không ẩn gì.',
+        'list_done_final' => 'Bộ lọc "Chưa xong" trong danh sách vấn đề sẽ ẩn các vấn đề ở ":name" (trạng thái cuối cùng theo thứ tự được tính là đã đóng).',
+        'list_done_others' => 'Các trạng thái khác được tính là đã đóng (:names) vẫn được hiển thị với "Chưa xong".',
+        'list_done_none' => 'Không có trạng thái nào được tính là đã đóng nên "Chưa xong" không ẩn gì.',
         'list_types_title' => 'Loại vấn đề',
         'list_types_hint' => 'Danh sách các loại vấn đề, chỉ dùng trong dự án này. Nếu đăng ký mẫu, mẫu sẽ được dùng làm tiêu đề và mô tả ban đầu khi thêm vấn đề thuộc loại đó.',
         'list_tpl' => 'Mẫu',
@@ -1795,7 +1810,7 @@ return [
         'back' => 'Quay lại',
         'mode' => 'Mở trong bảng bên',
         'mode_menu' => 'Mở vấn đề trong bảng bên (tắt: mở trang riêng)',
-        'mode_list' => 'Mở vấn đề trong bảng bên',
+        'mode_list' => 'Mở bên cạnh',
         'title' => 'Vấn đề',
         'own' => 'Mở trong trang riêng',
         'missing' => 'Không tìm thấy vấn đề. Vấn đề đã bị xóa hoặc bạn không có quyền xem.',
@@ -1961,6 +1976,9 @@ return [
         'label' => 'Tên',
         'options' => 'Lựa chọn',
         'options_help' => 'Mỗi dòng một (tối đa 50)',
+        'label_translations' => 'Tên bằng ngôn ngữ khác',
+        'translations_help' => 'Để trống thì hiển thị tên ở trên. Giá trị của vấn đề và tệp Excel không thay đổi.',
+        'options_translations' => 'Lựa chọn bằng ngôn ngữ khác',
         'required' => 'Bắt buộc',
         'unit' => 'Đơn vị',
         'decimals' => 'Số chữ số thập phân',
@@ -2614,8 +2632,8 @@ return [
         'help_inbox' => 'Công việc thêm khi chưa có dự án. Sau đó chuyển sang dự án (chỉ bạn xem được).',
     ],
     'paren' => ' (:text)',
-    'f_not_done' => 'Chưa đóng',
-    'tree_view' => 'Dạng cây',
+    'f_not_done' => 'Chưa xong',
+    'tree_view' => 'Hiện theo cha – con',
     'tree_open_all' => 'Mở tất cả',
     'tree_close_all' => 'Thu gọn tất cả',
     'tree_expand' => 'Mở',

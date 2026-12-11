@@ -13,6 +13,10 @@ namespace App\Plugins\ExmentPM;
  * - it is still the name ExmentPM wrote (the same text as ExmentPM's Japanese line): then the
  *   line of the reader's language is shown.
  * A name the site changed is the site's own: it is shown as it is.
+ *
+ * A row of a master table may also carry the site's own name in other languages (the priorities
+ * and the reasons to close: the columns name_en, name_vi, PortalTranslations). That comes first
+ * for a reader of that language (rowLabel(), labelOf() with the row's values, masterNames()).
  */
 class PortalI18n
 {
@@ -96,10 +100,20 @@ class PortalI18n
     /** the roles of the master tables whose rows ExmentPM names (states, kinds, priorities...) */
     const MASTER_ROLES = ['status_table', 'issue_type_table', 'priority_table', 'resolution_table'];
 
+    /** the map of the columns of each master table (PortalDefinition::config()), by its role */
+    const ROW_MAPS = [
+        'status_table' => 'status_row',
+        'issue_type_table' => 'issue_type_row',
+        'priority_table' => 'priority_row',
+        'resolution_table' => 'resolution_row',
+    ];
+
     /**
-     * The label of a row: in the reader's language when it is a row of a master table that
-     * ExmentPM named (a state, a kind, a priority, a reason to close). Other rows (issues,
-     * projects, users...) are people's own words: as they are.
+     * The label of a row: in the reader's language when it is a row of a master table (a state,
+     * a kind, a priority, a reason to close): the name the site gave it in that language
+     * (PortalTranslations: the columns name_en, name_vi...), else the line of the lang file when
+     * ExmentPM named it, else as stored. Other rows (issues, projects, users...) are people's own
+     * words: as they are.
      *
      * @param mixed $row a CustomValue
      */
@@ -108,15 +122,79 @@ class PortalI18n
         $label = strval($row->getLabel());
         $table = $row->custom_table ?? null;
         $name = is_object($table) ? strval($table->table_name ?? '') : '';
-        return $name !== '' && static::isMaster($name) ? static::text($label) : $label;
+        if ($name === '' || !static::isMaster($name)) {
+            return $label;
+        }
+        $values = $row->value ?? null;
+
+        return static::shown($name, $label, is_array($values) ? $values : (is_object($values) ? (array) $values : []));
     }
 
     /**
-     * A label of a row of the table $tableName (when only the name of the table is at hand).
+     * A label of a row of the table $tableName (when only the name of the table is at hand), and
+     * the row's values when they are (for the names the site gave it in other languages).
+     *
+     * @param array<string, mixed>|null $values
      */
-    public static function labelOf(string $tableName, string $label): string
+    public static function labelOf(string $tableName, string $label, ?array $values = null): string
     {
-        return static::isMaster($tableName) ? static::text($label) : $label;
+        if (!static::isMaster($tableName)) {
+            return $label;
+        }
+
+        return $values === null ? static::text($label) : static::shown($tableName, $label, $values);
+    }
+
+    /**
+     * The name of a row of a master table as the reader reads it: the site's translation for the
+     * reader's language, else text() (the name as it was shown before there were translations).
+     *
+     * @param array<string, mixed> $values the row's values
+     */
+    public static function shown(string $tableName, string $stored, array $values): string
+    {
+        $own = PortalTranslations::pick(static::translationsOf($tableName, $values), static::locale());
+
+        return $own ?? static::text($stored);
+    }
+
+    /**
+     * The translations a row of a master table keeps (the columns name_<locale> of its map; none
+     * for a table whose map has none, as the states and the kinds now).
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, string>
+     */
+    public static function translationsOf(string $tableName, array $values): array
+    {
+        $columns = static::translationColumns($tableName);
+
+        return $columns === [] ? [] : PortalTranslations::fromValues($values, 'name', $columns);
+    }
+
+    /**
+     * The columns of the translations of a master table's name: locale => column.
+     *
+     * @return array<string, string>
+     */
+    public static function translationColumns(string $tableName): array
+    {
+        $roles = PortalDefinition::tableRoles();
+        foreach (static::ROW_MAPS as $role => $key) {
+            if (!isset($roles[$role]) || $roles[$role] !== $tableName) {
+                continue;
+            }
+            $map = (array) array_get(PortalDefinition::config(), $key, []);
+            $out = [];
+            foreach (PortalTranslations::LOCALES as $locale) {
+                $column = $map[PortalTranslations::key('name', $locale)] ?? null;
+                if (is_string($column) && $column !== '') {
+                    $out[$locale] = $column;
+                }
+            }
+            return $out;
+        }
+        return [];
     }
 
     public static function isMaster(string $tableName): bool
@@ -281,7 +359,8 @@ class PortalI18n
                 }
                 foreach ($table->getValueModel()->query()->get() as $row) {
                     $stored = strval($row->getLabel());
-                    $shown = static::text($stored);
+                    // the site's translation first (PortalTranslations), then the lang file
+                    $shown = static::rowLabel($row);
                     if ($stored !== '' && $shown !== $stored) {
                         $out[$stored] = $shown;
                     }

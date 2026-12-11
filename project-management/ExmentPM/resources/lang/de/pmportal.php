@@ -372,6 +372,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count ausgewählt',
+    'bk_pick_page' => 'Alle Vorgänge auf dieser Seite auswählen',
     'bk_keep' => 'Keine Änderung',
     'bk_none' => '(Keine)',
     'bk_apply' => 'Massenaktualisierung',
@@ -936,6 +937,13 @@ return [
         'no_change' => 'Keine Änderungen.',
         'count' => ':count Einträge',
         'new_name' => 'Neuen Namen eingeben…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'Die Namen auf English und Tiếng Việt sehen die Personen, die diese Sprache verwenden (Aufgabenliste, Details, Board, Gantt-Diagramm, Filter). Leer bleibt der Name oben. Was die Aufgaben speichern, ändert sich nicht.',
+        'translation_empty' => '(leer: der Name wie er ist)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Nur Systemadministratoren können die Einstellungen des Projektmanagements öffnen. Wenden Sie sich an Ihren Administrator.',
         'section' => [
             'priority' => 'Priorität',
@@ -946,6 +954,7 @@ return [
             'resolution' => 'Gründe, die beim Erledigen eines Tickets gewählt werden. Sie werden aufsteigend nach der Sortiernummer aufgelistet.',
         ],
         'field' => [
+            'translation' => 'Name (:language)',
             'name' => 'Name',
             'color' => 'Farbe',
             'order' => 'Sortierreihenfolge',
@@ -1128,6 +1137,11 @@ return [
             'related' => 'Stellt Beziehungen zwischen Tickets dar.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Name (English)',
+                'vi' => 'Name (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Statusname',
                 'color' => 'Farbe',
@@ -1211,6 +1225,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'Der Name für Personen, die diese Sprache verwenden. Leer: der Name wie er ist.',
             'color' => 'Im Format #RRGGBB angeben. Wird als Anzeigefarbe in Listen und auf dem Kanban-Board verwendet.',
             'ai_hint' => 'Eine einzeilige Beschreibung, die die KI beim Klassifizieren liest. Englisch oder Japanisch ist möglich. Verwenden Sie nicht dieselben Stichwörter wie in anderen Zeilen. Wenn leer, wird der Name verwendet.',
             'default_assignee' => 'Der Standardbearbeiter, wenn die KI Tickets dieser Kategorie zuweist. Muss ein Projektmitglied sein.',
@@ -1961,6 +1976,9 @@ return [
         'label' => 'Name',
         'options' => 'Auswahlwerte',
         'options_help' => 'Einer pro Zeile (bis zu 50)',
+        'label_translations' => 'Name in anderen Sprachen',
+        'translations_help' => 'Leer bleibt der Name oben. Die Werte der Aufgaben und die Excel-Datei ändern sich nicht.',
+        'options_translations' => 'Auswahlwerte in anderen Sprachen',
         'required' => 'Pflicht',
         'unit' => 'Einheit',
         'decimals' => 'Nachkommastellen',
