@@ -77,9 +77,10 @@ $doing = $line('schema.values.status.doing', 'ja');
 $check('a state row in vi', $in('vi', fn () => PortalI18n::labelOf($roles['status_table'], $doing)) === $line('schema.values.status.doing', 'vi'));
 $check('an issue named like a state stays', $in('vi', fn () => PortalI18n::labelOf($roles['issue_table'] ?? 'pm_issue', $doing)) === $doing);
 
-// 6. the names a site gave a priority or a reason in other languages (PortalTranslations, schema 34)
-$check('a priority has name_en and name_vi', PortalI18n::translationColumns($roles['priority_table']) === ['en' => 'name_en', 'vi' => 'name_vi']);
-$check('a reason has name_en and name_vi', PortalI18n::translationColumns($roles['resolution_table']) === ['en' => 'name_en', 'vi' => 'name_vi']);
+// 6. the names a site gave a priority or a reason in other languages (PortalTranslations: schema
+// 35 name_i18n, any language; schema 34 name_en, name_vi under it)
+$check('a priority has name_i18n, name_en and name_vi', PortalI18n::translationColumns($roles['priority_table']) === ['i18n' => 'name_i18n', 'en' => 'name_en', 'vi' => 'name_vi']);
+$check('a reason has name_i18n, name_en and name_vi', PortalI18n::translationColumns($roles['resolution_table']) === ['i18n' => 'name_i18n', 'en' => 'name_en', 'vi' => 'name_vi']);
 $check('a state has none (yet)', PortalI18n::translationColumns($roles['status_table']) === []);
 $high = $line('schema.values.priority.high', 'ja');
 $values = ['name' => $high, 'name_en' => 'High (site)', 'name_vi' => ''];
@@ -91,6 +92,12 @@ $check('de: no field, as before', $in('de', fn () => PortalI18n::labelOf($roles[
 $check('a reason the site named, in vi', $in('vi', fn () => PortalI18n::labelOf($roles['resolution_table'], '仕様どおり', ['name' => '仕様どおり', 'name_vi' => 'Đúng đặc tả'])) === 'Đúng đặc tả');
 $check('a reason the site named, no vi: as stored', $in('vi', fn () => PortalI18n::labelOf($roles['resolution_table'], '仕様どおり', ['name' => '仕様どおり'])) === '仕様どおり');
 $check('without the values: as before', $in('en', fn () => PortalI18n::labelOf($roles['priority_table'], $high)) === $line('schema.values.priority.high', 'en'));
+// schema 35: the JSON column, any language, over name_en / name_vi
+$json = ['name' => $high, 'name_i18n' => '{"de":"Hoch (site)","en":"High (35)","zh_CN":"高 (site)"}', 'name_en' => 'High (34)', 'name_vi' => 'Cao (34)'];
+$check('35 en: the JSON column over name_en', $in('en', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $json)) === 'High (35)');
+$check('35 de, zh_CN: any language', $in('de', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $json)) === 'Hoch (site)' && $in('zh_CN', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $json)) === '高 (site)');
+$check('35 vi: not in the JSON column, name_vi under it', $in('vi', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $json)) === 'Cao (34)');
+$check('35 ko: none, the line of the lang file', $in('ko', fn () => PortalI18n::labelOf($roles['priority_table'], $high, $json)) === $line('schema.values.priority.high', 'ko'));
 
 echo "\n$ok OK, $bad NG\n";
 exit($bad === 0 ? 0 : 1);

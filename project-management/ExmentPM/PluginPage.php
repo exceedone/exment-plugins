@@ -971,6 +971,12 @@ class PluginPage extends PluginPageBase
         return $this->settingsController()->sharedAttributes(request());
     }
 
+    // 「このサイトで使う言葉」 of the settings: the languages the screens give a name a field in
+    public function postLanguages()
+    {
+        return $this->settingsController()->languages(request());
+    }
+
     // 「プロジェクトを作る」 of a won deal (PortalDealProject): the project page, or the deal again
     public function postDealProject($id)
     {
