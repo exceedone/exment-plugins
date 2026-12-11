@@ -5553,7 +5553,10 @@ class PmPortalController extends AdminControllerBase
         $matchBase->bindings['select'] = [];
         $matchBase->offset = null;
         $matchBase->limit = null;
-        $matched = $match->select($table . '.id')->take(static::SORT_MATCH_CAP)->pluck($table . '.id')->all();
+        // (from the base query, the scopes applied: Eloquent's pluck puts each id through the
+        // model's cast - 130 ms for 5,000 ids)
+        $match->select($table . '.id')->take(static::SORT_MATCH_CAP);
+        $matched = ($eloquent ? $match->toBase() : $match)->pluck($table . '.id')->all();
         if (empty($matched)) {
             return $eloquent ? $query->getModel()->newCollection() : collect();
         }
@@ -5569,7 +5572,7 @@ class PmPortalController extends AdminControllerBase
             $keys->skip($skip);
         }
         $keys->take($take);
-        $ids = $keys->pluck($table . '.id')->map(function ($v) {
+        $ids = ($eloquent ? $keys->toBase() : $keys)->pluck($table . '.id')->map(function ($v) {
             return intval($v);
         })->all();
         $empty = $eloquent ? $query->getModel()->newCollection() : collect();
