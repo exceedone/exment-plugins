@@ -2090,10 +2090,13 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $key = $this->dashboardQueryKey($parentColumn);
+        // the ids of the project's issues above; the children below, a chunk of 1,000 at a time (ISS03038)
+        PortalTiming::mark('xkids-ids');
         $kids = collect();
         foreach (array_chunk($parentIds, 1000) as $chunk) {
             $kids = $kids->merge($this->crossChildrenOf($project, $key, $chunk));
         }
+        PortalTiming::mark('xkids-children');
         $kids = $kids->sortBy('id')->take(2000)->values();
         if ($kids->isEmpty()) {
             return [];
