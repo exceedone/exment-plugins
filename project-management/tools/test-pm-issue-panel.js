@@ -898,7 +898,9 @@ test('the light page costs the same on a project of any size: nothing of it read
     assert.ok(byKey.indexOf("where('value->'") < 0, 'not by the JSON path');
     // the children in other projects: only of the issues the light page holds
     const build = ctl.slice(ctl.indexOf('protected function buildPayload($project, ?int $light = null)'));
-    assert.ok(build.indexOf("'xkids' => (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null),") > 0);
+    // (read before the answer is put together, for the Server-Timing: ISS03038)
+    assert.ok(build.indexOf("$xkids = (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null);") > 0);
+    assert.ok(build.indexOf("'xkids' => $xkids,") > 0);
     const kids = ctl.slice(ctl.indexOf('protected function crossProjectChildren($project, ?array $only = null): array'), ctl.indexOf('protected function crossChildrenOf('));
     assert.ok(kids.indexOf('$parentIds = $only !== null') > 0 && kids.indexOf('? collect($only)') > 0, 'the ids handed over: the project\'s are not read');
     assert.ok(kids.indexOf('$this->crossChildrenOf($project, $key, $chunk)') > 0);
