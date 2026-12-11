@@ -200,7 +200,7 @@
         if (PP_FRAME && String(currentIssue) === String(i.id)) {
             ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
         }
-        var next = null, seen = false;
+        var next = /** @type {any} */ (null), seen = false;
         (D.statuses || []).forEach(function (s) {
             if (seen && !next) { next = s; }
             if (s.k === i.st) { seen = true; }
@@ -1070,8 +1070,8 @@
             document.body.classList.remove('pp-dock-on');
             return;
         }
-        var host = screen.parentNode && screen.parentNode.getBoundingClientRect
-            ? screen.parentNode : screen;
+        var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect
+            ? screen.parentNode : screen);
         var r = host.getBoundingClientRect();
         dock.style.setProperty('--pp-dock-l', Math.round(r.left) + 'px');
         dock.style.setProperty('--pp-dock-w', Math.round(r.width) + 'px');
@@ -1121,7 +1121,7 @@
             && title.offsetParent !== null
             && title.getBoundingClientRect().bottom < top;
         if (on) {
-            var host = screen.parentNode && screen.parentNode.getBoundingClientRect ? screen.parentNode : screen;
+            var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect ? screen.parentNode : screen);
             var r = host.getBoundingClientRect();
             bar.style.setProperty('--pp-dbar-l', Math.round(r.left) + 'px');
             bar.style.setProperty('--pp-dbar-w', Math.round(r.width) + 'px');
@@ -1230,7 +1230,7 @@
     }
     document.addEventListener('click', function onPpMoreDoc(ev) {
         if (!alive()) { document.removeEventListener('click', onPpMoreDoc); return; }
-        if (!root.contains(ev.target)) { ppMoreClose(); }
+        if (!root.contains(/** @type {Node} */ (ev.target))) { ppMoreClose(); }
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
@@ -2596,7 +2596,7 @@
                 : false;
         }
         if (!issueRefRe || !window.NodeFilter) { return; }
-        var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+        var walker = /** @type {any} */ (document).createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
         var nodes = [];
         while (walker.nextNode()) {
             var n = walker.currentNode;

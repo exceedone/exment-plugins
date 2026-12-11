@@ -133,7 +133,7 @@
                 });
                 // Carried on the promise so a click can promote the very job
                 // a prewarm queued a moment earlier instead of waiting it out.
-                p.ppJob = job;
+                /** @type {any} */ (p).ppJob = job;
                 (low ? lo : hi).push(job);
                 pump();
                 return p;

@@ -164,7 +164,7 @@
     function hours(v) { return (v == null || v === '' ? '—' : String(v)) + ' h'; }
     function daysTo(s) {
         if (!s) { return null; }
-        return Math.round((new Date(s + 'T00:00:00') - new Date(D.today + 'T00:00:00')) / 86400000);
+        return Math.round((/** @type {any} */ (new Date(s + 'T00:00:00')) - /** @type {any} */ (new Date(D.today + 'T00:00:00'))) / 86400000);
     }
     // Schema 25: where an imported issue came from - its old key (a link
     // when the server vouched for the URL), and who raised and last changed

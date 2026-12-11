@@ -147,7 +147,7 @@ window.PmPortalBoot = function () {
                 });
                 // Carried on the promise so a click can promote the very job
                 // a prewarm queued a moment earlier instead of waiting it out.
-                p.ppJob = job;
+                /** @type {any} */ (p).ppJob = job;
                 (low ? lo : hi).push(job);
                 pump();
                 return p;
@@ -515,7 +515,7 @@ window.PmPortalBoot = function () {
     function hours(v) { return (v == null || v === '' ? '—' : String(v)) + ' h'; }
     function daysTo(s) {
         if (!s) { return null; }
-        return Math.round((new Date(s + 'T00:00:00') - new Date(D.today + 'T00:00:00')) / 86400000);
+        return Math.round((/** @type {any} */ (new Date(s + 'T00:00:00')) - /** @type {any} */ (new Date(D.today + 'T00:00:00'))) / 86400000);
     }
     // Schema 25: where an imported issue came from - its old key (a link
     // when the server vouched for the URL), and who raised and last changed
@@ -850,7 +850,7 @@ window.PmPortalBoot = function () {
         ppAfterSettle(ppPanelListSwitch);
         document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
             if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
-            var d = ev.detail || {};
+            var d = /** @type {any} */ (ev).detail || {};
             if (d.type === 'open') { PP_UNDER = String(d.under || '#' + (currentScreen || 'home')); return; }
             var mine = d.page === pageUrl().replace(/\/+$/, '') || (d.item && d.item.page === pageUrl().replace(/\/+$/, ''));
             if (d.type === 'shown' && mine) {
@@ -929,16 +929,16 @@ window.PmPortalBoot = function () {
             });
         }
         // the fields changed in place and the editor save with fetch
-        if (window.fetch && !window.fetch.ppPanel) {
+        if (window.fetch && !/** @type {any} */ (window.fetch).ppPanel) {
             var ppFetch = window.fetch;
             window.fetch = function (input, init) {
                 var sent = ppFetch.apply(this, arguments);
-                var method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
-                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                var method = (init && init.method) || (input && typeof input === 'object' && /** @type {any} */ (input).method) || 'GET';
+                var url = typeof input === 'string' ? input : (input && /** @type {any} */ (input).url) || '';
                 sent.then(function (res) { if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); } }, function () { /* the caller's own */ });
                 return sent;
             };
-            window.fetch.ppPanel = true;
+            /** @type {any} */ (window.fetch).ppPanel = true;
         }
         // Asked before the panel closes or shows another issue: an editor
         // open here with unsaved work asks about it, as on the issue's own
@@ -976,7 +976,7 @@ window.PmPortalBoot = function () {
         window.addEventListener('click', function onPpFrameLink(ev) {
             if (!alive()) { window.removeEventListener('click', onPpFrameLink); return; }
             if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
-            var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+            var a = /** @type {HTMLAnchorElement} */ (ev.target && ev.target.closest ? ev.target.closest('a[href]') : null);
             var href = a ? String(a.getAttribute('href') || '') : '';
             if (!/^#.+/.test(href) || (a.target && a.target !== '_self')) { return; }
             ev.preventDefault();
@@ -1594,7 +1594,7 @@ window.PmPortalBoot = function () {
         };
         if (d.t === 'text') {
             span.appendChild(input('text', 'v', d.l + ' ' + T.filter_contains));
-            span.firstChild.style.width = '140px';
+            /** @type {HTMLElement} */ (span.firstChild).style.width = '140px';
         } else if (d.t === 'number' || d.t === 'date') {
             var type = d.t === 'number' ? 'number' : 'date';
             var name = document.createElement('span');
@@ -1753,7 +1753,7 @@ window.PmPortalBoot = function () {
     // the row by who is asking, so the button carries no user id.
     function rvBar(e) {
         if (!e.rv || !e.rv.length) { return ''; }
-        var mine = null;
+        var mine = /** @type {any} */ (null);
         var chips = e.rv.map(function (r) {
             if (String(r.by) === String(D.me)) { mine = r; }
             return '<span class="pp-rvp ' + (r.ok ? 'ok' : 'wait') + '" title="' +
@@ -2615,7 +2615,7 @@ window.PmPortalBoot = function () {
     } catch (e) { /* ignore */ }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
     // the custom attributes' columns after them
-    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
+    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(/** @type {any} */ (atOcols())); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
         try { localStorage.setItem(OCOL_KEY, JSON.stringify(Object.keys(OCOL_ON))); } catch (e) { /* ignore */ }
@@ -3289,7 +3289,7 @@ window.PmPortalBoot = function () {
         pageNumbers(PAGE.no, pages).forEach(function (n) {
             if (n === 0) { html += '<span class="gap">…</span>'; return; }
             html += '<button type="button" data-pg="' + n + '"' + (n === PAGE.no ? ' aria-current="true"' : '') +
-                ' title="' + esc(String(L.pg_page).replace(':no', n)) + '">' + n + '</button>';
+                ' title="' + esc(String(L.pg_page).replace(':no', /** @type {any} */ (n))) + '">' + n + '</button>';
         });
         html += '<button type="button" data-pg="' + (PAGE.no + 1) + '"' +
             (PAGE.no >= pages ? ' disabled' : '') + '>' + esc(L.pg_next) + '</button>';
@@ -3334,7 +3334,7 @@ window.PmPortalBoot = function () {
         bar.hidden = !BULK_ON || n === 0;
         if (n) {
             fillBulkSelects();
-            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', n);
+            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', /** @type {any} */ (n));
         }
         var all = document.getElementById('pp-chk-all');
         if (all) {
@@ -3417,7 +3417,7 @@ window.PmPortalBoot = function () {
         var head = document.createElement('div');
         head.className = 'hd';
         var title = document.createElement('span');
-        title.textContent = String(L.bk_failed_title).replace(':count', list.length);
+        title.textContent = String(L.bk_failed_title).replace(':count', /** @type {any} */ (list.length));
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'x';
@@ -3558,7 +3558,7 @@ window.PmPortalBoot = function () {
         var at = -1;
         list.forEach(function (item, n) { if (item.n === name) { at = n; } });
         if (at < 0 && list.length >= SAVED_MAX) {
-            toast(String(L.sf_full).replace(':max', SAVED_MAX), true);
+            toast(String(L.sf_full).replace(':max', /** @type {any} */ (SAVED_MAX)), true);
             return;
         }
         var entry = { n: name, f: {}, s: { by: SORT.by, dir: SORT.dir } };
@@ -3808,7 +3808,7 @@ window.PmPortalBoot = function () {
         // arrived; leaving them would keep offering a milestone that has been
         // deleted and hide the member who joined this morning.
         ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat', 'pp-f-rl', 'pp-f-df'].forEach(function (id) {
-            var sel = document.getElementById(id);
+            var sel = /** @type {HTMLSelectElement} */ (document.getElementById(id));
             while (sel && sel.options.length > 1) { sel.remove(1); }
             // the people of the role filter come in groups
             if (sel) { sel.querySelectorAll('optgroup').forEach(function (g) { g.remove(); }); }
@@ -3910,9 +3910,9 @@ window.PmPortalBoot = function () {
         var today = parse(D.today);
         var x0 = b.start ? parse(b.start) : points[0][0];
         var xEnd = b.due ? parse(b.due) : today;
-        var x1 = new Date(Math.max(xEnd, today, points.length ? points[points.length - 1][0] : today));
+        var x1 = new Date(Math.max(/** @type {any} */ (xEnd), /** @type {any} */ (today), points.length ? points[points.length - 1][0] : today));
         if (x1 <= x0) { x1 = new Date(x0.getTime() + 7 * 86400000); }
-        var days = (x1 - x0) / 86400000;
+        var days = (/** @type {any} */ (x1) - /** @type {any} */ (x0)) / 86400000;
         function X(d) { return PL + (d - x0) / 86400000 / days * (W - PL - PR); }
         function Y(v) { return PT + (1 - v / ymax) * (H - PT - PB); }
         function valueAt(d) {
@@ -3971,7 +3971,7 @@ window.PmPortalBoot = function () {
         points.forEach(function (p) { if (p[0] <= horizon) { base = p; } });
         if (!base && points.length) { base = points[0]; }
         if (base && remaining > 0) {
-            var spentDays = Math.max(1, (today - base[0]) / 86400000);
+            var spentDays = Math.max(1, (/** @type {any} */ (today) - base[0]) / 86400000);
             var rate = (base[1] - remaining) / spentDays;
             if (rate > 0.01) {
                 finish = new Date(today.getTime() + remaining / rate * 86400000);
@@ -4214,7 +4214,7 @@ window.PmPortalBoot = function () {
         if (PP_FRAME && String(currentIssue) === String(i.id)) {
             ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
         }
-        var next = null, seen = false;
+        var next = /** @type {any} */ (null), seen = false;
         (D.statuses || []).forEach(function (s) {
             if (seen && !next) { next = s; }
             if (s.k === i.st) { seen = true; }
@@ -5084,8 +5084,8 @@ window.PmPortalBoot = function () {
             document.body.classList.remove('pp-dock-on');
             return;
         }
-        var host = screen.parentNode && screen.parentNode.getBoundingClientRect
-            ? screen.parentNode : screen;
+        var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect
+            ? screen.parentNode : screen);
         var r = host.getBoundingClientRect();
         dock.style.setProperty('--pp-dock-l', Math.round(r.left) + 'px');
         dock.style.setProperty('--pp-dock-w', Math.round(r.width) + 'px');
@@ -5135,7 +5135,7 @@ window.PmPortalBoot = function () {
             && title.offsetParent !== null
             && title.getBoundingClientRect().bottom < top;
         if (on) {
-            var host = screen.parentNode && screen.parentNode.getBoundingClientRect ? screen.parentNode : screen;
+            var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect ? screen.parentNode : screen);
             var r = host.getBoundingClientRect();
             bar.style.setProperty('--pp-dbar-l', Math.round(r.left) + 'px');
             bar.style.setProperty('--pp-dbar-w', Math.round(r.width) + 'px');
@@ -5244,7 +5244,7 @@ window.PmPortalBoot = function () {
     }
     document.addEventListener('click', function onPpMoreDoc(ev) {
         if (!alive()) { document.removeEventListener('click', onPpMoreDoc); return; }
-        if (!root.contains(ev.target)) { ppMoreClose(); }
+        if (!root.contains(/** @type {Node} */ (ev.target))) { ppMoreClose(); }
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
@@ -6610,7 +6610,7 @@ window.PmPortalBoot = function () {
                 : false;
         }
         if (!issueRefRe || !window.NodeFilter) { return; }
-        var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+        var walker = /** @type {any} */ (document).createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
         var nodes = [];
         while (walker.nextNode()) {
             var n = walker.currentNode;
@@ -8495,6 +8495,7 @@ window.PmPortalBoot = function () {
     // short keys of QE_COLS; version is the updated_at the screen was drawn
     // from, so a save over somebody else's newer one is refused. Answers
     // { ok } / { stale } / { error: text }, never rejects.
+    /** @returns {Promise<{ ok?: boolean, stale?: boolean, error?: string }>} */
     function qeSaveFields(issueId, changed, version) {
         var table = D.issue_table;
         var fieldsUrl = (D.urls && D.urls.lightapi_base) + '/data/' + table + '/' + issueId;
@@ -12071,7 +12072,7 @@ window.PmPortalBoot = function () {
                 document.removeEventListener('click', onTpopOutside);
                 return;
             }
-            if (!bar.contains(ev.target)) { closePop(); }
+            if (!bar.contains(/** @type {Node} */ (ev.target))) { closePop(); }
         });
         descRow.appendChild(bar);
     }
@@ -13514,7 +13515,7 @@ window.PmPortalBoot = function () {
         var keyBtn = NED.el.querySelector('.pp-ne-key');
         if (keyBtn) {
             keyBtn.addEventListener('click', nedCopyKey);
-            keyBtn.addEventListener('keydown', function (ev) {
+            keyBtn.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
                 if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nedCopyKey(); }
             });
         }
@@ -13525,14 +13526,14 @@ window.PmPortalBoot = function () {
             form.addEventListener('paste', nedImagePaste);
             // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
-            form.addEventListener('dragover', function (ev) {
+            form.addEventListener('dragover', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (t && t.tagName === 'TEXTAREA' && t.classList.contains('pp-ne-in')
                     && ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) {
                     ev.preventDefault();
                 }
             });
-            form.addEventListener('drop', function (ev) {
+            form.addEventListener('drop', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (!t || t.tagName !== 'TEXTAREA' || !t.classList.contains('pp-ne-in') || !ev.dataTransfer
                     || !(ev.dataTransfer.files && ev.dataTransfer.files.length)) { return; }
@@ -13794,7 +13795,7 @@ window.PmPortalBoot = function () {
         nav.querySelector('.pp-kb-prev').disabled = x <= 2;
         nav.querySelector('.pp-kb-next').disabled = x >= max - 2;
         // the column whose left edge is nearest the view's
-        var best = null;
+        var best = /** @type {any} */ (null);
         nav.querySelectorAll('.pp-kb-chip').forEach(function (c) {
             var col = scroll.querySelector('.kb-col[data-col="' + c.getAttribute('data-col') + '"]');
             var d = col ? Math.abs(col.offsetLeft - x) : Infinity;
@@ -14743,7 +14744,7 @@ window.PmPortalBoot = function () {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
-        if (to && card.contains(to)) { return; }
+        if (to && card.contains(/** @type {Node} */ (to))) { return; }
         HC.over = null;
         HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }
@@ -15318,7 +15319,7 @@ window.PmPortalBoot = function () {
     function setFilterVal(id, v) {
         var el = document.getElementById(id);
         if (!el) { return; }
-        var made = el.querySelector('option.pp-fmulti');
+        var made = /** @type {HTMLOptionElement} */ (el.querySelector('option.pp-fmulti'));
         if (String(v).indexOf(',') >= 0) {
             var head = (el.options[0] ? el.options[0].text.split(':')[0] : '');
             if (!made) {
@@ -15619,7 +15620,7 @@ window.PmPortalBoot = function () {
             if (!alive()) { return; }
             if (!res || !res.ok || !res.updated) {
                 var why = res && Array.isArray(res.failed) && res.failed[0] ? res.failed[0].message : null;
-                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', 1) : null) : null));
+                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
             }
             refreshData(true);
@@ -15914,7 +15915,7 @@ window.PmPortalBoot = function () {
         if (!det || !det.editable || !D.me || typeof qfApply !== 'function') { return null; }
         var i = issueById(currentIssue) || det.issue;
         if (!i) { return null; }
-        var was = (qfValue(i, 'as') || []).map(String);
+        var was = (/** @type {any} */ (qfValue(i, 'as')) || []).map(String);
         if (was.indexOf(String(D.me)) >= 0) { return null; }
         var issueId = currentIssue;
         return function () {
@@ -16405,7 +16406,7 @@ window.PmPortalBoot = function () {
         box.innerHTML = '<div class="in"><div class="hd"><span>' + esc(L.kh_title) + '</span>' +
             '<button type="button" class="x" aria-label="' + esc(L.m_close) + '">&times;</button></div>' +
             screenHelpHtml(currentScreen) +
-            KEY_HELP.map(function (g) {
+            KEY_HELP.map(function (/** @type {any} */ g) {
                 return '<div class="grp"><div class="gt">' + esc(L[g[0]]) + '</div>' + g[1].map(function (k) {
                     return '<div class="kr">' + String(k[0]).split(' ').map(function (x) { return '<kbd>' + esc(x) + '</kbd>'; }).join(' ') +
                         '<span>' + esc(L[k[1]] || k[1]) + '</span></div>';

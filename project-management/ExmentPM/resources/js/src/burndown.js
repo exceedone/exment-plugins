@@ -20,9 +20,9 @@
         var today = parse(D.today);
         var x0 = b.start ? parse(b.start) : points[0][0];
         var xEnd = b.due ? parse(b.due) : today;
-        var x1 = new Date(Math.max(xEnd, today, points.length ? points[points.length - 1][0] : today));
+        var x1 = new Date(Math.max(/** @type {any} */ (xEnd), /** @type {any} */ (today), points.length ? points[points.length - 1][0] : today));
         if (x1 <= x0) { x1 = new Date(x0.getTime() + 7 * 86400000); }
-        var days = (x1 - x0) / 86400000;
+        var days = (/** @type {any} */ (x1) - /** @type {any} */ (x0)) / 86400000;
         function X(d) { return PL + (d - x0) / 86400000 / days * (W - PL - PR); }
         function Y(v) { return PT + (1 - v / ymax) * (H - PT - PB); }
         function valueAt(d) {
@@ -81,7 +81,7 @@
         points.forEach(function (p) { if (p[0] <= horizon) { base = p; } });
         if (!base && points.length) { base = points[0]; }
         if (base && remaining > 0) {
-            var spentDays = Math.max(1, (today - base[0]) / 86400000);
+            var spentDays = Math.max(1, (/** @type {any} */ (today) - base[0]) / 86400000);
             var rate = (base[1] - remaining) / spentDays;
             if (rate > 0.01) {
                 finish = new Date(today.getTime() + remaining / rate * 86400000);

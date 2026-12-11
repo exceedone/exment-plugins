@@ -196,6 +196,7 @@
     // short keys of QE_COLS; version is the updated_at the screen was drawn
     // from, so a save over somebody else's newer one is refused. Answers
     // { ok } / { stale } / { error: text }, never rejects.
+    /** @returns {Promise<{ ok?: boolean, stale?: boolean, error?: string }>} */
     function qeSaveFields(issueId, changed, version) {
         var table = D.issue_table;
         var fieldsUrl = (D.urls && D.urls.lightapi_base) + '/data/' + table + '/' + issueId;
