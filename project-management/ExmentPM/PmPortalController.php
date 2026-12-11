@@ -3698,6 +3698,26 @@ class PmPortalController extends AdminControllerBase
         list($relations, $relation_types, $related_meta) = $this->buildRelations($project, $issues);
         PortalTiming::mark('payload-relations');
 
+        // The parts of the payload that read or loop over the issues, read before the answer is put
+        // together so the Server-Timing can tell them apart (ISS03038). The same values as before.
+        $users = $this->usersFor($user_ids);
+        $notify_by = (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id));
+        PortalTiming::mark('payload-users');
+        $packed = $this->packRows($rows);
+        PortalTiming::mark('payload-pack');
+        $xkids = (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null);
+        PortalTiming::mark('payload-xkids');
+        // Issues plus their revision history: kept until an issue of the
+        // project changes, or the day does (0.16s on a large site).
+        $burndown = ($features['gantt'] && $light === null) ? $this->pmCached('burndown', [
+            intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
+        ], function () use ($project, $issues, $archive, $milestones) {
+            return $this->buildBurndown($project, $this->withArchivedOf($project, $issues, $archive, $milestones), $milestones);
+        }) : [];
+        PortalTiming::mark('payload-burndown');
+        $archive_summary = $this->archiveSummary($project, $archive);
+        PortalTiming::mark('payload-archive');
+
         $project_status_key = strval(array_get($project->value, array_get($pj, 'status'), ''));
         list($project_status_meta) = $this->selectMeta($this->project_table, array_get($pj, 'status'));
         $can = $this->projectCan($project);
@@ -3765,11 +3785,11 @@ class PmPortalController extends AdminControllerBase
             // What the screen can compare against later to find out whether
             // anything moved while it was sitting open.
             'stamp' => $this->projectStampValue($project),
-            'users' => $this->usersFor($user_ids),
+            'users' => $users,
             // where each person of the project gets a notice besides
             // the bell (user id => {mail, teams}), shown on the chips of the
             // comment dock; one query for all of them.
-            'notify_by' => (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id)),
+            'notify_by' => $notify_by,
             'notify_teams' => PortalTeams::teamsAvailable(),
             'statuses' => $statuses,
             'types' => $type_meta,
@@ -3785,10 +3805,10 @@ class PmPortalController extends AdminControllerBase
             // shown time, empty values) is left out and filled back in by
             // the script before anything reads the rows. A project of 2,400
             // open issues sent 1.6MB of rows; this is under half of that.
-            'issues' => $this->packRows($rows),
+            'issues' => $packed,
             // the children of this project's issues that are in other projects (cross_parent)
             // (a light page: of the issues it holds - the project's are not read for it)
-            'xkids' => (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null),
+            'xkids' => $xkids,
             'row_pack' => [
                 'defaults' => (object) self::ROW_DEFAULTS,
                 'url' => admin_url('data', [$issue_name]),
@@ -3796,17 +3816,12 @@ class PmPortalController extends AdminControllerBase
             ],
             'details' => (object) $details,
             'feed' => $feed,
-            // Issues plus their revision history: kept until an issue of the
-            // project changes, or the day does (0.16s on a large site).
             // The page is of one issue alone (the panel): which one, and that the lists of the
             // project's issues are not here.
             'light' => $light !== null ? ['id' => $light] : null,
-            'burndown' => ($features['gantt'] && $light === null) ? $this->pmCached('burndown', [
-                intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
-            ], function () use ($project, $issues, $archive, $milestones) {
-                return $this->buildBurndown($project, $this->withArchivedOf($project, $issues, $archive, $milestones), $milestones);
-            }) : [],
-            'archive' => $this->archiveSummary($project, $archive),
+            // (read above: payload-burndown)
+            'burndown' => $burndown,
+            'archive' => $archive_summary,
             'wiki' => $wiki,
             'files' => $files,
             'issue_table' => $issue_name,
