@@ -4240,15 +4240,21 @@ class PmPortalController extends AdminControllerBase
     {
         // Read here rather than handed in: every list of rows wants it, and
         // it is the reader's own, like the marks beside it.
-        $review = $this->reviewPendingIssues($issues->pluck('id')->all(), \Exment::getUserId());
+        // The ids once, from the raw attributes: each ->id goes through Eloquent's accessors
+        // (about 2 us), and a project of 5,000 issues asked for them some 50,000 times (ISS03038).
+        $ids = [];
+        foreach ($issues as $issue) {
+            $ids[] = intval($issue->getAttributes()['id'] ?? $issue->id);
+        }
+        $review = $this->reviewPendingIssues($ids, \Exment::getUserId());
         $rows = [];
         // Keyed once: in_array over every row was quadratic on a big project.
         $my_stars = array_flip(array_map('strval', (array) $my_stars));
         $my_watches = array_flip(array_map('strval', (array) $my_watches));
         // the reader's own favorites, one indexed read
-        $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $issues->pluck('id')->all(), \Exment::getUserId())));
+        $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $ids, \Exment::getUserId())));
         // the alias of each, one read
-        $aliases = PortalIssueAliases::names($issues->pluck('id')->all());
+        $aliases = PortalIssueAliases::names($ids);
         // the reader's marks above; then the rows (kept or built), then this reader's bits on them
         PortalTiming::mark('rows-reads');
         // The rows themselves depend on the issues only (their values, the key, the times in the reader's
@@ -4256,24 +4262,26 @@ class PmPortalController extends AdminControllerBase
         // archive scope decides it). Building them was the costliest part of the project page: 0.22-0.26s
         // for 1,600 issues (Server-Timing "meta", exment-plugins #356). pmCached keys on the reader,
         // the language and the zone too, and keeps arrays only (the Collections become arrays).
-        $ids = $issues->pluck('id')->all();
         $built = $this->pmCached('rows', [intval($project->id), $this->issueStamp(intval($project->id)), $lean, md5(implode(',', $ids))], function () use ($project, $issues, $lean) {
             $built = [];
             foreach ($issues as $issue) {
-                $built[strval($issue->id)] = $this->buildIssueRow($project, $issue, $lean);
+                $row = $this->buildIssueRow($project, $issue, $lean);
+                $built[strval($row['id'])] = $row;
             }
             return $built;
         });
         PortalTiming::mark('rows-build');
-        foreach ($issues as $issue) {
-            $row = $built[strval($issue->id)] ?? $this->buildIssueRow($project, $issue, $lean);
-            $row['my_rv'] = isset($review[intval($issue->id)]);
-            $row['star'] = intval(array_get($star_counts, strval($issue->id), 0));
-            $row['my_star'] = isset($my_stars[strval($issue->id)]);
-            $row['my_watch'] = isset($my_watches[strval($issue->id)]);
-            $row['my_fav'] = isset($my_favs[strval($issue->id)]);
-            $row['al'] = $aliases[intval($issue->id)] ?? '';
-            $row['unread'] = isset($unread[intval($issue->id)]);
+        foreach ($issues->values() as $i => $issue) {
+            $id = $ids[$i];
+            $sid = strval($id);
+            $row = $built[$sid] ?? $this->buildIssueRow($project, $issue, $lean);
+            $row['my_rv'] = isset($review[$id]);
+            $row['star'] = intval($star_counts[$sid] ?? 0);
+            $row['my_star'] = isset($my_stars[$sid]);
+            $row['my_watch'] = isset($my_watches[$sid]);
+            $row['my_fav'] = isset($my_favs[$sid]);
+            $row['al'] = $aliases[$id] ?? '';
+            $row['unread'] = isset($unread[$id]);
             $rows[] = $row;
         }
 
@@ -4345,14 +4353,24 @@ class PmPortalController extends AdminControllerBase
     {
         $is = $this->def['issue'];
         $v = $issue->value;
+        // id and times from the raw attributes, read once: ->id and ->updated_at go through
+        // Eloquent's accessors, and ->updated_at makes a Carbon each time (ISS03038). The raw time is
+        // the text the database gave, cut to "Y-m-d H:i:s": the same as (string) ->updated_at, which
+        // the save compares the version with (PmIssueService), also where the database adds the
+        // fraction of a second (SQL Server).
+        $raw = $issue->getAttributes();
+        $id = isset($raw['id']) ? intval($raw['id']) : intval($issue->id);
+        $updated = array_key_exists('updated_at', $raw) ? $raw['updated_at'] : $issue->updated_at;
+        $updated = ($updated === null || $updated === '') ? null : (is_string($updated) ? substr($updated, 0, 19) : (string) $updated);
+        $created = array_key_exists('created_at', $raw) ? $raw['created_at'] : $issue->created_at;
 
         $row = [
-            'id' => $issue->id,
-            'key' => $lean ? null : $this->issueKey($project, $issue->id),
+            'id' => $id,
+            'key' => $lean ? null : $this->issueKey($project, $id),
             // The issue key the address uses.
             'ik' => $this->issueKeyFrom($v),
-            'url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id]),
-            'edit_url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id, 'edit']),
+            'url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $id]),
+            'edit_url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $id, 'edit']),
             'subject' => strval(array_get($v, array_get($is, 'subject'), '')),
             // Schema 19: the second subject line (empty before the upgrade).
             'sub' => strval(array_get($v, 'subject_sub', '')),
@@ -4379,10 +4397,10 @@ class PmPortalController extends AdminControllerBase
             'eh' => is_numeric(array_get($v, array_get($is, 'estimate'))) ? floatval(array_get($v, array_get($is, 'estimate'))) : null,
             'ah' => is_numeric(array_get($v, array_get($is, 'actual'))) ? floatval(array_get($v, array_get($is, 'actual'))) : null,
             'parent' => intval(array_get($v, array_get($is, 'parent'))) ?: null,
-            'up' => ($lean && $issue->updated_at && !PortalTime::differs()) ? null : $this->fmtAt($issue->updated_at ?? $issue->created_at),
+            'up' => ($lean && $updated !== null && !PortalTime::differs()) ? null : $this->fmtAt($updated ?? $created),
             // The version as the server compares it, sent back with an edit
             // so a change made in between is refused rather than overwritten.
-            'ua' => $issue->updated_at ? (string) $issue->updated_at : null,
+            'ua' => $updated,
             // Who raised it. The dashboard already offers a 作成 list off this
             // column; carrying it on the row lets the project's own list do
             // the same without a second query.
@@ -4407,7 +4425,7 @@ class PmPortalController extends AdminControllerBase
             unset($row['url'], $row['edit_url'], $row['key']);
             // The shown time is ua cut short - in the time zone of the site.
             // For a user in another time zone it is sent as formatted.
-            if ($issue->updated_at && !PortalTime::differs()) {
+            if ($updated !== null && !PortalTime::differs()) {
                 unset($row['up']);
             }
         }
