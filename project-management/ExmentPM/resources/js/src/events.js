@@ -734,12 +734,13 @@
             afterFilterChange();
         });
     });
-    // The optional columns: the menu opens under its button, a tick shows or
-    // hides one column and is remembered for the next visit.
+    // 表示 (the optional columns and 件名を折り返す): the menu opens under its button, a tick
+    // shows or hides one column, or wraps the subjects, and is remembered for the next visit.
     (function () {
         var btn = document.getElementById('pp-oc-btn');
         var menu = document.getElementById('pp-oc-menu');
         if (!btn || !menu) { return; }
+        listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
             menu.hidden = !menu.hidden;
@@ -747,6 +748,12 @@
         });
         menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
         menu.addEventListener('change', function (ev) {
+            // 件名を折り返す: only the look of the rows changes, nothing is drawn again
+            if (ev.target && ev.target.id === 'pp-lv-wrap') {
+                listWrapSave(!!ev.target.checked);
+                listWrapApply();
+                return;
+            }
             var k = ev.target && ev.target.getAttribute('data-ocol');
             if (!k) { return; }
             if (ev.target.checked) { OCOL_ON[k] = true; } else { delete OCOL_ON[k]; }

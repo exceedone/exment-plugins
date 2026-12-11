@@ -42,14 +42,16 @@ const list = read('list.js');
 const form = read('form.js');
 
 // eslint-disable-next-line no-new-func
-const startText = new Function(fnOf(errors, 'd2') + '\n' + fnOf(errors, 'startText') + '\nreturn startText;')();
+const startText = new Function('D', fnOf(errors, 'dateShort') + '\n' + fnOf(errors, 'startText') + '\nreturn startText;')({ today: '2026-12-11' });
 // eslint-disable-next-line no-new-func
 const qeRowValue = new Function('atDecode', fnOf(writes, 'qeRowValue') + '\nreturn qeRowValue;')(function (v) { return v; });
 
 test('the start date with its time', () => {
     assert.strictEqual(startText({ sd: '2026-12-10', stm: '09:30' }), '12/10 09:30');
     assert.strictEqual(startText({ sd: '2026-12-10', stm: '' }), '12/10');
-    assert.strictEqual(startText({ sd: '', stm: '09:30' }), '—');
+    // nothing in the list's cell (the info box says — itself); the year only when it is not this year's
+    assert.strictEqual(startText({ sd: '', stm: '09:30' }), '');
+    assert.strictEqual(startText({ sd: '2027-01-05', stm: '09:30' }), '2027/01/05 09:30');
 });
 
 test('a stored start time in the shape of the rows: HH:MM, midnight is none', () => {

@@ -101,6 +101,8 @@ trait PortalAllIssuesTrait
             'type' => $this->allLabels('type'),
             'users' => $this->allUsers(),
             'per' => static::$all_per_page,
+            // the dates of this year are shown without the year (all-issues.blade.php, dateShort)
+            'today' => PortalTime::today(),
         ];
 
         return $this->AdminContent($content)->body(view(PortalDefinition::view('all-issues'), [

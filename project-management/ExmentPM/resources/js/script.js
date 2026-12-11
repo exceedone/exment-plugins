@@ -533,10 +533,21 @@ window.PmPortalBoot = function () {
         if (src.asg) { out.push(esc(L.src_assignees) + ' ' + esc(src.asg)); }
         return out.join('<br>');
     }
-    // The due date with its time (schema 22), e.g. 11/20 15:00.
-    function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
-    // The start date with its time (schema 33), e.g. 11/20 9:00.
-    function startText(iss) { return d2(iss.sd) + (iss.sd && iss.stm ? ' ' + iss.stm : ''); }
+    // A date (2026-12-11) or a date and time (2026/12/11 09:30) the short way: without the
+    // year in the year of `today` (12/11, 12/11 09:30), with it otherwise (2027/01/05), so a
+    // date of another year never reads as this year's. '' for nothing.
+    function dateShort(s, today) {
+        var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(s || '').trim());
+        if (!m) { return String(s || ''); }
+        var md = ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + m[4];
+        return String(today || '').slice(0, 4) === m[1] ? md : m[1] + '/' + md;
+    }
+    // The due date with its time (schema 22), e.g. 11/20 15:00; the year only when it is
+    // not this year's (dateShort).
+    function dueText(iss) { return (iss.dd ? dateShort(iss.dd, D.today) : '—') + (iss.dd && iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00; '' for none (the list leaves
+    // the cell empty, the issue's own box says — itself).
+    function startText(iss) { return iss.sd ? dateShort(iss.sd, D.today) + (iss.stm ? ' ' + iss.stm : '') : ''; }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data
@@ -578,6 +589,20 @@ window.PmPortalBoot = function () {
         if (!isFinite(n)) { return '—'; }
         return '<span class="bl-pbar" style="display:inline-block;width:70px;vertical-align:middle;"><i style="width:' + Math.max(0, Math.min(100, n)) + '%"></i></span>' +
             ' <small style="color:var(--bl-sub);">' + n + '%</small>';
+    }
+    // The progress in the issue list: the bar and the number on one line. An issue with
+    // children shows only the progress of the whole (`ru`, its entry of rollupMap), the tip
+    // saying so; 0% is the faint bar alone, and no progress at all an empty cell.
+    function pgLine(pg, ru) {
+        var whole = !!ru;
+        if (!whole && (pg === null || pg === undefined || pg === '')) { return ''; }
+        var n = Number(whole ? ru.pg : pg);
+        if (!isFinite(n)) { return ''; }
+        n = Math.max(0, Math.min(100, n));
+        var tip = whole ? String(L.rollup || '') + ' ' + n + '%' + (L.rollup_tip ? ' - ' + fmt(L.rollup_tip, ru.n) : '') : n + '%';
+        return '<span class="pp-pg' + (n === 0 ? ' zero' : '') + (whole ? ' whole' : '') + '" title="' + esc(tip) + '">' +
+            '<span class="bl-pbar"><i style="width:' + n + '%"></i></span>' +
+            (n === 0 ? '<span class="pp-sr">0%</span>' : '<small>' + n + '%</small>') + '</span>';
     }
     // The progress of what hangs under each issue (issues nest up to five
     // levels): the average of its descendant leaves, a leaf of a done status
@@ -2629,6 +2654,22 @@ window.PmPortalBoot = function () {
             if (typeof k === 'string') { OCOL_ON[k] = true; }
         });
     } catch (e) { /* ignore */ }
+    // The view of the list (the 表示 menu, with the columns above): long subjects on one
+    // line cut with … (the whole subject on hover), or wrapped. Kept in this browser, like
+    // the columns.
+    var WRAP_KEY = 'pmportal.listwrap';
+    var LIST_WRAP = false;
+    try { LIST_WRAP = localStorage.getItem(WRAP_KEY) === '1'; } catch (e) { /* ignore */ }
+    function listWrapSave(on) {
+        LIST_WRAP = !!on;
+        try { if (LIST_WRAP) { localStorage.setItem(WRAP_KEY, '1'); } else { localStorage.removeItem(WRAP_KEY); } } catch (e) { /* ignore */ }
+    }
+    function listWrapApply() {
+        var sec = document.getElementById('pp-issues');
+        if (sec) { sec.classList.toggle('pp-wrapsub', LIST_WRAP); }
+        var box = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-lv-wrap'));
+        if (box && box.checked !== LIST_WRAP) { box.checked = LIST_WRAP; }
+    }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
     // the custom attributes' columns after them
     function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(/** @type {any} */ (atOcols())); }
@@ -2655,9 +2696,12 @@ window.PmPortalBoot = function () {
                 th.hidden = !offered.some(function (c) { return c.k === k && own(OCOL_ON, k); });
             });
         }
+        // the 表示 menu is always there (件名を折り返す); its columns part only with columns to offer
         var wrap = document.getElementById('pp-oc-wrap');
-        if (wrap) { wrap.hidden = !offered.length; }
-        var menu = document.getElementById('pp-oc-menu');
+        if (wrap) { wrap.hidden = false; }
+        var colsHead = document.getElementById('pp-oc-colsh');
+        if (colsHead) { colsHead.hidden = !offered.length; }
+        var menu = document.getElementById('pp-oc-cols') || document.getElementById('pp-oc-menu');
         if (menu && !menu._ppBuilt && offered.length) {
             menu._ppBuilt = true;
             menu.innerHTML = offered.map(function (c) {
@@ -3160,12 +3204,10 @@ window.PmPortalBoot = function () {
 
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
-        // tree mode: the ▼/▶ toggles get a column of their own at the left
-        // (inside the subject they were hard to read)
-        // tree mode only: a narrow column left of 件名 holds the indent and
-        // the ▼/▶ or └, so the subject cell stays clean
-        var tHead = document.getElementById('pp-tcol-head');
-        if (tHead) { tHead.hidden = !TREE_ON; tHead.textContent = L.col_tree; }
+        // tree mode: the indent and the ▼/▶ (or └) at the start of the subject cell, in a slot of
+        // one width, so the subjects of one level start at one place (no column of their own:
+        // it took a column's width and a gap for a 9px mark)
+        listWrapApply();
 
         var onPage = {};
         if (TREE_ON) { page.forEach(function (e) { onPage['i' + e.i.id] = true; }); }
@@ -3190,9 +3232,9 @@ window.PmPortalBoot = function () {
                         '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
-                // ▼/▶ (with the child count) there, a leaf child shows "└"
+                // ▼/▶ (with the child count) there, a leaf child shows "└", a leaf at the top an empty slot
                 ind = '<span class="pp-tind" style="padding-left:' + (Math.min(item.depth, 10) * 16) + 'px;" data-depth="' + item.depth + '">' +
-                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '')) + '</span>';
+                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '<span class="pp-tsp"></span>')) + '</span>';
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
@@ -3204,24 +3246,26 @@ window.PmPortalBoot = function () {
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
                     (own(SEL, i.id) ? ' checked' : '') + '></td>' : '') +
                 '<td>' + starBtn('star', D.issue_table, i.id, i.star, i.my_star) + '</td>' +
-                '<td' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
+                '<td class="c-ty"' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
                 '<td><a class="bl-key" href="#issue-' + esc(keyRef(i)) + '" title="' + esc(i.key) + '">' + esc(keyNum(i)) + '</a>' + ikCopyButton(i) + '</td>' +
                 (aliasOn() ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
-                // indent/toggle in a fixed slot on the left, subject and 件名サブ
-                // stacked to its right so both lines start at the same place
-                (TREE_ON ? '<td class="pp-tcol">' + ind + '</td>' : '') +
-                '<td class="sub">' + (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) + esc(i.subject) +
-                    (i.sub ? '<div class="pp-subsub">' + esc(i.sub) + '</div>' : '') + '</td>' +
-                '<td>' + avlist(i.as) + '</td>' +
+                // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
+                // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
+                '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
+                    (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) +
+                    '<span class="pp-stx">' + esc(i.subject) + '</span>' +
+                    (i.sub ? '<span class="pp-subsub">' + esc(i.sub) + '</span>' : '') + '</div></td>' +
+                '<td class="c-as">' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
-                '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
+                '<td class="c-st"' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
+                '<td class="c-pr"' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
-                '<td' + edAttr('dd') + '>' + dueCell(i) + edPen() + '</td>' +
-                '<td>' + pbar(i.pg) + rollupBadge(ru, i.id) + '</td>' +
-                '<td class="up">' + esc(i.up) + '</td></tr>';
+                // an empty cell is empty (no —)
+                '<td' + edAttr('dd') + '>' + (i.dd ? dueCell(i) : '') + edPen() + '</td>' +
+                '<td class="pg">' + pgLine(i.pg, ru['i' + i.id]) + xkidsBadge(i.id) + '</td>' +
+                '<td class="up">' + esc(dateShort(i.up, D.today)) + '</td></tr>';
         });
         // M10: a list emptied by its filters says so, with the way out.
         if (!rows && D.issues.length && anyFilter()) {
@@ -15217,12 +15261,13 @@ window.PmPortalBoot = function () {
             afterFilterChange();
         });
     });
-    // The optional columns: the menu opens under its button, a tick shows or
-    // hides one column and is remembered for the next visit.
+    // 表示 (the optional columns and 件名を折り返す): the menu opens under its button, a tick
+    // shows or hides one column, or wraps the subjects, and is remembered for the next visit.
     (function () {
         var btn = document.getElementById('pp-oc-btn');
         var menu = document.getElementById('pp-oc-menu');
         if (!btn || !menu) { return; }
+        listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
             menu.hidden = !menu.hidden;
@@ -15230,6 +15275,12 @@ window.PmPortalBoot = function () {
         });
         menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
         menu.addEventListener('change', function (ev) {
+            // 件名を折り返す: only the look of the rows changes, nothing is drawn again
+            if (ev.target && ev.target.id === 'pp-lv-wrap') {
+                listWrapSave(!!ev.target.checked);
+                listWrapApply();
+                return;
+            }
             var k = ev.target && ev.target.getAttribute('data-ocol');
             if (!k) { return; }
             if (ev.target.checked) { OCOL_ON[k] = true; } else { delete OCOL_ON[k]; }
