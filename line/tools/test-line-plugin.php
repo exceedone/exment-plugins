@@ -270,6 +270,12 @@ namespace LineTest {
     $note = (string) file_get_contents($dir . '/database/migrations/2026_12_12_000000_add_webhook_note_to_lin_channel_secrets.php');
     check('the channel notes the last request taken and the last refused (reason, time)', strpos($note, "dateTime('webhook_ok_at')") !== false && strpos($note, "string('webhook_error', 32)") !== false && strpos($note, "dateTime('webhook_error_at')") !== false);
 
+    // ---- the menu ---------------------------------------------------------------------------
+    // an icon of its own (the menu folded shows only the icons): not fa-comments, the chat of Groupware
+    $menu = (string) file_get_contents($dir . '/Menu.php');
+    check('the menu icon is fa-comment, not fa-comments', strpos($menu, "const ICON = 'fa-comment';") !== false && strpos($menu, "'icon' => static::ICON,") !== false && strpos($menu, "'icon' => 'fa-comments'") === false);
+    check('an entry that still has the old icon gets the new one (one an administrator chose stays)', strpos($menu, "const OLD_ICON = 'fa-comments';") !== false && strpos($menu, "->where('icon', static::OLD_ICON)->update(['icon' => static::ICON") !== false);
+
     // ---- secrets ----------------------------------------------------------------------------
     $views = '';
     foreach (glob($dir . '/resources/views/*.blade.php') ?: [] as $v) {

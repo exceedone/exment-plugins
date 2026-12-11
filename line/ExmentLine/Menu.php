@@ -16,6 +16,15 @@ class Menu
     const GROUP = 'sales';
 
     /**
+     * The icon of the entry: one no other menu has (the menu folded shows only the icons).
+     * fa-comments is the chat of Groupware; fa-comment is a single bubble, also in Exment's Lucide set.
+     */
+    const ICON = 'fa-comment';
+
+    /** The icon the entry had before ICON: an entry that still has it gets ICON (one an administrator chose stays). */
+    const OLD_ICON = 'fa-comments';
+
+    /**
      * ensure(), asked once for an installation of the plugin instead of on every request (Exment
      * builds the page class of every plugin on every request). The answer is kept a day under a key
      * of the plugin's row.
@@ -50,7 +59,14 @@ class Menu
         if (!isset($plugin) || !hasTable('admin_menu')) {
             return false;
         }
-        if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->exists()) {
+        $entry = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME);
+        if ($entry->exists()) {
+            // the icon given before, not one an administrator chose: the new one
+            $changed = (clone $entry)->where('icon', static::OLD_ICON)->update(['icon' => static::ICON, 'updated_at' => now()]);
+            if ($changed > 0) {
+                System::clearCache();
+            }
+
             return true;
         }
         // the groups of the feature map (Exment 7.2.1 and later)
@@ -68,7 +84,7 @@ class Menu
             'parent_id' => $group ?? 0,
             'order' => isset($group) ? 20 : 40,
             'title' => Lang::in('ja', 'menu_title') ?? 'LINE',
-            'icon' => 'fa-comments',
+            'icon' => static::ICON,
             'uri' => '',
             'menu_type' => 'plugin',
             'menu_name' => static::MENU_NAME,

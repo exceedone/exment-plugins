@@ -11,7 +11,7 @@
 <div class="line-app">
 <div class="box box-default" style="margin-bottom:12px">
     <div class="box-body" style="padding:8px 12px">
-        <strong style="margin-right:12px"><i class="fa fa-comments" aria-hidden="true"></i> {{ $L::t('menu_title') }}</strong>
+        <strong style="margin-right:12px"><i class="fa fa-comment" aria-hidden="true"></i> {{ $L::t('menu_title') }}</strong>
         @foreach(['home' => '', 'channels' => 'channels', 'friends' => 'friends', 'broadcasts' => 'broadcasts', 'logs' => 'logs'] as $key => $path)
             <a class="btn btn-sm {{ ($tab ?? '') === $key ? 'btn-primary' : 'btn-default' }}" href="{{ $U::url($path) }}">{{ $L::t('nav.' . $key) }}</a>
         @endforeach
