@@ -570,7 +570,8 @@ test('POS-1: one 課題の追加 in a project (its header row), the project sett
     assert.ok(/pp-projadd" href="#new"/.test(homeSrc) && /CAN_ADD_ISSUE && !p\.archived/.test(homeSrc));
     assert.ok(/@if\(\(\$addable \|\| !\$open\) && \$topbarCur === null\)/.test(topbar), 'the top bar has none inside a project');
     assert.ok(/#pp-projhead \.pp-projadd/.test(read('boot.js')) && /#pp-projhead \.pp-projadd/.test(read('palette.js')), 'the a key and Ctrl+K');
-    assert.ok(index.indexOf('class="bl-tabsearch"') < index.indexOf('pp-tab-set'), 'settings after the search, at the right end');
+    assert.ok(index.indexOf('pp-tab-set') > index.indexOf('data-scr="files"'), 'settings after the tabs, at the right end');
+    assert.ok(index.indexOf('pp-jump') < 0 && index.indexOf('bl-tabsearch') < 0, 'no second search box in the tabs row (the keyword filter, and the bar search)');
     assert.strictEqual(ja('top_gear'), '全体の設定');
     assert.ok(ja('pos_add_tip') && langJa.indexOf('// POS-1') > 0);
     assert.ok(/プロジェクト名の行の右/.test(ja('sh_home_1')));
@@ -892,6 +893,29 @@ test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas
     });
     assert.deepStrictEqual(bad, [], 'make the value in @php, then @json($name)');
     assert.ok(topbar.indexOf('@json($topbarData)') >= 0, 'the top bar sends its data made in @php');
+});
+
+test('LIST: the select-all box is named without a :count left in it; unread and late rows show both lines', () => {
+    const box = index.match(/<input[^>]*id="pp-chk-all"[^>]*>/);
+    assert.ok(box, 'the select-all box is in the list');
+    const key = (box[0].match(/aria-label="\{\{ \$lang\['(\w+)'\] \}\}"/) || [])[1];
+    assert.ok(key, 'the select-all box has a label from the words of the screen');
+    fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((l) => {
+        const words = fs.readFileSync(path.join(PM, 'resources', 'lang', l, 'pmportal.php'), 'utf8');
+        const line = words.match(new RegExp("'" + key + "' => '([^']*)'"));
+        assert.ok(line, l + ': ' + key + ' is there');
+        assert.ok(line[1].indexOf(':') < 0, l + ': ' + key + ' has no placeholder (nothing fills it in a label)');
+    });
+    // a row both unread and late: the red edge alone hid the blue unread line
+    ['.pmportal .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child',
+        '.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child'].forEach((sel) => {
+        const at = style.lastIndexOf(sel + '{');
+        assert.ok(at >= 0, sel + ' is styled');
+        const rule = style.slice(at, style.indexOf('}', at));
+        assert.ok(rule.indexOf('var(--bl-red)') >= 0 && rule.indexOf('var(--bl-unread)') >= 0, sel + ' draws both lines');
+    });
+    assert.ok(style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over)') >
+        style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{'), 'the rule for both comes after the late one');
 });
 
 if (failed) {

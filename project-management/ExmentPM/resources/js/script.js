@@ -499,7 +499,8 @@ window.PmPortalBoot = function () {
     }
     function tag(ty) {
         var t = own(D.types, ty);
-        return t ? '<span class="bl-tag" style="background:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
+        // the type's colour as a tint behind dark text (style.blade.php, .bl-tag)
+        return t ? '<span class="bl-tag" style="--bl-tag-c:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
     }
     function prio(p, iconOnly) {
         var o = own(D.priorities, p);
@@ -2968,7 +2969,7 @@ window.PmPortalBoot = function () {
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
             esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
-            esc(L.f_not_done || '完了以外') + '<span class="ct">' +
+            esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
         (D.statuses || []).forEach(function (s) {
@@ -3067,7 +3068,6 @@ window.PmPortalBoot = function () {
         setVal('pp-f-rl', FILTER.rl);
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
-        setVal('pp-jump', FILTER.kw);
         setVal('pp-pg-size', String(PAGE.size));
         // Offered only when there is something to clear, so the row does not
         // carry a permanently dead link.
@@ -3120,6 +3120,13 @@ window.PmPortalBoot = function () {
 
             return true;
         }).sort(sortCmp());
+    }
+    // The priority in the list: the middle one (中, Backlog's arrow to the right) shows no
+    // mark, so the ones that differ stand out; it is still read out and still edited in place.
+    function prioListMark(p) {
+        var o = own(D.priorities, p);
+        if (o && o.arrow === 'right') { return '<span class="pp-sr">' + esc(o.l) + '</span>'; }
+        return prio(p);
     }
     function renderIssues() {
         dropCarriedFilterIfEmpty();
@@ -3180,7 +3187,7 @@ window.PmPortalBoot = function () {
                     ? '<a href="javascript:void(0);" role="button" class="pp-tgl" data-tgl="' + esc(i.id) +
                         '" aria-expanded="' + (folded ? 'false' : 'true') + '" title="' +
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
-                        (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
+                        '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
                 // ▼/▶ (with the child count) there, a leaf child shows "└"
@@ -3189,7 +3196,9 @@ window.PmPortalBoot = function () {
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
-                (TREE_ON && item.n > 0 ? ' pp-tpar' : '');
+                (TREE_ON && item.n > 0 ? ' pp-tpar' : '') +
+                // an issue with children (in the tree or not): its subject in bold
+                (ru['i' + i.id] ? ' pp-haskid' : '');
             var ms = own(D.milestones, i.ms);
             rows += '<tr data-issue="' + esc(i.id) + '"' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>' +
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
@@ -3206,7 +3215,7 @@ window.PmPortalBoot = function () {
                 '<td>' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
                 '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
+                '<td' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
@@ -14647,7 +14656,7 @@ window.PmPortalBoot = function () {
         return label ? '<span class="bl-pill" style="background:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function plainTag(label) {
-        return label ? '<span class="bl-tag" style="background:#95a5a6">' + esc(label) + '</span>' : '';
+        return label ? '<span class="bl-tag" style="--bl-tag-c:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function hcIssueHtml(i) {
         var parent = i.parent ? issueById(i.parent) : null;
@@ -15808,17 +15817,6 @@ window.PmPortalBoot = function () {
             toast((e && e.message) || L.f_dl_fail, true);
         });
     }
-    document.getElementById('pp-jump').addEventListener('input', function () {
-        FILTER.kw = this.value;
-        if (parseHash().path !== 'issues') {
-            if (!this.value) { return; }
-            // Switching to the list from another tab: the hash change re-routes,
-            // and route() renders and mirrors the filter into the URL from there.
-            ppHashGo('issues');
-            return;
-        }
-        afterFilterChange();
-    });
     document.getElementById('pp-bd-select').addEventListener('change', function () {
         renderBurndown(parseInt(this.value, 10) || 0);
     });
@@ -15885,12 +15883,16 @@ window.PmPortalBoot = function () {
         if (document.querySelector(addSel)) {
             out.push({ g: L.kh_list, l: L.add_issue, k: 'a', run: palPress(addSel) });
         }
-        if (document.getElementById('pp-jump')) {
+        if (document.getElementById('pp-f-kw')) {
             out.push({ g: L.kh_list, l: L.kh_search, k: '/', run: function () {
-                var jump = document.getElementById('pp-jump');
+                // the keyword filter of the issue list (the list first, when another screen is shown)
                 var tab = root.querySelector('.bl-tab[data-scr="issues"]');
-                if (tab && String(currentScreen) !== 'issues') { tab.click(); }
-                if (jump) { jump.focus(); }
+                var go = tab && String(currentScreen) !== 'issues';
+                if (go) { tab.click(); }
+                setTimeout(function () {
+                    var kw = document.getElementById('pp-f-kw');
+                    if (kw) { kw.focus(); }
+                }, go ? 60 : 0);
             } });
         }
         if (String(currentScreen) === 'issue' && currentIssue !== null) {
@@ -16328,9 +16330,11 @@ window.PmPortalBoot = function () {
                 return;
             }
         }
+        // / : the keyword filter of the issue list while the list is shown; on the other
+        // screens the top bar's search has it (topbar.js), which finds issues of every project.
         if (ev.key === '/') {
-            var jump = document.getElementById('pp-jump');
-            if (jump) { ev.preventDefault(); jump.focus(); }
+            var kw = document.getElementById('pp-f-kw');
+            if (kw && kw.offsetParent !== null) { ev.preventDefault(); kw.focus(); kw.select(); }
         }
     });
 

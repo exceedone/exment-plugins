@@ -56,8 +56,19 @@
 .pp-all tr.pa-h:hover th{background:color-mix(in srgb, var(--a-soft) 60%, var(--a-box));}
 .pp-all .pp-a-bypa{border:1px solid var(--a-line);background:var(--a-box);border-radius:4px;padding:3px 9px;cursor:pointer;font-size:12.5px;color:var(--a-text);}
 .pp-all .pp-a-bypa.on{border-color:var(--a-accent);font-weight:700;background:color-mix(in srgb, var(--a-accent) 10%, var(--a-box));}
-.pp-all .chip{display:inline-block;border-radius:9px;padding:1px 8px;color:#fff;font-size:11px;white-space:nowrap;}
+.pp-all .chip{display:inline-block;border-radius:9px;padding:1px 8px;color:#fff;font-size:11.5px;white-space:nowrap;}
+/* the type: a light tint of its colour behind dark text (as in a project's list) */
+.pp-all .chip.lt{border-radius:3px;font-weight:700;background:color-mix(in srgb, var(--chip-c) 15%, var(--a-box)) !important;
+  color:color-mix(in srgb, var(--chip-c) 62%, var(--a-text));box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--chip-c) 30%, transparent);}
 .pp-all .late{color:var(--a-red);font-weight:700;}
+/* the list easier to read: three text sizes (14 the subject, 13 the cells, 11.5 the small ones), rows of 9px,
+   a late issue in red text with a red line at the left edge of its row */
+.pp-all table{font-size:13px;}
+.pp-all th{font-size:11.5px;}
+.pp-all td{padding:9px 8px;}
+.pp-all td.sub{font-size:14px;}
+.pp-all td.sub .pa,.pp-all td.c-up{font-size:11.5px;}
+.pp-all tr.is-late > td:first-child{box-shadow:inset 3px 0 0 var(--a-red);}
 .pp-all .mute{color:var(--a-mute);}
 /* Phone polish 2: 条件をクリア and 条件を保存 are 44px; the downloads never run past the right edge
    (a long name wraps); the whole row opens its issue (the key and the subject were the only links). */
@@ -276,7 +287,12 @@
     // the rows
     var box = document.getElementById('pp-a-list');
     var seq = 0;
-    function chip(m) { return m ? '<span class="chip" style="background:' + esc(m.c || '#999') + '">' + esc(m.l) + '</span>' : ''; }
+    function chip(m, light) {
+        if (!m) { return ''; }
+        // light: the colour as a tint (the type); else a solid badge (the status, the priority)
+        return light ? '<span class="chip lt" style="--chip-c:' + esc(m.c || '#999') + '">' + esc(m.l) + '</span>'
+            : '<span class="chip" style="background:' + esc(m.c || '#999') + '">' + esc(m.l) + '</span>';
+    }
     function load() {
         var my = ++seq;
         var qs = query(true);
@@ -346,9 +362,9 @@
         box.innerHTML = '<table><thead><tr>' + th('key', L.col_key) + th('', L.col_subject) + th('', L.col_project) + th('', L.col_type) + th('', L.col_status) +
             th('pr', L.col_priority) + th('', L.col_as) + th('due', L.col_due) + th('up', L.col_up) + '</tr></thead><tbody>' +
             (byPa ? byParent(res.rows) : [{ rows: res.rows, flat: true }]).map(function (g) { return (g.flat ? '' : paHead(g)) + g.rows.map(function (r) {
-                return '<tr><td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
+                return '<tr' + (r.late ? ' class="is-late"' : '') + '><td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
                     '<td class="sub">' + paLine(r) + '<a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
-                    '<td class="c-pj">' + esc(r.project) + '</td><td>' + chip(r.type) + '</td><td>' + chip(r.status) + '</td><td>' + chip(r.priority) + '</td>' +
+                    '<td class="c-pj">' + esc(r.project) + '</td><td>' + chip(r.type, true) + '</td><td>' + chip(r.status) + '</td><td>' + chip(r.priority) + '</td>' +
                     '<td>' + esc((r.as || []).join(', ')) + '</td>' +
                     '<td class="' + (r.late ? 'late' : '') + '" style="white-space:nowrap;">' + esc(r.due || '') + '</td>' +
                     '<td class="c-up mute" style="white-space:nowrap;">' + esc(r.up || '') + '</td></tr>';

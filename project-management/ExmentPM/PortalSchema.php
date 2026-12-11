@@ -373,12 +373,14 @@ class PortalSchema
             // list, so the fourth label was seeded as a not-done state on new
             // projects while the converted project kept it as a done one -
             // the same label meaning two different things by project.
+            // The colours: grey not started, blue in progress, purple in review, green done -
+            // red is kept for what is late and for the urgent priority.
             'status' => [
-                ['key' => 'todo', 'color' => '#ed8077', 'done' => false],
+                ['key' => 'todo', 'color' => '#8492a0', 'done' => false],
                 ['key' => 'doing', 'color' => '#4488c5', 'done' => false],
-                ['key' => 'review', 'color' => '#868cb7', 'done' => false],
+                ['key' => 'review', 'color' => '#8a6bc9', 'done' => false],
                 ['key' => 'resolved', 'color' => '#5eb5a6', 'done' => true],
-                ['key' => 'closed', 'color' => '#b0be3c', 'done' => true],
+                ['key' => 'closed', 'color' => '#3f9f52', 'done' => true],
             ],
             // Backlog ships Bug / Task / Request / Other on a new project and
             // "improve" is this portal's own addition, kept because installs

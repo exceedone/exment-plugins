@@ -347,6 +347,7 @@ return [
 
     // Bulk edit
     'bk_selected' => '已选择 :count 个',
+    'bk_pick_page' => '选择本页的所有问题',
     'bk_keep' => '不更改',
     'bk_none' => '（无）',
     'bk_apply' => '批量更新',

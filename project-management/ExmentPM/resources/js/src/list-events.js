@@ -500,17 +500,6 @@
             toast((e && e.message) || L.f_dl_fail, true);
         });
     }
-    document.getElementById('pp-jump').addEventListener('input', function () {
-        FILTER.kw = this.value;
-        if (parseHash().path !== 'issues') {
-            if (!this.value) { return; }
-            // Switching to the list from another tab: the hash change re-routes,
-            // and route() renders and mirrors the filter into the URL from there.
-            ppHashGo('issues');
-            return;
-        }
-        afterFilterChange();
-    });
     document.getElementById('pp-bd-select').addEventListener('change', function () {
         renderBurndown(parseInt(this.value, 10) || 0);
     });

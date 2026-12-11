@@ -347,6 +347,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count건 선택됨',
+    'bk_pick_page' => '이 페이지의 과제 모두 선택',
     'bk_keep' => '변경 안 함',
     'bk_none' => '(없음)',
     'bk_apply' => '일괄 업데이트',

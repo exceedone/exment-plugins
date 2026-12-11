@@ -347,6 +347,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count seleccionadas',
+    'bk_pick_page' => 'Seleccionar todas las incidencias de esta página',
     'bk_keep' => 'Sin cambios',
     'bk_none' => '(Ninguno)',
     'bk_apply' => 'Actualización masiva',
