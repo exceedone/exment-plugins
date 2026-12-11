@@ -2323,4 +2323,97 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal #pp-issues .bl-filters > select,.pmportal #pp-issues .bl-filters > input,.pmportal #pp-issues .pp-f-at select,
   .pmportal #pp-issues .pp-f-at input:not([type=checkbox]):not([type=radio]){box-sizing:border-box;height:32px;padding-top:0;padding-bottom:0;font-size:13px;}
 }
+/* ==== the issue list, less space wasted (round 2) ====
+   The markup of every width: the subject cell is one flex line - the tree's indent and ▼/▶
+   (no column of their own), the subject, and 件名サブ right of it, lighter; the progress is the
+   bar and the number on one line. The sizes below that are for a desktop only (from 761px):
+   a phone keeps its 44px taps and its subjects on as many lines as they need. */
+.pmportal .bl-list td.sub .pp-sline{display:flex;align-items:center;gap:0 8px;min-width:0;}
+.pmportal .bl-list td.sub .pp-sline > *{flex:none;}
+.pmportal .bl-list td.sub .pp-stx{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;}
+.pmportal .bl-list td.sub .pp-sline > .pp-subsub{flex:0 1 auto;min-width:0;margin:0;}
+/* the unread dot: after the indent, before the subject (the cell holds one line box now) */
+.pmportal .bl-list tbody tr.pp-unread td.sub::before{content:none;}
+.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:"\25CF";flex:none;color:var(--bl-unread);font-size:10px;margin-right:-3px;}
+.pmportal .bl-list td.sub .pp-sline > .pp-tind{order:-1;}
+/* the slot of the indent: 30px for ▼/▶ (and the count), └, or nothing, so a level starts at one place */
+.pmportal .bl-list td.sub .pp-tind{display:inline-flex;align-items:center;margin-right:-8px;}
+.pmportal .bl-list td.sub .pp-tind .pp-tsp{display:inline-block;width:30px;}
+.pmportal #pp-issues .bl-list td.sub .pp-tind .pp-tgl{min-width:30px;margin:-6px 0 -6px 0;padding:0 4px 0 0;justify-content:flex-start;gap:2px;}
+.pmportal #pp-issues .bl-list td.sub .pp-tind .pp-tgl .pp-tar{width:10px;height:16px;font-size:9px;}
+.pmportal #pp-issues .bl-list td.sub .pp-tind .pp-tgl .n{margin-left:0;font-size:10.5px;}
+@media (pointer: coarse){.pmportal #pp-issues .bl-list td.sub .pp-tind .pp-tgl{min-width:36px;min-height:36px;margin:-10px 0 -10px -6px;padding-left:6px;}}
+/* the progress: the bar and the number on one line; 0% the faint bar alone */
+.pmportal .bl-list .pp-pg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;vertical-align:middle;}
+.pmportal .bl-list .pp-pg .bl-pbar{display:inline-block;flex:none;width:48px;min-width:0;height:6px;}
+.pmportal .bl-list .pp-pg small{min-width:28px;color:var(--bl-sub);font-variant-numeric:tabular-nums;}
+.pmportal .bl-list .pp-pg.zero .bl-pbar{opacity:.6;}
+.pmportal .bl-list td.pg .pp-xkids{display:inline-block;margin-left:6px;vertical-align:middle;}
+/* the 表示 menu: the columns under their name, then 件名を折り返す */
+.pmportal .pp-oc-menu .pp-oc-h{margin:2px 0 0;font-size:11.5px;font-weight:700;color:var(--bl-sub);}
+.pmportal .pp-oc-menu .pp-oc-h[hidden],.pmportal .pp-oc-wrap[hidden]{display:none;}
+.pmportal .pp-oc-menu .pp-oc-cols:not(:empty){padding-bottom:4px;margin-bottom:4px;border-bottom:1px solid var(--bl-line2,#eef2f5);}
+/* a phone: the subject on as many lines as it needs, 件名サブ under it */
+@media (max-width:760px){
+  .pmportal .bl-list td.sub .pp-sline{flex-wrap:wrap;}
+  .pmportal .bl-list td.sub .pp-sline > .pp-subsub{flex:1 1 100%;max-width:none;white-space:normal;}
+}
+@media (min-width:761px){
+  /* the tabs of the project */
+  .pmportal .bl-tabs .bl-tab{padding-top:5px;padding-bottom:5px;}
+  /* the chips: 24px, 12px text, one row (it scrolls sideways when they do not fit), 6px below */
+  .pmportal #pp-issues .bl-pillrow{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+    padding:3px 2px;margin:-3px -2px 3px;}
+  .pmportal #pp-issues .bl-sttab,.pmportal #pp-issues .bl-qchip{box-sizing:border-box;height:24px;padding:0 10px;font-size:12px;line-height:22px;flex:none;}
+  /* the filters and the buttons at their right: 28px */
+  .pmportal #pp-issues .bl-filters > select,.pmportal #pp-issues .bl-filters > input,.pmportal #pp-issues .pp-f-at select,
+  .pmportal #pp-issues .pp-f-at input:not([type=checkbox]):not([type=radio]){height:28px;font-size:12.5px;}
+  .pmportal #pp-issues .bl-fright .sv:not([hidden]),.pmportal #pp-issues .bl-fright .bl-treebtn,
+  .pmportal #pp-issues .bl-fright .pp-open-switch{min-height:28px;height:28px;font-size:12.5px;}
+  /* the header 26px, the rows 4px above and below a 20px line */
+  .pmportal #pp-issues .bl-list th{padding-top:4px;padding-bottom:4px;line-height:18px;}
+  .pmportal #pp-issues .bl-list td{padding-top:4px;padding-bottom:4px;line-height:20px;}
+  /* only the sorted column's header in the accent colour (a hover underlines) */
+  .pmportal #pp-issues .bl-list th[data-sort]:not(.sorted),.pmportal #pp-issues .bl-list th[data-sort]:not(.sorted):hover{color:var(--bl-faint);}
+  .pmportal #pp-issues .bl-list th[data-sort]:not(.sorted):hover{text-decoration:underline;}
+  .pmportal #pp-issues .bl-list th.sorted{color:var(--bl-accent-d);}
+  /* the subject: 13px, one line cut with … (the whole on hover); 件名サブ right of it, lighter,
+     the first to give way */
+  .pmportal #pp-issues .bl-list td.sub{width:100%;max-width:0;font-size:13px;}
+  .pmportal #pp-issues .bl-list td.sub .pp-stx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;}
+  .pmportal #pp-issues .bl-list td.sub .pp-sline > .pp-subsub{flex:0 1000 auto;max-width:none;font-size:11.5px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  /* 件名を折り返す (表示): the subject on as many lines as it needs */
+  .pmportal #pp-issues.pp-wrapsub .bl-list td.sub{width:auto;max-width:none;}
+  .pmportal #pp-issues.pp-wrapsub .bl-list td.sub .pp-sline{flex-wrap:wrap;}
+  .pmportal #pp-issues.pp-wrapsub .bl-list td.sub .pp-stx{white-space:normal;overflow:visible;overflow-wrap:anywhere;}
+  .pmportal #pp-issues.pp-wrapsub .bl-list td.sub .pp-sline > .pp-subsub{white-space:normal;overflow:visible;}
+  /* the badges in a 20px line */
+  .pmportal #pp-issues .bl-list .bl-pill{padding:1px 7px;line-height:18px;}
+  .pmportal #pp-issues .bl-list .bl-prio{padding:1px 6px 1px 4px;line-height:18px;}
+  /* the type: no border, 600 */
+  .pmportal #pp-issues .bl-list .bl-tag{box-shadow:none;font-weight:600;padding:1px 5px;line-height:18px;}
+  /* the people: 22px, laid over each other */
+  .pmportal #pp-issues .bl-list td .bl-av{width:22px;height:22px;margin:-1px 0;font-size:10px;vertical-align:middle;
+    box-shadow:0 0 0 2px var(--bl-box);}
+  .pmportal #pp-issues .bl-list td .bl-av + .bl-av{margin-left:-6px;}
+  .pmportal #pp-issues .bl-list td.c-as,.pmportal #pp-issues .bl-list td:has(> .bl-av){white-space:nowrap;}
+  /* the due date and the update time on one line */
+  .pmportal #pp-issues .bl-list .bl-due,.pmportal #pp-issues .bl-list td.up{white-space:nowrap;}
+  /* the narrow columns: 種別 56, 状態 80, 優先度 56, 進捗 90 (wider only for a longer name) */
+  .pmportal #pp-issues .bl-list th[data-sort="ty"],.pmportal #pp-issues .bl-list th[data-sort="st"],
+  .pmportal #pp-issues .bl-list th[data-sort="pr"],.pmportal #pp-issues .bl-list th[data-sort="pg"],
+  .pmportal #pp-issues .bl-list td.c-ty,.pmportal #pp-issues .bl-list td.c-st,
+  .pmportal #pp-issues .bl-list td.c-pr,.pmportal #pp-issues .bl-list td.pg{padding-left:6px;padding-right:6px;}
+  .pmportal #pp-issues .bl-list th[data-sort="ty"]{width:56px;}
+  .pmportal #pp-issues .bl-list th[data-sort="st"]{width:80px;}
+  .pmportal #pp-issues .bl-list th[data-sort="pr"]{width:56px;}
+  .pmportal #pp-issues .bl-list th[data-sort="pg"]{width:90px;}
+  .pmportal #pp-issues .bl-list td.pg{white-space:nowrap;}
+  .pmportal #pp-issues .bl-list .pp-pg .bl-pbar{width:40px;}
+  /* the count row under the list: 30px */
+  .pmportal #pp-issues .bl-tablewrap > .bl-pager{box-sizing:border-box;min-height:30px;padding-top:2px;padding-bottom:2px;}
+  .pmportal #pp-issues .bl-pager .nav button{height:22px;min-width:24px;}
+  .pmportal #pp-issues .bl-pager .sz select{height:22px;padding-top:0;padding-bottom:0;}
+}
 </style>

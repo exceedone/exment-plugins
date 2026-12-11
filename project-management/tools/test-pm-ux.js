@@ -918,6 +918,147 @@ test('LIST: the select-all box is named without a :count left in it; unread and 
         style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{'), 'the rule for both comes after the late one');
 });
 
+/* ---- the issue list, less space wasted (round 2) ---- */
+const errorsSrc = read('errors.js');
+test('round 2: dates without the year of this year, with any other', () => {
+    const { dateShort } = load(errorsSrc, ['dateShort']);
+    assert.strictEqual(dateShort('2026-12-11', '2026-12-11'), '12/11');
+    assert.strictEqual(dateShort('2026-01-05', '2026-12-11'), '01/05');
+    assert.strictEqual(dateShort('2027-01-05', '2026-12-11'), '2027/01/05', 'next year keeps its year');
+    assert.strictEqual(dateShort('2025-12-31', '2026-01-01'), '2025/12/31', 'last year keeps its year');
+    assert.strictEqual(dateShort('2026/12/11 09:30', '2026-12-11'), '12/11 09:30', 'the update time');
+    assert.strictEqual(dateShort('2025/03/02 18:05', '2026-12-11'), '2025/03/02 18:05');
+    assert.strictEqual(dateShort('', '2026-12-11'), '');
+    assert.strictEqual(dateShort(null, '2026-12-11'), '');
+    assert.strictEqual(dateShort('tomorrow', '2026-12-11'), 'tomorrow', 'not a date: as it came');
+    const { dueText } = load(errorsSrc, ['dateShort', 'dueText'], 'var D = { today: "2026-12-11" };');
+    assert.strictEqual(dueText({ dd: '2026-12-20', dt: '15:00' }), '12/20 15:00');
+    assert.strictEqual(dueText({ dd: '2027-02-01', dt: '' }), '2027/02/01');
+});
+
+test('round 2: the progress on one line; the whole for a parent; 0% the bar alone; none empty', () => {
+    const { pgLine } = load(errorsSrc, ['pgLine'],
+        'var L = { rollup: "全体", rollup_tip: "子 %s 件の平均" };' +
+        'function esc(s) { return String(s).replace(/[&<>"\']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\\"": "&quot;", "\'": "&#39;" }[c]; }); }' +
+        'function fmt(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return String(t).replace(/%s/g, function () { return a[i++]; }); }');
+    assert.strictEqual(pgLine(null), '');
+    assert.strictEqual(pgLine(''), '');
+    assert.strictEqual(pgLine('x'), '');
+    const half = pgLine(50);
+    assert.ok(/class="pp-pg"/.test(half) && half.indexOf('width:50%') > 0 && half.indexOf('<small>50%</small>') > 0, half);
+    assert.ok(half.indexOf('<div') < 0, 'one line: no block inside');
+    const zero = pgLine(0);
+    assert.ok(/class="pp-pg zero"/.test(zero) && zero.indexOf('<small>') < 0 && zero.indexOf('class="pp-sr">0%') > 0, '0%: the faint bar, the number for a reader only');
+    const whole = pgLine(10, { pg: 75, n: 4 });
+    assert.ok(whole.indexOf('width:75%') > 0 && whole.indexOf('<small>75%</small>') > 0 && whole.indexOf('10%') < 0, 'a parent: only the whole');
+    assert.ok(whole.indexOf('title="全体 75% - 子 4 件の平均"') > 0, 'the tip says it is the whole');
+    assert.ok(pgLine(150).indexOf('width:100%') > 0, 'clamped');
+});
+
+test('round 2: the list markup - no tree column, the subject on one line, no dashes', () => {
+    assert.ok(index.indexOf('pp-tcol-head') < 0 && listSrc.indexOf('pp-tcol') < 0, 'the tree column is gone');
+    assert.ok(listSrc.indexOf("'<td class=\"sub\"><div class=\"pp-sline\" title=\"' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '\">' + ind +") > 0,
+        'the indent and ▼/▶ at the start of the subject cell, the whole subject on hover');
+    assert.ok(listSrc.indexOf("(i.sub ? '<span class=\"pp-subsub\">' + esc(i.sub) + '</span>' : '')") > 0, '件名サブ on the same line');
+    assert.ok(listSrc.indexOf("'<span class=\"pp-tsp\"></span>'") > 0, 'a leaf at the top keeps the slot, so a level starts at one place');
+    assert.ok(listSrc.indexOf("(i.dd ? dueCell(i) : '')") > 0, 'no due date: an empty cell');
+    assert.ok(listSrc.indexOf("pgLine(i.pg, ru['i' + i.id]) + xkidsBadge(i.id)") > 0, 'the progress on one line');
+    assert.ok(listSrc.indexOf('esc(dateShort(i.up, D.today))') > 0, 'the update time without this year');
+    assert.ok(listSrc.indexOf('rollupBadge(ru, i.id)') < 0, 'the own progress and the whole no longer on two lines');
+    // the unread ● moved into the line (after the indent)
+    assert.ok(style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub::before{content:none;}') > 0 &&
+        style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:"\\25CF";') > 0, 'the ● in the line');
+});
+
+test('round 2: 件名を折り返す in 表示, kept in this browser', () => {
+    const ev = read('events.js');
+    assert.ok(index.indexOf("<input type=\"checkbox\" id=\"pp-lv-wrap\"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}") > 0, 'the switch in the menu');
+    assert.ok(index.indexOf("{{ $lang['lv_menu'] ?? '表示' }}") > 0, 'the menu is 表示');
+    assert.ok(/<span class="pp-oc-wrap" id="pp-oc-wrap">/.test(index), 'the menu is always there');
+    assert.strictEqual(ja('lv_wrap'), '件名を折り返す');
+    assert.strictEqual(ja('lv_menu'), '表示');
+    fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((l) => {
+        const words = fs.readFileSync(path.join(PM, 'resources', 'lang', l, 'pmportal.php'), 'utf8');
+        ['lv_menu', 'lv_wrap'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+'").test(words), l + ': ' + k));
+    });
+    // the state: read, saved and put on the section
+    const store = {};
+    const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+    const cls = new Set();
+    const box = { checked: false };
+    const sec = { classList: { toggle: (c, on) => { if (on) { cls.add(c); } else { cls.delete(c); } } } };
+    const doc = { getElementById: (id) => (id === 'pp-issues' ? sec : id === 'pp-lv-wrap' ? box : null) };
+    const at = listSrc.indexOf("var WRAP_KEY = 'pmportal.listwrap';");
+    assert.ok(at > 0, 'kept under its own key');
+    const decl = listSrc.slice(at, listSrc.indexOf('function listWrapSave', at));
+    // eslint-disable-next-line no-new-func
+    const run = new Function('localStorage', 'document', decl + functionSource(listSrc, 'listWrapSave') + functionSource(listSrc, 'listWrapApply') +
+        '; return { save: listWrapSave, apply: listWrapApply, on: function () { return LIST_WRAP; } };');
+    let w = run(ls, doc);
+    assert.strictEqual(w.on(), false, 'off at first: one line');
+    w.save(true); w.apply();
+    assert.ok(cls.has('pp-wrapsub') && box.checked === true && store['pmportal.listwrap'] === '1');
+    w = run(ls, doc);
+    assert.strictEqual(w.on(), true, 'remembered for the next visit');
+    w.save(false); w.apply();
+    assert.ok(!cls.has('pp-wrapsub') && box.checked === false && !('pmportal.listwrap' in store));
+    assert.ok(ev.indexOf("if (ev.target && ev.target.id === 'pp-lv-wrap') {") > 0 && ev.indexOf('listWrapSave(!!ev.target.checked);') > 0, 'the tick');
+});
+
+test('round 2: the sizes - desktop only, the phone keeps its 44px', () => {
+    const at = style.indexOf('/* ==== the issue list, less space wasted (round 2) ====');
+    assert.ok(at > 0);
+    const r2 = style.slice(at);
+    const desk = r2.slice(r2.indexOf('@media (min-width:761px){'));
+    [
+        '.pmportal .bl-tabs .bl-tab{padding-top:5px;padding-bottom:5px;}',
+        'height:24px;padding:0 10px;font-size:12px;line-height:22px;',
+        '.pmportal #pp-issues .bl-pillrow{flex-wrap:nowrap;',
+        '.pp-f-at input:not([type=checkbox]):not([type=radio]){height:28px;',
+        '.pmportal #pp-issues .bl-fright .pp-open-switch{min-height:28px;height:28px;',
+        '.pmportal #pp-issues .bl-list th{padding-top:4px;padding-bottom:4px;line-height:18px;}',
+        '.pmportal #pp-issues .bl-list td{padding-top:4px;padding-bottom:4px;line-height:20px;}',
+        '.pmportal #pp-issues .bl-list td.sub{width:100%;max-width:0;font-size:13px;}',
+        'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;',
+        '.pmportal #pp-issues.pp-wrapsub .bl-list td.sub{width:auto;max-width:none;}',
+        '.pmportal #pp-issues .bl-list .bl-tag{box-shadow:none;font-weight:600;',
+        '.pmportal #pp-issues .bl-list td .bl-av{width:22px;height:22px;',
+        '.pmportal #pp-issues .bl-list td .bl-av + .bl-av{margin-left:-6px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="ty"]{width:56px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="st"]{width:80px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="pr"]{width:56px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="pg"]{width:90px;}',
+        '.pmportal #pp-issues .bl-tablewrap > .bl-pager{box-sizing:border-box;min-height:30px;',
+        '.pmportal #pp-issues .bl-list th[data-sort]:not(.sorted),.pmportal #pp-issues .bl-list th[data-sort]:not(.sorted):hover{color:var(--bl-faint);}',
+    ].forEach((rule) => assert.ok(desk.indexOf(rule) >= 0, 'desktop: ' + rule));
+    assert.ok(r2.indexOf('font-size:9px;') > 0, 'the ▶ is 9px');
+    // the earlier phone rules stay as they were: the 44px of the buttons at the right of the filters
+    assert.ok(style.indexOf('.pmportal #pp-issues .bl-fright .pp-open-switch{min-height:44px;}') > 0, 'the phone keeps 44px');
+    const bar = fs.readFileSync(path.join(PM, 'resources', 'css', 'topbar.css'), 'utf8');
+    const tb = bar.indexOf('@media (min-width:761px){\n    #app > .content:has(.pp-top){padding-top:8px;}');
+    assert.ok(tb > 0 && bar.indexOf('.pp-top .pp-top-home,.pp-top .pp-top-dd>button{height:34px;}', tb) > 0, 'the bar: 34px + its border = 36px, 8px under Exment\'s');
+    assert.ok(bar.indexOf('flex:none;width:44px;height:44px;') > 0, 'the phone bar keeps 44px');
+});
+
+test('round 2: all-issues - the same parts the same way', () => {
+    const all = view('all-issues.blade.php');
+    const desk = all.slice(all.indexOf('@media (min-width: 768px){'));
+    ['.pp-all th{padding-top:4px;padding-bottom:4px;line-height:18px;}', '.pp-all td{padding-top:4px;padding-bottom:4px;line-height:20px;',
+        '.pp-all th.sorted{', '.pp-all th.c-ty{width:56px;}', '.pp-all th.c-st{width:80px;}', '.pp-all th.c-pr{width:56px;}',
+        '.pp-all .chip.lt{box-shadow:none;font-weight:600;', '.pp-all td.sub{width:100%;max-width:0;min-width:200px;font-size:13px;}']
+        .forEach((rule) => assert.ok(desk.indexOf(rule) >= 0, rule));
+    assert.ok(all.indexOf('esc(dateShort(r.due, D.today))') > 0 && all.indexOf('esc(dateShort(r.up, D.today))') > 0, 'the dates');
+    assert.ok(all.indexOf("title=\"' + esc(r.subject) + '\"") > 0, 'the whole subject on hover');
+    const trait = fs.readFileSync(path.join(PM, 'PortalAllIssuesTrait.php'), 'utf8');
+    assert.ok(trait.indexOf("'today' => PortalTime::today(),") > 0, 'the page knows today');
+    // its own copy of dateShort answers as the portal's
+    const s = all.slice(all.indexOf('function dateShort('));
+    // eslint-disable-next-line no-new-func
+    const mine = new Function(functionSource(s, 'dateShort') + '; return dateShort;')();
+    const { dateShort } = load(errorsSrc, ['dateShort']);
+    ['2026-12-11', '2027-01-05', '2026/03/02 18:05', '2025/03/02 18:05', ''].forEach((v) => assert.strictEqual(mine(v, '2026-12-11'), dateShort(v, '2026-12-11'), v));
+});
+
 if (failed) {
     console.log('\n' + failed + ' failed');
     process.exit(1);

@@ -1832,6 +1832,8 @@ return [
     'lbl_notified' => 'Người được báo',
     'f_rl' => 'Vai trò',
     'oc_menu' => 'Cột hiển thị',
+    'lv_menu' => 'Hiển thị',
+    'lv_wrap' => 'Xuống dòng tiêu đề',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

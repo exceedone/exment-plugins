@@ -1832,6 +1832,8 @@ return [
     'lbl_notified' => 'Benachrichtigt',
     'f_rl' => 'Rolle',
     'oc_menu' => 'Angezeigte Spalten',
+    'lv_menu' => 'Ansicht',
+    'lv_wrap' => 'Betreff umbrechen',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

@@ -1842,6 +1842,8 @@ return [
     'lbl_notified' => 'お知らせ先',
     'f_rl' => '役割',
     'oc_menu' => '表示する列',
+    'lv_menu' => '表示',
+    'lv_wrap' => '件名を折り返す',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

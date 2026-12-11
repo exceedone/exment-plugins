@@ -1832,6 +1832,8 @@ return [
     'lbl_notified' => '알림 대상',
     'f_rl' => '역할',
     'oc_menu' => '표시할 열',
+    'lv_menu' => '보기',
+    'lv_wrap' => '제목 줄바꿈',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

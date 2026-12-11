@@ -48,7 +48,7 @@
         'rx_add', 'rx_fail', 'rx_like', 'rx_heart', 'rx_haha', 'rx_wow', 'rx_sad', 'rx_angry', 'rx_thanks', 'rx_clap', 'rx_party', 'rx_eyes', 'rx_ok',
         'cmt_edit', 'cmt_copy', 'cmt_copied', 'cmt_save', 'cmt_cancel', 'cmt_saved',
         'cmt_link', 'cmt_link_tip', 'cmt_not_found', 'proj_settings', 'qf_edit', 'qf_save', 'qf_stale',
-        'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu',
+        'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu', 'lv_menu', 'lv_wrap',
         'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact', 'xrel_hidden', 'xkids_n',
         'chg_hide', 'chg_hide_ask', 'chg_hidden', 'chg_hide_fail',
         'wiki_pages', 'wiki_add', 'wiki_edit', 'wiki_hist', 'wiki_files', 'wiki_meta', 'wiki_none', 'wiki_empty',
@@ -254,11 +254,16 @@
                     <span class="bl-fright">
                         {{-- Tree view: off by default; the two
                              fold links only show while it is on. --}}
-                        <span class="pp-oc-wrap" id="pp-oc-wrap" hidden>
+                        {{-- 表示: the columns to show (when the table has some to offer) and 件名を折り返す --}}
+                        <span class="pp-oc-wrap" id="pp-oc-wrap">
                             <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false">
-                                <i class="fa fa-columns"></i> {{ $lang['oc_menu'] }} <i class="fa fa-caret-down"></i>
+                                <i class="fa fa-columns"></i> {{ $lang['lv_menu'] ?? '表示' }} <i class="fa fa-caret-down"></i>
                             </button>
-                            <div class="pp-oc-menu" id="pp-oc-menu" hidden></div>
+                            <div class="pp-oc-menu" id="pp-oc-menu" hidden>
+                                <div class="pp-oc-h" id="pp-oc-colsh" hidden>{{ $lang['oc_menu'] }}</div>
+                                <div class="pp-oc-cols" id="pp-oc-cols"></div>
+                                <label class="pp-lv-wrap"><input type="checkbox" id="pp-lv-wrap"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}</label>
+                            </div>
                         </span>
                         <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? '親子で表示' }}</button>
                         <a class="sv" href="javascript:void(0);" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
@@ -326,7 +331,6 @@
                         <th data-sort="ty">{{ $lang['col_ty'] }}</th>
                         <th data-sort="key">{{ $lang['col_key'] }}</th>
                         <th data-sort="al" id="pp-al-head" hidden>{{ $lang['col_alias'] }}</th>
-                        <th class="pp-tcol" id="pp-tcol-head" hidden></th>
                         <th data-sort="subject">{{ $lang['col_subject'] }}</th>
                         <th data-sort="as">{{ $lang['col_as'] }}</th>
                         <th data-sort="sa" data-ocol="sa" hidden>{{ $lang['lbl_sub_assignees'] }}</th>

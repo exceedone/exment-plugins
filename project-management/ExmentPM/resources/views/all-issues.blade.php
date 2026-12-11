@@ -70,6 +70,27 @@
 .pp-all td.sub .pa,.pp-all td.c-up{font-size:11.5px;}
 .pp-all tr.is-late > td:first-child{box-shadow:inset 3px 0 0 var(--a-red);}
 .pp-all .mute{color:var(--a-mute);}
+/* less space wasted (as in a project's list), a desktop only - a phone keeps its 44px taps:
+   the filters 28px, the header 26px, rows of 4px around a 20px line, the subject 13px on one
+   line cut with … (the whole on hover) and its parent right of it, lighter; the type without
+   a border; only the sorted column's header in colour; 種別 56, 状態 80, 優先度 56 */
+@media (min-width: 768px){
+  .pp-all .pp-a-f>button,.pp-all .pp-a-bar input.q,.pp-all .pp-a-bar select{min-height:28px;height:28px;padding-top:0;padding-bottom:0;box-sizing:border-box;}
+  .pp-all .pp-a-bar label{min-height:28px !important;}
+  .pp-all th{padding-top:4px;padding-bottom:4px;line-height:18px;}
+  .pp-all td{padding-top:4px;padding-bottom:4px;line-height:20px;vertical-align:middle;}
+  .pp-all th[data-sort]:hover{text-decoration:underline;}
+  .pp-all th.sorted{color:var(--exm-ui-accent-strong,#3c8dbc);}
+  .pp-all th.c-ty{width:56px;}
+  .pp-all th.c-st{width:80px;}
+  .pp-all th.c-pr{width:56px;}
+  .pp-all .chip{line-height:18px;padding:0 7px;}
+  .pp-all .chip.lt{box-shadow:none;font-weight:600;padding:0 5px;}
+  .pp-all td.sub{width:100%;max-width:0;min-width:200px;font-size:13px;}
+  .pp-all td.sub .sl{display:flex;align-items:center;gap:8px;min-width:0;}
+  .pp-all td.sub .sl > a.s{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pp-all td.sub .sl > .pa{display:block;flex:0 1000 auto;min-width:0;}
+}
 /* Phone polish 2: 条件をクリア and 条件を保存 are 44px; the downloads never run past the right edge
    (a long name wraps); the whole row opens its issue (the key and the subject were the only links). */
 @media (max-width: 767px){
@@ -103,6 +124,9 @@
   .pp-all .pp-a-head .pg button{min-width:44px;min-height:44px;}
   .pp-all #pp-a-fav{width:20px;height:20px;}
   .pp-all .pp-a-pop label{min-height:40px;}
+  /* the parent above the subject, as before */
+  .pp-all td.sub .sl{display:flex;flex-direction:column;}
+  .pp-all td.sub .sl > .pa{order:-1;}
 }
 </style>
 
@@ -303,9 +327,18 @@
             .then(function (res) { if (my === seq) { draw(res); } })
             .catch(function () { if (my === seq) { document.getElementById('pp-a-count').textContent = L.fail; } });
     }
-    function th(key, label) {
-        var on = F.sort === key;
-        return '<th' + (key ? ' data-sort="' + key + '"' : '') + '>' + esc(label) + (on ? (F.dir === 'asc' ? ' ▲' : ' ▼') : '') + '</th>';
+    function th(key, label, cls) {
+        var on = !!key && F.sort === key;
+        var c = (cls ? cls : '') + (on ? ' sorted' : '');
+        return '<th' + (key ? ' data-sort="' + key + '"' : '') + (c.trim() ? ' class="' + c.trim() + '"' : '') + '>' + esc(label) + (on ? (F.dir === 'asc' ? ' ▲' : ' ▼') : '') + '</th>';
+    }
+    // A date (2026-12-11) or a date and time (2026/12/11 09:30) without the year in this year
+    // (12/11, 12/11 09:30), with it otherwise (2027/01/05) - as in a project's list.
+    function dateShort(s, today) {
+        var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(s || '').trim());
+        if (!m) { return String(s || ''); }
+        var md = ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + m[4];
+        return String(today || '').slice(0, 4) === m[1] ? md : m[1] + '/' + md;
     }
     function drawDl() {
         var q = query(false);
@@ -359,15 +392,16 @@
               '<button type="button" data-pg="' + (F.page + 1) + '"' + (F.page >= pages ? ' disabled' : '') + '>' + esc(L.next) + '</button>'
             : '';
         if (!res.rows.length) { box.innerHTML = '<div class="mute" style="padding:24px;text-align:center;">' + esc(L.none) + '</div>'; return; }
-        box.innerHTML = '<table><thead><tr>' + th('key', L.col_key) + th('', L.col_subject) + th('', L.col_project) + th('', L.col_type) + th('', L.col_status) +
-            th('pr', L.col_priority) + th('', L.col_as) + th('due', L.col_due) + th('up', L.col_up) + '</tr></thead><tbody>' +
+        box.innerHTML = '<table><thead><tr>' + th('key', L.col_key) + th('', L.col_subject) + th('', L.col_project) + th('', L.col_type, 'c-ty') + th('', L.col_status, 'c-st') +
+            th('pr', L.col_priority, 'c-pr') + th('', L.col_as) + th('due', L.col_due) + th('up', L.col_up) + '</tr></thead><tbody>' +
             (byPa ? byParent(res.rows) : [{ rows: res.rows, flat: true }]).map(function (g) { return (g.flat ? '' : paHead(g)) + g.rows.map(function (r) {
                 return '<tr' + (r.late ? ' class="is-late"' : '') + '><td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
-                    '<td class="sub">' + paLine(r) + '<a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
+                    // the subject, then its parent right of it (one line on a desktop, the parent above on a phone)
+                    '<td class="sub"><div class="sl"><a class="s" href="' + esc(r.url) + '" title="' + esc(r.subject) + '">' + esc(r.subject) + '</a>' + paLine(r) + '</div></td>' +
                     '<td class="c-pj">' + esc(r.project) + '</td><td>' + chip(r.type, true) + '</td><td>' + chip(r.status) + '</td><td>' + chip(r.priority) + '</td>' +
                     '<td>' + esc((r.as || []).join(', ')) + '</td>' +
-                    '<td class="' + (r.late ? 'late' : '') + '" style="white-space:nowrap;">' + esc(r.due || '') + '</td>' +
-                    '<td class="c-up mute" style="white-space:nowrap;">' + esc(r.up || '') + '</td></tr>';
+                    '<td class="' + (r.late ? 'late' : '') + '" style="white-space:nowrap;">' + esc(dateShort(r.due, D.today)) + '</td>' +
+                    '<td class="c-up mute" style="white-space:nowrap;">' + esc(dateShort(r.up, D.today)) + '</td></tr>';
             }).join(''); }).join('') + '</tbody></table>';
     }
     box.addEventListener('click', function (ev) {

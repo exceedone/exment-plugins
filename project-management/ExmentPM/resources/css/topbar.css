@@ -220,6 +220,19 @@
     .pp-top .pp-top-gear>button>span{display:none;}
     .pp-top .pp-top-gear>button{padding:0 10px;}
 }
+/* A desktop: the bar 36px high (its entries 34px, the buttons in it 28px), 8px under
+   Exment's own bar (Exment's content keeps 15px). A phone keeps its 44px taps. */
+@media (min-width:761px){
+    #app > .content:has(.pp-top){padding-top:8px;}
+    .pp-top .pp-top-home,.pp-top .pp-top-dd>button{height:34px;}
+    .pp-top .pp-top-quick{height:28px;margin:3px 0 3px 6px;}
+    .pp-top .pp-top-addwrap>button{height:28px;margin:3px 0 3px 6px;}
+    .pp-top .pp-top-addwrap.split{margin:3px 0 3px 6px;}
+    .pp-top .pp-top-addwrap.split>.pp-top-addmain{height:28px;}
+    .pp-top .pp-top-addwrap.split>button{margin:0;}
+    .pp-top .pp-top-search input{padding-top:3px;padding-bottom:3px;}
+    .pp-top .pp-top-bell .n{top:2px;}
+}
 /* on a phone, Exment's line under its title (the page's description)
    gives way to the content, and the + of the bar is 44px. */
 @media (max-width:760px){

@@ -1832,6 +1832,8 @@ return [
     'lbl_notified' => '通知对象',
     'f_rl' => '角色',
     'oc_menu' => '显示的列',
+    'lv_menu' => '显示',
+    'lv_wrap' => '主题换行',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
