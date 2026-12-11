@@ -66,7 +66,7 @@ const STUBS = `
     function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 `;
 const A = load(at + '\n' + list, [
-    'atDefs', 'atDef', 'atEmpty', 'atDecode', 'atNormalize', 'atJson', 'atNumber', 'atText', 'atUserName',
+    'atDefs', 'atDef', 'atEmpty', 'atDecode', 'atNormalize', 'atJson', 'atNumber', 'atChoice', 'atChoices', 'atText', 'atUserName',
     'atSortValue', 'atSortCol', 'atSortRegister', 'atFilterParse', 'atFilterString', 'atFilterKeep', 'atMatch',
     'atRowMatch', 'atBulkValue', 'cmpText', 'sortBlank', 'sortCmp', 'atProps', 'atUnsetHtml', 'atQfDef', 'atQfValue',
     'atQfSize', 'atQfJson'
@@ -124,6 +124,22 @@ test('an empty value reads as nothing (the detail says 未設定 instead)', () =
     assert.strictEqual(A.atText(def(12), undefined, name), '');
     assert.strictEqual(A.atText(def(15), [], name), '');
     assert.strictEqual(A.atText(def(17), 'メモ', name), 'メモ');
+});
+
+test('a choice reads in the language of the reader when the settings gave it one, the value stays as kept', () => {
+    // on: kept => shown, from PortalAttributes::payload() for the reader's language
+    const os = Object.assign({}, def(12), { on: { Windows: 'ウィンドウズ' } });
+    assert.strictEqual(A.atChoice(os, 'Windows'), 'ウィンドウズ');
+    assert.strictEqual(A.atChoice(os, 'Linux'), 'Linux');
+    assert.strictEqual(A.atChoice(def(12), 'Windows'), 'Windows');
+    assert.strictEqual(A.atChoice(Object.assign({}, def(12), { on: { Windows: '' } }), 'Windows'), 'Windows');
+    assert.deepStrictEqual(A.atChoices(os), [['Linux', 'Linux'], ['Windows', 'ウィンドウズ']]);
+    assert.strictEqual(A.atText(os, 'Windows', name), 'ウィンドウズ');
+    const env = Object.assign({}, def(15), { on: { a: 'A', c: 'C' } });
+    assert.strictEqual(A.atText(env, ['a', 'b', 'c'], name), 'A、b、C');
+    // what is saved and filtered is the kept choice
+    assert.strictEqual(A.atJson([os], {}, { 12: 'Windows' }), '{"12":"Windows"}');
+    assert.strictEqual(A.atMatch(os, 'Windows', 'Windows'), true);
 });
 
 /* ---------------------------------------------------- the detail --- */

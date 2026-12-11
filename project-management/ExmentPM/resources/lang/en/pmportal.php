@@ -919,6 +919,13 @@ return [
         'no_change' => 'No changes.',
         'count' => ':count items',
         'new_name' => 'Enter a new name…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'The names in English and Tiếng Việt are shown to the people who use that language (the issue list, the details, the board, the Gantt chart, the filters). Left empty, the name above is shown. What the issues store does not change.',
+        'translation_empty' => '(empty: the name as it is)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Only system administrators can open the Project Management settings. Ask your administrator.',
         'section' => [
             'priority' => 'Priority',
@@ -929,6 +936,7 @@ return [
             'resolution' => 'Reasons chosen when closing an issue. They are listed in ascending order of the sort number.',
         ],
         'field' => [
+            'translation' => 'Name (:language)',
             'name' => 'Name',
             'color' => 'Color',
             'order' => 'Sort order',
@@ -1112,6 +1120,11 @@ return [
             'related' => 'Represents relations between issues.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Name (English)',
+                'vi' => 'Name (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Status name',
                 'color' => 'Color',
@@ -1195,6 +1208,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'The name shown to the people who use this language. Empty: the name as it is.',
             'color' => 'Specify in #RRGGBB format. Used as the display color in lists and the Kanban board.',
             'ai_hint' => 'A one-line description the AI reads when classifying. English or Japanese is fine. Do not use the same keywords as other rows. If left blank, the name is used.',
             'default_assignee' => 'The default assignee when the AI assigns issues in this category. Must be a project member.',
@@ -1945,6 +1959,9 @@ return [
         'label' => 'Name',
         'options' => 'Choices',
         'options_help' => 'One per line (up to 50)',
+        'label_translations' => 'Name in other languages',
+        'translations_help' => 'Left empty, the name above is shown. The values of the issues and the Excel file do not change.',
+        'options_translations' => 'Choices in other languages',
         'required' => 'Required',
         'unit' => 'Unit',
         'decimals' => 'Decimal places',

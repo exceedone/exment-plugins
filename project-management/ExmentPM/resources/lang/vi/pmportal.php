@@ -912,6 +912,13 @@ return [
         'no_change' => 'Không có thay đổi.',
         'count' => ':count mục',
         'new_name' => 'Nhập tên mới…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'Tên bằng English và Tiếng Việt được hiển thị cho người dùng ngôn ngữ đó (danh sách vấn đề, chi tiết, bảng, biểu đồ Gantt, bộ lọc). Để trống thì hiển thị tên ở trên. Giá trị lưu trong vấn đề không thay đổi.',
+        'translation_empty' => '(để trống: giữ tên gốc)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Chỉ quản trị viên hệ thống mới có thể mở cài đặt Quản lý dự án. Vui lòng liên hệ quản trị viên.',
         'section' => [
             'priority' => 'Độ ưu tiên',
@@ -922,6 +929,7 @@ return [
             'resolution' => 'Lý do được chọn khi đóng một vấn đề. Được liệt kê theo thứ tự tăng dần của số thứ tự.',
         ],
         'field' => [
+            'translation' => 'Tên (:language)',
             'name' => 'Tên',
             'color' => 'Màu',
             'order' => 'Thứ tự sắp xếp',
@@ -1104,6 +1112,11 @@ return [
             'related' => 'Biểu thị quan hệ giữa các vấn đề.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Tên (English)',
+                'vi' => 'Tên (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Tên trạng thái',
                 'color' => 'Màu',
@@ -1187,6 +1200,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'Tên hiển thị cho người dùng ngôn ngữ này. Để trống thì hiển thị tên gốc.',
             'color' => 'Chỉ định theo định dạng #RRGGBB. Được dùng làm màu hiển thị trong danh sách và bảng Kanban.',
             'ai_hint' => 'Mô tả một dòng mà AI đọc khi phân loại. Có thể dùng tiếng Anh hoặc tiếng Nhật. Không dùng cùng từ khóa với các hàng khác. Nếu để trống, tên sẽ được sử dụng.',
             'default_assignee' => 'Người phụ trách mặc định khi AI giao vấn đề thuộc danh mục này. Phải là thành viên dự án.',
@@ -1937,6 +1951,9 @@ return [
         'label' => 'Tên',
         'options' => 'Lựa chọn',
         'options_help' => 'Mỗi dòng một (tối đa 50)',
+        'label_translations' => 'Tên bằng ngôn ngữ khác',
+        'translations_help' => 'Để trống thì hiển thị tên ở trên. Giá trị của vấn đề và tệp Excel không thay đổi.',
+        'options_translations' => 'Lựa chọn bằng ngôn ngữ khác',
         'required' => 'Bắt buộc',
         'unit' => 'Đơn vị',
         'decimals' => 'Số chữ số thập phân',
