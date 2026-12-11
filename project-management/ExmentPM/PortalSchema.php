@@ -150,8 +150,13 @@ class PortalSchema
      *
      * 33: issues get start_time, an optional time on the start date, like
      * due_time on the due date. Empty means the start of the day, as before.
+     *
+     * 34: the priorities and the reasons to close get their names in other languages
+     * (PortalTranslations::LOCALES): the columns name_en and name_vi, empty at first. A reader
+     * whose language has one reads it; empty, the name as before. The issues keep the row as
+     * they do, so nothing else changes.
      */
-    const VERSION = 33;
+    const VERSION = 34;
 
     /** Schema 30: the per project switches a new project starts without. */
     const QUIET_FEATURES = ['use_wiki', 'use_gantt'];
@@ -179,8 +184,9 @@ class PortalSchema
     const COLUMNS = [
         'status' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order', 'done' => 'is_done'],
         'issue_type' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order', 'template_subject' => 'template_subject', 'template_description' => 'template_description', 'ai_hint' => 'ai_hint'],
-        'priority' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order'],
-        'resolution' => ['name' => 'name', 'order' => 'display_order'],
+        // Schema 34: name_en, name_vi - the name in other languages (PortalTranslations)
+        'priority' => ['name' => 'name', 'name_en' => 'name_en', 'name_vi' => 'name_vi', 'color' => 'color', 'order' => 'display_order'],
+        'resolution' => ['name' => 'name', 'name_en' => 'name_en', 'name_vi' => 'name_vi', 'order' => 'display_order'],
         'related' => ['from' => 'from_issue', 'to' => 'to_issue', 'type' => 'relation_type'],
     ];
 
@@ -755,11 +761,11 @@ class PortalSchema
     {
         $c = self::COLUMNS['priority'];
 
-        return static::table($n['priority_table'], 'priority', 'fa-arrows-v', [
+        return static::table($n['priority_table'], 'priority', 'fa-arrows-v', array_merge([
             static::column($c['name'], 'priority.name', 'text', ['index_enabled' => '1', 'required' => '1', 'freeword_search' => '1']),
             static::column($c['color'], 'priority.color', 'text', ['help' => PortalDefinition::trans('schema.help.color')]),
             static::column($c['order'], 'priority.order', 'integer', ['number_min' => '0', 'default' => '0']),
-        ]);
+        ], static::translationColumns($c, 'name', 20)));
     }
 
     /**
@@ -770,10 +776,38 @@ class PortalSchema
     {
         $c = self::COLUMNS['resolution'];
 
-        return static::table($n['resolution_table'], 'resolution', 'fa-check-circle-o', [
+        return static::table($n['resolution_table'], 'resolution', 'fa-check-circle-o', array_merge([
             static::column($c['name'], 'resolution.name', 'text', ['index_enabled' => '1', 'required' => '1', 'freeword_search' => '1']),
             static::column($c['order'], 'resolution.order', 'integer', ['number_min' => '0', 'default' => '0']),
-        ]);
+        ], static::translationColumns($c, 'name', 20)));
+    }
+
+    /**
+     * Schema 34: the columns that hold a name in other languages (PortalTranslations::LOCALES),
+     * one text column each, named by the map $c (name_en, name_vi), empty at first. A list that
+     * gets them later (the states, the kinds, the categories of a project) calls this with its
+     * own map.
+     *
+     * @param array<string, string> $c the table's column map, with the roles <base>_<locale>
+     * @param string $base the role of the name they translate
+     * @param int $order where the first one goes
+     * @return array<int, array<string, mixed>>
+     */
+    public static function translationColumns(array $c, string $base, int $order): array
+    {
+        $columns = [];
+        foreach (PortalTranslations::LOCALES as $i => $locale) {
+            $role = PortalTranslations::key($base, $locale);
+            if (!isset($c[$role])) {
+                continue;
+            }
+            $columns[] = static::column($c[$role], 'translation.' . $locale, 'text', [
+                'string_length' => strval(PortalTranslations::MAX_LENGTH),
+                'help' => PortalDefinition::trans('schema.help.translation'),
+            ], $order + $i);
+        }
+
+        return $columns;
     }
 
     /**

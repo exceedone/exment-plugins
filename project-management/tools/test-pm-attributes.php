@@ -10,6 +10,7 @@
 
 use App\Plugins\ExmentPM\PortalAttributes as A;
 
+require __DIR__ . '/../ExmentPM/PortalTranslations.php';
 require __DIR__ . '/../ExmentPM/PortalAttributes.php';
 
 $failed = 0;

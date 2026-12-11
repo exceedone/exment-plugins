@@ -918,6 +918,13 @@ return [
         'no_change' => '変更はありません。',
         'count' => ':count 件',
         'new_name' => '新しい名称を入力…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'English・Tiếng Việt の名称は、その言語を使う人の画面（課題の一覧・詳細・ボード・ガントチャート・絞り込み）に出ます。空欄なら上の名称のままです。課題に保存される値は変わりません。',
+        'translation_empty' => '（空欄なら元の名称）',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'プロジェクト管理の設定はシステム管理者のみ開けます。管理者に依頼してください。',
         'section' => [
             'priority' => '優先度',
@@ -928,6 +935,7 @@ return [
             'resolution' => '課題を完了するときに選ぶ理由です。並び順の数字が小さいものから順に並びます。',
         ],
         'field' => [
+            'translation' => '名称（:language）',
             'name' => '名称',
             'color' => '色',
             'order' => '並び順',
@@ -1111,6 +1119,11 @@ return [
             'related' => '課題どうしの関連を表します。',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => '名称（English）',
+                'vi' => '名称（Tiếng Việt）',
+            ],
             'status' => [
                 'name' => '状態名',
                 'color' => '色',
@@ -1194,6 +1207,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'その言語を使う人に出す名称です。空欄なら元の名称が出ます。',
             'color' => '#RRGGBB 形式で指定します。一覧やカンバンの表示色になります。',
             'ai_hint' => 'AI が分類するときに読む 1 行の説明です。英語でも日本語でも構いません。他の行と同じキーワードを使わないでください。空欄なら名前で判定します。',
             'default_assignee' => 'このカテゴリーの課題を AI が割り当てるときの既定の担当者です。プロジェクトの参加者である必要があります。',
@@ -2004,6 +2018,9 @@ return [
         'label' => '名前',
         'options' => '選べるもの',
         'options_help' => '1 行に 1 つ（50 個まで）',
+        'label_translations' => 'ほかの言語の名前',
+        'translations_help' => '空欄なら上の名前のままです。課題の値・Excel は変わりません。',
+        'options_translations' => 'ほかの言語の選べるもの',
         'required' => '必須',
         'unit' => '単位',
         'decimals' => '小数の桁',

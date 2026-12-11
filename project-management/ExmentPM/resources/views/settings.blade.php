@@ -137,6 +137,13 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         #pp-settings .pp-sat-gone { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--bl-line); }
         #pp-settings .pp-sat-gone .nm { flex: 1 1 auto; min-width: 0; }
         #pp-settings .pp-sat-err { color: var(--bl-red); font-size: 12.5px; margin: 0 0 10px; }
+        /* the names in other languages (PortalTranslations): a field per language, side by side */
+        #pp-settings .pp-tr-row { display: flex; flex-wrap: wrap; gap: 6px 10px; flex: 1 1 auto; min-width: 0; }
+        #pp-settings .pp-tr-cell { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; margin: 0; font-weight: normal; }
+        #pp-settings .pp-tr-lang { flex: none; font-size: 11.5px; color: var(--bl-sub); min-width: 64px; }
+        #pp-settings .pp-tr-choice { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--bl-line); }
+        #pp-settings .pp-tr-stored { flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #pp-settings .pp-cfg-tbl .c-tr .pp-cfg-in::placeholder, #pp-settings .pp-tr-row .pp-cfg-in::placeholder { color: var(--bl-faint); }
 
         @media (max-width: 640px) {
             #pp-settings .pp-cfg-guide { flex-wrap: wrap; }
@@ -177,6 +184,10 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                 </div>
                 <div class="pp-cfg-body">
                     <p class="pp-cfg-hint">{{ $section['hint'] }}</p>
+                    @if(collect($section['fields'])->contains(function ($f) { return !empty($f['locale']); }))
+                    {{-- the name in other languages (PortalTranslations): empty reads the name as it is --}}
+                    <p class="pp-cfg-hint">{{ PD::trans('settings.translation_hint') }}</p>
+                    @endif
 
                     @if(!$section['editable'])
                     <div class="pp-cfg-info"><i class="fa fa-eye"></i> {{ PD::trans('settings.readonly') }}</div>
@@ -512,6 +523,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         noChange: @json(PD::trans('settings.no_change')),
         count: @json(PD::trans('settings.count')),
         newName: @json(PD::trans('settings.new_name')),
+        trEmpty: @json(PD::trans('settings.translation_empty')),
         running: @json(PD::trans('upgrade.running')),
         upgradeConfirm: @json(PD::trans('upgrade.confirm')),
         upgraded: @json(PD::trans('upgrade.success')),
@@ -702,10 +714,21 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         return el;
     };
 
-    Section.prototype.cell = function (field, value) {
+    // row: the row the cell is of (none for the new one)
+    Section.prototype.cell = function (field, value, row) {
         var td = document.createElement('td');
         td.className = 'c-' + field.type;
-        td.appendChild(this.input(field, value));
+        var el = this.input(field, value);
+        // The name in another language (field.locale): typed in that language, and while it is
+        // empty the name as it is stands in its place - what a reader of that language reads.
+        if (field.locale) {
+            td.className += ' c-tr';
+            el.lang = field.locale;
+            var name = this.field('name');
+            var stored = row && name ? String(row[name.name] == null ? '' : row[name.name]) : '';
+            el.placeholder = stored !== '' ? stored : text.trEmpty;
+        }
+        td.appendChild(el);
         return td;
     };
 
@@ -762,7 +785,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         var tr = document.createElement('tr');
 
         this.spec.fields.forEach(function (field) {
-            tr.appendChild(self.cell(field, row[field.name]));
+            tr.appendChild(self.cell(field, row[field.name], row));
         });
 
         var actions = document.createElement('td');
@@ -1054,6 +1077,74 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         b.type = 'button';
         return b;
     }
+    // ---- the names in other languages (PortalTranslations) ----
+    // TRL: the languages a name can be given in, [{k: 'en', n: 'English'}, ...]. One text input
+    // per language; while it is empty the stored name stands in it (placeholder), as a reader of
+    // that language reads it. trRead() gives {en: '...', vi: '...'} (empty ones left out).
+    var TRL = @json($translation_locales ?? []);
+    function trInputs(values, stored, maxLength) {
+        var row = saEl('div', 'pp-tr-row');
+        var inputs = {};
+        TRL.forEach(function (l) {
+            var cell = saEl('label', 'pp-tr-cell');
+            cell.appendChild(saEl('span', 'pp-tr-lang', l.n));
+            var i = saInput('text', (values || {})[l.k]);
+            i.lang = l.k;
+            i.maxLength = maxLength || 100;
+            i.placeholder = stored || text.trEmpty;
+            cell.appendChild(i);
+            row.appendChild(cell);
+            inputs[l.k] = i;
+        });
+        return {
+            el: row,
+            stored: function (s) { TRL.forEach(function (l) { inputs[l.k].placeholder = s || text.trEmpty; }); },
+            read: function () {
+                var out = {};
+                TRL.forEach(function (l) {
+                    var v = inputs[l.k].value.trim();
+                    if (v !== '') { out[l.k] = v; }
+                });
+                return out;
+            }
+        };
+    }
+    // The choices of a select in other languages: a line per choice of the list typed above it,
+    // drawn again as the list changes; what was typed for a choice stays with that choice.
+    function trChoices(saved, list) {
+        var box = saEl('div', 'pp-tr-choices');
+        var kept = {};
+        Object.keys(saved || {}).forEach(function (c) { kept[c] = saved[c]; });
+        var rows = [];
+        function draw() {
+            rows.forEach(function (r) { kept[r.choice] = r.inputs.read(); });
+            box.textContent = '';
+            rows = [];
+            list().forEach(function (c) {
+                var line = saEl('div', 'pp-tr-choice');
+                line.appendChild(saEl('span', 'pp-tr-stored', c));
+                var inputs = trInputs(kept[c], c, 100);
+                line.appendChild(inputs.el);
+                box.appendChild(line);
+                rows.push({ choice: c, inputs: inputs });
+            });
+            box.hidden = rows.length === 0;
+        }
+        draw();
+        return {
+            el: box,
+            draw: draw,
+            read: function () {
+                var out = {};
+                rows.forEach(function (r) {
+                    var t = r.inputs.read();
+                    if (Object.keys(t).length) { out[r.choice] = t; }
+                });
+                return out;
+            }
+        };
+    }
+
     // The inputs of one definition (its type is fixed once made); read()
     // gives the fields of its save.
     function saForm(d) {
@@ -1061,12 +1152,32 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         var label = saInput('text', d.l);
         label.maxLength = 40;
         box.appendChild(saField(SAT.label, label));
+        var i18n = d.i18n || {};
+        var trLabel = null, trOpts = null;
+        if (TRL.length) {
+            trLabel = trInputs(i18n.label, d.l, 40);
+            box.appendChild(saField(SAT.label_translations, trLabel.el, SAT.translations_help));
+            label.addEventListener('input', function () { trLabel.stored(label.value.trim()); });
+        }
         var opts = null, unit = null, dec = null, mx = null;
+        var choiceList = function () {
+            var seen = [];
+            (opts ? opts.value.split(/\r\n|\r|\n/) : []).forEach(function (o) {
+                o = o.trim();
+                if (o !== '' && seen.indexOf(o) < 0) { seen.push(o); }
+            });
+            return seen;
+        };
         if (d.t === 'select' || d.t === 'multi_select') {
             opts = saEl('textarea', 'pp-cfg-in');
             opts.rows = 4;
             opts.value = (d.o || []).join('\n');
             box.appendChild(saField(SAT.options, opts, SAT.options_help));
+            if (TRL.length) {
+                trOpts = trChoices(i18n.choices, choiceList);
+                box.appendChild(saField(SAT.options_translations, trOpts.el));
+                opts.addEventListener('input', function () { trOpts.draw(); });
+            }
         }
         if (d.t === 'number') {
             unit = saInput('text', d.u);
@@ -1095,7 +1206,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         return {
             el: box,
             read: function () {
-                return {
+                var body = {
                     label: label.value,
                     required: req.checked,
                     options: opts ? opts.value.split(/\r\n|\r|\n/).map(function (o) { return o.trim(); }).filter(function (o) { return o !== ''; }) : [],
@@ -1103,6 +1214,9 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     decimals: dec ? (parseInt(dec.value, 10) || 0) : 0,
                     max: mx ? (parseInt(mx.value, 10) || 1000) : 0
                 };
+                // the names in other languages: sent whole (an empty one takes it away)
+                if (trLabel) { body.i18n = { label: trLabel.read(), choices: trOpts ? trOpts.read() : {} }; }
+                return body;
             }
         };
     }

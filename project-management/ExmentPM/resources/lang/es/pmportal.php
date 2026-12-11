@@ -911,6 +911,13 @@ return [
         'no_change' => 'No hay cambios.',
         'count' => ':count elementos',
         'new_name' => 'Escriba un nombre nuevo…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'Los nombres en English y Tiếng Việt se muestran a quienes usan ese idioma (lista de incidencias, detalles, tablero, diagrama de Gantt, filtros). Si se dejan vacíos, se muestra el nombre de arriba. Lo que guardan las incidencias no cambia.',
+        'translation_empty' => '(vacío: el nombre tal cual)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => 'Solo los administradores del sistema pueden abrir la configuración de Gestión de proyectos. Consulte a su administrador.',
         'section' => [
             'priority' => 'Prioridad',
@@ -921,6 +928,7 @@ return [
             'resolution' => 'Motivos que se eligen al cerrar una incidencia. Se muestran en orden ascendente del número de orden.',
         ],
         'field' => [
+            'translation' => 'Nombre (:language)',
             'name' => 'Nombre',
             'color' => 'Color',
             'order' => 'Orden',
@@ -1103,6 +1111,11 @@ return [
             'related' => 'Representa las relaciones entre incidencias.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => 'Nombre (English)',
+                'vi' => 'Nombre (Tiếng Việt)',
+            ],
             'status' => [
                 'name' => 'Nombre del estado',
                 'color' => 'Color',
@@ -1186,6 +1199,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => 'El nombre que ven quienes usan este idioma. Vacío: el nombre tal cual.',
             'color' => 'Especifique en formato #RRGGBB. Se usa como color de visualización en las listas y en el tablero Kanban.',
             'ai_hint' => 'Una descripción de una línea que la AI lee al clasificar. Puede estar en inglés o en japonés. No use las mismas palabras clave que en otras filas. Si se deja en blanco, se usa el nombre.',
             'default_assignee' => 'El responsable predeterminado cuando la AI asigna incidencias de esta categoría. Debe ser miembro del proyecto.',
@@ -1936,6 +1950,9 @@ return [
         'label' => 'Nombre',
         'options' => 'Opciones',
         'options_help' => 'Una por línea (hasta 50)',
+        'label_translations' => 'Nombre en otros idiomas',
+        'translations_help' => 'Si se deja vacío, se muestra el nombre de arriba. Los valores de las incidencias y el Excel no cambian.',
+        'options_translations' => 'Opciones en otros idiomas',
         'required' => 'Obligatorio',
         'unit' => 'Unidad',
         'decimals' => 'Decimales',

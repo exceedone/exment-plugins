@@ -3,7 +3,10 @@
     // 「カスタム属性」. The definitions are D.project.attributes - the shared
     // ones (s: true, the same in every project) first, then the project's
     // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
-    // d: decimals, mx: max length, s: shared}; an issue row carries its values in `at`, keyed by the
+    // d: decimals, mx: max length, s: shared, on: the choices that read differently in the
+    // reader's language, kept => shown}; l is already in the reader's language (the name the
+    // settings gave it there, PortalTranslations). A value keeps the choice as it is in o, so
+    // only what is shown goes through atChoice(). An issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -92,6 +95,16 @@
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return parts.join('.');
     }
+    // A choice as the reader reads it: its name in the reader's language when the settings gave
+    // it one (def.on), else as it is kept.
+    function atChoice(def, o) {
+        var shown = own(def && def.on, String(o));
+        return typeof shown === 'string' && shown !== '' ? shown : String(o);
+    }
+    // The choices of a select as [value, shown] for a list.
+    function atChoices(def) {
+        return (def.o || []).map(function (o) { return [String(o), atChoice(def, o)]; });
+    }
     // A value as a person reads it. nameOf(id) names a user.
     function atText(def, value, nameOf) {
         if (atEmpty(value)) { return ''; }
@@ -99,8 +112,10 @@
             case 'number':
                 var s = atNumber(value, def.d);
                 return def.u ? s + ' ' + def.u : s;
+            case 'select':
+                return typeof value === 'object' ? '' : atChoice(def, value);
             case 'multi_select':
-                return (Array.isArray(value) ? value : [value]).map(String).join('、');
+                return (Array.isArray(value) ? value : [value]).map(function (o) { return atChoice(def, o); }).join('、');
             case 'user':
                 return (Array.isArray(value) ? value : [value]).map(function (id) { return nameOf(id); }).join('、');
             default:
@@ -243,7 +258,7 @@
         var w;
         if (def.t === 'select' || def.t === 'user') {
             w = document.createElement('select');
-            var pick = def.t === 'user' ? atPeople() : (def.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = def.t === 'user' ? atPeople() : atChoices(def);
             var cur = def.t === 'user' ? (Array.isArray(value) ? value : (atEmpty(value) ? [] : [value])).map(String) : [String(value == null ? '' : value)];
             if (def.t === 'user') {
                 w.multiple = true;
@@ -273,7 +288,7 @@
                 box.checked = on.indexOf(String(o)) >= 0;
                 box.disabled = readonly;
                 lab.appendChild(box);
-                lab.appendChild(document.createTextNode(String(o)));
+                lab.appendChild(document.createTextNode(atChoice(def, o)));
                 w.appendChild(lab);
             });
         } else if (def.t === 'text' && Number(def.mx) > AT_TEXT_AREA) {
@@ -430,7 +445,7 @@
     // save never reads them).
     function atQfWidget(def, value) {
         var name = 'at' + def.id;
-        var choices = (def.o || []).map(function (o) { return [String(o), String(o)]; });
+        var choices = atChoices(def);
         if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
         if (def.t === 'multi_select') { return qeChips(name, choices, value); }
         if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
@@ -526,7 +541,7 @@
             sel.setAttribute('data-at', k);
             sel.setAttribute('data-part', 'v');
             atOpt(sel, '', d.l + ': ' + T.filter_any, false);
-            var pick = d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = d.t === 'user' ? atPeople() : atChoices(d);
             pick.forEach(function (p) { atOpt(sel, p[0], d.l + ': ' + p[1], false); });
             span.appendChild(sel);
         }
@@ -628,7 +643,7 @@
             pick.className = 'pp-bk-atval';
             atOpt(pick, '', d.l + ': ' + L.bk_keep, true);
             atOpt(pick, '__none__', d.l + ': ' + T.bulk_clear, false);
-            (d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; }))
+            (d.t === 'user' ? atPeople() : atChoices(d))
                 .forEach(function (p) { atOpt(pick, p[0], p[1], false); });
             slot.appendChild(pick);
             return;

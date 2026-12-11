@@ -242,6 +242,9 @@ jobs:
       # The custom attributes of a project's issues (ExmentPM, plain PHP)
       - name: Custom attributes check (ExmentPM server)
         run: php project-management/tools/test-pm-attributes.php
+      # The names a site gives a priority, a reason, an attribute in other languages (plain PHP)
+      - name: Setting names in other languages (ExmentPM)
+        run: php project-management/tools/test-pm-translations.php
       - name: Every project in one gantt (ExmentPM)
         run: php project-management/tools/test-pm-all-gantt.php
 

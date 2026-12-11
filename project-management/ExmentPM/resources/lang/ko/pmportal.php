@@ -911,6 +911,13 @@ return [
         'no_change' => '변경 사항이 없습니다.',
         'count' => ':count개 항목',
         'new_name' => '새 이름 입력…',
+        // the names of a priority or a reason in other languages (PortalTranslations)
+        'translation_hint' => 'English·Tiếng Việt 이름은 그 언어를 쓰는 사람의 화면(과제 목록·상세·보드·간트 차트·필터)에 나옵니다. 비워 두면 위의 이름이 그대로 나옵니다. 과제에 저장되는 값은 바뀌지 않습니다.',
+        'translation_empty' => '(비우면 원래 이름)',
+        'language' => [
+            'en' => 'English',
+            'vi' => 'Tiếng Việt',
+        ],
         'not_admin' => '시스템 관리자만 프로젝트 관리 설정을 열 수 있습니다. 관리자에게 문의하십시오.',
         'section' => [
             'priority' => '우선순위',
@@ -921,6 +928,7 @@ return [
             'resolution' => '이슈를 완료할 때 선택하는 사유입니다. 정렬 번호의 오름차순으로 표시됩니다.',
         ],
         'field' => [
+            'translation' => '이름(:language)',
             'name' => '이름',
             'color' => '색상',
             'order' => '정렬 순서',
@@ -1103,6 +1111,11 @@ return [
             'related' => '이슈 간의 관계를 나타냅니다.',
         ],
         'column' => [
+            // schema 34: the name of a priority or a reason in other languages
+            'translation' => [
+                'en' => '이름(English)',
+                'vi' => '이름(Tiếng Việt)',
+            ],
             'status' => [
                 'name' => '상태 이름',
                 'color' => '색상',
@@ -1186,6 +1199,7 @@ return [
             ],
         ],
         'help' => [
+            'translation' => '그 언어를 쓰는 사람에게 보여 주는 이름입니다. 비우면 원래 이름이 나옵니다.',
             'color' => '#RRGGBB 형식으로 지정합니다. 목록과 칸반 보드의 표시 색상으로 사용됩니다.',
             'ai_hint' => 'AI가 분류할 때 읽는 한 줄 설명입니다. 영어나 일본어 모두 가능합니다. 다른 행과 같은 키워드를 사용하지 마십시오. 비워 두면 이름이 사용됩니다.',
             'default_assignee' => 'AI가 이 카테고리의 이슈를 할당할 때의 기본 담당자입니다. 프로젝트 멤버여야 합니다.',
@@ -1936,6 +1950,9 @@ return [
         'label' => '이름',
         'options' => '선택지',
         'options_help' => '한 줄에 하나(50개까지)',
+        'label_translations' => '다른 언어의 이름',
+        'translations_help' => '비워 두면 위의 이름이 그대로 나옵니다. 과제의 값과 Excel은 바뀌지 않습니다.',
+        'options_translations' => '다른 언어의 선택지',
         'required' => '필수',
         'unit' => '단위',
         'decimals' => '소수 자릿수',

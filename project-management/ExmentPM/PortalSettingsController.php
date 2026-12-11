@@ -77,6 +77,10 @@ class PortalSettingsController extends AdminControllerBase
             // Web Push (off at first): 「鍵を再生成」 of the site's key pair
             // 「共通のカスタム属性」: the attributes every project's issues show (null before the upgrade made the table)
             'shared_attributes' => PortalAttributes::exists() ? PortalAttributes::state(PortalAttributes::SHARED) : null,
+            // the languages a name can be given in besides its own (PortalTranslations)
+            'translation_locales' => array_map(function ($locale) {
+                return ['k' => $locale, 'n' => strval(PortalDefinition::trans('settings.language.' . $locale))];
+            }, PortalTranslations::LOCALES),
             'push' => PortalPush::enabled() ? ['url' => PortalDefinition::url('settings', 'push-keys'), 'renewed' => $request->query('push_keys') === 'renewed', 'https' => PortalPush::siteUrl() !== null] : null,
             'urls' => [
                 'lightapi' => PortalDefinition::url('lightapi'),
@@ -351,17 +355,33 @@ class PortalSettingsController extends AdminControllerBase
             'color' => 'color',
             'order' => 'number',
         ];
+        // the name in other languages (PortalTranslations, schema 34): a text field each, shown
+        // once the upgrade has made its column; empty means the name as it is
+        $translated = [];
+        foreach (PortalTranslations::LOCALES as $locale) {
+            $types[PortalTranslations::key('name', $locale)] = 'text';
+            $translated[PortalTranslations::key('name', $locale)] = $locale;
+        }
+        $table = CustomTable::getEloquent(array_get($this->def, $kind . '_table'));
 
         $fields = [];
         foreach ($map as $role => $column) {
             if (!isset($types[$role]) || !is_string($column)) {
                 continue;
             }
+            $locale = $translated[$role] ?? null;
+            if ($locale !== null && (!isset($table) || CustomColumn::getEloquent($column, $table) === null)) {
+                continue;
+            }
             $fields[] = [
                 'role' => $role,
                 'name' => $column,
                 'type' => $types[$role],
-                'label' => PortalDefinition::trans('settings.field.' . $role),
+                'label' => $locale !== null
+                    ? PortalDefinition::trans('settings.field.translation', ['language' => PortalDefinition::trans('settings.language.' . $locale)])
+                    : PortalDefinition::trans('settings.field.' . $role),
+                // the language of a translation: while empty, the screen shows the stored name in its place
+                'locale' => $locale,
             ];
         }
 

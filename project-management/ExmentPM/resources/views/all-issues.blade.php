@@ -133,9 +133,10 @@
     var FILTERS = [
         { k: 'pj', l: L.projects, items: function () { return D.projects.map(function (p) { return { v: p.id, l: (p.k ? p.k + ' ' : '') + p.n + (p.ar ? L.archived : '') }; }); }, search: true },
         { k: 'as', l: L.assignees, items: function () { return [{ v: 'me', l: L.me }].concat(D.users.map(function (u) { return { v: String(u.id), l: u.n }; })); }, search: true },
-        { k: 'st', l: L.status, items: function () { return [{ v: '_open', l: L.open }].concat(D.status.map(function (s) { return { v: s.l, l: s.l }; })); } },
-        { k: 'pr', l: L.priority, items: function () { return D.priority.map(function (s) { return { v: s.l, l: s.l }; }); } },
-        { k: 'ty', l: L.type, items: function () { return D.type.map(function (s) { return { v: s.l, l: s.l }; }); } }
+        { k: 'st', l: L.status, items: function () { return [{ v: '_open', l: L.open }].concat(D.status.map(function (s) { return { v: s.v || s.l, l: s.l }; })); } },
+        // v: the name the address keeps (as before a translation was given), l: the one shown
+        { k: 'pr', l: L.priority, items: function () { return D.priority.map(function (s) { return { v: s.v || s.l, l: s.l }; }); } },
+        { k: 'ty', l: L.type, items: function () { return D.type.map(function (s) { return { v: s.v || s.l, l: s.l }; }); } }
     ];
     function fromUrl() {
         var p = new URLSearchParams(location.search);
