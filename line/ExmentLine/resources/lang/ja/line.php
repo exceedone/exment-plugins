@@ -72,6 +72,9 @@ return [
         'webhook_help' => 'この URL を LINE Developers の「Webhook URL」に入れます。URL のキーは秘密ではありません（守っているのは署名です）。',
         'no_key' => 'まだキーがありません（セットアップをもう一度実行すると付きます）',
         'not_verified' => 'まだ LINE から届いていません',
+        'webhook_ok_at' => '最後に受け取った LINE のリクエスト',
+        'webhook_refused' => '最後に断った LINE のリクエスト',
+        'webhook_none' => 'なし',
         'quiet' => '送らない時間',
         'no_secrets' => '接続の設定がまだです',
         'secret_set' => '設定済み',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => '配信を停止しました。再開するときは「配信再開」と送ってください。',
         'opted_in' => '配信を再開しました。',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => 'プラグインのセットアップがまだです（セットアップを実行してください）',
+        'too_large' => 'リクエストが 1 MB を超えていました',
+        'feature_off' => '機能「LINE からの受け口（Webhook）」が止まっています（機能の管理で使うようにします）',
+        'rate_limited' => '同じアドレスから正しくないリクエストが続いたため、30 分待っています',
+        'key_unknown' => 'URL のキーに合うチャネルがありません（キーを作り直したときは、新しい URL を LINE Developers に入れ直します）',
+        'no_secret' => 'チャネルシークレットが設定されていません',
+        'secret_unreadable' => 'チャネルシークレットが読めません（サイトの鍵が変わりました）。もう一度入れてください',
+        'no_signature' => '署名がありません（LINE からのリクエストではありません）',
+        'signature_mismatch' => '署名が合いません。チャネルシークレットを確かめてください（LINE Developers の「チャネル基本設定」）',
+        'bad_json' => '本文が LINE の JSON ではありません',
+        'error' => 'サーバーのエラーです（ログを見てください）',
     ],
 
     'reason' => [

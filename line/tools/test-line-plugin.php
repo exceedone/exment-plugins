@@ -107,7 +107,9 @@ namespace LineTest {
     $GLOBALS['features_settings'] = [Feature::APP => true, Feature::SEND => true, Feature::WEBHOOK => true];
     check('all on', Feature::on(Feature::SEND) && Feature::on(Feature::WEBHOOK));
     $controller = (string) file_get_contents($dir . '/WebhookController.php');
-    check('the webhook answers 404 while its row is off (asked by the controller itself)', preg_match('/if \(!Feature::on\(Feature::WEBHOOK\)[^)]*\)[^{]*\{\s*return response\(\'\', 404\)/', $controller) === 1);
+    $door = (string) file_get_contents($dir . '/Webhook.php');
+    check('the webhook answers 404 while its row is off (asked by the controller itself)', strpos($controller, 'Feature::on(Feature::WEBHOOK)') !== false && strpos($door, "if (!\$featureOn) {\n            return \$out(404, 'feature_off'") !== false);
+    check('every answer that is not 2xx writes one warning line with its reason, and notes it on the channel', strpos($controller, "\\Log::warning('exment_line webhook refused: ' . \$reason") !== false && strpos($controller, "Channels::noteWebhook(\$channelId, \$result['reason'], \$now)") !== false);
     $pages = (string) file_get_contents($dir . '/Pages.php');
     foreach (['postFriendSend', 'postBroadcastSend', 'postBroadcastTest'] as $m) {
         $body = substr($pages, (int) strpos($pages, 'function ' . $m . '('), 900);
@@ -191,6 +193,8 @@ namespace LineTest {
         'reason' => ['send_off', 'demo', 'blocked', 'opted_out', 'no_user', 'no_friend', 'no_message', 'quota_unknown', 'quota_exceeded', 'token', 'no_recipient', 'state', 'no_tags', 'not_tested', 'no_tester', 'too_late', 'failed', 'channel_stopped', 'enrollment', 'scenario', 'step', 'stop_tag', 'template'],
         'friend' => ['opted_out_on', 'opted_out_off'],
         'setup' => ['run', 'update'],
+        // Webhook::REFUSED (test-line-webhook.php checks every reason given is one of them)
+        'webhook_reason' => ['not_installed', 'too_large', 'feature_off', 'rate_limited', 'key_unknown', 'no_secret', 'secret_unreadable', 'no_signature', 'signature_mismatch', 'bad_json', 'error'],
     ];
     $lack = [];
     foreach ($sets as $group => $keys) {
@@ -263,6 +267,8 @@ namespace LineTest {
     check('a scenario is entered once a round: (friend, scenario, round) unique', strpos($migration, "unique(['friend_id', 'scenario_id', 'round']") !== false);
     check('a postback code is unique', preg_match("/char\('code', 20\)->unique\(\)/", $migration) === 1);
     check('every lin_ table', preg_match_all("/Schema::create\('(lin_[a-z_]+)'/", $migration, $m) === 8);
+    $note = (string) file_get_contents($dir . '/database/migrations/2026_12_12_000000_add_webhook_note_to_lin_channel_secrets.php');
+    check('the channel notes the last request taken and the last refused (reason, time)', strpos($note, "dateTime('webhook_ok_at')") !== false && strpos($note, "string('webhook_error', 32)") !== false && strpos($note, "dateTime('webhook_error_at')") !== false);
 
     // ---- secrets ----------------------------------------------------------------------------
     $views = '';

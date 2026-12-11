@@ -595,6 +595,7 @@ jobs:
         run: |
           php line/tools/test-line-plugin.php
           php line/tools/test-line-webhook.php
+          php line/tools/test-line-dbstore-scope.php
           php line/tools/test-line-send.php
           php line/tools/test-line-steps.php
           node line/tools/test-line-ui.js

@@ -72,6 +72,9 @@ return [
         'webhook_help' => 'Introduzca esta URL como "Webhook URL" en LINE Developers. La clave de la URL no es secreta (lo que la protege es la firma).',
         'no_key' => 'Aún no hay clave (al ejecutar de nuevo la configuración se añade una)',
         'not_verified' => 'Aún no ha llegado nada de LINE',
+        'webhook_ok_at' => 'Última solicitud de LINE aceptada',
+        'webhook_refused' => 'Última solicitud de LINE rechazada',
+        'webhook_none' => 'Ninguna',
         'quiet' => 'Horas sin envío',
         'no_secrets' => 'Conexión aún no configurada',
         'secret_set' => 'Configurado',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => 'Se han detenido los mensajes. Para volver a recibirlos, envíe "start".',
         'opted_in' => 'Se han reanudado los mensajes.',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => 'El plugin aún no está configurado (ejecute la configuración)',
+        'too_large' => 'La solicitud superaba 1 MB',
+        'feature_off' => 'La función "Webhook de LINE" está desactivada (actívela en la gestión de funciones)',
+        'rate_limited' => 'Demasiadas solicitudes incorrectas desde la dirección: espera 30 minutos',
+        'key_unknown' => 'Ningún canal tiene la clave de la URL (tras una clave nueva, introduzca la nueva URL en LINE Developers)',
+        'no_secret' => 'El secreto del canal no está configurado',
+        'secret_unreadable' => 'No se puede leer el secreto del canal (cambiaron las claves del sitio): introdúzcalo de nuevo',
+        'no_signature' => 'La solicitud no tenía firma (no viene de LINE)',
+        'signature_mismatch' => 'La firma no coincidía: compruebe el secreto del canal (LINE Developers, Basic settings)',
+        'bad_json' => 'El cuerpo no era el JSON de LINE',
+        'error' => 'Un error en el servidor (vea el registro)',
     ],
 
     'reason' => [

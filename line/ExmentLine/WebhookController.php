@@ -7,22 +7,26 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
- * POST /exment-line/webhook/{key} (PublicRoutes). In order:
+ * POST /exment-line/webhook/{key} (PublicRoutes). What it answers is decided by Webhook::receive
+ * (in order: set up, 1 MB, the feature "webhook", 429 for an address that sent many bad requests,
+ * the channel of the key, its secret, the signature of the raw body, JSON); this does what that
+ * says:
  *
- * 1. the feature "webhook" (and the app) on, the plugin set up - else 404
- * 2. an IP that sent many bad signatures waits 30 minutes - 429
- * 3. the body at most 1 MB - 413
- * 4. the channel of the key - else 404
- * 5. the signature of the raw body (Webhook::intake) - else 401 (and counted for 2.)
- * 6. the events kept once each (webhookEventId), 200 at once; they are handled after the answer
- *    (and by the batch, for any left behind)
+ * - the rows of the custom tables are read as the system (DbStore::$system): LINE has no login,
+ *   and Exment finds no row of a custom table for a web request without a user
+ * - an unknown key or a bad signature is counted for the address (30 minutes, 20 of them: 429)
+ * - every answer that is not 2xx writes one warning line with a short reason
+ *   ("exment_line webhook refused: signature_mismatch status=401 channel=1"), and the reason and
+ *   the time are noted on the channel (its page shows them), so its owner sees why without the
+ *   server. Nothing of the request is logged (no header, no body), never a secret.
+ * - the events kept are handled after the answer (and by the batch, for any left behind)
  *
- * Nothing of the request is logged (no header, no body). Exment's maintenance mode answers 503
- * before this, and LINE sends again later when "Webhook redelivery" is on.
+ * Exment's maintenance mode answers 503 before this, and LINE sends again later when "Webhook
+ * redelivery" is on.
  */
 class WebhookController extends Controller
 {
-    /** Bad signatures from one IP before it waits. */
+    /** Bad requests from one address before it waits. */
     const MAX_BAD = 20;
 
     /** Seconds it waits. */
@@ -30,39 +34,61 @@ class WebhookController extends Controller
 
     public function handle(Request $request, $key)
     {
-        if (!Feature::on(Feature::WEBHOOK) || !Line::isInstalled()) {
-            return response('', 404);
-        }
-        $limit = 'exment_line_webhook:' . sha1(strval($request->ip()));
-        if (RateLimiter::tooManyAttempts($limit, static::MAX_BAD)) {
-            return response('', 429);
-        }
-        if (intval($request->header('Content-Length', '0')) > Webhook::MAX_BODY) {
-            return response('', 413);
-        }
-        $ctx = Line::context();
-        $channel = $ctx->store->channelByKey(strval($key));
-        if (!isset($channel)) {
-            RateLimiter::hit($limit, static::BLOCK_SECONDS);
+        DbStore::$system = true;
+        $now = time();
+        $limit = static::limitKey(strval($request->ip()));
+        $result = null;
+        try {
+            $installed = Line::isInstalled();
+            $result = Webhook::receive(
+                $installed ? Line::context()->store : null,
+                $installed,
+                Feature::on(Feature::WEBHOOK),
+                function () use ($limit) {
+                    return RateLimiter::tooManyAttempts($limit, static::MAX_BAD);
+                },
+                strval($key),
+                intval($request->header('Content-Length', '0')),
+                strval($request->getContent()),
+                $request->header('X-Line-Signature'),
+                $now
+            );
+        } catch (\Throwable $e) {
+            // logged with its class only (a message may hold a value of the request)
+            static::refused('error', 500, null, $limit, get_class($e) . ' at ' . basename($e->getFile()) . ':' . $e->getLine());
 
-            return response('', 404);
+            return response('', 500);
         }
-        $secret = $ctx->store->secrets(intval($channel['id']))['secret'];
-        $result = Webhook::intake($ctx->store, $channel, strval($request->getContent()), $request->header('X-Line-Signature'), $secret, time());
-        if ($result['status'] === 401) {
+
+        $channelId = isset($result['channel']) ? intval($result['channel']['id']) : null;
+        if ($result['count']) {
             RateLimiter::hit($limit, static::BLOCK_SECONDS);
         }
-        if ($result['verify'] && $ctx->store instanceof DbStore) {
+        if ($result['status'] >= 300) {
+            static::refused($result['reason'], $result['status'], $channelId, $limit);
+            if ($channelId !== null) {
+                Channels::noteWebhook($channelId, $result['reason'], $now);
+            }
+
+            return response('', $result['status']);
+        }
+
+        if ($channelId !== null) {
+            Channels::noteWebhook($channelId, null, $now);
+        }
+        if ($result['verify']) {
             try {
-                $ctx->store->updateChannel(intval($channel['id']), ['verified_at' => DbStore::dt(time())]);
+                Line::context()->store->updateChannel(intval($channelId), ['verified_at' => DbStore::dt($now)]);
             } catch (\Throwable $e) {
-                // only a note on the screen
+                \Log::warning('exment_line webhook: the time of "Verify" not saved on channel=' . intval($channelId) . ': ' . get_class($e));
             }
         }
         if (count($result['ids']) > 0) {
             $ids = $result['ids'];
+            $ctx = Line::context();
             // after the answer is sent (PHP-FPM ends the request first); the batch takes what is left
             app()->terminating(function () use ($ctx, $ids) {
+                DbStore::$system = true;
                 try {
                     Events::run($ctx, $ids, time() + 50);
                 } catch (\Throwable $e) {
@@ -72,5 +98,32 @@ class WebhookController extends Controller
         }
 
         return response('', $result['status']);
+    }
+
+    /**
+     * The key of the counter of bad requests of an address (RateLimiter, in Laravel's cache). The
+     * site is in it: sites that share a cache store (a SaaS) do not share the counter.
+     */
+    public static function limitKey(string $ip): string
+    {
+        $site = strval(config('database.connections.' . strval(config('database.default')) . '.database')) . '|' . strval(config('app.url'));
+
+        return 'exment_line_webhook:' . sha1($site . '|' . $ip);
+    }
+
+    /**
+     * One warning line for an answer that is not 2xx. While an address waits (429) it is written
+     * once a minute, not for each request.
+     */
+    protected static function refused(string $reason, int $status, ?int $channelId, string $limit, string $more = ''): void
+    {
+        try {
+            if ($reason === 'rate_limited' && !\Cache::add($limit . ':logged', 1, 60)) {
+                return;
+            }
+            \Log::warning('exment_line webhook refused: ' . $reason . ' status=' . $status . ' channel=' . ($channelId ?? '-') . ($more !== '' ? ' ' . $more : ''));
+        } catch (\Throwable $e) {
+            // the log itself failed: the answer is still given
+        }
     }
 }

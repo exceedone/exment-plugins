@@ -72,6 +72,9 @@ return [
         'webhook_help' => 'Nhập URL này vào "Webhook URL" trong LINE Developers. Khóa trong URL không phải bí mật (phần bảo vệ là chữ ký).',
         'no_key' => 'Chưa có khóa (chạy lại thiết lập sẽ tạo khóa)',
         'not_verified' => 'Chưa nhận được gì từ LINE',
+        'webhook_ok_at' => 'Yêu cầu cuối cùng nhận từ LINE',
+        'webhook_refused' => 'Yêu cầu cuối cùng từ LINE bị từ chối',
+        'webhook_none' => 'Không có',
         'quiet' => 'Giờ không gửi',
         'no_secrets' => 'Chưa thiết lập kết nối',
         'secret_set' => 'Đã đặt',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => 'Đã dừng gửi tin nhắn. Để nhận lại, hãy gửi "start".',
         'opted_in' => 'Đã tiếp tục gửi tin nhắn.',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => 'Plugin chưa được thiết lập (hãy chạy thiết lập)',
+        'too_large' => 'Yêu cầu lớn hơn 1 MB',
+        'feature_off' => 'Chức năng "Webhook từ LINE" đang tắt (bật trong Quản lý chức năng)',
+        'rate_limited' => 'Có quá nhiều yêu cầu sai từ địa chỉ này: chờ 30 phút',
+        'key_unknown' => 'Không có kênh nào có khóa của URL (sau khi tạo khóa mới, hãy nhập URL mới vào LINE Developers)',
+        'no_secret' => 'Chưa thiết lập channel secret',
+        'secret_unreadable' => 'Không đọc được channel secret (khóa của trang đã thay đổi): hãy nhập lại',
+        'no_signature' => 'Yêu cầu không có chữ ký (không phải từ LINE)',
+        'signature_mismatch' => 'Chữ ký không khớp: hãy kiểm tra channel secret (LINE Developers, Basic settings)',
+        'bad_json' => 'Nội dung không phải JSON của LINE',
+        'error' => 'Lỗi trên máy chủ (xem nhật ký)',
     ],
 
     'reason' => [

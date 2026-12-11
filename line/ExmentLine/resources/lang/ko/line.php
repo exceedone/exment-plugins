@@ -72,6 +72,9 @@ return [
         'webhook_help' => '이 URL을 LINE Developers의 "Webhook URL"에 입력합니다. URL의 키는 비밀이 아닙니다(보호하는 것은 서명입니다).',
         'no_key' => '아직 키가 없습니다(설정을 다시 실행하면 추가됩니다)',
         'not_verified' => '아직 LINE에서 도착한 것이 없습니다',
+        'webhook_ok_at' => '마지막으로 받은 LINE 요청',
+        'webhook_refused' => '마지막으로 거부한 LINE 요청',
+        'webhook_none' => '없음',
         'quiet' => '발송하지 않는 시간',
         'no_secrets' => '연결이 아직 설정되지 않았습니다',
         'secret_set' => '설정됨',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => '메시지 수신을 중지했습니다. 다시 받으려면 "start"라고 보내 주세요.',
         'opted_in' => '메시지 수신을 재개했습니다.',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => '플러그인이 아직 설정되지 않았습니다(설정을 실행하세요)',
+        'too_large' => '요청이 1MB를 넘었습니다',
+        'feature_off' => '기능 "LINE Webhook 수신"이 꺼져 있습니다(기능 관리에서 켜세요)',
+        'rate_limited' => '같은 주소에서 잘못된 요청이 너무 많아 30분 기다립니다',
+        'key_unknown' => 'URL의 키에 맞는 채널이 없습니다(키를 새로 만든 뒤에는 새 URL을 LINE Developers에 입력하세요)',
+        'no_secret' => '채널 시크릿이 설정되지 않았습니다',
+        'secret_unreadable' => '채널 시크릿을 읽을 수 없습니다(사이트의 키가 바뀌었습니다). 다시 입력하세요',
+        'no_signature' => '요청에 서명이 없습니다(LINE에서 온 요청이 아닙니다)',
+        'signature_mismatch' => '서명이 맞지 않습니다. 채널 시크릿을 확인하세요(LINE Developers, Basic settings)',
+        'bad_json' => '본문이 LINE의 JSON이 아닙니다',
+        'error' => '서버 오류입니다(로그를 확인하세요)',
     ],
 
     'reason' => [

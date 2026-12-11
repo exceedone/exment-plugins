@@ -72,6 +72,9 @@ return [
         'webhook_help' => 'Tragen Sie diese URL in LINE Developers als „Webhook URL“ ein. Der Schlüssel in der URL ist nicht geheim (geschützt wird sie durch die Signatur).',
         'no_key' => 'Noch kein Schlüssel (erneutes Ausführen der Einrichtung fügt einen hinzu)',
         'not_verified' => 'Von LINE ist noch nichts angekommen',
+        'webhook_ok_at' => 'Letzte von LINE angenommene Anfrage',
+        'webhook_refused' => 'Letzte abgelehnte Anfrage von LINE',
+        'webhook_none' => 'Keine',
         'quiet' => 'Ruhezeiten',
         'no_secrets' => 'Verbindung noch nicht eingerichtet',
         'secret_set' => 'Festgelegt',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => 'Nachrichten sind jetzt gestoppt. Um sie wieder zu erhalten, senden Sie "start".',
         'opted_in' => 'Nachrichten werden fortgesetzt.',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => 'Das Plugin ist noch nicht eingerichtet (Einrichtung ausführen)',
+        'too_large' => 'Die Anfrage war größer als 1 MB',
+        'feature_off' => 'Die Funktion „Webhook von LINE“ ist aus (in der Funktionsverwaltung einschalten)',
+        'rate_limited' => 'Zu viele ungültige Anfragen von der Adresse: sie wartet 30 Minuten',
+        'key_unknown' => 'Kein Kanal hat den Schlüssel der URL (nach einem neuen Schlüssel die neue URL in LINE Developers eintragen)',
+        'no_secret' => 'Das Kanal-Secret ist nicht gesetzt',
+        'secret_unreadable' => 'Das Kanal-Secret kann nicht gelesen werden (die Schlüssel der Website haben sich geändert): erneut eingeben',
+        'no_signature' => 'Die Anfrage hatte keine Signatur (sie kommt nicht von LINE)',
+        'signature_mismatch' => 'Die Signatur stimmte nicht: das Kanal-Secret prüfen (LINE Developers, Basic settings)',
+        'bad_json' => 'Der Inhalt war nicht das JSON von LINE',
+        'error' => 'Ein Fehler auf dem Server (siehe Protokoll)',
     ],
 
     'reason' => [

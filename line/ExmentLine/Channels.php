@@ -88,18 +88,46 @@ class Channels
     /**
      * What the screen may show: set or not, never the values.
      *
-     * @return array{line_channel_id: ?string, secret_set: bool, token_set: bool, token_mode: string}
+     * The webhook: when a request of LINE was last taken (webhook_ok_at), and the last one refused,
+     * why and when (webhook_error, webhook_error_at; noteWebhook). Null before the columns are
+     * there (the plugin updated by hand, its migrations not run yet).
+     *
+     * @return array{line_channel_id: ?string, secret_set: bool, token_set: bool, token_mode: string, webhook_ok_at: ?int, webhook_error: ?string, webhook_error_at: ?int}
      */
     public static function status(int $channelId): array
     {
         $row = DB::table('lin_channel_secrets')->where('channel_id', $channelId)->first();
+        $reason = isset($row) ? strval($row->webhook_error ?? '') : '';
 
         return [
             'line_channel_id' => isset($row) && $row->line_channel_id !== null ? strval($row->line_channel_id) : null,
             'secret_set' => isset($row) && strval($row->secret_enc ?? '') !== '',
             'token_set' => isset($row) && strval($row->token_enc ?? '') !== '',
             'token_mode' => isset($row) && strval($row->token_mode) === 'long' ? 'long' : 'stateless',
+            'webhook_ok_at' => isset($row) ? DbStore::ts($row->webhook_ok_at ?? null) : null,
+            'webhook_error' => in_array($reason, Webhook::REFUSED, true) ? $reason : null,
+            'webhook_error_at' => isset($row) ? DbStore::ts($row->webhook_error_at ?? null) : null,
         ];
+    }
+
+    /**
+     * Notes on the channel a request of LINE taken (reason null) or refused (a reason of
+     * Webhook::REFUSED), with the time: its page shows them. A failure here is only a note lost.
+     */
+    public static function noteWebhook(int $channelId, ?string $reason, int $now): void
+    {
+        $values = $reason === null
+            ? ['webhook_ok_at' => DbStore::dt($now)]
+            : ['webhook_error' => mb_substr($reason, 0, 32), 'webhook_error_at' => DbStore::dt($now)];
+        try {
+            $updated = DB::table('lin_channel_secrets')->where('channel_id', $channelId)->update($values);
+            if ($updated === 0 && !DB::table('lin_channel_secrets')->where('channel_id', $channelId)->exists()) {
+                // no secret set yet (no_secret): a row for the note
+                DB::table('lin_channel_secrets')->insert($values + ['channel_id' => $channelId, 'token_mode' => 'stateless', 'created_at' => now(), 'updated_at' => now()]);
+            }
+        } catch (\Throwable $e) {
+            // the columns are not there yet (2026_12_12 migration), or the database refused
+        }
     }
 
     /**

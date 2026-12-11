@@ -43,6 +43,7 @@ LINE 公式アカウント（Messaging API）で、お客さまにメッセー�
    - 入れた値は暗号化して保存し、画面には「設定済み／未設定」しか出しません。ログにも出しません。
 5. チャネルの画面にある **Webhook の URL**（`https://<サイト>/exment-line/webhook/<24 文字のキー>`）を、LINE Developers の「Webhook URL」に入れ、「Webhook の利用」と「**Webhook の再送**」をオンにします。
 6. 機能の管理で「LINE からの受け口」を入れ、LINE Developers の「検証」を押します。チャネルの画面の「LINE から最後に届いた日時」が入れば、つながっています。
+   - 届かないときは、チャネルの画面の「最後に断った LINE のリクエスト」に理由が出ます（`signature_mismatch`＝シークレットちがい、`key_unknown`＝古い URL、`feature_off`＝機能が止まっている、`rate_limited`＝正しくないリクエストが続いて 30 分待ち など）。サーバーのログにも `exment_line webhook refused: <理由>` の 1 行が出ます（本文やヘッダーは出しません）。
 7. 送るときは、機能の管理で「LINE へ送る」を入れます。
 
 ## 役割
@@ -81,7 +82,8 @@ LINE には送りません。偽の LINE（`line/tools/line-test-lib.php` の `F
 
 ```
 php line/tools/test-line-plugin.php    # 設定・機能の管理・7 言語・テーブル・秘密
-php line/tools/test-line-webhook.php   # 署名・同じイベントは 1 回・順番・follow/unfollow/message/postback
+php line/tools/test-line-webhook.php   # 署名・同じイベントは 1 回・順番・follow/unfollow/message/postback・断った理由
+php line/tools/test-line-dbstore-scope.php  # ログインのない Webhook でもカスタムテーブルが読める（Exment の絞りこみの代わり）
 php line/tools/test-line-send.php      # Retry-Key・409・やり直し・月の通数・500 人ずつ・一斉配信
 php line/tools/test-line-steps.php     # ステップ配信（1 回だけ・送らない時間・止まる条件）
 node line/tools/test-line-ui.js        # 画面のスクリプト
@@ -128,6 +130,7 @@ The plugin has three rows in Feature management (Admin setting → Feature manag
    - Values are stored encrypted; the screen only says "set" or "not set", and they never go into a log.
 5. Enter the channel's **webhook URL** (`https://<site>/exment-line/webhook/<24-character key>`) as the "Webhook URL" in LINE Developers, and turn on "Use webhook" and "**Webhook redelivery**".
 6. Turn on "Webhook from LINE" in Feature management and press "Verify" in LINE Developers. When "Last reached by LINE" on the channel's screen gets a time, it is connected.
+   - When nothing arrives, the channel's screen shows why under "Last request from LINE refused" (`signature_mismatch`: another secret, `key_unknown`: an old URL, `feature_off`: the feature is off, `rate_limited`: too many bad requests, it waits 30 minutes, and so on). The server log has one line `exment_line webhook refused: <reason>` too (never the body or a header).
 7. To send, turn on "Send to LINE" in Feature management.
 
 ## Roles
@@ -166,7 +169,8 @@ Nothing is sent to LINE: a fake LINE (`FakeLine` in `line/tools/line-test-lib.ph
 
 ```
 php line/tools/test-line-plugin.php    # config, Feature management, 7 languages, tables, secrets
-php line/tools/test-line-webhook.php   # signature, each event once, order, follow/unfollow/message/postback
+php line/tools/test-line-webhook.php   # signature, each event once, order, follow/unfollow/message/postback, reasons refused
+php line/tools/test-line-dbstore-scope.php  # the webhook (no login) reads the custom tables (a stand-in of Exment's scope)
 php line/tools/test-line-send.php      # retry key, 409, retries, monthly messages, 500 a call, broadcasts
 php line/tools/test-line-steps.php     # step messages (once each, quiet hours, stops)
 node line/tools/test-line-ui.js        # the script of the screens

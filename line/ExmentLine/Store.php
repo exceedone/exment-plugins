@@ -17,6 +17,7 @@ namespace App\Plugins\ExmentLine;
  * - channel:   id, name, status (active|stopped), timezone, quiet_from, quiet_to ("21:00" or ""),
  *              greeting_template (?int), optout_words (string[]), optin_words (string[]), webhook_key
  * - secrets:   line_channel_id (?string), secret (?string), token (?string), token_mode (stateless|long)
+ *              (and secret_stored: a secret is kept, though it may not be readable)
  * - friend:    id, channel_id, user_id, display_name, picture_url, language, state (friend|blocked),
  *              first_followed_at, followed_at, blocked_at, state_ts, tags (int[]), opted_out, is_tester
  * - template:  id, name, kind (text|image|buttons), text, image_url, preview_url, title, buttons, alt_text

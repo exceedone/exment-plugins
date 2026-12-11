@@ -72,6 +72,9 @@ return [
         'webhook_help' => '将此 URL 填入 LINE Developers 的“Webhook URL”。URL 中的密钥不是机密（起保护作用的是签名）。',
         'no_key' => '尚无密钥（再次执行设置即可生成）',
         'not_verified' => '尚未收到来自 LINE 的内容',
+        'webhook_ok_at' => '最后接受的 LINE 请求',
+        'webhook_refused' => '最后拒绝的 LINE 请求',
+        'webhook_none' => '无',
         'quiet' => '免打扰时段',
         'no_secrets' => '尚未设置连接',
         'secret_set' => '已设置',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => '已停止发送消息。如需重新接收，请发送“start”。',
         'opted_in' => '已恢复发送消息。',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => '插件尚未设置（请运行设置）',
+        'too_large' => '请求超过 1 MB',
+        'feature_off' => '功能“来自 LINE 的 Webhook”已关闭（请在功能管理中开启）',
+        'rate_limited' => '来自该地址的错误请求过多：等待 30 分钟',
+        'key_unknown' => '没有与 URL 中的密钥对应的频道（重新生成密钥后，请在 LINE Developers 中填入新 URL）',
+        'no_secret' => '未设置频道密钥（Channel secret）',
+        'secret_unreadable' => '无法读取频道密钥（站点的密钥已更改）：请重新输入',
+        'no_signature' => '请求没有签名（不是来自 LINE）',
+        'signature_mismatch' => '签名不一致：请检查频道密钥（LINE Developers 的 Basic settings）',
+        'bad_json' => '正文不是 LINE 的 JSON',
+        'error' => '服务器错误（请查看日志）',
     ],
 
     'reason' => [

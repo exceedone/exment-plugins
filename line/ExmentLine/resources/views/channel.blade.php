@@ -17,6 +17,9 @@
             <dd>@if($webhook)<code class="line-url">{{ $webhook }}</code>@else<span class="text-muted">{{ $L::t('channel.no_key') }}</span>@endif
                 <div class="help-block">{{ $L::t('channel.webhook_help') }}</div></dd>
             <dt>{{ $L::t('names.column.line_channel.verified_at') }}</dt><dd>{{ $channel['verified_at'] ? date('Y-m-d H:i', $channel['verified_at']) : $L::t('channel.not_verified') }}</dd>
+            <dt>{{ $L::t('channel.webhook_ok_at') }}</dt><dd>{{ !empty($secrets['webhook_ok_at']) ? date('Y-m-d H:i:s', $secrets['webhook_ok_at']) : $L::t('channel.webhook_none') }}</dd>
+            <dt>{{ $L::t('channel.webhook_refused') }}</dt>
+            <dd>@if(!empty($secrets['webhook_error']) && !empty($secrets['webhook_error_at']))<span class="{{ $secrets['webhook_error_at'] >= intval($secrets['webhook_ok_at'] ?? 0) ? 'text-danger' : 'text-muted' }}">{{ date('Y-m-d H:i:s', $secrets['webhook_error_at']) }} {{ $L::t('webhook_reason.' . $secrets['webhook_error']) }} <code>{{ $secrets['webhook_error'] }}</code></span>@else{{ $L::t('channel.webhook_none') }}@endif</dd>
         </dl>
     </div>
 </div>

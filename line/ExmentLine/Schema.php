@@ -211,8 +211,9 @@ class Schema
                 return ['ok' => false, 'message' => Lang::t('setup.needs_74'), 'steps' => []];
             }
             // the plugin's own tables: Exment runs database/migrations when the zip is uploaded;
-            // this covers a copy put in place by hand
-            if (!hasTable('lin_messages') && ($plugin = Line::plugin()) !== null) {
+            // this covers a copy put in place by hand (also a newer migration of such a copy)
+            $missing = !hasTable('lin_messages') || !\Illuminate\Support\Facades\Schema::hasColumn('lin_channel_secrets', 'webhook_error');
+            if ($missing && ($plugin = Line::plugin()) !== null) {
                 \Exceedone\Exment\Services\Plugin\PluginInstaller::migrationInstall($plugin);
                 $steps[] = Lang::t('setup.step_db');
             }

@@ -4,6 +4,7 @@ namespace App\Plugins\ExmentLine;
 
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValueModelScope;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,11 +22,51 @@ class DbStore implements Store
     /** @var bool true while the plugin saves a friend itself (the event plugin then does nothing) */
     public static $saving = false;
 
+    /**
+     * @var bool true in the webhook (and the work after its answer): the rows of the custom tables
+     * are read as the system, without Exment's filter of the login user.
+     *
+     * LINE has no login. In a web request without a user, Exment's CustomValueModelScope lets a
+     * query of a custom table that is not a system table find nothing ("1 = 0", 7.3 and later):
+     * the channel of the key was never found (404), so LINE sent its events again and nothing was
+     * kept. The batch runs in the console, where the scope gives every row already.
+     */
+    public static $system = false;
+
     // ---- helpers -------------------------------------------------------
 
     protected function table(string $name): ?CustomTable
     {
         return Line::table($name);
+    }
+
+    /**
+     * A query of a custom table; as the system in the webhook ($system).
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    protected function query(CustomTable $table)
+    {
+        $query = $table->getValueModel()->query();
+        if (static::$system) {
+            $query->withoutGlobalScope(CustomValueModelScope::class);
+        }
+
+        return $query;
+    }
+
+    /**
+     * One row of a custom table by its id (null: none); as the system in the webhook ($system).
+     *
+     * @return \Exceedone\Exment\Model\CustomValue|null
+     */
+    protected function find(CustomTable $table, int $id)
+    {
+        if (!static::$system) {
+            return $table->getValueModel($id);
+        }
+
+        return $this->query($table)->find($id);
     }
 
     protected function key(CustomTable $table, string $column): string
@@ -108,7 +149,7 @@ class DbStore implements Store
     public function channel(int $id): ?array
     {
         $table = $this->table(Line::T_CHANNEL);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
 
         return isset($model) && $model->id ? $this->toChannel($model) : null;
     }
@@ -119,7 +160,7 @@ class DbStore implements Store
         if (!isset($table) || $key === '') {
             return null;
         }
-        $model = $table->getValueModel()->query()->where($this->key($table, 'webhook_key'), $key)->first();
+        $model = $this->query($table)->where($this->key($table, 'webhook_key'), $key)->first();
         if (!isset($model)) {
             return null;
         }
@@ -135,7 +176,7 @@ class DbStore implements Store
             return [];
         }
 
-        return $table->getValueModel()->query()->orderBy('id')->limit(100)->get()->map(function ($m) {
+        return $this->query($table)->orderBy('id')->limit(100)->get()->map(function ($m) {
             return $this->toChannel($m);
         })->all();
     }
@@ -165,7 +206,7 @@ class DbStore implements Store
     public function updateChannel(int $id, array $values): void
     {
         $table = $this->table(Line::T_CHANNEL);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
         if (!isset($model) || !$model->id) {
             return;
         }
@@ -177,12 +218,14 @@ class DbStore implements Store
     {
         $row = DB::table('lin_channel_secrets')->where('channel_id', $channelId)->first();
         if (!isset($row)) {
-            return ['line_channel_id' => null, 'secret' => null, 'token' => null, 'token_mode' => 'stateless'];
+            return ['line_channel_id' => null, 'secret' => null, 'token' => null, 'token_mode' => 'stateless', 'secret_stored' => false];
         }
 
         return [
             'line_channel_id' => is_null($row->line_channel_id) ? null : strval($row->line_channel_id),
             'secret' => Line::decrypt($row->secret_enc),
+            // kept, though maybe not readable (secret null): the keys of the site changed
+            'secret_stored' => strval($row->secret_enc ?? '') !== '',
             'token' => Line::decrypt($row->token_enc),
             'token_mode' => strval($row->token_mode) === 'long' ? 'long' : 'stateless',
         ];
@@ -262,7 +305,7 @@ class DbStore implements Store
     public function friend(int $id): ?array
     {
         $table = $this->table(Line::T_FRIEND);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
 
         return isset($model) && $model->id ? $this->toFriend($model) : null;
     }
@@ -273,7 +316,7 @@ class DbStore implements Store
         if (!isset($table)) {
             return null;
         }
-        $models = $table->getValueModel()->query()->where($this->key($table, 'user_id'), $userId)->limit(20)->get();
+        $models = $this->query($table)->where($this->key($table, 'user_id'), $userId)->limit(20)->get();
         foreach ($models as $model) {
             $friend = $this->toFriend($model);
             if ($friend['channel_id'] === $channelId && $friend['user_id'] === $userId) {
@@ -290,7 +333,7 @@ class DbStore implements Store
         if (!isset($table)) {
             throw new \RuntimeException('line_friend is missing: run the setup');
         }
-        $model = !empty($friend['id']) ? $table->getValueModel(intval($friend['id'])) : $table->getValueModel();
+        $model = !empty($friend['id']) ? $this->find($table, intval($friend['id'])) : $table->getValueModel();
         $model->setValue([
             'channel' => intval($friend['channel_id']),
             'user_id' => strval($friend['user_id']),
@@ -323,7 +366,7 @@ class DbStore implements Store
             return [];
         }
 
-        return $table->getValueModel()->query()
+        return $this->query($table)
             ->where($this->key($table, 'channel'), strval($channelId))
             ->where('id', '>', $afterId)->orderBy('id')->limit($limit)->get()
             ->map(function ($m) {
@@ -359,7 +402,7 @@ class DbStore implements Store
     public function template(int $id): ?array
     {
         $table = $this->table(Line::T_TEMPLATE);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
         if (!isset($model) || !$model->id) {
             return null;
         }
@@ -385,7 +428,7 @@ class DbStore implements Store
             return [];
         }
 
-        return $table->getValueModel()->query()->where($this->key($table, 'channel'), strval($channelId))->orderBy('id')->limit(200)->get()
+        return $this->query($table)->where($this->key($table, 'channel'), strval($channelId))->orderBy('id')->limit(200)->get()
             ->map(function ($m) {
                 return $this->toScenario($m);
             })->all();
@@ -394,7 +437,7 @@ class DbStore implements Store
     public function scenario(int $id): ?array
     {
         $table = $this->table(Line::T_SCENARIO);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
 
         return isset($model) && $model->id ? $this->toScenario($model) : null;
     }
@@ -422,7 +465,7 @@ class DbStore implements Store
         if (!isset($table)) {
             return [];
         }
-        $steps = $table->getValueModel()->query()->where('parent_id', $scenarioId)->where('parent_type', Line::T_SCENARIO)->limit(100)->get()
+        $steps = $this->query($table)->where('parent_id', $scenarioId)->where('parent_type', Line::T_SCENARIO)->limit(100)->get()
             ->map(function ($m) use ($scenarioId) {
                 $v = $this->values($m);
 
@@ -724,7 +767,7 @@ class DbStore implements Store
     public function broadcast(int $id): ?array
     {
         $table = $this->table(Line::T_BROADCAST);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
 
         return isset($model) && $model->id ? $this->toBroadcast($model) : null;
     }
@@ -759,7 +802,7 @@ class DbStore implements Store
     public function updateBroadcast(int $id, array $fields): void
     {
         $table = $this->table(Line::T_BROADCAST);
-        $model = isset($table) ? $table->getValueModel($id) : null;
+        $model = isset($table) ? $this->find($table, $id) : null;
         if (!isset($model) || !$model->id) {
             return;
         }
@@ -782,7 +825,7 @@ class DbStore implements Store
             return [];
         }
 
-        return $table->getValueModel()->query()->whereIn($this->key($table, 'state'), ['scheduled', 'sending'])->orderBy('id')->limit(50)->get()
+        return $this->query($table)->whereIn($this->key($table, 'state'), ['scheduled', 'sending'])->orderBy('id')->limit(50)->get()
             ->map(function ($m) {
                 return $this->toBroadcast($m);
             })->filter(function ($b) use ($now) {
@@ -835,7 +878,7 @@ class DbStore implements Store
         if (!isset($table)) {
             return 0;
         }
-        $q = $table->getValueModel()->query()->where($this->key($table, 'channel'), strval($channelId));
+        $q = $this->query($table)->where($this->key($table, 'channel'), strval($channelId));
         if ($state !== null) {
             $q->where($this->key($table, 'state'), $state);
         }

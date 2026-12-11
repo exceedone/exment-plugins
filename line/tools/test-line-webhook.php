@@ -167,4 +167,78 @@ check('an event just in is not taken by the batch yet (one minute)', Events::run
 $env->now += 61;
 check('after a minute the batch takes it', Events::run($env->ctx, null, $env->now + 50) === 1 && $store->t['events'][$r['ids'][0]]['state'] === 'done');
 
+// ---- the door (Webhook::receive): every answer that is not 2xx has its reason --------------------
+$door = new Env();
+$dKey = $door->channel['webhook_key'];
+$dSecret = $door->store->secrets($door->channel['id'])['secret'];
+$verify = $body([]);
+$vSig = Signature::sign($verify, $dSecret);
+$never = function () {
+    return false;
+};
+$receive = function (array $o = []) use ($door, $dKey, $verify, $vSig, $never) {
+    return Webhook::receive(
+        array_key_exists('store', $o) ? $o['store'] : $door->store,
+        $o['installed'] ?? true,
+        $o['feature'] ?? true,
+        $o['tooMany'] ?? $never,
+        $o['key'] ?? $dKey,
+        $o['length'] ?? strlen($o['body'] ?? $verify),
+        $o['body'] ?? $verify,
+        array_key_exists('sig', $o) ? $o['sig'] : $vSig,
+        $door->now
+    );
+};
+$r = $receive();
+check('LINE\'s "Verify" with the right secret: 200, the channel noted', $r['status'] === 200 && $r['verify'] === true && $r['reason'] === 'verify' && intval($r['channel']['id'] ?? 0) === $door->channel['id'] && $r['count'] === false, $r);
+$r = $receive(['installed' => false, 'store' => null]);
+check('not set up: 404 not_installed', $r['status'] === 404 && $r['reason'] === 'not_installed');
+$r = $receive(['length' => Webhook::MAX_BODY + 1]);
+check('Content-Length over 1 MB: 413 too_large', $r['status'] === 413 && $r['reason'] === 'too_large');
+$r = $receive(['feature' => false]);
+check('the feature off: 404 feature_off, noted on the channel of the key', $r['status'] === 404 && $r['reason'] === 'feature_off' && intval($r['channel']['id'] ?? 0) === $door->channel['id'] && !$r['count']);
+$r = $receive(['tooMany' => function () {
+    return true;
+}]);
+check('an address that waits: 429 rate_limited (the channel noted)', $r['status'] === 429 && $r['reason'] === 'rate_limited' && isset($r['channel']) && !$r['count']);
+$r = $receive(['key' => str_repeat('Z', 24)]);
+check('a key of no channel (the old key after a new one): 404 key_unknown, counted', $r['status'] === 404 && $r['reason'] === 'key_unknown' && $r['channel'] === null && $r['count']);
+$r = $receive(['sig' => Signature::sign($verify, str_repeat('0', 32))]);
+check('another secret: 401 signature_mismatch, counted', $r['status'] === 401 && $r['reason'] === 'signature_mismatch' && $r['count']);
+$r = $receive(['sig' => null]);
+check('no X-Line-Signature: 401 no_signature, counted', $r['status'] === 401 && $r['reason'] === 'no_signature' && $r['count']);
+$r = $receive(['body' => 'not json', 'sig' => Signature::sign('not json', $dSecret)]);
+check('signed, not JSON: 400 bad_json', $r['status'] === 400 && $r['reason'] === 'bad_json' && !$r['count']);
+$door->store->putSecrets($door->channel['id'], ['secret' => null, 'secret_stored' => true]);
+$r = $receive();
+check('a secret kept but not readable (the keys of the site changed): 401 secret_unreadable, not counted', $r['status'] === 401 && $r['reason'] === 'secret_unreadable' && !$r['count'], $r);
+$door->store->putSecrets($door->channel['id'], ['secret' => null]);
+$r = $receive();
+check('no secret set: 401 no_secret, not counted', $r['status'] === 401 && $r['reason'] === 'no_secret' && !$r['count']);
+$door->store->putSecrets($door->channel['id'], ['secret' => $dSecret]);
+$follow = $body([$event('follow', 'DOOR1', 1767225600000, ['replyToken' => 'rd'])]);
+$r = $receive(['body' => $follow, 'sig' => Signature::sign($follow, $dSecret)]);
+check('a follow, signed: 200, the event kept for after the answer', $r['status'] === 200 && count($r['ids']) === 1 && $r['reason'] === 'ok', $r);
+$r = $receive(['body' => $follow, 'sig' => Signature::sign($follow, $dSecret)]);
+check('the same follow again (a redelivery): 200, not kept twice', $r['status'] === 200 && count($r['ids']) === 0);
+$codes = [];
+foreach ([['installed' => false, 'store' => null], ['length' => Webhook::MAX_BODY + 1], ['feature' => false], ['key' => str_repeat('Z', 24)], ['sig' => 'x'], ['sig' => null]] as $o) {
+    $codes[] = $receive($o)['reason'];
+}
+check('every reason given is one of Webhook::REFUSED', count(array_diff($codes, Webhook::REFUSED)) === 0, $codes);
+
+// the bug of 0.1.0 (seen on Exment 7.3.9): in a web request without a user, Exment finds no row
+// of a custom table, so the channel of the key was "unknown" for every request of LINE (404,
+// counted, LINE sent again; after 20 of them, 429 for 30 minutes). A store that finds nothing, as
+// DbStore did then (test-line-dbstore-scope.php has DbStore itself):
+$blind = new class () extends MemoryStore {
+    public function channelByKey(string $key): ?array
+    {
+        return null;
+    }
+};
+$blind->putChannel(['webhook_key' => $dKey]);
+$r = Webhook::receive($blind, true, true, $never, $dKey, strlen($verify), $verify, $vSig, $door->now);
+check('a store that cannot see the channel answers 404 key_unknown (what LINE got from 0.1.0)', $r['status'] === 404 && $r['reason'] === 'key_unknown');
+
 done();

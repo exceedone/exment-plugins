@@ -72,6 +72,9 @@ return [
         'webhook_help' => 'Enter this URL as the "Webhook URL" in LINE Developers. The key in the URL is not a secret (the signature is what protects it).',
         'no_key' => 'No key yet (running setup again adds one)',
         'not_verified' => 'Nothing has arrived from LINE yet',
+        'webhook_ok_at' => 'Last request taken from LINE',
+        'webhook_refused' => 'Last request from LINE refused',
+        'webhook_none' => 'None',
         'quiet' => 'Quiet hours',
         'no_secrets' => 'Connection not set up yet',
         'secret_set' => 'Set',
@@ -217,6 +220,21 @@ return [
     'reply' => [
         'opted_out' => 'Messages are now stopped. To receive them again, send "start".',
         'opted_in' => 'Messages are resumed.',
+    ],
+
+    // why LINE's request was refused (Webhook::REFUSED), on the channel page
+    'webhook_reason' => [
+        'not_installed' => 'The plugin is not set up yet (run the setup)',
+        'too_large' => 'The request was larger than 1 MB',
+        'feature_off' => 'The feature "Webhook from LINE" is off (turn it on in Feature management)',
+        'rate_limited' => 'Too many bad requests came from the address: it waits 30 minutes',
+        'key_unknown' => 'No channel has the key of the URL (after a new key, enter the new URL in LINE Developers)',
+        'no_secret' => 'The channel secret is not set',
+        'secret_unreadable' => 'The channel secret cannot be read (the keys of the site changed): enter it again',
+        'no_signature' => 'The request had no signature (it is not from LINE)',
+        'signature_mismatch' => 'The signature did not match: check the channel secret (LINE Developers, Basic settings)',
+        'bad_json' => 'The body was not the JSON of LINE',
+        'error' => 'An error on the server (see the log)',
     ],
 
     'reason' => [
