@@ -86,7 +86,7 @@
         if (!det || !det.editable || !D.me || typeof qfApply !== 'function') { return null; }
         var i = issueById(currentIssue) || det.issue;
         if (!i) { return null; }
-        var was = (qfValue(i, 'as') || []).map(String);
+        var was = (/** @type {any} */ (qfValue(i, 'as')) || []).map(String);
         if (was.indexOf(String(D.me)) >= 0) { return null; }
         var issueId = currentIssue;
         return function () {

@@ -285,7 +285,7 @@
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
-        if (to && card.contains(to)) { return; }
+        if (to && card.contains(/** @type {Node} */ (to))) { return; }
         HC.over = null;
         HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }

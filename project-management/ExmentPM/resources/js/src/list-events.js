@@ -26,7 +26,7 @@
     function setFilterVal(id, v) {
         var el = document.getElementById(id);
         if (!el) { return; }
-        var made = el.querySelector('option.pp-fmulti');
+        var made = /** @type {HTMLOptionElement} */ (el.querySelector('option.pp-fmulti'));
         if (String(v).indexOf(',') >= 0) {
             var head = (el.options[0] ? el.options[0].text.split(':')[0] : '');
             if (!made) {
@@ -327,7 +327,7 @@
             if (!alive()) { return; }
             if (!res || !res.ok || !res.updated) {
                 var why = res && Array.isArray(res.failed) && res.failed[0] ? res.failed[0].message : null;
-                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', 1) : null) : null));
+                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
             }
             refreshData(true);

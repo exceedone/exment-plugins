@@ -1,0 +1,27 @@
+{
+    // Type check of ExmentPM's JavaScript (it stays JavaScript: nothing is written).
+    //   npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.json
+    // script.js is checked as built (tools/build-pm-script.js joins resources/js/src/*.js into one
+    // function, so a piece alone does not know the variables of the others). An error points at a
+    // line of script.js: fix it in the file of src/ that holds that line, then build again.
+    // pm-globals.d.ts: what the page and the scripts put on window and on elements.
+    // pm-dom.d.ts: the members the scripts read from the elements they find, once for all of them.
+    "compilerOptions": {
+        "target": "ES2020",
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "allowJs": true,
+        "checkJs": true,
+        "noEmit": true,
+        "strict": false,
+        "skipLibCheck": true,
+        "types": []
+    },
+    "files": [
+        "pm-globals.d.ts",
+        "pm-dom.d.ts",
+        "../../ExmentPM/resources/js/script.js",
+        "../../ExmentPM/resources/js/topbar.js",
+        "../../ExmentPM/resources/js/issue-panel.js",
+        "../../ExmentPM/public/js/record-links.js"
+    ]
+}

@@ -512,7 +512,7 @@
         };
         if (d.t === 'text') {
             span.appendChild(input('text', 'v', d.l + ' ' + T.filter_contains));
-            span.firstChild.style.width = '140px';
+            /** @type {HTMLElement} */ (span.firstChild).style.width = '140px';
         } else if (d.t === 'number' || d.t === 'date') {
             var type = d.t === 'number' ? 'number' : 'date';
             var name = document.createElement('span');

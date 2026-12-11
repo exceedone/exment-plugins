@@ -243,7 +243,7 @@
             method: 'POST', credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token ? token.getAttribute('content') : '' },
             body: JSON.stringify({ issue_open: next })
-        }).then(function (r) { if (!r.ok) { throw new Error(r.status); } }).catch(function () {
+        }).then(function (r) { if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); } }).catch(function () {
             // not saved: the switch goes back, so it does not say what the next page will not do
             chosenMode = was;
             paintMode();
@@ -850,7 +850,7 @@
         var look = function () {
             if (S.open || String(location.hash || '').toUpperCase() !== '#ISSUE-' + want) { return; }
             // a row on the screen first, else one of a tab that is not open
-            var found = null;
+            var found = /** @type {any} */ (null);
             Array.prototype.forEach.call(document.querySelectorAll('a[href*="#issue-"]'), function (a) {
                 if (found && found.seen) { return; }
                 var h = parseIssueUrl(a.href, base, location.origin);
