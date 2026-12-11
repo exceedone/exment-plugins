@@ -256,6 +256,13 @@ test('the conditions line: one condition each, in words', () => {
     assert.deepStrictEqual(toks.filter((t) => t.k === 'at').map((t) => t.sub), ['12', '31']);
 });
 
+test('the conditions line: a person the list does not know reads as the value, not "?"', () => {
+    const f = barEnv();
+    f.setF({ as: 'me', rl: 'sa:999' });
+    const toks = f.condTokens();
+    assert.deepStrictEqual(toks.map((t) => t.l), ['担当者: me', '副担当者: 999']);
+});
+
 test('the conditions line: nothing in use, nothing said', () => {
     const f = barEnv();
     assert.deepStrictEqual(f.condTokens(), []);

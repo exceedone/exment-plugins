@@ -166,6 +166,8 @@
         var out = [];
         var push = function (k, label, sub) { out.push({ k: k, l: String(label), sub: sub == null ? '' : String(sub) }); };
         var names = function (v, nameOf) { return String(v).split(',').filter(Boolean).map(nameOf).join('、'); };
+        // a person the list does not know (a value typed in the address): the value as it is, not "?"
+        var personName = function (u) { var p = own(D.users, u); return p && p.n ? String(p.n) : String(u); };
         var meta = function (map) {
             return function (k) { var o = own(map, k); return o && typeof o === 'object' ? String(o.l) : (o != null ? String(o) : String(k)); };
         };
@@ -179,7 +181,7 @@
         if (FILTER.kw) { push('kw', L.cond_kw + ': ' + FILTER.kw); }
         if (FILTER.as) {
             push('as', L.f_as + ': ' + names(FILTER.as, function (u) {
-                return (D.me && String(u) === String(D.me)) ? L.cond_me : user(u).n;
+                return (D.me && String(u) === String(D.me)) ? L.cond_me : personName(u);
             }));
         }
         if (FILTER.ty) { push('ty', L.f_ty + ': ' + names(FILTER.ty, meta(D.types))); }
@@ -190,7 +192,7 @@
         if (FILTER.rl) {
             var rv = String(FILTER.rl), at = rv.indexOf(':');
             var role = at > 0 ? OCOLS.filter(function (c) { return c.k === rv.slice(0, at); })[0] : null;
-            push('rl', role ? L[role.l] + ': ' + user(rv.slice(at + 1)).n : L.f_rl + ': ' + rv);
+            push('rl', role ? L[role.l] + ': ' + personName(rv.slice(at + 1)) : L.f_rl + ': ' + rv);
         }
         if (FILTER.df) { push('df', L.lbl_difficulty + ': ' + (L['df_' + FILTER.df] || FILTER.df)); }
         if (FILTER.at) {

@@ -1907,7 +1907,7 @@ return [
         'assignees' => 'Responsables',
         'me' => 'Yo',
         'status' => 'Estado',
-        'open' => 'No terminadas',
+        'open' => 'Sin cerrar',
         'priority' => 'Prioridad',
         'type' => 'Tipo',
         'due' => 'Vencimiento',

@@ -1907,7 +1907,7 @@ return [
         'assignees' => 'Zuständige',
         'me' => 'Ich',
         'status' => 'Status',
-        'open' => 'Nicht abgeschlossen',
+        'open' => 'Nicht erledigt',
         'priority' => 'Priorität',
         'type' => 'Art',
         'due' => 'Fällig',

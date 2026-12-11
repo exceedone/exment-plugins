@@ -1907,7 +1907,7 @@ return [
         'assignees' => 'Người phụ trách',
         'me' => 'Tôi',
         'status' => 'Trạng thái',
-        'open' => 'Chưa hoàn thành',
+        'open' => 'Chưa xong',
         'priority' => 'Độ ưu tiên',
         'type' => 'Loại',
         'due' => 'Hạn',

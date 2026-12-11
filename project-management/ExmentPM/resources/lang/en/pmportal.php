@@ -1915,7 +1915,7 @@ return [
         'assignees' => 'Assignees',
         'me' => 'Me',
         'status' => 'Status',
-        'open' => 'Not closed',
+        'open' => 'Not done yet',
         'priority' => 'Priority',
         'type' => 'Type',
         'due' => 'Due',

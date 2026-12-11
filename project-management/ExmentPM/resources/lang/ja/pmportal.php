@@ -1917,7 +1917,7 @@ return [
         'assignees' => '担当者',
         'me' => '自分',
         'status' => '状態',
-        'open' => '完了以外',
+        'open' => '終わっていないもの',
         'priority' => '優先度',
         'type' => '種別',
         'due' => '期限',
