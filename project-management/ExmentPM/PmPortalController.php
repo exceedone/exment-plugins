@@ -1011,7 +1011,7 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         // which of them the reader may open: the table's own permission scope
-        $readable = array_flip(array_map('intval', $this->issue_table->getValueModel()->query()->whereIn('id', array_keys($rows))->pluck('id')->all()));
+        $readable = array_flip(array_map('intval', $this->issue_table->getValueModel()->query()->whereIn('id', array_keys($rows))->toBase()->pluck('id')->all()));
 
         $out = [];
         foreach ($up as $id => $parent) {
@@ -1743,7 +1743,7 @@ class PmPortalController extends AdminControllerBase
             ->where('parent_id', $project->id)
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('id', $wanted)
-            ->pluck('id')
+            ->toBase()->pluck('id')
             ->all();
         $count = Star::markReadMany($this->issue_table->table_name, $ids, \Exment::getUserId(), $read);
 
@@ -1759,7 +1759,8 @@ class PmPortalController extends AdminControllerBase
         $ids = $this->issue_table->getValueModel()
             ->where('parent_id', $project->id)
             ->where('parent_type', $this->project_table->table_name)
-            ->pluck('id')
+            // (the base query: no cast per id; ISS03038)
+            ->toBase()->pluck('id')
             ->all();
         $count = Star::markReadMany($this->issue_table->table_name, $ids, \Exment::getUserId());
 
@@ -2081,7 +2082,9 @@ class PmPortalController extends AdminControllerBase
             : $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
                 ->whereNull('deleted_at')
                 ->where('parent_type', $projectName)->where('parent_id', $project->id)
-                ->pluck('id');
+                // the ids from the base query: Eloquent's pluck makes each id go through the
+                // model's cast - 130 ms for 5,000 issues, 3 ms this way (ISS03038)
+                ->toBase()->pluck('id');
         $parentIds = $parentIds->map(function ($id) {
             // as strings, the type of the indexed column, so that its index is used
             return strval(intval($id));
