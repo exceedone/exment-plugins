@@ -583,7 +583,9 @@
         if (!defs.length) { return; }
         var T = L.attributes || {};
         var lead = document.createElement('span');
-        lead.textContent = (T.section || '') + ':';
+        // the plugin's word for them (追加の項目), as on the issue's screen
+        lead.className = 'pp-f-at-h';
+        lead.textContent = (L.lbl_custom_fields || T.section || '') + ':';
         lead.style.cssText = 'color:var(--bl-sub);font-size:12px;';
         box.appendChild(lead);
         defs.forEach(function (d) { box.appendChild(atFilterControl(d, T)); });

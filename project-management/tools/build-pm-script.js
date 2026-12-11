@@ -33,6 +33,7 @@ const FILES = [
     'review-reactions.js', // review request, reactions
     'home.js',             // project head, home, archive
     'list.js',             // issue list, bulk edit, CSV, saved conditions, staying current
+    'list-bar.js',         // the list's bar: ＋条件, the conditions line, the chips
     'burndown.js',
     'issue-detail.js',     // issue detail, quick edit, related issues
     'issue-record-links.js', // the records of other tables an issue links to

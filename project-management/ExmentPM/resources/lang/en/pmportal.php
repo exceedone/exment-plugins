@@ -1833,6 +1833,18 @@ return [
     'oc_menu' => 'Columns to show',
     'lv_menu' => 'View',
     'lv_wrap' => 'Wrap subjects',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '+ Filters',
+    'f_more_tip' => 'Filter by more conditions (milestone, category, read and more)',
+    'q_more' => 'More',
+    'cond_label' => 'Current conditions',
+    'cond_cnt' => ':n of :all',
+    'cond_rm' => 'Remove ":name"',
+    'cond_clear' => 'Remove all',
+    'cond_kw' => 'Keyword',
+    'cond_me' => 'Me',
+    'cond_sort' => 'Sort',
+    'parent_pfx' => 'Parent :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

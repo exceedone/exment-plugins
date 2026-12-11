@@ -1825,6 +1825,18 @@ return [
     'oc_menu' => 'Cột hiển thị',
     'lv_menu' => 'Hiển thị',
     'lv_wrap' => 'Xuống dòng tiêu đề',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '+ Điều kiện',
+    'f_more_tip' => 'Lọc theo điều kiện khác (mốc, danh mục, đã đọc...)',
+    'q_more' => 'Khác',
+    'cond_label' => 'Điều kiện hiện tại',
+    'cond_cnt' => ':n / :all',
+    'cond_rm' => 'Bỏ ":name"',
+    'cond_clear' => 'Bỏ tất cả',
+    'cond_kw' => 'Từ khóa',
+    'cond_me' => 'Tôi',
+    'cond_sort' => 'Sắp xếp',
+    'parent_pfx' => 'Cha :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

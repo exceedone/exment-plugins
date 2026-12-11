@@ -1691,7 +1691,9 @@ window.PmPortalBoot = function () {
         if (!defs.length) { return; }
         var T = L.attributes || {};
         var lead = document.createElement('span');
-        lead.textContent = (T.section || '') + ':';
+        // the plugin's word for them (追加の項目), as on the issue's screen
+        lead.className = 'pp-f-at-h';
+        lead.textContent = (L.lbl_custom_fields || T.section || '') + ':';
         lead.style.cssText = 'color:var(--bl-sub);font-size:12px;';
         box.appendChild(lead);
         defs.forEach(function (d) { box.appendChild(atFilterControl(d, T)); });
@@ -1976,27 +1978,28 @@ window.PmPortalBoot = function () {
                 '<span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
-            // the project's settings, where they are looked for -
-            // beside its name, for the people who may change them (the same
-            // rule as the 設定 tab).
+            // the project's settings beside its name: a phone only, which has no
+            // 設定 tab (a wide screen has it at the right end of the tabs)
             (D.can && D.can.manage ? '<a class="bl-projset" href="#settings" title="' + esc(L.proj_settings) + '" aria-label="' + esc(L.proj_settings) + '">' +
                 '<i class="fa fa-cog"></i><span class="tx">' + esc(L.proj_settings) + '</span></a>' : '') +
-            // S4: on a phone the dates, the manager, the note and the people
-            // wait behind this button, so the head is one line.
-            '<button type="button" class="bl-projmore" aria-expanded="false" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
-            '</span><div class="bl-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
+            // S4: the dates, the manager and the note wait behind this ⓘ, so the
+            // head is one line (on a phone the people too).
+            '<button type="button" class="bl-projmore" aria-expanded="false" aria-controls="pp-projmeta" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
+            '</span><div class="bl-projmeta" id="pp-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
             esc(p.start || '—') + ' 〜 ' + esc(p.end || '—') + '</span>' +
             '<span class="mi"><i class="fa fa-user"></i>' + esc(L.role_pm) + ': ' + esc(user(p.manager).n) + '</span>' +
             (p.note ? '<a class="bl-projnote" href="javascript:void(0);" aria-expanded="false" title="' + esc(p.note) + '">' +
                 '<i class="fa fa-info-circle"></i><span class="tx">' + esc(p.note) + '</span></a>' : '') + '</div></div>' +
             // avatars, fetched-at and the refresh button wrap as one group
-            '<div class="bl-projside"><div class="bl-avatars">' + avlist(people) + '</div>' +
+            // the first five, then "+N" (the others' names on it)
+            '<div class="bl-projside"><div class="bl-avatars">' + headAvatars(people, 5) + '</div>' +
             // A check that finds nothing changed is silent, which reads exactly
             // like a check that never ran. The time the data on screen was
             // fetched is what tells the two apart.
             '<span class="pp-freshat">' + esc(String(L.rf_at).replace(':time', String(D.now || ''))) + '</span>' +
-            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" title="' + esc(L.rf_button) + '">' +
-            '<i class="fa fa-refresh"></i> ' + esc(L.rf_button) + '</a></div>' +
+            // ⟳ alone (its word in its tooltip and read out)
+            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" role="button" title="' + esc(L.rf_button) + '" aria-label="' + esc(L.rf_button) + '">' +
+            '<i class="fa fa-refresh" aria-hidden="true"></i><span class="tx"> ' + esc(L.rf_button) + '</span></a></div>' +
             // POS-1: the one 課題の追加 inside a project, at the right of its
             // name's row (the top bar's is for the pages across projects).
             (CAN_ADD_ISSUE && !p.archived ? '<a class="bl-btn-main pp-projadd" href="#new" title="' + esc(L.pos_add_tip) + '">' +
@@ -2017,6 +2020,37 @@ window.PmPortalBoot = function () {
                 }
             });
         }
+    }
+
+    // The people of the project in the head: the first `max`, then "+N" with the
+    // others' names in its tooltip.
+    function headAvatars(people, max) {
+        var list = people || [];
+        if (list.length <= max) { return avlist(list); }
+        var rest = list.slice(max);
+        var names = rest.map(function (u) { return user(u).n; }).join('、');
+        return avlist(list.slice(0, max)) +
+            '<span class="bl-av pp-av-more" title="' + esc(names) + '" aria-label="' + esc(names) + '">+' + rest.length + '</span>';
+    }
+    // The ⓘ's box closes on a click outside it, and with Esc (a wide screen: on a
+    // phone it opens in the head itself and stays until ⓘ is pressed again).
+    document.addEventListener('click', function onPpProjInfo(ev) {
+        if (!alive()) { document.removeEventListener('click', onPpProjInfo); return; }
+        var head = document.getElementById('pp-projhead');
+        if (!head || !head.classList.contains('info-open')) { return; }
+        if (ev.target.closest && ev.target.closest('.bl-projmore, .bl-projmeta')) { return; }
+        if (window.matchMedia && !window.matchMedia('(min-width: 761px)').matches) { return; }
+        projInfoClose(head);
+    });
+    document.addEventListener('keydown', function onPpProjInfoKey(ev) {
+        if (!alive()) { document.removeEventListener('keydown', onPpProjInfoKey); return; }
+        var head = document.getElementById('pp-projhead');
+        if (head && head.classList.contains('info-open') && ppEscKey(ev)) { projInfoClose(head); }
+    });
+    function projInfoClose(head) {
+        head.classList.remove('info-open');
+        var more = head.querySelector('.bl-projmore');
+        if (more) { more.setAttribute('aria-expanded', 'false'); }
     }
 
     /* ------------------------------------------------ home -------------- */
@@ -2289,9 +2323,8 @@ window.PmPortalBoot = function () {
         var box = document.getElementById('pp-hint-list');
         if (!box) { return; }
         if (!hintWants('saved', { matched: matched, saved: saved })) { box.hidden = true; return; }
-        hintShow(box, 'saved', L.hint_saved, L.hint_saved_go, function () {
-            if (typeof sfMenu === 'function') { sfMenu(true); }
-        });
+        // in the 保存した条件 menu itself: no link to it
+        hintShow(box, 'saved', L.hint_saved, '', null);
     }
     /* ------------------------------------------------ issues ------------ */
     // rl: one of the other people of an issue, as "<role>:<user>"
@@ -2432,11 +2465,9 @@ window.PmPortalBoot = function () {
         return vis;
     }
     function syncTreeControls(parents) {
-        var btn = document.getElementById('pp-tree-btn');
-        if (btn) {
-            btn.classList.toggle('active', TREE_ON);
-            btn.setAttribute('aria-pressed', TREE_ON ? 'true' : 'false');
-        }
+        // 親子で表示: a box in the 表示 menu
+        var btn = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-tree-btn'));
+        if (btn && btn.checked !== TREE_ON) { btn.checked = TREE_ON; }
         ['pp-tree-open', 'pp-tree-close'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) { el.hidden = !TREE_ON || !parents; }
@@ -2978,8 +3009,7 @@ window.PmPortalBoot = function () {
             if (ev.target.closest && ev.target.closest('.pp-empty-clear')) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                var clear = document.getElementById('pp-f-clear');
-                if (clear) { clear.click(); }
+                filtersReset();
                 return;
             }
             var pen = ev.target.closest && ev.target.closest('.pp-ed-pen');
@@ -3024,16 +3054,24 @@ window.PmPortalBoot = function () {
         document.getElementById('pp-sttabs').innerHTML = tabs;
 
         var chips = '';
+        // Counted over the whole project, like the status tabs above -
+        // a count that moved with the other filters would make the row
+        // read as a running total rather than as a set of shortcuts.
+        QCHIP_COUNTS = {};
+        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
-            // Counted over the whole project, like the status tabs above -
-            // a count that moved with the other filters would make the row
-            // read as a running total rather than as a set of shortcuts.
-            var n = (D.issues || []).filter(c.t).length;
+            if (plan.row.indexOf(c.k) < 0) { return; }
             var on = FILTER.q === c.k;
             chips += '<button type="button" class="bl-qchip' + (c.warn ? ' warn' : '') + (on ? ' active' : '') +
                 '" data-q="' + c.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + n + '</span></button>';
+                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + QCHIP_COUNTS[c.k] + '</span></button>';
         });
+        if (plan.more.length) {
+            chips += '<button type="button" class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true">' + esc(L.q_more) +
+                ' <i class="fa fa-caret-down"></i></button>';
+        }
         document.getElementById('pp-qchips').innerHTML = chips + mineAllLink();
 
         var selAs = document.getElementById('pp-f-as');
@@ -3113,10 +3151,6 @@ window.PmPortalBoot = function () {
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
         setVal('pp-pg-size', String(PAGE.size));
-        // Offered only when there is something to clear, so the row does not
-        // carry a permanently dead link.
-        var clear = document.getElementById('pp-f-clear');
-        if (clear) { clear.hidden = !anyFilter(); }
     }
     function anyFilter() {
         if (sortActive()) { return true; }
@@ -3179,6 +3213,8 @@ window.PmPortalBoot = function () {
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
+        // the filters in use in the row, the others behind ＋条件 (list-bar.js)
+        fbarLayout();
         renderSortHead();
         var ocols = ocolsShown();
 
@@ -3217,8 +3253,11 @@ window.PmPortalBoot = function () {
         page.forEach(function (item) {
             shown++;
             var i = TREE_ON ? item.i : item;
-            var parent = i.parent && issueById(i.parent)
-                ? '<span class="parent">' + esc(issueById(i.parent).key) + ' &gt;</span>' : '';
+            // the parent: 「親 425 ›」, a link to it (its whole key and subject on hover)
+            var par = i.parent ? issueById(i.parent) : null;
+            var parent = par
+                ? '<a class="parent" href="#issue-' + esc(keyRef(par)) + '" title="' + esc(L.lbl_parent + ': ' + par.key + ' ' + par.subject) + '">' +
+                    esc(String(L.parent_pfx || ':n').replace(':n', keyNum(par))) + ' ›</a>' : '';
             var tgl = '', ind = '';
             if (TREE_ON) {
                 // The "KEY >" prefix is only needed where the parent is not the
@@ -3252,7 +3291,8 @@ window.PmPortalBoot = function () {
                 // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
                 // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
                 '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
-                    (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) +
+                    // the unread dot says what it is (a tooltip, and read out)
+                    (i.unread ? '<span class="pp-udot" role="img" title="' + esc(L.row_unread) + '" aria-label="' + esc(L.row_unread) + '"></span>' : '') + parent + rcMark(i) +
                     '<span class="pp-stx">' + esc(i.subject) + '</span>' +
                     (i.sub ? '<span class="pp-subsub">' + esc(i.sub) + '</span>' : '') + '</div></td>' +
                 '<td class="c-as">' + avlist(i.as) + '</td>' +
@@ -3273,6 +3313,8 @@ window.PmPortalBoot = function () {
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the count and the conditions in use, right above the table
+        renderCond(matched.length);
         // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
         ppListWarm();
         renderPager(total, from, shown, pages, matched.length);
@@ -3956,6 +3998,281 @@ window.PmPortalBoot = function () {
         var r = btn.getBoundingClientRect();
         ctxOpen(r.left, r.bottom + 2, listMoreItems());
     });
+    /* ------------------------------------------------ the filter bar ---- */
+    // The issue list's bar, with fewer things at a glance (round 2 of the list):
+    // - ＋条件: the keyword, 担当者, 種別 and 優先度 always stand in the row; the
+    //   other filters wait in the ＋条件 menu, and stand in the row while they are
+    //   in use, so nothing that narrows the list is ever out of sight. The number
+    //   on ＋条件 is how many of those other filters are in use (each custom
+    //   attribute with a value counts once): the ones standing in the row because
+    //   of it, said once more on the button that holds them.
+    // - the conditions line right above the table: the count, each condition in use
+    //   with its ×, and すべて外す (the reset 条件をクリア was).
+    // - the chips: a chip with nothing to show is left out (unless it is the one on),
+    //   and 自分が作成 waits in ほか▾.
+    // Only where things are shown changes: FILTER, the address, the saved conditions
+    // and the default of the list hold every filter as before.
+    var FBAR_MORE = [
+        { k: 'ms', id: 'pp-f-ms' }, { k: 'cat', id: 'pp-f-cat' }, { k: 'rd', id: 'pp-f-rd' },
+        { k: 'rl', id: 'pp-f-rl' }, { k: 'df', id: 'pp-f-df' }, { k: 'at', id: 'pp-f-at' }
+    ];
+    // Which of the other filters stand in the row (in use), which wait in the menu,
+    // and the number on the button. offered: the filters this project has (key ->
+    // true); atN: how many custom attributes have a value in the filter.
+    function fbarPlan(filter, offered, atN) {
+        var plan = { out: [], menu: [], n: 0 };
+        FBAR_MORE.forEach(function (f) {
+            if (!offered[f.k]) { return; }
+            var used = f.k === 'at' ? atN > 0 : (filter[f.k] !== '' && filter[f.k] != null);
+            (used ? plan.out : plan.menu).push(f.k);
+            if (used) { plan.n += f.k === 'at' ? atN : 1; }
+        });
+
+        return plan;
+    }
+    function fbarOffered() {
+        var out = {};
+        FBAR_MORE.forEach(function (f) {
+            if (f.k === 'at') { out.at = atDefs().length > 0; return; }
+            var el = document.getElementById(f.id);
+            out[f.k] = !!el && !el.hidden;
+        });
+
+        return out;
+    }
+    // the custom attributes of this project with a value in the filter
+    function fbarAtCount() {
+        var f = FILTER.at ? atFilterParse(FILTER.at) : {};
+        return atDefs().filter(function (d) { return own(f, String(d.id)) !== undefined; }).length;
+    }
+    // While the menu is open nothing moves under the pointer (a filter set in it, a
+    // text typed into it): it is laid out again when the menu closes.
+    var FBAR = { open: false };
+    // el before `before` in parent, moved only when it is not there already (a
+    // focused select moved in the document loses its focus)
+    function fbarPut(el, parent, before) {
+        if (el.parentNode === parent && el.nextElementSibling === before) { return; }
+        parent.insertBefore(el, before);
+    }
+    function fbarLayout() {
+        var wrap = document.getElementById('pp-fm-wrap');
+        var menu = document.getElementById('pp-fm-menu');
+        var btn = document.getElementById('pp-fm-btn');
+        var row = wrap ? /** @type {HTMLElement} */ (wrap.parentNode) : null;
+        if (!wrap || !menu || !btn || !row) { return; }
+        var plan = fbarPlan(FILTER, fbarOffered(), fbarAtCount());
+        var n = document.getElementById('pp-fm-n');
+        if (n) { n.textContent = plan.n ? ' (' + plan.n + ')' : ''; }
+        btn.classList.toggle('on', plan.n > 0);
+        if (FBAR.open) { return; }
+        var el = function (k) {
+            var f = FBAR_MORE.filter(function (x) { return x.k === k; })[0];
+            return f ? document.getElementById(f.id) : null;
+        };
+        // in the row, in the order of FBAR_MORE, right before ＋条件; the custom
+        // attributes on a line of their own under the row
+        var before = /** @type {Element} */ (wrap);
+        plan.out.slice().reverse().forEach(function (k) {
+            var e = el(k);
+            if (!e || k === 'at') { return; }
+            fbarPut(e, row, before);
+            before = e;
+        });
+        var at = el('at');
+        if (at && plan.out.indexOf('at') >= 0 && row.parentNode) {
+            if (!(at.parentNode === row.parentNode && at.previousElementSibling === row)) {
+                row.parentNode.insertBefore(at, row.nextSibling);
+            }
+        }
+        // the rest in the menu, in the same order
+        var next = null;
+        plan.menu.slice().reverse().forEach(function (k) {
+            var e = el(k);
+            if (!e) { return; }
+            fbarPut(e, menu, next);
+            next = e;
+        });
+        // a filter the project does not have goes back into the menu (hidden there)
+        FBAR_MORE.forEach(function (f) {
+            if (plan.out.indexOf(f.k) >= 0 || plan.menu.indexOf(f.k) >= 0) { return; }
+            var e = document.getElementById(f.id);
+            if (e && e.parentNode !== menu) { menu.appendChild(e); }
+        });
+        // nothing left to offer: no button
+        wrap.hidden = !plan.menu.length;
+    }
+    function fbarMenu(open) {
+        var menu = document.getElementById('pp-fm-menu');
+        var btn = document.getElementById('pp-fm-btn');
+        if (!menu || !btn) { return; }
+        if (!open && menu.hidden) { return; }
+        FBAR.open = !!open;
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            // one menu of the bar open at a time
+            sfMenu(false);
+            ocMenuClose();
+            var first = /** @type {HTMLElement|null} */ (menu.querySelector('select:not([hidden]), input'));
+            if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+            return;
+        }
+        fbarLayout();
+    }
+    (function () {
+        var btn = document.getElementById('pp-fm-btn');
+        var menu = document.getElementById('pp-fm-menu');
+        if (!btn || !menu) { return; }
+        btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            fbarMenu(menu.hidden);
+        });
+        menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        document.addEventListener('click', function onPpFm(ev) {
+            if (!alive()) { document.removeEventListener('click', onPpFm); return; }
+            if (menu.hidden) { return; }
+            // the calendar of a date and the picker of several values belong to the menu
+            var t = /** @type {Element|null} */ (ev.target);
+            if (t && t.closest && t.closest('.pp-date-host, #pp-fpick')) { return; }
+            fbarMenu(false);
+        });
+        document.addEventListener('keydown', function onPpFmKey(ev) {
+            if (!alive()) { document.removeEventListener('keydown', onPpFmKey); return; }
+            if (menu.hidden || !ppEscKey(ev) || document.getElementById('pp-fpick')) { return; }
+            fbarMenu(false);
+            btn.focus();
+        });
+    }());
+
+    /* ---- the conditions line ---- */
+    // The name a column of the list goes by.
+    function sortName(by) {
+        var oc = OCOLS.filter(function (c) { return c.k === by; })[0];
+        if (oc) { return String(L[oc.l] || by); }
+        var m = /^at(\d+)$/.exec(String(by));
+        if (m) { var d = atDef(m[1]); return d ? String(d.l) : String(by); }
+        if (by === 'al') { return String(L.col_alias || by); }
+        return String(L['col_' + by] || by);
+    }
+    // A custom attribute's filter as it reads: a range, or the value
+    function atCondText(d, v) {
+        if (Array.isArray(v)) { return String(v[0] || '') + '〜' + String(v[1] || ''); }
+        return atText(d, v, atUserName) || String(v);
+    }
+    // Every condition in use, one each: { k: the filter, l: what it reads, sub: the
+    // custom attribute's id }. In the order of the bar: the status, the chip, the
+    // keyword, the filters, the sort.
+    function condTokens() {
+        var out = [];
+        var push = function (k, label, sub) { out.push({ k: k, l: String(label), sub: sub == null ? '' : String(sub) }); };
+        var names = function (v, nameOf) { return String(v).split(',').filter(Boolean).map(nameOf).join('、'); };
+        var meta = function (map) {
+            return function (k) { var o = own(map, k); return o && typeof o === 'object' ? String(o.l) : (o != null ? String(o) : String(k)); };
+        };
+        if (FILTER.st) {
+            push('st', FILTER.st === ST_NOT_DONE ? L.f_not_done : ((own(ST, FILTER.st) || {}).l || FILTER.st));
+        }
+        if (FILTER.q) {
+            var chip = QCHIPS.filter(function (c) { return c.k === FILTER.q; })[0];
+            push('q', chip ? L[chip.l] : FILTER.q);
+        }
+        if (FILTER.kw) { push('kw', L.cond_kw + ': ' + FILTER.kw); }
+        if (FILTER.as) {
+            push('as', L.f_as + ': ' + names(FILTER.as, function (u) {
+                return (D.me && String(u) === String(D.me)) ? L.cond_me : user(u).n;
+            }));
+        }
+        if (FILTER.ty) { push('ty', L.f_ty + ': ' + names(FILTER.ty, meta(D.types))); }
+        if (FILTER.pr) { push('pr', L.f_pr + ': ' + names(FILTER.pr, meta(D.priorities))); }
+        if (FILTER.ms) { push('ms', L.f_ms + ': ' + names(FILTER.ms, meta(D.milestones))); }
+        if (FILTER.cat) { push('cat', L.f_cat + ': ' + names(FILTER.cat, meta(D.categories))); }
+        if (FILTER.rd) { push('rd', L.f_rd + ': ' + (FILTER.rd === 'unread' ? L.f_rd_unread : L.f_rd_read)); }
+        if (FILTER.rl) {
+            var rv = String(FILTER.rl), at = rv.indexOf(':');
+            var role = at > 0 ? OCOLS.filter(function (c) { return c.k === rv.slice(0, at); })[0] : null;
+            push('rl', role ? L[role.l] + ': ' + user(rv.slice(at + 1)).n : L.f_rl + ': ' + rv);
+        }
+        if (FILTER.df) { push('df', L.lbl_difficulty + ': ' + (L['df_' + FILTER.df] || FILTER.df)); }
+        if (FILTER.at) {
+            var f = atFilterParse(FILTER.at);
+            atDefs().forEach(function (d) {
+                var v = own(f, String(d.id));
+                if (v !== undefined) { push('at', d.l + ': ' + atCondText(d, v), d.id); }
+            });
+        }
+        if (sortActive()) { push('so', L.cond_sort + ': ' + sortName(SORT.by) + (SORT.dir === 'desc' ? ' ↓' : ' ↑')); }
+
+        return out;
+    }
+    // One condition taken off (the caller draws the list again).
+    function condDrop(tok) {
+        if (!tok) { return; }
+        if (tok.k === 'so') { SORT.by = SORT_DEF.by; SORT.dir = SORT_DEF.dir; return; }
+        if (tok.k === 'at') {
+            var f = atFilterParse(FILTER.at);
+            delete f[String(tok.sub)];
+            FILTER.at = atFilterString(f);
+            return;
+        }
+        if (FILTER_FIELDS.indexOf(tok.k) >= 0) { FILTER[tok.k] = ''; }
+    }
+    var COND_TOKENS = [];
+    function renderCond(matched) {
+        var box = document.getElementById('pp-cond');
+        if (!box) { return; }
+        COND_TOKENS = condTokens();
+        var all = (D.issues || []).length + arCount();
+        var html = '<span class="pp-cond-n">' + esc(String(L.cond_cnt).replace(':n', String(matched)).replace(':all', String(all))) + '</span>';
+        html += COND_TOKENS.map(function (t, n) {
+            var rm = String(L.cond_rm).replace(':name', t.l);
+            return '<span class="pp-ctok">' + esc(t.l) + '<button type="button" class="x" data-ctok="' + n + '" title="' + esc(rm) +
+                '" aria-label="' + esc(rm) + '">&times;</button></span>';
+        }).join('');
+        if (anyFilter()) { html += '<button type="button" class="pp-cond-clear">' + esc(L.cond_clear) + '</button>'; }
+        box.innerHTML = html;
+    }
+    (function () {
+        var box = document.getElementById('pp-cond');
+        if (!box) { return; }
+        box.addEventListener('click', function (ev) {
+            var t = /** @type {Element} */ (ev.target);
+            if (t.closest('.pp-cond-clear')) { filtersReset(); return; }
+            var x = t.closest('[data-ctok]');
+            if (!x) { return; }
+            var n = parseInt(x.getAttribute('data-ctok'), 10);
+            condDrop(COND_TOKENS[n]);
+            afterFilterChange();
+            // the focus on the next condition's ×, or on the keyword when none is left
+            var xs = box.querySelectorAll('[data-ctok]');
+            var to = /** @type {HTMLElement|null} */ (xs[Math.min(n, xs.length - 1)] || document.getElementById('pp-f-kw'));
+            if (to) { try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); } }
+        });
+    }());
+
+    /* ---- the chips ---- */
+    // in ほか▾ unless it is the one on
+    var QCHIP_MORE = ['created'];
+    // Which chips stand in the row and which wait in ほか▾: a chip with nothing to
+    // show is left out, the one on always stands. counts: key -> issues.
+    function chipPlan(counts, active) {
+        var plan = { row: [], more: [] };
+        QCHIPS.forEach(function (c) {
+            var on = active === c.k;
+            if (!on && !counts[c.k]) { return; }
+            if (!on && QCHIP_MORE.indexOf(c.k) >= 0) { plan.more.push(c.k); return; }
+            plan.row.push(c.k);
+        });
+
+        return plan;
+    }
+    var QCHIP_COUNTS = {};
+    function qchipMoreItems() {
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
+        return plan.more.map(function (k) {
+            var c = QCHIPS.filter(function (x) { return x.k === k; })[0];
+            return { l: L[c.l] + ' ' + (QCHIP_COUNTS[k] || 0), i: c.i, f: function () { FILTER.q = k; afterFilterChange(); } };
+        });
+    }
     /* ------------------------------------------------ burndown ---------- */
     function renderBurndownSelect() {
         var sel = document.getElementById('pp-bd-select');
@@ -15241,6 +15558,14 @@ window.PmPortalBoot = function () {
     document.getElementById('pp-qchips').addEventListener('click', function (ev) {
         var b = ev.target.closest('.bl-qchip');
         if (!b) { return; }
+        // ほか▾: the chips that wait there, as a menu under it
+        if (b.hasAttribute('data-qmore')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var r = b.getBoundingClientRect();
+            ctxOpen(r.left, r.bottom + 2, qchipMoreItems());
+            return;
+        }
         // Clicking the chip that is already on turns it off - a chip row with
         // no way back to "everything" is a trap.
         var key = b.getAttribute('data-q');
@@ -15270,6 +15595,9 @@ window.PmPortalBoot = function () {
         listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
+            // one menu of the bar open at a time
+            fbarMenu(false);
+            sfMenu(false);
             menu.hidden = !menu.hidden;
             btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
         });
@@ -15289,9 +15617,14 @@ window.PmPortalBoot = function () {
         });
         document.addEventListener('click', function onPpOc() {
             if (!alive()) { document.removeEventListener('click', onPpOc); return; }
-            if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+            ocMenuClose();
         });
     })();
+    function ocMenuClose() {
+        var menu = document.getElementById('pp-oc-menu');
+        var btn = document.getElementById('pp-oc-btn');
+        if (menu && !menu.hidden) { menu.hidden = true; if (btn) { btn.setAttribute('aria-expanded', 'false'); } }
+    }
     // Clicking the column already in charge turns it around; clicking any
     // other one takes over, ascending, which is the direction a reader means
     // by "sort by this".
@@ -15317,7 +15650,8 @@ window.PmPortalBoot = function () {
             if (th) { ev.preventDefault(); applySort(th.getAttribute('data-sort')); }
         });
     }
-    document.getElementById('pp-f-clear').addEventListener('click', function () {
+    // すべて外す (the conditions line), and the way out of a list emptied by its filters
+    function filtersReset() {
         FILTER_FIELDS.forEach(function (k) { FILTER[k] = ''; });
         SORT.by = SORT_DEF.by;
         SORT.dir = SORT_DEF.dir;
@@ -15328,7 +15662,7 @@ window.PmPortalBoot = function () {
         try { localStorage.removeItem(FILTER_KEY); localStorage.removeItem(SORT_KEY); } catch (e) { /* ignore */ }
         afterFilterChange();
         toast(L.f_cleared);
-    });
+    }
     // The old single slot, now a switch inside the saved-conditions menu:
     // "open this list like this next time".
     document.getElementById('pp-f-save').addEventListener('change', function () {
@@ -15345,6 +15679,8 @@ window.PmPortalBoot = function () {
     });
     document.getElementById('pp-sf-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
+        fbarMenu(false);
+        ocMenuClose();
         sfMenu(document.getElementById('pp-sf-menu').hidden);
     });
     document.getElementById('pp-sf-menu').addEventListener('click', function (ev) {

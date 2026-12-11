@@ -1825,6 +1825,18 @@ return [
     'oc_menu' => 'Angezeigte Spalten',
     'lv_menu' => 'Ansicht',
     'lv_wrap' => 'Betreff umbrechen',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '+ Filter',
+    'f_more_tip' => 'Nach weiteren Bedingungen filtern (Meilenstein, Kategorie, gelesen u. a.)',
+    'q_more' => 'Mehr',
+    'cond_label' => 'Aktuelle Bedingungen',
+    'cond_cnt' => ':n von :all',
+    'cond_rm' => '„:name“ entfernen',
+    'cond_clear' => 'Alle entfernen',
+    'cond_kw' => 'Stichwort',
+    'cond_me' => 'Ich',
+    'cond_sort' => 'Sortierung',
+    'parent_pfx' => 'Übergeordnet :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

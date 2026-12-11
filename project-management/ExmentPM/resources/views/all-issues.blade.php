@@ -11,6 +11,10 @@
               'saved', 'del', 'all', 'pick', 'fav_only', 'dl', 'dl_xlsx_all', 'dl_xlsx_screen', 'dl_csv_all', 'dl_csv_screen', 'col_key', 'col_subject', 'col_project', 'col_type', 'col_status', 'col_priority', 'col_as', 'col_due', 'col_up', 'archived', 'sep', 'parent', 'by_parent', 'by_parent_help', 'no_parent'] as $k) {
         $texts[$k] = strval($a($k));
     }
+    // the conditions line above the list and the parent of a row, in the words of a project's list
+    foreach (['cond_label', 'cond_rm', 'cond_clear', 'cond_kw', 'parent_pfx'] as $k) {
+        $texts[$k] = strval(PortalDefinition::trans($k));
+    }
 @endphp
 <style>
 .pp-all{--a-line:#dfe5ea;--a-text:#33434f;--a-mute:#8a97a3;--a-accent:#4cae93;--a-red:#e5544b;--a-box:#fff;--a-soft:#f6f8fa;color:var(--a-text);}
@@ -70,6 +74,19 @@
 .pp-all td.sub .pa,.pp-all td.c-up{font-size:11.5px;}
 .pp-all tr.is-late > td:first-child{box-shadow:inset 3px 0 0 var(--a-red);}
 .pp-all .mute{color:var(--a-mute);}
+/* the conditions in use, right above the list: each with its ×, then すべて外す (as in a project's list) */
+.pp-all .pp-a-cond{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;margin:0 0 6px;font-size:12.5px;color:var(--a-mute);}
+.pp-all .pp-a-cond:empty{display:none;}
+.pp-all .pp-a-cond > * + *{margin-left:8px;padding-left:8px;border-left:1px solid var(--a-line);}
+.pp-all .pp-a-cond .tok{display:inline-flex;align-items:center;gap:2px;color:var(--a-text);}
+.pp-all .pp-a-cond .x{border:0;background:none;padding:0 4px;margin:0;color:var(--a-mute);font-size:15px;line-height:1;cursor:pointer;border-radius:3px;}
+.pp-all .pp-a-cond .x:hover,.pp-all .pp-a-cond .x:focus-visible{color:var(--a-red);background:var(--a-soft);}
+.pp-all .pp-a-cond .clr{border:0;background:none;padding:0 0 0 8px;color:var(--a-accent);font-weight:700;font-size:12.5px;cursor:pointer;}
+.pp-all .pp-a-cond .clr:hover{text-decoration:underline;}
+@media (max-width: 767px){
+  .pp-all .pp-a-cond .x{min-width:44px;min-height:44px;}
+  .pp-all .pp-a-cond .clr{min-height:44px;}
+}
 /* less space wasted (as in a project's list), a desktop only - a phone keeps its 44px taps:
    the filters 28px, the header 26px, rows of 4px around a 20px line, the subject 13px on one
    line cut with … (the whole on hover) and its parent right of it, lighter; the type without
@@ -143,6 +160,8 @@
             {{-- the same list as a file --}}
             <span class="pp-a-dl" id="pp-a-dl"></span>
             <span class="pg" id="pp-a-pg"></span></div>
+        {{-- the conditions in use, each with its ×, and すべて外す --}}
+        <div class="pp-a-cond" id="pp-a-cond" role="group" aria-label="{{ $texts['cond_label'] }}"></div>
         <div id="pp-a-list"></div>
     </div>
 </div>
@@ -212,6 +231,42 @@
             '<button type="button" id="pp-a-clear" style="border:0;background:none;color:var(--a-mute);text-decoration:underline;cursor:pointer;">' + esc(L.clear) + '</button>' +
             '<button type="button" id="pp-a-save" style="border:0;background:none;color:var(--a-accent);font-weight:700;cursor:pointer;"><i class="fa fa-bookmark-o"></i> ' + esc(L.save) + '</button>';
     }
+    function clearAll() {
+        F = { pj: [], as: [], st: [], pr: [], ty: [], due: '', q: '', fav: '', sort: 'due', dir: 'asc', page: 1 };
+        drawBar(); load();
+    }
+    var DUES = { overdue: 'due_overdue', today: 'due_today', week: 'due_week', none: 'due_none' };
+    // Every condition in use, one each: { k: the filter, l: what it reads }
+    function condTokens() {
+        var out = [];
+        FILTERS.forEach(function (f) {
+            if (!F[f.k].length) { return; }
+            var names = {};
+            f.items().forEach(function (it) { names[String(it.v)] = it.l; });
+            out.push({ k: f.k, l: f.l + ': ' + F[f.k].map(function (v) { return Object.prototype.hasOwnProperty.call(names, v) ? names[v] : v; }).join('、') });
+        });
+        if (F.due && DUES[F.due]) { out.push({ k: 'due', l: L.due + ': ' + L[DUES[F.due]] }); }
+        if (F.fav) { out.push({ k: 'fav', l: L.fav_only }); }
+        if (F.q) { out.push({ k: 'q', l: L.cond_kw + ': ' + F.q }); }
+        return out;
+    }
+    var condList = [];
+    function drawCond() {
+        condList = condTokens();
+        document.getElementById('pp-a-cond').innerHTML = condList.length ? condList.map(function (t, n) {
+            var rm = String(L.cond_rm).replace(':name', t.l);
+            return '<span class="tok">' + esc(t.l) + '<button type="button" class="x" data-ctok="' + n + '" title="' + esc(rm) + '" aria-label="' + esc(rm) + '">&times;</button></span>';
+        }).join('') + '<button type="button" class="clr">' + esc(L.cond_clear) + '</button>' : '';
+    }
+    document.getElementById('pp-a-cond').addEventListener('click', function (ev) {
+        if (ev.target.closest('.clr')) { clearAll(); return; }
+        var x = ev.target.closest('[data-ctok]');
+        var t = x ? condList[Number(x.getAttribute('data-ctok'))] : null;
+        if (!t) { return; }
+        F[t.k] = Array.isArray(F[t.k]) ? [] : '';
+        F.page = 1;
+        drawBar(); load();
+    });
     var openPop = null;
     function closePop() { if (openPop) { openPop.remove(); openPop = null; } }
     function pop(box, f) {
@@ -259,11 +314,7 @@
             pop(box, FILTERS.filter(function (f) { return f.k === box.getAttribute('data-f'); })[0]);
             return;
         }
-        if (ev.target.closest('#pp-a-clear')) {
-            F = { pj: [], as: [], st: [], pr: [], ty: [], due: '', q: '', fav: '', sort: 'due', dir: 'asc', page: 1 };
-            drawBar(); load();
-            return;
-        }
+        if (ev.target.closest('#pp-a-clear')) { clearAll(); return; }
         if (ev.target.closest('#pp-a-save')) { saveView(); }
     });
     document.addEventListener('mousedown', function (ev) { if (openPop && !ev.target.closest('.pp-a-f')) { closePop(); } });
@@ -319,6 +370,7 @@
     }
     function load() {
         var my = ++seq;
+        drawCond();
         var qs = query(true);
         history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
         document.getElementById('pp-a-count').textContent = L.loading;
@@ -358,11 +410,18 @@
         if (none) { out.push(none); }
         return out;
     }
-    // the parent issue of a row, small above its subject: its key and a short subject, a link to it
+    // The parent's key as the row says it: 「親 425」 when it is of the row's project, the whole key
+    // (EXMENT_CORE-425) when it is of another one.
+    function paShort(r) {
+        var pk = /^(.*)-(\d+)$/.exec(String(r.pa.k || ''));
+        var rk = /^(.*)-\d+$/.exec(String(r.key || ''));
+        return String(L.parent_pfx || ':n').replace(':n', pk && rk && pk[1] === rk[1] ? pk[2] : String(r.pa.k || ''));
+    }
+    // the parent issue of a row, small beside (a phone: above) its subject: 「親 425 › its subject」, a link to it
     function paLine(r) {
         if (byPa || !r.pa || !r.pa.u) { return ''; }
         return '<a class="pa" href="' + esc(r.pa.u) + '" data-pp-aside data-pp-subject="' + esc(r.pa.s) + '" title="' + esc(L.parent + ': ' + r.pa.k + ' ' + r.pa.s) + '">' +
-            '<span class="pp-sr">' + esc(L.parent) + ': </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">' + esc(r.pa.k) + '</span>' + esc(r.pa.s) + '</a>';
+            '<span class="k">' + esc(paShort(r)) + ' ›</span>' + esc(r.pa.s) + '</a>';
     }
     function paHead(g) {
         return '<tr class="pa-h"><th colspan="9" scope="colgroup">' + (g.pa

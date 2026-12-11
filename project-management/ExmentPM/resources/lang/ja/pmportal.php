@@ -1835,6 +1835,18 @@ return [
     'oc_menu' => '表示する列',
     'lv_menu' => '表示',
     'lv_wrap' => '件名を折り返す',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '＋条件',
+    'f_more_tip' => 'ほかの条件で絞り込む（マイルストーン・カテゴリー・既読など）',
+    'q_more' => 'ほか',
+    'cond_label' => '今の条件',
+    'cond_cnt' => ':n 件（全 :all 件）',
+    'cond_rm' => '「:name」を外す',
+    'cond_clear' => 'すべて外す',
+    'cond_kw' => 'キーワード',
+    'cond_me' => '自分',
+    'cond_sort' => '並び順',
+    'parent_pfx' => '親 :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

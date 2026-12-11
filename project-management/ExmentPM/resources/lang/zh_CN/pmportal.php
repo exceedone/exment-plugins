@@ -1825,6 +1825,18 @@ return [
     'oc_menu' => '显示的列',
     'lv_menu' => '显示',
     'lv_wrap' => '主题换行',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '＋条件',
+    'f_more_tip' => '按其他条件筛选（里程碑、类别、已读等）',
+    'q_more' => '更多',
+    'cond_label' => '当前条件',
+    'cond_cnt' => ':n 条（共 :all 条）',
+    'cond_rm' => '移除“:name”',
+    'cond_clear' => '全部移除',
+    'cond_kw' => '关键词',
+    'cond_me' => '我',
+    'cond_sort' => '排序',
+    'parent_pfx' => '父 :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

@@ -20,27 +20,28 @@
                 '<span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
-            // the project's settings, where they are looked for -
-            // beside its name, for the people who may change them (the same
-            // rule as the 設定 tab).
+            // the project's settings beside its name: a phone only, which has no
+            // 設定 tab (a wide screen has it at the right end of the tabs)
             (D.can && D.can.manage ? '<a class="bl-projset" href="#settings" title="' + esc(L.proj_settings) + '" aria-label="' + esc(L.proj_settings) + '">' +
                 '<i class="fa fa-cog"></i><span class="tx">' + esc(L.proj_settings) + '</span></a>' : '') +
-            // S4: on a phone the dates, the manager, the note and the people
-            // wait behind this button, so the head is one line.
-            '<button type="button" class="bl-projmore" aria-expanded="false" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
-            '</span><div class="bl-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
+            // S4: the dates, the manager and the note wait behind this ⓘ, so the
+            // head is one line (on a phone the people too).
+            '<button type="button" class="bl-projmore" aria-expanded="false" aria-controls="pp-projmeta" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
+            '</span><div class="bl-projmeta" id="pp-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
             esc(p.start || '—') + ' 〜 ' + esc(p.end || '—') + '</span>' +
             '<span class="mi"><i class="fa fa-user"></i>' + esc(L.role_pm) + ': ' + esc(user(p.manager).n) + '</span>' +
             (p.note ? '<a class="bl-projnote" href="javascript:void(0);" aria-expanded="false" title="' + esc(p.note) + '">' +
                 '<i class="fa fa-info-circle"></i><span class="tx">' + esc(p.note) + '</span></a>' : '') + '</div></div>' +
             // avatars, fetched-at and the refresh button wrap as one group
-            '<div class="bl-projside"><div class="bl-avatars">' + avlist(people) + '</div>' +
+            // the first five, then "+N" (the others' names on it)
+            '<div class="bl-projside"><div class="bl-avatars">' + headAvatars(people, 5) + '</div>' +
             // A check that finds nothing changed is silent, which reads exactly
             // like a check that never ran. The time the data on screen was
             // fetched is what tells the two apart.
             '<span class="pp-freshat">' + esc(String(L.rf_at).replace(':time', String(D.now || ''))) + '</span>' +
-            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" title="' + esc(L.rf_button) + '">' +
-            '<i class="fa fa-refresh"></i> ' + esc(L.rf_button) + '</a></div>' +
+            // ⟳ alone (its word in its tooltip and read out)
+            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" role="button" title="' + esc(L.rf_button) + '" aria-label="' + esc(L.rf_button) + '">' +
+            '<i class="fa fa-refresh" aria-hidden="true"></i><span class="tx"> ' + esc(L.rf_button) + '</span></a></div>' +
             // POS-1: the one 課題の追加 inside a project, at the right of its
             // name's row (the top bar's is for the pages across projects).
             (CAN_ADD_ISSUE && !p.archived ? '<a class="bl-btn-main pp-projadd" href="#new" title="' + esc(L.pos_add_tip) + '">' +
@@ -61,6 +62,37 @@
                 }
             });
         }
+    }
+
+    // The people of the project in the head: the first `max`, then "+N" with the
+    // others' names in its tooltip.
+    function headAvatars(people, max) {
+        var list = people || [];
+        if (list.length <= max) { return avlist(list); }
+        var rest = list.slice(max);
+        var names = rest.map(function (u) { return user(u).n; }).join('、');
+        return avlist(list.slice(0, max)) +
+            '<span class="bl-av pp-av-more" title="' + esc(names) + '" aria-label="' + esc(names) + '">+' + rest.length + '</span>';
+    }
+    // The ⓘ's box closes on a click outside it, and with Esc (a wide screen: on a
+    // phone it opens in the head itself and stays until ⓘ is pressed again).
+    document.addEventListener('click', function onPpProjInfo(ev) {
+        if (!alive()) { document.removeEventListener('click', onPpProjInfo); return; }
+        var head = document.getElementById('pp-projhead');
+        if (!head || !head.classList.contains('info-open')) { return; }
+        if (ev.target.closest && ev.target.closest('.bl-projmore, .bl-projmeta')) { return; }
+        if (window.matchMedia && !window.matchMedia('(min-width: 761px)').matches) { return; }
+        projInfoClose(head);
+    });
+    document.addEventListener('keydown', function onPpProjInfoKey(ev) {
+        if (!alive()) { document.removeEventListener('keydown', onPpProjInfoKey); return; }
+        var head = document.getElementById('pp-projhead');
+        if (head && head.classList.contains('info-open') && ppEscKey(ev)) { projInfoClose(head); }
+    });
+    function projInfoClose(head) {
+        head.classList.remove('info-open');
+        var more = head.querySelector('.bl-projmore');
+        if (more) { more.setAttribute('aria-expanded', 'false'); }
     }
 
     /* ------------------------------------------------ home -------------- */
@@ -333,7 +365,6 @@
         var box = document.getElementById('pp-hint-list');
         if (!box) { return; }
         if (!hintWants('saved', { matched: matched, saved: saved })) { box.hidden = true; return; }
-        hintShow(box, 'saved', L.hint_saved, L.hint_saved_go, function () {
-            if (typeof sfMenu === 'function') { sfMenu(true); }
-        });
+        // in the 保存した条件 menu itself: no link to it
+        hintShow(box, 'saved', L.hint_saved, '', null);
     }
