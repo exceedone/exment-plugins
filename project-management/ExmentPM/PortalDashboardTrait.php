@@ -54,16 +54,22 @@ trait PortalDashboardTrait
         list($priority_meta) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), null);
 
         $done_ids = $this->dashboardDoneIds($status_meta);
+        // the parts of "top-dashboard" in the Server-Timing header
+        PortalTiming::mark('dash-meta');
 
         $this->dashboardProjectCounts($cards, $done_ids, $today);
+        PortalTiming::mark('dash-counts');
         $this->dashboardStars($cards);
+        PortalTiming::mark('dash-stars');
 
         // the "my issues" tabs also list the issues of the user's own inbox (not the project cards)
         $rowCards = $cards + $this->ownInboxCards();
         $tabs = $this->dashboardTabs($me, $done_ids, $rowCards, $status_meta, $priority_meta, $today);
+        PortalTiming::mark('dash-tabs');
         // 未読: first of the tabs, read with the page (no request of its own)
         list($unread, $unreadCount, $involved) = $this->dashboardUnread($me, $rowCards, $status_meta, $priority_meta, $today);
         $tabs = ['unread' => $unread] + $tabs;
+        PortalTiming::mark('dash-unread');
 
         return [
             'me' => $me,
