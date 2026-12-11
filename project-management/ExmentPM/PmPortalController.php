@@ -4249,6 +4249,8 @@ class PmPortalController extends AdminControllerBase
         $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $issues->pluck('id')->all(), \Exment::getUserId())));
         // the alias of each, one read
         $aliases = PortalIssueAliases::names($issues->pluck('id')->all());
+        // the reader's marks above; then the rows (kept or built), then this reader's bits on them
+        PortalTiming::mark('rows-reads');
         // The rows themselves depend on the issues only (their values, the key, the times in the reader's
         // zone): kept until an issue of the project changes (issueStamp), for this set of issues (the
         // archive scope decides it). Building them was the costliest part of the project page: 0.22-0.26s
@@ -4262,6 +4264,7 @@ class PmPortalController extends AdminControllerBase
             }
             return $built;
         });
+        PortalTiming::mark('rows-build');
         foreach ($issues as $issue) {
             $row = $built[strval($issue->id)] ?? $this->buildIssueRow($project, $issue, $lean);
             $row['my_rv'] = isset($review[intval($issue->id)]);
@@ -4394,7 +4397,9 @@ class PmPortalController extends AdminControllerBase
             // the issue's own side as well as in the form.
             'nu' => $this->userIds($v, 'notified_users'),
             // the custom attributes: definition id => value
-            'at' => PortalAttributes::decode(array_get($v, PortalAttributes::column())),
+            // the column from the definition this controller already holds: PortalAttributes::column()
+            // builds PortalDefinition::config() again, once per row (5,000 times on a big project; ISS03038)
+            'at' => PortalAttributes::decode(array_get($v, strval(array_get($this->def, 'issue_extra.attributes', PortalSchema::ISSUE_COLUMNS['attributes'])))),
         ];
         if ($lean) {
             // Rebuilt by the page's script (unpackRows) from the id, the
