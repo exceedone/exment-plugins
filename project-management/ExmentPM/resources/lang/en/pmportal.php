@@ -348,6 +348,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count selected',
+    'bk_pick_page' => 'Select all issues on this page',
     'bk_keep' => 'No change',
     'bk_none' => '(None)',
     'bk_apply' => 'Bulk update',

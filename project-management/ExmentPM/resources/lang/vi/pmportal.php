@@ -347,6 +347,7 @@ return [
 
     // Bulk edit
     'bk_selected' => 'Đã chọn :count',
+    'bk_pick_page' => 'Chọn tất cả vấn đề trên trang này',
     'bk_keep' => 'Không thay đổi',
     'bk_none' => '(Không có)',
     'bk_apply' => 'Cập nhật hàng loạt',

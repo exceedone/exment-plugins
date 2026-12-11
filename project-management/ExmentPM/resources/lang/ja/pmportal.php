@@ -348,6 +348,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count 件選択中',
+    'bk_pick_page' => 'このページの課題をすべて選ぶ',
     'bk_keep' => '変更しない',
     'bk_none' => '（なし）',
     'bk_apply' => '一括更新',

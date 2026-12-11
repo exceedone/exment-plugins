@@ -1579,6 +1579,8 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-list tbody tr.pp-unread td.sub{font-weight:700;}
 .pmportal .bl-list tbody tr.pp-unread td.sub::before{content:"\25CF";color:var(--bl-unread);font-size:10px;margin-right:5px;vertical-align:1px;}
 .pmportal .bl-list tbody tr.pp-unread > td:first-child{box-shadow:inset 3px 0 0 var(--bl-unread);}
+/* unread and late at once: both lines, the red one at the edge and the blue one just inside it */
+.pmportal .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child{box-shadow:inset 3px 0 0 var(--bl-red),inset 6px 0 0 var(--bl-unread);}
 .pmportal .pp-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 /* Move an issue to another project: the panel under the detail head. */
 .pmportal .pp-move{margin:8px 0 4px;}
@@ -2307,6 +2309,7 @@ body.pp-ib-open{overflow:hidden;}
 /* late: red text and a red line at the left edge of the row, no box; soon: amber text */
 .pmportal #pp-issues .bl-list .bl-due.over,.pmportal #pp-issues .bl-list .bl-due.soon{display:inline;padding:0;background:none;border-radius:0;}
 .pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{box-shadow:inset 3px 0 0 var(--bl-red);}
+.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child{box-shadow:inset 3px 0 0 var(--bl-red),inset 6px 0 0 var(--bl-unread);}
 /* the tree: a thin └ line to each child, and a 16px ▶ / ▼ */
 .pmportal #pp-issues .bl-list .pp-tind .pp-tbr{display:inline-block;box-sizing:border-box;min-width:0;width:12px;height:9px;margin:0 10px 0 8px;
   border-left:1px solid var(--bl-faint);border-bottom:1px solid var(--bl-faint);border-bottom-left-radius:2px;

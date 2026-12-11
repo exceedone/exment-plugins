@@ -20,7 +20,7 @@
         'pg_size', 'pg_all', 'pg_range', 'pg_prev', 'pg_next', 'pg_page',
         'sf_menu', 'sf_name_ph', 'sf_add', 'sf_none', 'sf_del', 'sf_saved', 'sf_deleted',
         'sf_need_name', 'sf_full',
-        'bk_selected', 'bk_keep', 'bk_none', 'bk_apply', 'bk_again', 'bk_working', 'bk_clear',
+        'bk_selected', 'bk_pick_page', 'bk_keep', 'bk_none', 'bk_apply', 'bk_again', 'bk_working', 'bk_clear',
         'bk_nothing', 'bk_done', 'bk_denied', 'bk_missing', 'bk_fail', 'bk_failed', 'bk_failed_title',
         'rf_button', 'rf_working', 'rf_done', 'rf_fail', 'rf_stale', 'rf_at',
         'col_ty', 'col_key', 'col_subject', 'col_as', 'col_st', 'col_pr', 'col_ms', 'col_cat',
@@ -321,7 +321,7 @@
             <div class="bl-tablewrap">
                 <table class="bl-list">
                     <thead><tr id="pp-issue-head">
-                        <th class="chk" id="pp-chk-cell"><input type="checkbox" id="pp-chk-all" aria-label="{{ $lang['bk_selected'] }}"></th>
+                        <th class="chk" id="pp-chk-cell"><input type="checkbox" id="pp-chk-all" aria-label="{{ $lang['bk_pick_page'] }}" title="{{ $lang['bk_pick_page'] }}"></th>
                         <th style="width:26px;"></th>
                         <th data-sort="ty">{{ $lang['col_ty'] }}</th>
                         <th data-sort="key">{{ $lang['col_key'] }}</th>

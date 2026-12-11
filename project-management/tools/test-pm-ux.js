@@ -895,6 +895,29 @@ test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas
     assert.ok(topbar.indexOf('@json($topbarData)') >= 0, 'the top bar sends its data made in @php');
 });
 
+test('LIST: the select-all box is named without a :count left in it; unread and late rows show both lines', () => {
+    const box = index.match(/<input[^>]*id="pp-chk-all"[^>]*>/);
+    assert.ok(box, 'the select-all box is in the list');
+    const key = (box[0].match(/aria-label="\{\{ \$lang\['(\w+)'\] \}\}"/) || [])[1];
+    assert.ok(key, 'the select-all box has a label from the words of the screen');
+    fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((l) => {
+        const words = fs.readFileSync(path.join(PM, 'resources', 'lang', l, 'pmportal.php'), 'utf8');
+        const line = words.match(new RegExp("'" + key + "' => '([^']*)'"));
+        assert.ok(line, l + ': ' + key + ' is there');
+        assert.ok(line[1].indexOf(':') < 0, l + ': ' + key + ' has no placeholder (nothing fills it in a label)');
+    });
+    // a row both unread and late: the red edge alone hid the blue unread line
+    ['.pmportal .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child',
+        '.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child'].forEach((sel) => {
+        const at = style.lastIndexOf(sel + '{');
+        assert.ok(at >= 0, sel + ' is styled');
+        const rule = style.slice(at, style.indexOf('}', at));
+        assert.ok(rule.indexOf('var(--bl-red)') >= 0 && rule.indexOf('var(--bl-unread)') >= 0, sel + ' draws both lines');
+    });
+    assert.ok(style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over)') >
+        style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{'), 'the rule for both comes after the late one');
+});
+
 if (failed) {
     console.log('\n' + failed + ' failed');
     process.exit(1);
