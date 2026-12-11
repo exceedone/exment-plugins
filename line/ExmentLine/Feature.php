@@ -72,7 +72,7 @@ class Feature
 
     /**
      * Whether the row is on (send and webhook need the app). Without feature management (an
-     * Exment before 7.4) nothing is on: the plugin needs 7.4.
+     * Exment before 7.3) nothing is on: the plugin needs 7.3.3.
      */
     public static function on(string $key = self::APP): bool
     {

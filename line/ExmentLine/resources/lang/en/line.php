@@ -47,7 +47,7 @@ return [
         'installed' => 'Set up',
         'version' => 'Table version :version',
         'needs_upgrade' => 'A newer version of the tables is available. Please run setup again.',
-        'needs_74' => 'This plugin needs Exment 7.4.0 or later.',
+        'needs_74' => 'This plugin needs Exment 7.3.3 or later.',
         'done' => 'Setup is complete.',
         'failed' => 'Setup could not be completed (log reference: :ref).',
         'step_db' => 'Created the plugin tables.',

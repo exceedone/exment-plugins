@@ -70,7 +70,7 @@ namespace LineTest {
     }
     check('types page, batch, dashboard, event', ($config['plugin_type'] ?? '') === 'page,batch,dashboard,event');
     check('the batch every minute', ($config['batch_cron'] ?? '') === '* * * * *');
-    check('Exment 7.4.0 or later', ($config['exment_requires'] ?? '') === '>=7.4.0');
+    check('Exment 7.3.3 or later', ($config['exment_requires'] ?? '') === '>=7.3.3');
     $page = (string) file_get_contents($dir . '/PluginPage.php');
     foreach ($config['route'] as $route) {
         check('the route ' . $route['method'] . ' /' . $route['uri'] . ' has PluginPage::' . $route['function'], preg_match('/public function ' . preg_quote($route['function'], '/') . '\(/', $page) === 1);
@@ -271,7 +271,7 @@ namespace LineTest {
     }
     check('no view prints a secret or a token', preg_match("/\['(secret|token)'\]|secret_enc|token_enc|->secrets\(/", $views) === 0);
     check('the secret and token fields are password fields, never filled', preg_match('/name="\{\{ \$C::F_(SECRET|TOKEN) \}\}"[^>]*value=/', $views) === 0 && substr_count($views, 'type="password"') === 2);
-    // always hidden by Exment 7.4's operation log (LogOperation::requiredHideColumns)
+    // always hidden by Exment's operation log (7.3.3 or later) (LogOperation::requiredHideColumns)
     $hidden = ['password', 'access_token', 'system_line_channel_secret', 'system_line_channel_token'];
     check('the fields of the secret and the token are names Exment\'s operation log always hides', in_array(Channels::F_SECRET, $hidden, true) && in_array(Channels::F_TOKEN, $hidden, true));
     $logLines = [];

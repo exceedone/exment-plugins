@@ -47,7 +47,7 @@ return [
         'installed' => 'Đã thiết lập',
         'version' => 'Phiên bản bảng :version',
         'needs_upgrade' => 'Đã có phiên bản bảng mới hơn. Vui lòng chạy lại thiết lập.',
-        'needs_74' => 'Plugin này cần Exment 7.4.0 trở lên.',
+        'needs_74' => 'Plugin này cần Exment 7.3.3 trở lên.',
         'done' => 'Đã thiết lập xong.',
         'failed' => 'Không thể hoàn tất thiết lập (mã nhật ký: :ref).',
         'step_db' => 'Đã tạo các bảng của plugin.',

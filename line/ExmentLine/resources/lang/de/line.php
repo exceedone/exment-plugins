@@ -47,7 +47,7 @@ return [
         'installed' => 'Eingerichtet',
         'version' => 'Tabellenversion :version',
         'needs_upgrade' => 'Eine neuere Version der Tabellen ist verfügbar. Bitte führen Sie die Einrichtung erneut aus.',
-        'needs_74' => 'Dieses Plugin benötigt Exment 7.4.0 oder höher.',
+        'needs_74' => 'Dieses Plugin benötigt Exment 7.3.3 oder höher.',
         'done' => 'Die Einrichtung ist abgeschlossen.',
         'failed' => 'Die Einrichtung konnte nicht abgeschlossen werden (Protokollnummer: :ref).',
         'step_db' => 'Plugin-Tabellen angelegt.',

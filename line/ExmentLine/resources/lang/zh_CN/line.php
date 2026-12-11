@@ -47,7 +47,7 @@ return [
         'installed' => '已设置',
         'version' => '表版本 :version',
         'needs_upgrade' => '有新版本的表。请再次执行设置。',
-        'needs_74' => '此插件需要 Exment 7.4.0 或更高版本。',
+        'needs_74' => '此插件需要 Exment 7.3.3 或更高版本。',
         'done' => '设置已完成。',
         'failed' => '设置未能完成（日志编号：:ref）。',
         'step_db' => '已创建插件的表。',

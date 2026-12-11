@@ -47,7 +47,7 @@ return [
         'installed' => 'Configurado',
         'version' => 'Versión de las tablas :version',
         'needs_upgrade' => 'Hay una versión más reciente de las tablas. Vuelva a ejecutar la configuración.',
-        'needs_74' => 'Este plugin requiere Exment 7.4.0 o posterior.',
+        'needs_74' => 'Este plugin requiere Exment 7.3.3 o posterior.',
         'done' => 'La configuración ha terminado.',
         'failed' => 'No se pudo completar la configuración (referencia del registro: :ref).',
         'step_db' => 'Se crearon las tablas del plugin.',

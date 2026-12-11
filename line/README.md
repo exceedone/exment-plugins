@@ -14,7 +14,7 @@ LINE 公式アカウント（Messaging API）で、お客さまにメッセー�
 |---|---|
 | [`ExmentLine/`](ExmentLine/) | Exment Plugin LINE — 内部名 `ExmentLine`・URL `/admin/plugins/exment_line` |
 
-- 動く Exment: **7.4.0 以上**（機能の管理と、秘密の暗号化を使います）
+- 動く Exment: **7.3.3 以上**（機能の管理と、秘密の暗号化を使います）
 - 開発中です（0.1.0）。いまあるのは第 1 段です：友だち・タグ・メッセージの型（テキスト・画像・ボタン）・1 人への送信・タグでしぼった一斉配信・全員への配信・ステップ配信・配信の停止・送った記録・ダッシュボード。
 - Exment の社員向けの LINE 通知（システム設定の LINE）とは別のものです。**チャネルは通知用とは別にしてください**（1 つのチャネルには Webhook の URL を 1 つしか置けません）。
 
@@ -99,7 +99,7 @@ A plugin that sends messages to your customers through a LINE Official Account (
 |---|---|
 | [`ExmentLine/`](ExmentLine/) | Exment Plugin LINE — internal name `ExmentLine`, URL `/admin/plugins/exment_line` |
 
-- Exment: **7.4.0 or later** (it uses Feature management and the encryption of secrets)
+- Exment: **7.3.3 or later** (it uses Feature management and the encryption of secrets)
 - In development (0.1.0). The first stage is here: friends, tags, message templates (text, image, buttons), a message to one friend, broadcasts narrowed by tags, broadcasts to everyone, step messages, opt-out, a message log and a dashboard.
 - It is not Exment's LINE notifications for staff (LINE in the system settings). **Use a different channel from the one for notifications** (a channel can have only one webhook URL).
 

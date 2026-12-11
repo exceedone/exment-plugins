@@ -37,7 +37,7 @@ class Line
     /** LINE senders: send and schedule broadcasts, a message to one friend. */
     const ROLE_SENDER = 'line_sender_group';
 
-    /** Exment's classes this plugin needs (Exment 7.4.0 or later). */
+    /** Exment's classes this plugin needs (Exment 7.3.3 or later: all are in 7.3.3, 7.3.9 and 8.0). */
     const SECRETS = '\\Exceedone\\Exment\\Services\\Encryption\\Secrets';
     const DEMO = '\\Exceedone\\Exment\\Services\\DemoMode';
 
@@ -62,7 +62,7 @@ class Line
         System::clearCache();
     }
 
-    /** Whether this Exment has what the plugin needs (7.4.0: Secrets, Features). */
+    /** Whether this Exment has what the plugin needs (7.3.3 or later: Secrets, Features). */
     public static function coreReady(): bool
     {
         return class_exists(static::SECRETS) && Feature::available();
