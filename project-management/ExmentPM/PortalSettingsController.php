@@ -571,8 +571,8 @@ class PortalSettingsController extends AdminControllerBase
             }
             if (PortalAttributes::exists()) {
                 foreach (PortalAttributes::forProject(PortalAttributes::SHARED) as $d) {
-                    $out = array_merge($out, array_keys((array) ($d['i18n']['label'] ?? [])));
-                    foreach ((array) ($d['i18n']['choices'] ?? []) as $t) {
+                    $out = array_merge($out, array_keys((array) array_get($d, 'i18n.label', [])));
+                    foreach ((array) array_get($d, 'i18n.choices', []) as $t) {
                         $out = array_merge($out, array_keys((array) $t));
                     }
                 }
