@@ -182,6 +182,8 @@ class PmPortalController extends AdminControllerBase
         if (!isset($this->project_table) || !isset($this->issue_table)) {
             abort(404);
         }
+        // the parts of the top page in the Server-Timing header, as on a project's page
+        PortalTiming::start();
         $this->setPageInfo(PortalDefinition::trans('title'), PortalDefinition::trans('title'), PortalDefinition::trans('description'), 'fa-folder-open');
 
         // The sidebar's settings link stores the plugin path; catch an
@@ -190,6 +192,7 @@ class PmPortalController extends AdminControllerBase
         PortalUpgrade::syncSettingsMenu();
         // a site set up before 1.12.3: the names in the other languages, once
         PortalNames::ensure();
+        PortalTiming::mark('top-setup');
 
         $pj = $this->def['project'];
 
@@ -266,7 +269,9 @@ class PmPortalController extends AdminControllerBase
             ];
         }
 
+        PortalTiming::mark('top-cards');
         $dashboard = $this->buildDashboard($cards);
+        PortalTiming::mark('top-dashboard');
 
         // Starred projects first, because that is the whole point of starring
         // one. Everything else keeps the order the table gave it, so a child
@@ -279,12 +284,14 @@ class PmPortalController extends AdminControllerBase
         })));
         $reorderUrl = static::topbarIsAdmin() && CustomColumn::getEloquent('display_order', $this->project_table) !== null
             ? PortalDefinition::url('lightapi/reorder/' . $this->project_table->table_name) : '';
+        $topbar = $this->topbarData(null, $cards);
+        PortalTiming::mark('topbar');
 
-        return $this->AdminContent($content)->body(view(PortalDefinition::view('list'), [
+        $html = view(PortalDefinition::view('list'), [
             'projects' => $projects,
             'reorder_url' => $reorderUrl,
             'dashboard' => $dashboard,
-            'topbar' => $this->topbarData(null, $cards),
+            'topbar' => $topbar,
             'project_table' => $this->project_table->table_name,
             // The add-project modal: where to POST, which columns to send,
             // and the key rule to explain before the server has to.
@@ -302,7 +309,11 @@ class PmPortalController extends AdminControllerBase
             // admin_url appends extra arguments as path segments, so the
             // query string has to be built by hand.
             'toggle_url' => PortalDefinition::url() . ($showArchived ? '' : '?archived=1'),
-        ])->render());
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return $this->AdminContent($content)->body($html);
     }
 
     /**
@@ -5542,7 +5553,10 @@ class PmPortalController extends AdminControllerBase
         $matchBase->bindings['select'] = [];
         $matchBase->offset = null;
         $matchBase->limit = null;
-        $matched = $match->select($table . '.id')->take(static::SORT_MATCH_CAP)->pluck($table . '.id')->all();
+        // (from the base query, the scopes applied: Eloquent's pluck puts each id through the
+        // model's cast - 130 ms for 5,000 ids)
+        $match->select($table . '.id')->take(static::SORT_MATCH_CAP);
+        $matched = ($eloquent ? $match->toBase() : $match)->pluck($table . '.id')->all();
         if (empty($matched)) {
             return $eloquent ? $query->getModel()->newCollection() : collect();
         }
@@ -5558,7 +5572,7 @@ class PmPortalController extends AdminControllerBase
             $keys->skip($skip);
         }
         $keys->take($take);
-        $ids = $keys->pluck($table . '.id')->map(function ($v) {
+        $ids = ($eloquent ? $keys->toBase() : $keys)->pluck($table . '.id')->map(function ($v) {
             return intval($v);
         })->all();
         $empty = $eloquent ? $query->getModel()->newCollection() : collect();
