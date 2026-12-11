@@ -77,15 +77,16 @@ class PortalSettingsController extends AdminControllerBase
             // Web Push (off at first): 「鍵を再生成」 of the site's key pair
             // 「共通のカスタム属性」: the attributes every project's issues show (null before the upgrade made the table)
             'shared_attributes' => PortalAttributes::exists() ? PortalAttributes::state(PortalAttributes::SHARED) : null,
-            // the languages a name can be given in besides its own (PortalTranslations)
-            'translation_locales' => array_map(function ($locale) {
-                return ['k' => $locale, 'n' => strval(PortalDefinition::trans('settings.language.' . $locale))];
-            }, PortalTranslations::LOCALES),
+            // the languages the screens give a name a field in besides its own (PortalTranslations,
+            // 「このサイトで使う言葉」)
+            'translation_locales' => static::named($this->siteLocales()),
+            'languages' => $this->languagesState(),
             'push' => PortalPush::enabled() ? ['url' => PortalDefinition::url('settings', 'push-keys'), 'renewed' => $request->query('push_keys') === 'renewed', 'https' => PortalPush::siteUrl() !== null] : null,
             'urls' => [
                 'lightapi' => PortalDefinition::url('lightapi'),
                 'upgrade' => PortalDefinition::url('settings', 'upgrade'),
                 'shared_attributes' => PortalDefinition::url('settings', 'shared-attributes'),
+                'languages' => PortalDefinition::url('settings', 'languages'),
                 'upgrade_undo' => PortalDefinition::url('settings', 'upgrade', 'undo'),
                 'portal' => PortalDefinition::url(),
                 'migrate_export' => PortalDefinition::url('settings', 'migrate', 'export'),
@@ -263,6 +264,26 @@ class PortalSettingsController extends AdminControllerBase
     }
 
     /**
+     * Save 「このサイトで使う言葉」: the languages the settings screens give a name a field in
+     * (PortalTranslations). Only which fields are drawn: no translation is taken away, and one of
+     * a language left out is still shown to its readers. A system administrator's.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function languages(Request $request)
+    {
+        if (!static::isSystemAdmin()) {
+            return PortalDefinition::jsonError(403, 'forbidden');
+        }
+        $available = PortalTranslations::locales();
+        $asked = $request->input('locales', []);
+        $chosen = PortalTranslations::siteLocales(is_array($asked) ? array_values($asked) : [], $available, null);
+        PortalSetup::patchState([PortalTranslations::STATE_KEY => $chosen]);
+
+        return response()->json(['ok' => true, 'locales' => $chosen, 'message' => PortalDefinition::trans('settings.languages_saved')]);
+    }
+
+    /**
      * Run the schema upgrade.
      *
      * Restricted to a system administrator: it creates tables, rewrites a
@@ -355,37 +376,212 @@ class PortalSettingsController extends AdminControllerBase
             'color' => 'color',
             'order' => 'number',
         ];
-        // the name in other languages (PortalTranslations, schema 34): a text field each, shown
-        // once the upgrade has made its column; empty means the name as it is
-        $translated = [];
-        foreach (PortalTranslations::LOCALES as $locale) {
-            $types[PortalTranslations::key('name', $locale)] = 'text';
-            $translated[PortalTranslations::key('name', $locale)] = $locale;
-        }
         $table = CustomTable::getEloquent(array_get($this->def, $kind . '_table'));
+        $has = function ($column) use ($table) {
+            return is_string($column) && $column !== '' && isset($table) && CustomColumn::getEloquent($column, $table) !== null;
+        };
 
         $fields = [];
         foreach ($map as $role => $column) {
             if (!isset($types[$role]) || !is_string($column)) {
                 continue;
             }
-            $locale = $translated[$role] ?? null;
-            if ($locale !== null && (!isset($table) || CustomColumn::getEloquent($column, $table) === null)) {
-                continue;
-            }
             $fields[] = [
                 'role' => $role,
                 'name' => $column,
                 'type' => $types[$role],
-                'label' => $locale !== null
-                    ? PortalDefinition::trans('settings.field.translation', ['language' => PortalDefinition::trans('settings.language.' . $locale)])
-                    : PortalDefinition::trans('settings.field.' . $role),
-                // the language of a translation: while empty, the screen shows the stored name in its place
-                'locale' => $locale,
+                'label' => PortalDefinition::trans('settings.field.' . $role),
+                'locale' => null,
             ];
+            if ($role !== 'name') {
+                continue;
+            }
+            // the name in other languages (PortalTranslations): a text field for each language of
+            // 「このサイトで使う言葉」, right after the name; empty means the name as it is
+            $json = $map[PortalTranslations::jsonKey('name')] ?? null;
+            $legacy = [];
+            foreach (PortalTranslations::LEGACY_LOCALES as $locale) {
+                $c = $map[PortalTranslations::key('name', $locale)] ?? null;
+                if ($has($c)) {
+                    $legacy[$locale] = $c;
+                }
+            }
+            if ($has($json)) {
+                // schema 35: every language in one JSON column; the screen reads and writes it
+                // whole (the languages it does not show are kept), and the columns of schema 34
+                // as well while the site has them
+                foreach ($this->siteLocales() as $locale) {
+                    $fields[] = [
+                        'role' => $json,
+                        'name' => $json . ':' . $locale,
+                        'json' => $json,
+                        'legacy' => $legacy[$locale] ?? null,
+                        'legacies' => $legacy,
+                        'type' => 'text',
+                        'label' => PortalDefinition::trans('settings.field.translation', ['language' => PortalTranslations::languageName($locale)]),
+                        'locale' => $locale,
+                    ];
+                }
+                continue;
+            }
+            // before the upgrade to 35: the columns of schema 34, as they were
+            foreach ($legacy as $locale => $c) {
+                $fields[] = [
+                    'role' => PortalTranslations::key('name', $locale),
+                    'name' => $c,
+                    'type' => 'text',
+                    'label' => PortalDefinition::trans('settings.field.translation', ['language' => PortalTranslations::languageName($locale)]),
+                    'locale' => $locale,
+                ];
+            }
         }
 
         return $fields;
+    }
+
+    // ---- 「このサイトで使う言葉」 ----------------------------------------------
+
+    /** @var array<int, string>|null */
+    protected $siteLocalesKept = null;
+
+    /**
+     * The languages the settings screens give a name a field in (PortalTranslations::siteLocales()):
+     * as saved, else the language of the site, those people chose for themselves and those a
+     * translation was typed in.
+     *
+     * @return array<int, string>
+     */
+    protected function siteLocales(): array
+    {
+        if ($this->siteLocalesKept !== null) {
+            return $this->siteLocalesKept;
+        }
+        $available = PortalTranslations::locales();
+        $saved = PortalTranslations::savedLocales(PortalSetup::state());
+        if ($saved !== null) {
+            return $this->siteLocalesKept = PortalTranslations::siteLocales($saved, $available, null);
+        }
+
+        return $this->siteLocalesKept = PortalTranslations::siteLocales(null, $available, static::siteDefault(), static::userLocales(), $this->typedLocales());
+    }
+
+    /**
+     * What the card 「このサイトで使う言葉」 shows.
+     *
+     * @return array<string, mixed>
+     */
+    protected function languagesState(): array
+    {
+        return [
+            'available' => static::named(PortalTranslations::locales()),
+            'selected' => $this->siteLocales(),
+            'saved' => PortalTranslations::savedLocales(PortalSetup::state()) !== null,
+        ];
+    }
+
+    /**
+     * @param array<int, string> $locales
+     * @return array<int, array{k: string, n: string}>
+     */
+    protected static function named(array $locales): array
+    {
+        return array_map(function ($locale) {
+            return ['k' => $locale, 'n' => PortalTranslations::languageName($locale)];
+        }, $locales);
+    }
+
+    /** The language of the site (APP_LOCALE). */
+    protected static function siteDefault(): ?string
+    {
+        try {
+            if (class_exists(PortalTranslations::USER_LOCALE) && method_exists(PortalTranslations::USER_LOCALE, 'siteDefault')) {
+                return strval(call_user_func([PortalTranslations::USER_LOCALE, 'siteDefault']));
+            }
+            $locale = config('exment.locale') ?: config('app.locale');
+
+            return is_string($locale) ? $locale : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * The languages the users of the site chose for themselves (Exment's user setting
+     * user_setting.locale), of the users there are.
+     *
+     * @return array<int, string>
+     */
+    protected static function userLocales(): array
+    {
+        try {
+            $out = [];
+            $byUser = [];
+            foreach (\Exceedone\Exment\Model\UserSetting::query()->get(['base_user_id', 'settings']) as $s) {
+                $settings = $s->settings;
+                if (is_string($settings)) {
+                    $settings = json_decode($settings, true);
+                }
+                $locale = is_array($settings) ? array_get($settings, 'user_setting.locale') : null;
+                if (is_string($locale) && $locale !== '') {
+                    $byUser[intval($s->base_user_id)] = $locale;
+                }
+            }
+            if ($byUser === []) {
+                return [];
+            }
+            // the users there still are (a deleted one's choice does not count)
+            $users = CustomTable::getEloquent('user');
+            $alive = isset($users) ? $users->getValueModel()->query()->whereIn('id', array_keys($byUser))->pluck('id')->map(function ($id) { return intval($id); })->all() : array_keys($byUser);
+            foreach ($alive as $id) {
+                $out[$byUser[$id]] = true;
+            }
+
+            return array_keys($out);
+        } catch (\Throwable $e) {
+            return [];
+        }
+    }
+
+    /**
+     * The languages a translation was typed in: on the priorities, the reasons to close and the
+     * shared custom attributes (ExmentPM's own translations of its own rows aside).
+     *
+     * @return array<int, string>
+     */
+    protected function typedLocales(): array
+    {
+        $out = [];
+        try {
+            foreach (['priority', 'resolution'] as $kind) {
+                $table = CustomTable::getEloquent(array_get($this->def, $kind . '_table'));
+                if (!isset($table)) {
+                    continue;
+                }
+                $columns = PortalI18n::translationColumns($table->table_name);
+                if ($columns === []) {
+                    continue;
+                }
+                $nameColumn = strval(array_get($this->def, $kind . '_row.name', 'name'));
+                $rows = [];
+                foreach ($table->getValueModel()->query()->get() as $row) {
+                    $values = is_array($row->value) ? $row->value : (array) $row->value;
+                    $rows[] = [strval($values[$nameColumn] ?? ''), PortalTranslations::fromValues($values, 'name', $columns)];
+                }
+                $out = array_merge($out, PortalTranslations::typedLocales($rows, PortalTranslations::builtIns($kind)));
+            }
+            if (PortalAttributes::exists()) {
+                foreach (PortalAttributes::forProject(PortalAttributes::SHARED) as $d) {
+                    $out = array_merge($out, array_keys((array) ($d['i18n']['label'] ?? [])));
+                    foreach ((array) ($d['i18n']['choices'] ?? []) as $t) {
+                        $out = array_merge($out, array_keys((array) $t));
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // the language of the site and the people's are enough
+        }
+
+        return array_values(array_unique($out));
     }
 
     /**

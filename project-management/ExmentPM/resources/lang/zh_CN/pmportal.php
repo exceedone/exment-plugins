@@ -938,8 +938,13 @@ return [
         'count' => ':count 项',
         'new_name' => '请输入新名称…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'English 和 Tiếng Việt 的名称会显示给使用该语言的用户（问题列表、详情、看板、甘特图、筛选）。留空则显示上面的名称。问题中保存的值不会改变。',
+        'translation_hint' => '其他语言的名称会显示给使用该语言的用户（问题列表、详情、看板、甘特图、筛选）。留空则显示上面的名称。问题中保存的值不会改变。',
         'translation_empty' => '（留空：使用原名称）',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => '本站使用的语言',
+        'languages_lead' => '优先级、完成原因和通用自定义属性会为每个勾选的语言显示名称栏。取消勾选不会删除已输入的名称：使用该语言的用户仍会看到它们。日语是原名称。',
+        'languages_default' => '尚未保存：已勾选站点的默认语言、用户选择的语言以及已有名称的语言。',
+        'languages_saved' => '已保存语言。',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -996,6 +1001,7 @@ return [
         'step_notifies' => '已创建 :count 个通知。',
         'step_resolutions' => '已登记 :count 个完成原因。',
         'step_repair_names' => '已修复 :count 个以翻译键保存的选项。',
+        'step_translations' => '已为 :count 个优先级和完成原因添加其他语言的名称。',
         'step_code_required' => '已将项目键设为必填字段。',
         'step_kanban_keys' => '已从 :count 个看板中移除指向旧选项的设置。',
         'step_issue_defaults' => '已为 :count 个状态或任务类型为空的任务设置项目默认值。',
@@ -1139,6 +1145,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => '名称（其他语言）',
                 'en' => '名称（English）',
                 'vi' => '名称（Tiếng Việt）',
             ],
@@ -1226,6 +1234,7 @@ return [
         ],
         'help' => [
             'translation' => '显示给使用该语言的用户的名称。留空则显示原名称。',
+            'translation_i18n' => '其他语言的名称（JSON）。请在项目管理的设置页面编辑。',
             'color' => '请以 #RRGGBB 格式指定。用作列表和看板中的显示颜色。',
             'ai_hint' => 'AI 分类时读取的一行说明。可使用英语或日语。请勿使用与其他行相同的关键词。留空时使用名称。',
             'default_assignee' => 'AI 为此类别的任务分配负责人时的默认负责人。必须是项目成员。',
@@ -1302,12 +1311,12 @@ return [
                 'low' => '低',
             ],
             'resolution' => [
-                'fixed' => '已处理',
-                'wontfix' => '不处理',
+                'fixed' => '已修复',
+                'wontfix' => '不修复',
                 'invalid' => '无效',
                 'duplicate' => '重复',
                 'cannot_reproduce' => '无法重现',
-                'pending' => '搁置',
+                'pending' => '暂缓',
             ],
         ],
         'menu' => [

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  * same sequence as the others, so one JSON holds both without a clash, and a move to another
  * project keeps their values as they are.
  *
- * A definition may name itself and its choices in other languages (PortalTranslations::LOCALES):
+ * A definition may name itself and its choices in other languages (PortalTranslations: any language):
  * options.i18n = {"label": {"en": "...", "vi": "..."}, "choices": {"<choice>": {"en": "..."}}}.
  * Only what is shown changes (labelFor(), choiceFor(), payload()): an issue keeps the choice as it
  * is typed in the list, and the Excel / CSV export, the filters and a move read it as before.

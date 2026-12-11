@@ -938,8 +938,13 @@ return [
         'count' => ':count elementos',
         'new_name' => 'Escriba un nombre nuevo…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'Los nombres en English y Tiếng Việt se muestran a quienes usan ese idioma (lista de incidencias, detalles, tablero, diagrama de Gantt, filtros). Si se dejan vacíos, se muestra el nombre de arriba. Lo que guardan las incidencias no cambia.',
+        'translation_hint' => 'Los nombres en otros idiomas se muestran a quienes usan ese idioma (lista de incidencias, detalles, tablero, diagrama de Gantt, filtros). Si se dejan vacíos, se muestra el nombre de arriba. Lo que guardan las incidencias no cambia.',
         'translation_empty' => '(vacío: el nombre tal cual)',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => 'Idiomas usados en este sitio',
+        'languages_lead' => 'Las prioridades, las resoluciones y los atributos personalizados comunes tienen un campo de nombre por cada idioma marcado. Desmarcar un idioma no borra los nombres ya introducidos: quienes usan ese idioma los siguen viendo. El japonés es el nombre original.',
+        'languages_default' => 'Aún no se ha guardado: están marcados el idioma predeterminado del sitio, los idiomas elegidos por los usuarios y los idiomas que ya tienen nombres.',
+        'languages_saved' => 'Se guardaron los idiomas.',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -996,6 +1001,7 @@ return [
         'step_notifies' => 'Se crearon :count notificaciones.',
         'step_resolutions' => 'Se registraron :count resoluciones.',
         'step_repair_names' => 'Se repararon :count opciones que se habían guardado como claves de traducción.',
+        'step_translations' => 'Se añadieron nombres en otros idiomas a :count prioridades y resoluciones.',
         'step_code_required' => 'La clave del proyecto pasó a ser un campo obligatorio.',
         'step_kanban_keys' => 'Se quitó la configuración que apuntaba a opciones antiguas de :count tableros Kanban.',
         'step_issue_defaults' => 'Se establecieron los valores predeterminados del proyecto en :count incidencias con el estado o el tipo de incidencia vacío.',
@@ -1139,6 +1145,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => 'Nombre (otros idiomas)',
                 'en' => 'Nombre (English)',
                 'vi' => 'Nombre (Tiếng Việt)',
             ],
@@ -1226,6 +1234,7 @@ return [
         ],
         'help' => [
             'translation' => 'El nombre que ven quienes usan este idioma. Vacío: el nombre tal cual.',
+            'translation_i18n' => 'Los nombres en otros idiomas (JSON). Se editan en la pantalla de configuración de Gestión de proyectos.',
             'color' => 'Especifique en formato #RRGGBB. Se usa como color de visualización en las listas y en el tablero Kanban.',
             'ai_hint' => 'Una descripción de una línea que la AI lee al clasificar. Puede estar en inglés o en japonés. No use las mismas palabras clave que en otras filas. Si se deja en blanco, se usa el nombre.',
             'default_assignee' => 'El responsable predeterminado cuando la AI asigna incidencias de esta categoría. Debe ser miembro del proyecto.',
@@ -1302,11 +1311,11 @@ return [
                 'low' => 'Baja',
             ],
             'resolution' => [
-                'fixed' => 'Corregida',
+                'fixed' => 'Corregido',
                 'wontfix' => 'No se corregirá',
-                'invalid' => 'No válida',
-                'duplicate' => 'Duplicada',
-                'cannot_reproduce' => 'No se puede reproducir',
+                'invalid' => 'No válido',
+                'duplicate' => 'Duplicado',
+                'cannot_reproduce' => 'No se reproduce',
                 'pending' => 'En espera',
             ],
         ],

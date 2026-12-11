@@ -938,8 +938,13 @@ return [
         'count' => ':count Einträge',
         'new_name' => 'Neuen Namen eingeben…',
         // the names of a priority or a reason in other languages (PortalTranslations)
-        'translation_hint' => 'Die Namen auf English und Tiếng Việt sehen die Personen, die diese Sprache verwenden (Aufgabenliste, Details, Board, Gantt-Diagramm, Filter). Leer bleibt der Name oben. Was die Aufgaben speichern, ändert sich nicht.',
+        'translation_hint' => 'Die Namen in anderen Sprachen sehen die Personen, die diese Sprache verwenden (Aufgabenliste, Details, Board, Gantt-Diagramm, Filter). Leer bleibt der Name oben. Was die Aufgaben speichern, ändert sich nicht.',
         'translation_empty' => '(leer: der Name wie er ist)',
+        // 「このサイトで使う言葉」: the languages the settings give a name a field in (PortalTranslations)
+        'languages_title' => 'Auf dieser Website verwendete Sprachen',
+        'languages_lead' => 'Prioritäten, Lösungen und gemeinsame benutzerdefinierte Attribute erhalten für jede angehakte Sprache ein Namensfeld. Wird eine Sprache abgewählt, bleiben die eingegebenen Namen erhalten und werden Personen dieser Sprache weiter angezeigt. Japanisch ist der ursprüngliche Name.',
+        'languages_default' => 'Noch nicht gespeichert: angehakt sind die Standardsprache der Website, die von Benutzern gewählten Sprachen und die Sprachen, für die bereits Namen vorhanden sind.',
+        'languages_saved' => 'Die Sprachen wurden gespeichert.',
         'language' => [
             'en' => 'English',
             'vi' => 'Tiếng Việt',
@@ -996,6 +1001,7 @@ return [
         'step_notifies' => ':count Benachrichtigungen wurden erstellt.',
         'step_resolutions' => ':count Lösungen wurden registriert.',
         'step_repair_names' => ':count Optionen, die als Übersetzungsschlüssel gespeichert waren, wurden repariert.',
+        'step_translations' => 'Namen in anderen Sprachen für :count Prioritäten und Lösungen hinzugefügt.',
         'step_code_required' => 'Der Projektschlüssel wurde zum Pflichtfeld gemacht.',
         'step_kanban_keys' => 'Einstellungen, die auf alte Optionen verweisen, wurden aus :count Kanban-Boards entfernt.',
         'step_issue_defaults' => 'Bei :count Tickets mit leerem Status oder Tickettyp wurden die Projektstandards gesetzt.',
@@ -1139,6 +1145,8 @@ return [
         'column' => [
             // schema 34: the name of a priority or a reason in other languages
             'translation' => [
+                // schema 35: every language in one JSON column
+                'i18n' => 'Name (andere Sprachen)',
                 'en' => 'Name (English)',
                 'vi' => 'Name (Tiếng Việt)',
             ],
@@ -1226,6 +1234,7 @@ return [
         ],
         'help' => [
             'translation' => 'Der Name für Personen, die diese Sprache verwenden. Leer: der Name wie er ist.',
+            'translation_i18n' => 'Die Namen in anderen Sprachen (JSON). Bearbeitet auf der Einstellungsseite der Projektverwaltung.',
             'color' => 'Im Format #RRGGBB angeben. Wird als Anzeigefarbe in Listen und auf dem Kanban-Board verwendet.',
             'ai_hint' => 'Eine einzeilige Beschreibung, die die KI beim Klassifizieren liest. Englisch oder Japanisch ist möglich. Verwenden Sie nicht dieselben Stichwörter wie in anderen Zeilen. Wenn leer, wird der Name verwendet.',
             'default_assignee' => 'Der Standardbearbeiter, wenn die KI Tickets dieser Kategorie zuweist. Muss ein Projektmitglied sein.',

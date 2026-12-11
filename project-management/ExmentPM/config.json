@@ -86,6 +86,7 @@
         { "method": "post", "uri": "push", "function": "pushAction" },
         { "method": "post", "uri": "settings/push-keys", "function": "postPushKeys" },
         { "method": "post", "uri": "settings/shared-attributes", "function": "postSharedAttributes" },
+        { "method": "post", "uri": "settings/languages", "function": "postLanguages" },
         { "method": "get", "uri": "{id}", "function": "show" },
         { "method": "get", "uri": "{id}/link_tables", "function": "linkTables" },
         { "method": "post", "uri": "{id}/link_tables", "function": "postLinkTables" },
