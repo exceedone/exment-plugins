@@ -93,6 +93,7 @@ check('401: a new token is asked for and the send tried once more', $store->mess
 $env->line->script['/v2/bot/message/push'] = [['status' => 400, 'body' => ['message' => 'Invalid reply token']]];
 $r = Sender::push($env->ctx, $friend, $text, 'manual');
 check('400: failed at once, not tried again', $store->message($r['message_id'])['state'] === 'failed' && count($env->line->sends('push')) === 3 + 5 + 2 + 1);
+unset($env->line->script['/v2/bot/message/push']);
 
 // a long-lived token
 $env2 = new Env();
