@@ -51,7 +51,7 @@ class PortalTranslations
     /** The key of the site's choice of languages in the plugin's state (PortalSetup). */
     const STATE_KEY = 'translation_locales';
 
-    /** Exment's languages of a user (ISS02835; an older Exment has no such class). */
+    /** Exment's languages of a user (the language each user chooses; an older Exment has no such class). */
     const USER_LOCALE = 'Exceedone\Exment\Services\UserLocale';
 
     /** The kinds of rows ExmentPM makes, with their names in the lang files (schema.values.<kind>). */
@@ -76,7 +76,7 @@ class PortalTranslations
         if ($list === null) {
             $list = [];
             try {
-                // by name: an Exment before UserLocale (ISS02835) does not have the class
+                // by name: an Exment before UserLocale does not have the class
                 $userLocale = static::USER_LOCALE;
                 $systemLocale = 'Exceedone\Exment\Enums\SystemLocale';
                 if (class_exists($userLocale) && method_exists($userLocale, 'installed')) {
