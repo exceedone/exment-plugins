@@ -748,6 +748,12 @@ class PluginPage extends PluginPageBase
         return $this->respond($this->portal()->ranking(request(), new Content()));
     }
 
+    // the ranking over time as a CSV file
+    public function rankingExport()
+    {
+        return $this->portal()->rankingSeriesExport(request());
+    }
+
     // 今日 / 近日 / 受信箱 of the user, and the quick add (PortalQuickAdd, off at first)
     public function todayView()
     {

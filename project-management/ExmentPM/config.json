@@ -67,6 +67,7 @@
         { "method": "post", "uri": "calendar/delete", "function": "companyCalendarDelete" },
         { "method": "get", "uri": "projects", "function": "topbarProjects" },
         { "method": "get", "uri": "ranking", "function": "ranking" },
+        { "method": "get", "uri": "ranking/export", "function": "rankingExport" },
         { "method": "get", "uri": "today", "function": "todayView" },
         { "method": "get", "uri": "upcoming", "function": "upcomingView" },
         { "method": "get", "uri": "inbox", "function": "inboxView" },
