@@ -41,6 +41,8 @@ parameters:
             # the test of the Plugin class of multi-type plugins declares stand-ins of Exment's
             # PluginPageBase and PluginBase (used without --exment)
             - ../../groupware/tools/test-plugin-class.php
+            # ExmentLine's tests: a store in memory, a fake LINE and a stand-in of Features
+            - ../../line/tools
     bootstrapFiles:
         - bootstrap.php
     # The baseline may list files that a branch does not have yet.
