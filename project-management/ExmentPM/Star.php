@@ -526,10 +526,14 @@ class Star extends ModelBase
             ->where('target_type', $target_type)
             ->where('user_id', $user_id)
             ->whereIn('target_id', array_map('strval', $target_ids))
+            // From the base query: Eloquent's pluck made a Carbon of each updated_at (the reads of
+            // a project of 5,000 issues: about 130 ms; ISS03038). The text is cut to
+            // "Y-m-d H:i:s", what strval() of the Carbon gave (SQL Server adds a fraction).
+            ->toBase()
             ->pluck('updated_at', 'target_id')
             ->map(function ($v) {
                 // '' = marked unread by hand
-                return $v === null ? '' : strval($v);
+                return ($v === null || $v === '') ? '' : substr(strval($v), 0, 19);
             })
             ->toArray();
     }
