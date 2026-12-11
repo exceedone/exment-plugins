@@ -3525,7 +3525,10 @@ class PmPortalController extends AdminControllerBase
         }
         $this->payloadOthers = [];
         $payload = $this->buildPayload($project);
+        // the part "payload" cut into its pieces too (ISS03038): the rest of the build, the JSON, the copy kept
+        PortalTiming::mark('payload-build');
         $json = json_encode($payload, static::PAYLOAD_JSON);
+        PortalTiming::mark('payload-json');
         if (!is_string($json)) {
             PortalTiming::note('cache', 'miss:store-failed');
 
@@ -3691,7 +3694,9 @@ class PmPortalController extends AdminControllerBase
             ->merge(collect($details)->pluck('timeline')->flatten(1)->pluck('rv')->filter()->flatten(1)->pluck('by'))
             ->filter()->unique()->values()->toArray();
 
+        PortalTiming::mark('payload-people');
         list($relations, $relation_types, $related_meta) = $this->buildRelations($project, $issues);
+        PortalTiming::mark('payload-relations');
 
         $project_status_key = strval(array_get($project->value, array_get($pj, 'status'), ''));
         list($project_status_meta) = $this->selectMeta($this->project_table, array_get($pj, 'status'));
