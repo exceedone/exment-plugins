@@ -347,6 +347,7 @@ return [
 
     // Bulk edit
     'bk_selected' => ':count ausgewählt',
+    'bk_pick_page' => 'Alle Vorgänge auf dieser Seite auswählen',
     'bk_keep' => 'Keine Änderung',
     'bk_none' => '(Keine)',
     'bk_apply' => 'Massenaktualisierung',

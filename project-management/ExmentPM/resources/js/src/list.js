@@ -699,7 +699,7 @@
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
             esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
-            esc(L.f_not_done || '完了以外') + '<span class="ct">' +
+            esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
         (D.statuses || []).forEach(function (s) {
@@ -798,7 +798,6 @@
         setVal('pp-f-rl', FILTER.rl);
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
-        setVal('pp-jump', FILTER.kw);
         setVal('pp-pg-size', String(PAGE.size));
         // Offered only when there is something to clear, so the row does not
         // carry a permanently dead link.
@@ -851,6 +850,13 @@
 
             return true;
         }).sort(sortCmp());
+    }
+    // The priority in the list: the middle one (中, Backlog's arrow to the right) shows no
+    // mark, so the ones that differ stand out; it is still read out and still edited in place.
+    function prioListMark(p) {
+        var o = own(D.priorities, p);
+        if (o && o.arrow === 'right') { return '<span class="pp-sr">' + esc(o.l) + '</span>'; }
+        return prio(p);
     }
     function renderIssues() {
         dropCarriedFilterIfEmpty();
@@ -911,7 +917,7 @@
                     ? '<a href="javascript:void(0);" role="button" class="pp-tgl" data-tgl="' + esc(i.id) +
                         '" aria-expanded="' + (folded ? 'false' : 'true') + '" title="' +
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
-                        (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
+                        '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
                 // ▼/▶ (with the child count) there, a leaf child shows "└"
@@ -920,7 +926,9 @@
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
-                (TREE_ON && item.n > 0 ? ' pp-tpar' : '');
+                (TREE_ON && item.n > 0 ? ' pp-tpar' : '') +
+                // an issue with children (in the tree or not): its subject in bold
+                (ru['i' + i.id] ? ' pp-haskid' : '');
             var ms = own(D.milestones, i.ms);
             rows += '<tr data-issue="' + esc(i.id) + '"' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>' +
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
@@ -937,7 +945,7 @@
                 '<td>' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
                 '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
+                '<td' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +

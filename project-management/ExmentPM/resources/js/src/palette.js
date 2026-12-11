@@ -41,12 +41,16 @@
         if (document.querySelector(addSel)) {
             out.push({ g: L.kh_list, l: L.add_issue, k: 'a', run: palPress(addSel) });
         }
-        if (document.getElementById('pp-jump')) {
+        if (document.getElementById('pp-f-kw')) {
             out.push({ g: L.kh_list, l: L.kh_search, k: '/', run: function () {
-                var jump = document.getElementById('pp-jump');
+                // the keyword filter of the issue list (the list first, when another screen is shown)
                 var tab = root.querySelector('.bl-tab[data-scr="issues"]');
-                if (tab && String(currentScreen) !== 'issues') { tab.click(); }
-                if (jump) { jump.focus(); }
+                var go = tab && String(currentScreen) !== 'issues';
+                if (go) { tab.click(); }
+                setTimeout(function () {
+                    var kw = document.getElementById('pp-f-kw');
+                    if (kw) { kw.focus(); }
+                }, go ? 60 : 0);
             } });
         }
         if (String(currentScreen) === 'issue' && currentIssue !== null) {
