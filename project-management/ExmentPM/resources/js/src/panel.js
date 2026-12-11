@@ -187,7 +187,7 @@
         ppAfterSettle(ppPanelListSwitch);
         document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
             if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
-            var d = ev.detail || {};
+            var d = /** @type {any} */ (ev).detail || {};
             if (d.type === 'open') { PP_UNDER = String(d.under || '#' + (currentScreen || 'home')); return; }
             var mine = d.page === pageUrl().replace(/\/+$/, '') || (d.item && d.item.page === pageUrl().replace(/\/+$/, ''));
             if (d.type === 'shown' && mine) {
@@ -266,16 +266,16 @@
             });
         }
         // the fields changed in place and the editor save with fetch
-        if (window.fetch && !window.fetch.ppPanel) {
+        if (window.fetch && !/** @type {any} */ (window.fetch).ppPanel) {
             var ppFetch = window.fetch;
             window.fetch = function (input, init) {
                 var sent = ppFetch.apply(this, arguments);
-                var method = (init && init.method) || (input && typeof input === 'object' && input.method) || 'GET';
-                var url = typeof input === 'string' ? input : (input && input.url) || '';
+                var method = (init && init.method) || (input && typeof input === 'object' && /** @type {any} */ (input).method) || 'GET';
+                var url = typeof input === 'string' ? input : (input && /** @type {any} */ (input).url) || '';
                 sent.then(function (res) { if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); } }, function () { /* the caller's own */ });
                 return sent;
             };
-            window.fetch.ppPanel = true;
+            /** @type {any} */ (window.fetch).ppPanel = true;
         }
         // Asked before the panel closes or shows another issue: an editor
         // open here with unsaved work asks about it, as on the issue's own
@@ -313,7 +313,7 @@
         window.addEventListener('click', function onPpFrameLink(ev) {
             if (!alive()) { window.removeEventListener('click', onPpFrameLink); return; }
             if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
-            var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+            var a = /** @type {HTMLAnchorElement} */ (ev.target && ev.target.closest ? ev.target.closest('a[href]') : null);
             var href = a ? String(a.getAttribute('href') || '') : '';
             if (!/^#.+/.test(href) || (a.target && a.target !== '_self')) { return; }
             ev.preventDefault();

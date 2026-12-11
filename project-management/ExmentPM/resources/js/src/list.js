@@ -361,7 +361,7 @@
     } catch (e) { /* ignore */ }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
     // the custom attributes' columns after them
-    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
+    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(/** @type {any} */ (atOcols())); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
         try { localStorage.setItem(OCOL_KEY, JSON.stringify(Object.keys(OCOL_ON))); } catch (e) { /* ignore */ }
@@ -1035,7 +1035,7 @@
         pageNumbers(PAGE.no, pages).forEach(function (n) {
             if (n === 0) { html += '<span class="gap">…</span>'; return; }
             html += '<button type="button" data-pg="' + n + '"' + (n === PAGE.no ? ' aria-current="true"' : '') +
-                ' title="' + esc(String(L.pg_page).replace(':no', n)) + '">' + n + '</button>';
+                ' title="' + esc(String(L.pg_page).replace(':no', /** @type {any} */ (n))) + '">' + n + '</button>';
         });
         html += '<button type="button" data-pg="' + (PAGE.no + 1) + '"' +
             (PAGE.no >= pages ? ' disabled' : '') + '>' + esc(L.pg_next) + '</button>';
@@ -1080,7 +1080,7 @@
         bar.hidden = !BULK_ON || n === 0;
         if (n) {
             fillBulkSelects();
-            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', n);
+            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', /** @type {any} */ (n));
         }
         var all = document.getElementById('pp-chk-all');
         if (all) {
@@ -1163,7 +1163,7 @@
         var head = document.createElement('div');
         head.className = 'hd';
         var title = document.createElement('span');
-        title.textContent = String(L.bk_failed_title).replace(':count', list.length);
+        title.textContent = String(L.bk_failed_title).replace(':count', /** @type {any} */ (list.length));
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'x';
@@ -1304,7 +1304,7 @@
         var at = -1;
         list.forEach(function (item, n) { if (item.n === name) { at = n; } });
         if (at < 0 && list.length >= SAVED_MAX) {
-            toast(String(L.sf_full).replace(':max', SAVED_MAX), true);
+            toast(String(L.sf_full).replace(':max', /** @type {any} */ (SAVED_MAX)), true);
             return;
         }
         var entry = { n: name, f: {}, s: { by: SORT.by, dir: SORT.dir } };
@@ -1554,7 +1554,7 @@
         // arrived; leaving them would keep offering a milestone that has been
         // deleted and hide the member who joined this morning.
         ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat', 'pp-f-rl', 'pp-f-df'].forEach(function (id) {
-            var sel = document.getElementById(id);
+            var sel = /** @type {HTMLSelectElement} */ (document.getElementById(id));
             while (sel && sel.options.length > 1) { sel.remove(1); }
             // the people of the role filter come in groups
             if (sel) { sel.querySelectorAll('optgroup').forEach(function (g) { g.remove(); }); }

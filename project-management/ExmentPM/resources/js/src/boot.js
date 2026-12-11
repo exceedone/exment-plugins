@@ -163,7 +163,7 @@
         box.innerHTML = '<div class="in"><div class="hd"><span>' + esc(L.kh_title) + '</span>' +
             '<button type="button" class="x" aria-label="' + esc(L.m_close) + '">&times;</button></div>' +
             screenHelpHtml(currentScreen) +
-            KEY_HELP.map(function (g) {
+            KEY_HELP.map(function (/** @type {any} */ g) {
                 return '<div class="grp"><div class="gt">' + esc(L[g[0]]) + '</div>' + g[1].map(function (k) {
                     return '<div class="kr">' + String(k[0]).split(' ').map(function (x) { return '<kbd>' + esc(x) + '</kbd>'; }).join(' ') +
                         '<span>' + esc(L[k[1]] || k[1]) + '</span></div>';

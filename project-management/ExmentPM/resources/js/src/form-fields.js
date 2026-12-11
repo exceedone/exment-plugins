@@ -1223,7 +1223,7 @@
                 document.removeEventListener('click', onTpopOutside);
                 return;
             }
-            if (!bar.contains(ev.target)) { closePop(); }
+            if (!bar.contains(/** @type {Node} */ (ev.target))) { closePop(); }
         });
         descRow.appendChild(bar);
     }

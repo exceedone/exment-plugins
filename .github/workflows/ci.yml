@@ -4,9 +4,10 @@ name: ci
 # - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
-# - phpstan:      static analysis against Exment 7.3 and 7.4 (only NEW errors fail; see .github/ci/phpstan.neon
+# - phpstan:      static analysis against Exment 7.3 and 8.0 (only NEW errors fail; see .github/ci/phpstan.neon
 #                 and .github/ci/phpstan-74.neon)
-# - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it
+# - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it;
+#                    tsc (checkJs) checks the types of ExmentPM's js
 on:
   pull_request:
   push:
@@ -31,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         # Exment SaaS runs PHP 8.2 and the market encodes plugins with the ionCube encoder for 8.2.
-        # 8.4 and 8.5: Exment 7.4 runs on PHP 8.3 to 8.5
+        # 8.4 and 8.5: Exment 8.0 runs on PHP 8.3 to 8.5
         php: ["8.2", "8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@v4
@@ -102,12 +103,12 @@ jobs:
             php: "8.2"
             require: ""
             config: phpstan.neon
-          # Exment 7.4 (Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
-          # develop/7.4.0. phpstan-74.neon adds the errors that only Exment 7.4 gives.
-          - name: phpstan (Exment 7.4)
-            exment: "7.4"
+          # Exment 8.0 (formerly 7.4; Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
+          # develop/8.0.0. phpstan-74.neon adds the errors that only Exment 8.0 gives.
+          - name: phpstan (Exment 8.0)
+            exment: "8.0"
             php: "8.3"
-            require: "exceedone/exment:dev-develop/7.4.0 exceedone/exment-admin-core:^3.0"
+            require: "exceedone/exment:dev-develop/8.0.0 exceedone/exment-admin-core:^3.0"
             config: phpstan-74.neon
     steps:
       - uses: actions/checkout@v4
@@ -168,6 +169,13 @@ jobs:
       # every source and on the result. Fix: node project-management/tools/build-pm-script.js
       - name: Build check (ExmentPM script.js)
         run: node project-management/tools/build-pm-script.js --check
+
+      # ExmentPM stays JavaScript; TypeScript only reads it (checkJs, nothing is written).
+      # script.js is checked as built: fix an error in the file of resources/js/src/ that holds the line.
+      - name: Type check (ExmentPM js, tsc checkJs)
+        run: |
+          npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.json
+          npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.sw.json
 
       # The list after a refresh and after a save in the form (packed rows).
       - name: Refresh check (ExmentPM list rows)

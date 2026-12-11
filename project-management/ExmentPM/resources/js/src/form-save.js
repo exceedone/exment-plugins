@@ -759,7 +759,7 @@
         var keyBtn = NED.el.querySelector('.pp-ne-key');
         if (keyBtn) {
             keyBtn.addEventListener('click', nedCopyKey);
-            keyBtn.addEventListener('keydown', function (ev) {
+            keyBtn.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
                 if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nedCopyKey(); }
             });
         }
@@ -770,14 +770,14 @@
             form.addEventListener('paste', nedImagePaste);
             // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
-            form.addEventListener('dragover', function (ev) {
+            form.addEventListener('dragover', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (t && t.tagName === 'TEXTAREA' && t.classList.contains('pp-ne-in')
                     && ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) {
                     ev.preventDefault();
                 }
             });
-            form.addEventListener('drop', function (ev) {
+            form.addEventListener('drop', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (!t || t.tagName !== 'TEXTAREA' || !t.classList.contains('pp-ne-in') || !ev.dataTransfer
                     || !(ev.dataTransfer.files && ev.dataTransfer.files.length)) { return; }

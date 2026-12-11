@@ -1,9 +1,9 @@
-# PHPStan against Exment 7.4 (develop/7.4.0: Laravel 13, admin-core 3, PHP 8.3 or later).
+# PHPStan against Exment 8.0 (develop/8.0.0, formerly 7.4: Laravel 13, admin-core 3, PHP 8.3 or later).
 # The same check as phpstan.neon (the same paths).
-# phpstan-74-baseline.neon lists the errors that only Exment 7.4 gives and that cannot be fixed in a
+# phpstan-74-baseline.neon lists the errors that only Exment 8.0 gives and that cannot be fixed in a
 # way that also works with Exment 7.3 (see the comments there).
-# Run from .github/ci after installing Exment 7.4:
-#   composer require --no-update exceedone/exment:dev-develop/7.4.0 exceedone/exment-admin-core:^3.0
+# Run from .github/ci after installing Exment 8.0:
+#   composer require --no-update exceedone/exment:dev-develop/8.0.0 exceedone/exment-admin-core:^3.0
 #   composer update
 #   vendor/bin/phpstan analyse -c phpstan-74.neon
 includes:

@@ -121,7 +121,7 @@
         navigator.serviceWorker.register(P.sw, { scope: P.scope }).catch(function () {});
         // 「ホーム画面に追加」: the browser's own prompt when it offered one, else how to on iOS
         var btn = document.querySelector('.pp-pwa-install');
-        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
         if (!btn || standalone) { return; }
         var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         if (ios) { btn.hidden = false; }
@@ -157,7 +157,7 @@
     (function () {
         var item = document.querySelector('.pp-push-toggle');
         if (!item || !('serviceWorker' in navigator)) { return; }
-        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+        var standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
         var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         if (!('PushManager' in window) || !('Notification' in window)) {
             // iPhone / iPad: only the app added to the home screen can take notices
@@ -309,7 +309,7 @@
                 },
                 body: JSON.stringify({ notify_by: item.getAttribute('data-choice') })
             }).then(function (r) {
-                if (!r.ok) { throw new Error(r.status); }
+                if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); }
                 menu.querySelectorAll('.pp-notify-by').forEach(function (other) {
                     var on = other === item;
                     other.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -658,7 +658,7 @@
             credentials: 'same-origin',
             headers: { 'X-Requested-With': 'XMLHttpRequest' }
         }).then(function (r) {
-            if (!r.ok) { throw new Error(r.status); }
+            if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); }
             return r.json();
         }).then(function (json) {
             pjState.done = true;
@@ -906,7 +906,7 @@
             },
             body: JSON.stringify({ ids: ids })
         }).then(function (r) {
-            if (!r.ok) { throw new Error(r.status); }
+            if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); }
         }).catch(function () {
             pjState.done = false;
             loadProjects();
@@ -1075,7 +1075,7 @@
                 body: 'star_type=star&target_type=' + encodeURIComponent(bar.getAttribute('data-project-table') || pjState.table)
                     + '&target_id=' + encodeURIComponent(btn.getAttribute('data-star'))
             }).then(function (r) {
-                if (!r.ok) { throw new Error(r.status); }
+                if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); }
                 return r.json();
             }).then(function (j) {
                 paintStar(btn, !!j.on);
@@ -1142,7 +1142,7 @@
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             signal: ctrl ? ctrl.signal : undefined
         }).then(function (r) {
-            if (!r.ok) { throw new Error(r.status); }
+            if (!r.ok) { throw new Error(/** @type {any} */ (r.status)); }
             return r.json();
         }).then(function (json) {
             if (mine === seq) { render(json); }
@@ -1165,7 +1165,7 @@
             if (ev.key === 'Enter' && first) { ev.preventDefault(); first.click(); }
             if ((ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229)) { hideResults(); q.blur(); }
         });
-        res.addEventListener('keydown', function (ev) {
+        res.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
             if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') { return; }
             var links = Array.prototype.slice.call(res.querySelectorAll('a'));
             var i = links.indexOf(document.activeElement);
@@ -1221,7 +1221,7 @@
             try { shown = d.toLocaleDateString(QL.locale || undefined, { month: 'numeric', day: 'numeric', weekday: 'short' }); } catch (e) { shown = m[2] + '/' + m[3]; }
             if (t) {
                 var today = new Date(Number(t[0]), Number(t[1]) - 1, Number(t[2]));
-                var diff = Math.round((d - today) / 86400000);
+                var diff = Math.round((/** @type {any} */ (d) - /** @type {any} */ (today)) / 86400000);
                 if (diff === 0) { return QL.today + ' ' + shown; }
                 if (diff === 1) { return QL.tomorrow + ' ' + shown; }
             }
@@ -1362,7 +1362,7 @@
         window.ppQuickAdd = openQa;
         if (qbtn) { qbtn.addEventListener('click', function (ev) { ev.stopPropagation(); closeAll(); openQa(); }); }
         input.addEventListener('input', function () { run(false); });
-        input.addEventListener('keydown', function (ev) {
+        input.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
             if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); save(); }
         });
         saveBtn.addEventListener('click', save);
