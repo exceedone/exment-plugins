@@ -7,7 +7,7 @@
     $medals = [1 => '🥇', 2 => '🥈', 3 => '🥉'];
     // Olympic order: 2nd on the left, 1st in the middle, 3rd on the right.
     $byRank = [];
-    foreach ($podium as $p) {
+    foreach ($podium ?? [] as $p) {
         $byRank[$p['rank']][] = $p;
     }
     $stand = [];
@@ -33,7 +33,7 @@
 .pp-rank .pp-rk-nav span.off{color:#c3ccd4;}
 .pp-rank .pp-rk-nav b{min-width:150px;text-align:center;}
 .pp-rank .pp-rk-pj{margin-left:auto;}
-.pp-rank .pp-rk-pj select{padding:3px 6px;border:1px solid var(--d-line);border-radius:6px;max-width:260px;}
+.pp-rank .pp-rk-pj select,.pp-rank .pp-rk-n select{padding:3px 6px;border:1px solid var(--d-line);border-radius:6px;max-width:260px;}
 .pp-rank .pp-rk-cats{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--d-line);}
 .pp-rank .pp-rk-cats a{padding:4px 11px;border-radius:14px;background:var(--d-chip);}
 .pp-rank .pp-rk-cats a.on{background:var(--d-accent-d);color:#fff;font-weight:700;}
@@ -69,11 +69,33 @@
     <div class="pp-rk-panel">
         <div class="pp-rk-head">
             <span class="pp-rk-title"><i class="fa fa-trophy"></i> {{ $r('title') }}</span>
+            <span class="pp-rk-seg pp-rk-mode">
+                <a class="{{ $mode === 'rank' ? 'on' : '' }}" href="{{ $mode_urls['rank'] }}"><i class="fa fa-list-ol"></i> {{ $r('mode_rank') }}</a>
+                <a class="{{ $mode === 'ts' ? 'on' : '' }}" href="{{ $mode_urls['ts'] }}"><i class="fa fa-line-chart"></i> {{ $r('mode_ts') }}</a>
+            </span>
+            @if ($mode === 'ts')
+            <span class="pp-rk-seg">
+                @foreach ($unit_urls as $u => $href)
+                    <a class="{{ $unit === $u ? 'on' : '' }}" href="{{ $href }}">{{ $r('ts_unit_' . $u) }}</a>
+                @endforeach
+            </span>
+            <span class="pp-rk-n">
+                <select onchange="location.href=this.value;" aria-label="{{ $r('ts_span') }}">
+                    @foreach ($n_urls as $count => $href)
+                        <option value="{{ $href }}" {{ (int) $n === (int) $count ? 'selected' : '' }}>{{ $r('ts_n_' . $unit, ['n' => $count]) }}</option>
+                    @endforeach
+                    @if (!isset($n_urls[$n]))
+                        <option value="" selected>{{ $r('ts_n_' . $unit, ['n' => $n]) }}</option>
+                    @endif
+                </select>
+            </span>
+            @else
             <span class="pp-rk-seg">
                 @foreach (['day', 'week', 'month'] as $p)
                     <a class="{{ $period === $p ? 'on' : '' }}" href="{{ $period_urls[$p] }}">{{ $r('period_' . $p) }}</a>
                 @endforeach
             </span>
+            @endif
             <span class="pp-rk-nav">
                 <a href="{{ $prev_url }}" title="{{ $r('prev') }}">&larr; {{ $r('prev') }}</a>
                 <b>{{ $label }}</b>
@@ -100,9 +122,12 @@
         </div>
         <div class="pp-rk-help">
             {{ $r('help_' . $category, $weights) }}
+            @if ($mode === 'ts') {{ $r('ts_help') }} @endif
         </div>
 
-        @if (empty($rows))
+        @if ($mode === 'ts')
+            @include(PortalDefinition::view('_ranking-series'))
+        @elseif (empty($rows))
             <div class="pp-rk-empty">{{ $r('empty') }}</div>
         @else
             <div class="pp-podium">

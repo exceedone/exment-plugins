@@ -192,6 +192,8 @@ jobs:
         run: node project-management/tools/test-pm-issue-panel.js
       - name: ExmentPM issues by assignee (the script of the page)
         run: node project-management/tools/test-pm-assignee.js
+      - name: ExmentPM ranking over time (the script of the page)
+        run: node project-management/tools/test-pm-ranking-series.js
       # The parent issue on the rows of the lists across the projects, and 「親ごと」.
       - name: ExmentPM parent issues in the lists (the scripts of the pages)
         run: node project-management/tools/test-pm-parents.js
@@ -233,6 +235,8 @@ jobs:
         run: php project-management/tools/test-pm-unread.php
       - name: Issues by assignee across the projects (ExmentPM, no DB)
         run: php project-management/tools/test-pm-assignee.php
+      - name: ExmentPM ranking over time (periods, sums, file; no DB)
+        run: php project-management/tools/test-pm-ranking-series.php
       - name: Parent issues in the lists across the projects (ExmentPM, no DB)
         run: php project-management/tools/test-pm-parents.php
       # Exment's messages for the next page (an expired form) drawn on the portal's screens.
