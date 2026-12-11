@@ -3,7 +3,7 @@
     // (PortalDefinition::transMany) - several hundred lines looked up on every page before
     $lang = \App\Plugins\ExmentPM\PortalDefinition::transMany([
         'tab_home', 'tab_board', 'tab_issues', 'tab_gantt', 'tab_burndown', 'tab_wiki', 'tab_files',
-        'period', 'pm', 'add_issue', 'search_ph',
+        'period', 'pm', 'add_issue',
         'stat_all', 'stat_open', 'stat_overdue', 'stat_soon',
         'status_box', 'ms_box', 'members_box', 'feed_box',
         'role_pm', 'role_member', 'role_viewer', 'ms_left', 'unit_cnt', 'unit_day', 'sep_dot',
@@ -169,7 +169,6 @@
             @if(array_get($feat, 'file', true))
             <a class="bl-tab" data-scr="files"><i class="fa fa-paperclip"></i>{{ $lang['tab_files'] }}</a>
             @endif
-            <span class="bl-tabsearch"><i class="fa fa-search"></i><input id="pp-jump" placeholder="{{ $lang['search_ph'] }}"></span>
             {{-- POS-1: the project's settings at the right end; the gear beside its name opens the same --}}
             @if($canManage)
             <a class="bl-tab pp-tab-set" data-scr="settings"><i class="fa fa-cog"></i>{{ $lang['tab_settings'] }}</a>
@@ -241,7 +240,7 @@
                     <div class="bl-qchips" id="pp-qchips"></div>
                 </div>
                 <div class="bl-filters">
-                    <input id="pp-f-kw" placeholder="{{ $lang['f_kw'] }}" style="width:160px;">
+                    <input id="pp-f-kw" placeholder="{{ $lang['f_kw'] }}" aria-label="{{ $lang['f_kw'] }}">
                     <select id="pp-f-as"><option value="">{{ $lang['f_as'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-ty"><option value="">{{ $lang['f_ty'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-pr"><option value="">{{ $lang['f_pr'] }}: {{ $lang['f_all'] }}</option></select>
@@ -261,7 +260,7 @@
                             </button>
                             <div class="pp-oc-menu" id="pp-oc-menu" hidden></div>
                         </span>
-                        <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? 'ツリー表示' }}</button>
+                        <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? '親子で表示' }}</button>
                         <a class="sv" href="javascript:void(0);" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
                         <a class="sv" href="javascript:void(0);" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
                         {{-- a click on an issue: over the list (the panel) or the issue's own screen; filled by the script (src/panel.js) --}}
@@ -294,6 +293,8 @@
                 {{-- a filter for each custom attribute of the project;
                      drawn by the script, only while there are some. --}}
                 <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
+                {{-- the keyword in the other projects too (xpjHint): under the filters --}}
+                <div class="pp-xpj" id="pp-xpj" hidden></div>
             </div>
 
             {{-- HINT-1: above the list, under the filters, where it is seen --}}
@@ -343,8 +344,6 @@
                     </tr></thead>
                     <tbody id="pp-issue-rows"></tbody>
                 </table>
-                {{-- the keyword in the other projects (xpjHint) --}}
-                <div class="pp-xpj" id="pp-xpj" style="margin:6px 2px;font-size:12px;" hidden></div>
                 {{-- S11: said once, to whoever may change the cells. --}}
                 <div class="pp-ed-hint" id="pp-ed-hint" hidden><i class="fa fa-pencil"></i> {{ $lang['ed_hint'] }} <button type="button" class="x" aria-label="{{ $lang['m_close'] }}">&times;</button></div>
                 <div class="bl-pager">

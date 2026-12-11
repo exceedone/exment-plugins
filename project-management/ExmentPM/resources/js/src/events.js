@@ -173,7 +173,7 @@
         return label ? '<span class="bl-pill" style="background:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function plainTag(label) {
-        return label ? '<span class="bl-tag" style="background:#95a5a6">' + esc(label) + '</span>' : '';
+        return label ? '<span class="bl-tag" style="--bl-tag-c:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function hcIssueHtml(i) {
         var parent = i.parent ? issueById(i.parent) : null;

@@ -70,9 +70,11 @@
                 return;
             }
         }
+        // / : the keyword filter of the issue list while the list is shown; on the other
+        // screens the top bar's search has it (topbar.js), which finds issues of every project.
         if (ev.key === '/') {
-            var jump = document.getElementById('pp-jump');
-            if (jump) { ev.preventDefault(); jump.focus(); }
+            var kw = document.getElementById('pp-f-kw');
+            if (kw && kw.offsetParent !== null) { ev.preventDefault(); kw.focus(); kw.select(); }
         }
     });
 

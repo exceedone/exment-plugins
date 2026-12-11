@@ -28,8 +28,8 @@ const abs = (u) => (u.startsWith('http') ? u : BASE + u).replace(/^http:\/\/loca
       await page.goto(abs(info.b) + '#issues?kw=' + encodeURIComponent(word), { waitUntil: 'networkidle' });
     } else {
       await page.goto(abs(info.b) + '#issues', { waitUntil: 'networkidle' });
-      await page.fill('#pp-jump', '');
-      await page.type('#pp-jump', word, { delay: 30 });
+      await page.fill('#pp-f-kw', '');
+      await page.type('#pp-f-kw', word, { delay: 30 });
     }
     await page.waitForTimeout(1800);
     const box = await page.evaluate(() => { const b = document.getElementById('pp-xpj'); return b ? { hidden: b.hidden, text: b.textContent, exists: true } : { exists: false }; });

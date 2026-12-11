@@ -148,7 +148,8 @@
     }
     function tag(ty) {
         var t = own(D.types, ty);
-        return t ? '<span class="bl-tag" style="background:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
+        // the type's colour as a tint behind dark text (style.blade.php, .bl-tag)
+        return t ? '<span class="bl-tag" style="--bl-tag-c:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
     }
     function prio(p, iconOnly) {
         var o = own(D.priorities, p);

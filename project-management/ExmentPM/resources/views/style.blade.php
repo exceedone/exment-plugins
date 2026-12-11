@@ -66,9 +66,6 @@
 .pmportal .bl-addissue{margin-left:auto;background:var(--bl-accent-fill,var(--bl-accent));color:#fff !important;border-radius:var(--bl-radius-s,4px);
   padding:6px 14px;font-weight:700;text-decoration:none !important;}
 .pmportal .bl-addissue:hover{background:var(--bl-accent-fill-d,var(--bl-accent-d));}
-.pmportal .bl-tabsearch{margin-left:10px;position:relative;}
-.pmportal .bl-tabsearch input{border:1px solid var(--bl-line);border-radius:var(--bl-radius-s,4px);padding:5px 8px 5px 28px;width:200px;}
-.pmportal .bl-tabsearch .fa{position:absolute;left:9px;top:8px;color:var(--bl-faint);}
 
 /* ---- shared bits ---- */
 .pmportal .bl-card-box{background:var(--bl-box);border:1px solid var(--bl-line);border-radius:var(--bl-radius,6px);margin-bottom:12px;}
@@ -85,8 +82,11 @@
 .pmportal .bl-card-box.bl-collapsed>.bl-boxbody{display:none;}
 .pmportal .bl-pill{display:inline-block;border-radius:20px;color:#fff;font-weight:700;font-size:11px;
   padding:2px 10px;line-height:1.6;white-space:nowrap;}
-.pmportal .bl-tag{display:inline-block;border-radius:3px;color:#fff;font-weight:700;font-size:11px;
-  padding:1px 7px;white-space:nowrap;}
+/* the type: its colour as a light tint behind dark text (the colour comes in --bl-tag-c, set on the tag) */
+.pmportal .bl-tag{--bl-tag-c:#95a5a6;display:inline-block;border-radius:3px;font-weight:700;font-size:11px;
+  padding:1px 7px;white-space:nowrap;background:color-mix(in srgb, var(--bl-tag-c) 15%, var(--bl-box,#fff));
+  color:color-mix(in srgb, var(--bl-tag-c) 62%, var(--bl-ink,#24323f));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--bl-tag-c) 30%, transparent);}
 .pmportal .bl-av{display:inline-flex;width:26px;height:26px;border-radius:50%;color:#fff;align-items:center;
   justify-content:center;font-size:12px;font-weight:700;flex:none;}
 .pmportal .bl-av.lg{width:34px;height:34px;font-size:14px;}
@@ -830,12 +830,10 @@ body.pp-dock-on .main-footer{margin-bottom:var(--pp-dock-h,0px);}
   .pmportal .bl-projmeta i:not(:first-child){margin-left:8px;}
   .pmportal .bl-projhead .bl-avatars{margin-left:0;}
 
-  /* Tabs stay on their own rows; search and "add issue" each take a full row
+  /* Tabs stay on their own rows; "add issue" takes a full row
      rather than being wedged into whatever width is left over. */
   .pmportal .bl-tabs{padding:0 8px 8px;}
   .pmportal .bl-tab{padding:9px 10px;font-size:13px;}
-  .pmportal .bl-tabsearch{flex:1 1 100%;margin-left:0;margin-top:6px;}
-  .pmportal .bl-tabsearch input{width:100%;box-sizing:border-box;}
   .pmportal .bl-addissue{flex:1 1 100%;margin-left:0;margin-top:6px;text-align:center;}
 }
 
@@ -1541,9 +1539,9 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-qchip:focus-visible,.pmportal .bl-fmine:focus-visible,.pmportal .bl-tab:focus-visible,
 .pmportal .bl-addissue:focus-visible,.pmportal .bl-dback:focus-visible,.pmportal .bl-pager .nav button:focus-visible,
 .pp-top .pp-top-home:focus-visible,.pp-top .pp-top-dd>button:focus-visible{outline:2px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));outline-offset:1px;}
-.pmportal .bl-filters select:hover,.pmportal .bl-filters input:hover,.pmportal .bl-tabsearch input:hover,
+.pmportal .bl-filters select:hover,.pmportal .bl-filters input:hover,
 .pmportal .bl-bulk select:hover,.pmportal .bl-pager .sz select:hover,.pmportal .pp-sf-add input:hover{border-color:var(--bl-faint);}
-.pmportal .bl-filters select:focus,.pmportal .bl-filters input:focus,.pmportal .bl-tabsearch input:focus,
+.pmportal .bl-filters select:focus,.pmportal .bl-filters input:focus,
 .pmportal .bl-bulk select:focus,.pmportal .bl-pager .sz select:focus,.pmportal .pp-sf-add input:focus,
 .pmportal .bl-notifyrow select:focus{border-color:var(--bl-accent);outline:none;box-shadow:var(--bl-focus);}
 
@@ -1698,13 +1696,8 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-tabs{margin-bottom:8px;}
 .pmportal .bl-tab{padding:8px 13px;}
 .pmportal .bl-addissue{padding:5px 14px;}
-/* The tab row stays one line on a laptop: the search box gives up width
-   before the add button is pushed down to a second row. */
+/* The tab row stays one line on a laptop. */
 @media (min-width:761px){
-  /* A small basis that grows: a wrapping row breaks on the basis, before
-     anything is asked to shrink. */
-  .pmportal .bl-tabs .bl-tabsearch{flex:1 1 110px;max-width:210px;margin-right:8px;}
-  .pmportal .bl-tabs .bl-tabsearch input{width:100%;box-sizing:border-box;}
   .pmportal .bl-tabs .bl-tab,.pmportal .bl-tabs .bl-addissue{white-space:nowrap;flex:none;}
   .pmportal .bl-tabs .bl-addissue{margin-left:auto;}
 }
@@ -1881,15 +1874,14 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal .bl-projhead.info-open .bl-projmeta{flex-basis:100%;}
   .pmportal .bl-projhead.info-open .bl-projside{flex-basis:100%;flex-wrap:wrap;margin-left:0;}
   /* S3: the tabs in one row that scrolls sideways, faded at the right end
-     while there is more; the row's search and the project settings tab
-     (the gear beside the name) stay off a phone. */
+     while there is more; the project settings tab (the gear beside the name)
+     stays off a phone. */
   .pmportal .bl-tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:0 4px;scrollbar-width:none;
     -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
     -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
             mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);}
   .pmportal .bl-tabs::-webkit-scrollbar{display:none;}
   .pmportal .bl-tabs .bl-tab{flex:none;white-space:nowrap;min-height:40px;box-sizing:border-box;display:inline-flex;align-items:center;}
-  .pmportal .bl-tabs .bl-tabsearch{display:none;}
   .pmportal .bl-tabs .bl-tab[data-scr="settings"]{display:none;}
 }
 /* ==== UX-E: list, board and gantt (S9, S10, S11, S18, M4, M7, M8) ==== */
@@ -2259,5 +2251,73 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal .bl-cmtdock{max-height:calc(100dvh - 8px);}
   .pmportal .bl-dockhead{padding:4px 12px;}
   .pmportal .bl-dockbody{padding:8px 10px 0;}
+}
+/* ==== the issue list, easier to read at a glance ====
+   Three text sizes: 14 (the subject), 13 (the cells and the controls), 11.5 (the badges, the line
+   under the subject, the header, small notes). Red only for what is late and for 至急. */
+.pmportal #pp-issues .bl-toolbar,.pmportal #pp-issues .bl-tablewrap{font-size:13px;}
+.pmportal #pp-issues .bl-sttab,.pmportal #pp-issues .bl-qchip{font-size:13px;}
+/* 12px between the status tabs / chips and the filters */
+.pmportal #pp-issues .bl-pillrow{margin-bottom:12px;}
+.pmportal #pp-issues .bl-filters{gap:8px;}
+/* the keyword: room for its placeholder; a line of its own on a phone */
+.pmportal #pp-issues #pp-f-kw{width:230px;max-width:100%;}
+@media (max-width:760px){.pmportal #pp-issues #pp-f-kw{flex:1 1 100%;width:auto;}}
+/* the hint that the keyword is in other projects too: right under the filters */
+.pmportal #pp-issues .pp-xpj{margin:8px 2px 0;font-size:11.5px;color:var(--bl-sub);}
+.pmportal #pp-issues .pp-xpj[hidden]{display:none;}
+.pmportal #pp-issues .pp-xpj a{margin-right:14px;}
+/* the actions at the right of the filters: one small button style */
+.pmportal #pp-issues .bl-fright{gap:6px;}
+.pmportal #pp-issues .bl-fright .sv:not([hidden]),.pmportal #pp-issues .bl-fright .bl-treebtn,
+.pmportal #pp-issues .bl-fright .pp-open-switch{display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;min-height:32px;
+  padding:0 10px;margin:0;border:1px solid var(--bl-line);border-radius:var(--bl-radius-s,4px);background:var(--bl-box);
+  color:var(--bl-sub);font-size:13px;font-weight:600;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;}
+.pmportal #pp-issues .bl-fright .sv:not([hidden]):hover,.pmportal #pp-issues .bl-fright .bl-treebtn:hover,
+.pmportal #pp-issues .bl-fright .pp-open-switch:hover{border-color:var(--bl-accent);color:var(--bl-accent-d);text-decoration:none;}
+.pmportal #pp-issues .bl-fright .bl-treebtn.active{border-color:var(--bl-accent);color:var(--bl-accent-d);
+  background:color-mix(in srgb, var(--bl-accent) 10%, var(--bl-box));}
+.pmportal #pp-issues .bl-fright .sv .fa,.pmportal #pp-issues .bl-fright .bl-treebtn .fa{font-size:13px;}
+.pmportal #pp-issues #pp-open-switch{margin-left:0;}
+/* a phone: the same buttons, 44px taps (as 横に開く was) */
+@media (max-width:760px){
+  .pmportal #pp-issues .bl-fright .sv:not([hidden]),.pmportal #pp-issues .bl-fright .bl-treebtn,
+  .pmportal #pp-issues .bl-fright .pp-open-switch{min-height:44px;}
+}
+/* the list */
+.pmportal #pp-issues .bl-list{font-size:13px;}
+.pmportal #pp-issues .bl-list th{font-size:11.5px;}
+.pmportal #pp-issues .bl-list td{padding:9px 10px;}
+/* the key and its copy button on one line (a two-digit key wrapped the button under it) */
+.pmportal #pp-issues .bl-list td:has(> .bl-key){white-space:nowrap;}
+/* the role filter: its long choices do not make it wider than the other filters */
+.pmportal #pp-issues #pp-f-rl{max-width:10em;}
+/* the subject: bold only for an issue with children (and while unread); the line under it is
+   smaller, lighter and one line */
+.pmportal #pp-issues .bl-list td.sub{font-size:14px;font-weight:400;}
+.pmportal #pp-issues .bl-list tr.pp-haskid td.sub,.pmportal #pp-issues .bl-list tbody tr.pp-unread td.sub{font-weight:700;}
+.pmportal #pp-issues .bl-list td.sub .pp-subsub{font-size:11.5px;font-weight:400;color:var(--bl-faint);max-width:360px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pmportal #pp-issues .bl-list .parent{font-size:11.5px;font-weight:400;}
+.pmportal #pp-issues .bl-list .bl-pill,.pmportal #pp-issues .bl-list .bl-tag,.pmportal #pp-issues .bl-list .bl-prio,
+.pmportal #pp-issues .bl-list .pp-rollup small,.pmportal #pp-issues .bl-list .bl-pbar ~ small,.pmportal #pp-issues .bl-list td.up,
+.pmportal #pp-issues .bl-list .pp-ikcopy{font-size:11.5px;}
+.pmportal #pp-issues .bl-list .bl-av{font-size:11.5px;}
+.pmportal #pp-issues .bl-tablewrap .bl-pager,.pmportal #pp-issues .bl-tablewrap .cnt-line{font-size:13px;}
+/* late: red text and a red line at the left edge of the row, no box; soon: amber text */
+.pmportal #pp-issues .bl-list .bl-due.over,.pmportal #pp-issues .bl-list .bl-due.soon{display:inline;padding:0;background:none;border-radius:0;}
+.pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{box-shadow:inset 3px 0 0 var(--bl-red);}
+/* the tree: a thin └ line to each child, and a 16px ▶ / ▼ */
+.pmportal #pp-issues .bl-list .pp-tind .pp-tbr{display:inline-block;box-sizing:border-box;min-width:0;width:12px;height:9px;margin:0 10px 0 8px;
+  border-left:1px solid var(--bl-faint);border-bottom:1px solid var(--bl-faint);border-bottom-left-radius:2px;
+  color:transparent;font-size:0;line-height:0;vertical-align:5px;overflow:hidden;}
+.pmportal #pp-issues .bl-list .pp-tind .pp-tgl{font-size:11.5px;}
+.pmportal #pp-issues .bl-list .pp-tind .pp-tgl .pp-tar{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;
+  font-size:11.5px;line-height:1;}
+.pmportal #pp-issues .bl-list .pp-tind .pp-tgl .n{font-size:11.5px;}
+@media (min-width:761px){
+  /* the keyword and the selects: 32px high */
+  .pmportal #pp-issues .bl-filters > select,.pmportal #pp-issues .bl-filters > input,.pmportal #pp-issues .pp-f-at select,
+  .pmportal #pp-issues .pp-f-at input:not([type=checkbox]):not([type=radio]){box-sizing:border-box;height:32px;padding-top:0;padding-bottom:0;font-size:13px;}
 }
 </style>

@@ -1179,7 +1179,10 @@
         // search box, unless something with its own keyboard is focused.
         document.addEventListener('keydown', function onSlash(ev) {
             if (!alive()) { document.removeEventListener('keydown', onSlash); return; }
-            if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+            if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
+            // a project's issue list on screen: "/" is its keyword filter (src/boot.js)
+            var listKw = document.getElementById('pp-f-kw');
+            if (listKw && listKw.offsetParent !== null) { return; }
             var t = ev.target;
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
             ev.preventDefault();

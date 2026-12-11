@@ -570,7 +570,8 @@ test('POS-1: one 課題の追加 in a project (its header row), the project sett
     assert.ok(/pp-projadd" href="#new"/.test(homeSrc) && /CAN_ADD_ISSUE && !p\.archived/.test(homeSrc));
     assert.ok(/@if\(\(\$addable \|\| !\$open\) && \$topbarCur === null\)/.test(topbar), 'the top bar has none inside a project');
     assert.ok(/#pp-projhead \.pp-projadd/.test(read('boot.js')) && /#pp-projhead \.pp-projadd/.test(read('palette.js')), 'the a key and Ctrl+K');
-    assert.ok(index.indexOf('class="bl-tabsearch"') < index.indexOf('pp-tab-set'), 'settings after the search, at the right end');
+    assert.ok(index.indexOf('pp-tab-set') > index.indexOf('data-scr="files"'), 'settings after the tabs, at the right end');
+    assert.ok(index.indexOf('pp-jump') < 0 && index.indexOf('bl-tabsearch') < 0, 'no second search box in the tabs row (the keyword filter, and the bar search)');
     assert.strictEqual(ja('top_gear'), '全体の設定');
     assert.ok(ja('pos_add_tip') && langJa.indexOf('// POS-1') > 0);
     assert.ok(/プロジェクト名の行の右/.test(ja('sh_home_1')));
