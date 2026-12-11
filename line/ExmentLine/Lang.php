@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Plugins\ExmentSupportDesk;
+namespace App\Plugins\ExmentLine;
 
 /**
  * The words of the screens, from resources/lang/<locale>/line.php.
