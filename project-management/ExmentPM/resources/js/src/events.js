@@ -714,6 +714,14 @@
     document.getElementById('pp-qchips').addEventListener('click', function (ev) {
         var b = ev.target.closest('.bl-qchip');
         if (!b) { return; }
+        // ほか▾: the chips that wait there, as a menu under it
+        if (b.hasAttribute('data-qmore')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var r = b.getBoundingClientRect();
+            ctxOpen(r.left, r.bottom + 2, qchipMoreItems());
+            return;
+        }
         // Clicking the chip that is already on turns it off - a chip row with
         // no way back to "everything" is a trap.
         var key = b.getAttribute('data-q');
@@ -743,6 +751,9 @@
         listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
+            // one menu of the bar open at a time
+            fbarMenu(false);
+            sfMenu(false);
             menu.hidden = !menu.hidden;
             btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
         });
@@ -762,9 +773,14 @@
         });
         document.addEventListener('click', function onPpOc() {
             if (!alive()) { document.removeEventListener('click', onPpOc); return; }
-            if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+            ocMenuClose();
         });
     })();
+    function ocMenuClose() {
+        var menu = document.getElementById('pp-oc-menu');
+        var btn = document.getElementById('pp-oc-btn');
+        if (menu && !menu.hidden) { menu.hidden = true; if (btn) { btn.setAttribute('aria-expanded', 'false'); } }
+    }
     // Clicking the column already in charge turns it around; clicking any
     // other one takes over, ascending, which is the direction a reader means
     // by "sort by this".
@@ -790,7 +806,8 @@
             if (th) { ev.preventDefault(); applySort(th.getAttribute('data-sort')); }
         });
     }
-    document.getElementById('pp-f-clear').addEventListener('click', function () {
+    // すべて外す (the conditions line), and the way out of a list emptied by its filters
+    function filtersReset() {
         FILTER_FIELDS.forEach(function (k) { FILTER[k] = ''; });
         SORT.by = SORT_DEF.by;
         SORT.dir = SORT_DEF.dir;
@@ -801,7 +818,7 @@
         try { localStorage.removeItem(FILTER_KEY); localStorage.removeItem(SORT_KEY); } catch (e) { /* ignore */ }
         afterFilterChange();
         toast(L.f_cleared);
-    });
+    }
     // The old single slot, now a switch inside the saved-conditions menu:
     // "open this list like this next time".
     document.getElementById('pp-f-save').addEventListener('change', function () {
@@ -818,6 +835,8 @@
     });
     document.getElementById('pp-sf-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
+        fbarMenu(false);
+        ocMenuClose();
         sfMenu(document.getElementById('pp-sf-menu').hidden);
     });
     document.getElementById('pp-sf-menu').addEventListener('click', function (ev) {

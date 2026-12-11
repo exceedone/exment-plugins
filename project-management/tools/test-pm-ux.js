@@ -608,7 +608,8 @@ test('ROW-1: child rows are white, unread is ● + bold + edge, hover and ticked
     assert.ok(/tr\.pp-unread > td:first-child\{box-shadow:inset 3px 0 0 var\(--bl-unread\);\}/.test(style), 'the unread edge');
     assert.ok(/tbody tr:hover\{background:var\(--bl-row-hover\);\}/.test(style) && /--bl-row-hover:color-mix\(in srgb, var\(--bl-ink\) 5%, var\(--bl-box\)\)/.test(style), 'hover: a neutral grey from the PM colours');
     assert.ok(/tbody tr\.sel\{background:var\(--bl-row-sel\);\}/.test(style), 'a ticked row: its own colour');
-    assert.ok(/i\.unread \? '<span class="pp-sr">' \+ esc\(L\.row_unread\)/.test(listSrc), 'said in words for a screen reader');
+    // round 3: the dot itself says it (a tooltip, and read out)
+    assert.ok(/i\.unread \? '<span class="pp-udot" role="img" title="' \+ esc\(L\.row_unread\) \+ '" aria-label="' \+ esc\(L\.row_unread\)/.test(listSrc), 'said in words: its tooltip, and read out');
     assert.ok(ja('row_unread') && index.indexOf("'row_unread'") > 0);
 });
 
@@ -967,7 +968,8 @@ test('round 2: the list markup - no tree column, the subject on one line, no das
     assert.ok(listSrc.indexOf('rollupBadge(ru, i.id)') < 0, 'the own progress and the whole no longer on two lines');
     // the unread ● moved into the line (after the indent)
     assert.ok(style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub::before{content:none;}') > 0 &&
-        style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:"\\25CF";') > 0, 'the ● in the line');
+        style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:none;}') > 0 &&
+        style.indexOf('.pmportal .bl-list .pp-udot::before{content:"\\25CF";}') > 0, 'the ● in the line, an element of its own (round 3)');
 });
 
 test('round 2: 件名を折り返す in 表示, kept in this browser', () => {

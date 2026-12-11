@@ -2334,7 +2334,8 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-list td.sub .pp-sline > .pp-subsub{flex:0 1 auto;min-width:0;margin:0;}
 /* the unread dot: after the indent, before the subject (the cell holds one line box now) */
 .pmportal .bl-list tbody tr.pp-unread td.sub::before{content:none;}
-.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:"\25CF";flex:none;color:var(--bl-unread);font-size:10px;margin-right:-3px;}
+/* (the unread dot is an element of its own: .pp-udot) */
+.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:none;}
 .pmportal .bl-list td.sub .pp-sline > .pp-tind{order:-1;}
 /* the slot of the indent: 30px for ▼/▶ (and the count), └, or nothing, so a level starts at one place */
 .pmportal .bl-list td.sub .pp-tind{display:inline-flex;align-items:center;margin-right:-8px;}
@@ -2415,5 +2416,98 @@ body.pp-ib-open{overflow:hidden;}
   .pmportal #pp-issues .bl-tablewrap > .bl-pager{box-sizing:border-box;min-height:30px;padding-top:2px;padding-bottom:2px;}
   .pmportal #pp-issues .bl-pager .nav button{height:22px;min-width:24px;}
   .pmportal #pp-issues .bl-pager .sz select{height:22px;padding-top:0;padding-bottom:0;}
+}
+/* ==== the issue list, round 3: fewer things at a glance ====
+   ＋条件 (the other filters), 表示 (the view of the list), the conditions line above the table,
+   the chips, the project head on one line. A phone keeps its 44px taps. */
+/* ＋条件: the other filters in a box under the button; one in use stands in the row before it */
+.pmportal .pp-fm-wrap{position:relative;display:inline-block;}
+.pmportal .pp-fm-wrap[hidden]{display:none;}
+.pmportal .pp-fm-btn{display:inline-flex;align-items:center;gap:3px;box-sizing:border-box;min-height:32px;padding:0 10px;margin:0;
+  border:1px dashed var(--bl-line);border-radius:var(--bl-radius-s,4px);background:var(--bl-box);color:var(--bl-sub);
+  font-size:13px;font-weight:600;line-height:1;white-space:nowrap;cursor:pointer;}
+.pmportal .pp-fm-btn:hover,.pmportal .pp-fm-btn[aria-expanded="true"]{border-color:var(--bl-accent);color:var(--bl-accent-d);}
+.pmportal .pp-fm-btn.on{border-style:solid;border-color:var(--bl-accent);color:var(--bl-accent-d);}
+.pmportal .pp-fm-btn .n{font-variant-numeric:tabular-nums;}
+.pmportal .pp-fm-menu{position:absolute;left:0;top:calc(100% + 6px);z-index:30;display:flex;flex-direction:column;align-items:stretch;gap:6px;
+  min-width:230px;max-width:min(440px,calc(100vw - 32px));padding:10px;background:var(--bl-box);border:1px solid var(--bl-line);
+  border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);}
+.pmportal .pp-fm-menu[hidden],.pmportal .pp-fm-menu > select[hidden]{display:none;}
+.pmportal .pp-fm-menu > select{width:100%;box-sizing:border-box;border:1px solid var(--bl-line);border-radius:var(--bl-radius-s,4px);
+  padding:4px 8px;background:var(--bl-box);color:var(--bl-ink);font-size:13px;min-height:30px;}
+.pmportal .pp-fm-menu .pp-f-at{flex-direction:column;align-items:stretch;gap:6px;margin-top:2px;padding-top:8px;border-top:1px solid var(--bl-line2,#eef2f5);}
+.pmportal .pp-fm-menu .pp-f-at .pp-f-at1{flex-wrap:wrap;}
+.pmportal .pp-fm-menu .pp-f-at .pp-f-at1 select{width:100%;}
+/* 表示: 親子で表示 (すべて開く / すべて閉じる under it while it is on), 横に開く, 件名を折り返す, the columns */
+.pmportal .pp-oc-menu{min-width:210px;}
+.pmportal .pp-oc-menu .pp-lv-sub{display:flex;gap:14px;margin:0 0 4px 22px;font-size:12px;}
+.pmportal .pp-oc-menu .pp-lv-sub:not(:has(a:not([hidden]))){display:none;}
+.pmportal .pp-oc-menu #pp-open-switch{display:block;margin:0;}
+.pmportal .pp-oc-menu #pp-open-switch:empty{display:none;}
+.pmportal #pp-issues .bl-fright .pp-oc-menu .pp-open-switch{display:flex;align-items:center;gap:6px;min-height:0;height:auto;margin:4px 0;padding:0;
+  border:0;background:none;color:inherit;font-size:inherit;font-weight:400;line-height:inherit;}
+.pmportal .pp-oc-menu .pp-oc-h{margin-top:6px;padding-top:6px;border-top:1px solid var(--bl-line2,#eef2f5);}
+.pmportal .pp-oc-menu .pp-oc-cols:not(:empty){padding-bottom:0;margin-bottom:0;border-bottom:0;}
+/* the conditions line, right above the table: the count｜each condition ×｜すべて外す */
+.pmportal .pp-cond{display:flex;flex-wrap:wrap;align-items:center;row-gap:4px;margin:0 2px 6px;font-size:12.5px;color:var(--bl-sub);}
+.pmportal .pp-cond:empty{display:none;}
+.pmportal .pp-cond > * + *{margin-left:8px;padding-left:8px;border-left:1px solid var(--bl-line);}
+.pmportal .pp-cond-n{font-weight:700;color:var(--bl-ink);font-variant-numeric:tabular-nums;}
+.pmportal .pp-ctok{display:inline-flex;align-items:center;gap:2px;}
+.pmportal .pp-ctok .x{border:0;background:none;padding:0 4px;margin:0;color:var(--bl-faint);font-size:15px;line-height:1;cursor:pointer;border-radius:3px;}
+.pmportal .pp-ctok .x:hover,.pmportal .pp-ctok .x:focus-visible{color:var(--bl-red,#d9534f);background:var(--bl-hover);}
+.pmportal .pp-cond-clear{border:0;background:none;padding:0 0 0 8px;color:var(--bl-accent-d);font-weight:600;font-size:12.5px;cursor:pointer;}
+.pmportal .pp-cond-clear:hover,.pmportal .pp-cond-clear:focus-visible{text-decoration:underline;}
+/* ほか▾ among the chips */
+.pmportal .bl-qchip.pp-qmore .fa{margin:0 0 0 3px;}
+/* the parent of a row: 「親 425 ›」, a link */
+.pmportal .bl-list a.parent{flex:none;color:#93a1ae;text-decoration:none;white-space:nowrap;}
+.pmportal .bl-list a.parent:hover,.pmportal .bl-list a.parent:focus-visible{color:var(--bl-accent-d);text-decoration:underline;}
+/* the unread dot: an element of its own, with 未読 as its tooltip and read out */
+.pmportal .bl-list .pp-udot{flex:none;display:inline-block;color:var(--bl-unread);font-size:10px;line-height:1;margin-right:-3px;cursor:default;}
+.pmportal .bl-list .pp-udot::before{content:"\25CF";}
+/* ★: on the row under the pointer (or in focus) only, always when it is on or counted */
+@media (hover:hover){
+  .pmportal #pp-issues .bl-list tbody tr:not(:hover):not(:focus-within) .bl-star:not(.on):has(> .ct:empty){opacity:0;}
+}
+/* the project head: "+N" after the first five people */
+.pmportal .bl-projhead .pp-av-more{background:var(--bl-chip,#e9eef2);color:var(--bl-sub);font-size:10.5px;font-weight:700;}
+@media (min-width:761px){
+  /* ＋条件 28px, like the filters */
+  .pmportal #pp-issues .pp-fm-btn{min-height:28px;height:28px;font-size:12.5px;}
+  .pmportal #pp-issues .pp-fm-menu > select{height:28px;padding-top:0;padding-bottom:0;font-size:12.5px;}
+  /* the head on one line: the dates, the manager and the note behind ⓘ; the settings at the right end of the tabs */
+  .pmportal .bl-projhead{position:relative;flex-wrap:nowrap;}
+  .pmportal .bl-projinfo{flex-wrap:nowrap;}
+  .pmportal .bl-projttl .bl-projset{display:none;}
+  .pmportal .bl-projmore{display:inline-flex;align-items:center;justify-content:center;flex:none;width:26px;height:26px;padding:0;
+    border:0;background:none;color:var(--bl-faint);font-size:15px;cursor:pointer;border-radius:50%;}
+  .pmportal .bl-projmore:hover,.pmportal .bl-projmore[aria-expanded="true"]{color:var(--bl-accent-d);background:var(--bl-hover);}
+  .pmportal .bl-projhead:not(.info-open) .bl-projmeta{display:none;}
+  .pmportal .bl-projhead.info-open .bl-projmeta{position:absolute;left:14px;top:calc(100% + 4px);z-index:40;flex-direction:column;align-items:flex-start;
+    gap:6px;width:min(520px,calc(100% - 28px));max-height:60vh;overflow:auto;padding:10px 12px;white-space:normal;
+    background:var(--bl-box);border:1px solid var(--bl-line);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.12);}
+  .pmportal .bl-projhead.info-open .bl-projnote{flex:none;display:block;max-width:100%;cursor:default;}
+  .pmportal .bl-projhead.info-open .bl-projnote .tx{white-space:pre-line;overflow:visible;line-height:1.55;}
+  .pmportal .bl-projhead.info-open .bl-projnote::after{content:none;}
+  /* ⟳ and the time smaller */
+  .pmportal .bl-projhead .pp-freshat{font-size:10.5px;}
+  .pmportal .bl-projhead .pp-refresh{padding:2px 7px;font-size:11px;}
+  .pmportal .bl-projhead .pp-refresh .tx{display:none;}
+}
+@media (max-width:760px){
+  /* ＋条件 and its box: the width of the row under it, 44px taps */
+  .pmportal #pp-issues .bl-filters{position:relative;}
+  .pmportal .pp-fm-wrap{position:static;}
+  .pmportal .pp-fm-menu{left:0;right:0;max-width:none;}
+  .pmportal .pp-fm-btn{min-height:44px;}
+  .pmportal .pp-fm-menu > select{min-height:44px;font-size:16px;}
+  /* 表示: each line 44px */
+  .pmportal .pp-oc-menu label,.pmportal #pp-issues .bl-fright .pp-oc-menu .pp-open-switch{display:flex;align-items:center;min-height:44px;margin:0;}
+  .pmportal .pp-oc-menu .pp-lv-sub a{display:inline-flex;align-items:center;min-height:44px;}
+  /* the conditions line: × and すべて外す 44px */
+  .pmportal .pp-cond{margin:0 8px 6px;}
+  .pmportal .pp-ctok .x{min-width:44px;min-height:44px;}
+  .pmportal .pp-cond-clear{min-height:44px;}
 }
 </style>

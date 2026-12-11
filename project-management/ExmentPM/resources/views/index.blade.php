@@ -49,6 +49,7 @@
         'cmt_edit', 'cmt_copy', 'cmt_copied', 'cmt_save', 'cmt_cancel', 'cmt_saved',
         'cmt_link', 'cmt_link_tip', 'cmt_not_found', 'proj_settings', 'qf_edit', 'qf_save', 'qf_stale',
         'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu', 'lv_menu', 'lv_wrap',
+        'f_more', 'f_more_tip', 'q_more', 'cond_label', 'cond_cnt', 'cond_rm', 'cond_clear', 'cond_kw', 'cond_me', 'cond_sort', 'parent_pfx',
         'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact', 'xrel_hidden', 'xkids_n',
         'chg_hide', 'chg_hide_ask', 'chg_hidden', 'chg_hide_fail',
         'wiki_pages', 'wiki_add', 'wiki_edit', 'wiki_hist', 'wiki_files', 'wiki_meta', 'wiki_none', 'wiki_empty',
@@ -239,45 +240,60 @@
                     {{-- The dashboard's own cuts, on the project's list. --}}
                     <div class="bl-qchips" id="pp-qchips"></div>
                 </div>
-                <div class="bl-filters">
+                <div class="bl-filters" id="pp-filters">
                     <input id="pp-f-kw" placeholder="{{ $lang['f_kw'] }}" aria-label="{{ $lang['f_kw'] }}">
                     <select id="pp-f-as"><option value="">{{ $lang['f_as'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-ty"><option value="">{{ $lang['f_ty'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-pr"><option value="">{{ $lang['f_pr'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-ms"><option value="">{{ $lang['f_ms'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-cat"><option value="">{{ $lang['f_cat'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-rd"><option value="">{{ $lang['f_rd'] }}: {{ $lang['f_all'] }}</option><option value="unread">{{ $lang['f_rd'] }}: {{ $lang['f_rd_unread'] }}</option><option value="read">{{ $lang['f_rd'] }}: {{ $lang['f_rd_read'] }}</option></select>
-                    {{-- the other people of an issue and its difficulty;
-                         shown by the script where the issue table has them. --}}
-                    <select id="pp-f-rl" hidden><option value="">{{ $lang['f_rl'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-df" hidden><option value="">{{ $lang['lbl_difficulty'] }}: {{ $lang['f_all'] }}</option></select>
+                    {{-- ＋条件: the other filters wait in here; one in use stands in the row, before this
+                         button (list-bar.js, fbarLayout). The number: how many of them are in use. --}}
+                    <span class="pp-fm-wrap" id="pp-fm-wrap">
+                        <button type="button" class="pp-fm-btn" id="pp-fm-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pp-fm-menu" title="{{ $lang['f_more_tip'] }}">
+                            <span class="t">{{ $lang['f_more'] }}</span><span class="n" id="pp-fm-n"></span> <i class="fa fa-caret-down"></i>
+                        </button>
+                        <div class="pp-fm-menu" id="pp-fm-menu" role="group" aria-label="{{ $lang['f_more_tip'] }}" hidden>
+                            <select id="pp-f-ms"><option value="">{{ $lang['f_ms'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-cat"><option value="">{{ $lang['f_cat'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-rd"><option value="">{{ $lang['f_rd'] }}: {{ $lang['f_all'] }}</option><option value="unread">{{ $lang['f_rd'] }}: {{ $lang['f_rd_unread'] }}</option><option value="read">{{ $lang['f_rd'] }}: {{ $lang['f_rd_read'] }}</option></select>
+                            {{-- the other people of an issue and its difficulty;
+                                 shown by the script where the issue table has them. --}}
+                            <select id="pp-f-rl" hidden><option value="">{{ $lang['f_rl'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-df" hidden><option value="">{{ $lang['lbl_difficulty'] }}: {{ $lang['f_all'] }}</option></select>
+                            {{-- a filter for each custom attribute (追加の項目) of the project;
+                                 drawn by the script, only while there are some. --}}
+                            <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
+                        </div>
+                    </span>
                     <span class="bl-fright">
-                        {{-- Tree view: off by default; the two
-                             fold links only show while it is on. --}}
-                        {{-- 表示: the columns to show (when the table has some to offer) and 件名を折り返す --}}
+                        {{-- 表示: 親子で表示 (with すべて開く / すべて閉じる while it is on), 課題を横に開く,
+                             件名を折り返す and the columns to show (when the table has some to offer) --}}
                         <span class="pp-oc-wrap" id="pp-oc-wrap">
-                            <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false">
-                                <i class="fa fa-columns"></i> {{ $lang['lv_menu'] ?? '表示' }} <i class="fa fa-caret-down"></i>
+                            <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pp-oc-menu">
+                                <i class="fa fa-sliders"></i> {{ $lang['lv_menu'] ?? '表示' }} <i class="fa fa-caret-down"></i>
                             </button>
                             <div class="pp-oc-menu" id="pp-oc-menu" hidden>
+                                <label class="pp-lv-tree"><input type="checkbox" id="pp-tree-btn"> {{ $lang['tree_view'] ?? '親子で表示' }}</label>
+                                <div class="pp-lv-sub">
+                                    <a href="javascript:void(0);" role="button" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
+                                    <a href="javascript:void(0);" role="button" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
+                                </div>
+                                {{-- a click on an issue: over the list (the panel) or the issue's own screen; filled by the script (src/panel.js) --}}
+                                <span id="pp-open-switch"></span>
+                                <label class="pp-lv-wrap"><input type="checkbox" id="pp-lv-wrap"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}</label>
                                 <div class="pp-oc-h" id="pp-oc-colsh" hidden>{{ $lang['oc_menu'] }}</div>
                                 <div class="pp-oc-cols" id="pp-oc-cols"></div>
-                                <label class="pp-lv-wrap"><input type="checkbox" id="pp-lv-wrap"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}</label>
                             </div>
                         </span>
-                        <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? '親子で表示' }}</button>
-                        <a class="sv" href="javascript:void(0);" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
-                        <a class="sv" href="javascript:void(0);" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
-                        {{-- a click on an issue: over the list (the panel) or the issue's own screen; filled by the script (src/panel.js) --}}
-                        <span id="pp-open-switch"></span>
                         {{-- One named condition per row, plus the "open the
                              list like this next time" switch the single slot
-                             used to be on its own. --}}
+                             used to be on its own. The hint about it is in here too. --}}
                         <span class="pp-sf-wrap">
                             <button type="button" class="sv pp-sf-btn" id="pp-sf-btn" aria-haspopup="true" aria-expanded="false">
                                 <i class="fa fa-bookmark-o"></i> {{ $lang['sf_menu'] }} <i class="fa fa-caret-down"></i>
                             </button>
                             <div class="pp-sf-menu" id="pp-sf-menu" hidden>
+                                {{-- HINT-1: said once, when the list is long and nothing is saved yet --}}
+                                <div class="pp-ed-hint pp-hint" id="pp-hint-list" hidden></div>
                                 <div class="pp-sf-list" id="pp-sf-list"></div>
                                 <div class="pp-sf-add">
                                     <input id="pp-sf-name" type="text" maxlength="40" autocomplete="off"
@@ -287,7 +303,7 @@
                                 <label class="pp-sf-def"><input type="checkbox" id="pp-f-save"> {{ $lang['f_save'] }}</label>
                             </div>
                         </span>
-                        <a class="sv" href="javascript:void(0);" id="pp-f-clear" hidden><i class="fa fa-times-circle-o"></i> {{ $lang['f_clear'] }}</a>
+                        {{-- (条件をクリア is すべて外す of the conditions line above the table) --}}
                         {{-- Button map: the list's own actions in one ⋯ menu (the downloads,
                              choosing every issue on screen for a bulk change). The old
                              download link stays in the page for its handler, out of sight. --}}
@@ -295,15 +311,11 @@
                         <a class="sv pp-l-more" href="javascript:void(0);" id="pp-l-more" role="button" aria-haspopup="true" title="{{ $lang['l_more_tip'] }}"><i class="fa fa-ellipsis-h"></i> {{ $lang['l_more'] }}</a>
                     </span>
                 </div>
-                {{-- a filter for each custom attribute of the project;
-                     drawn by the script, only while there are some. --}}
-                <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
+                {{-- (the filters of the custom attributes stand here while one is in use: fbarLayout) --}}
                 {{-- the keyword in the other projects too (xpjHint): under the filters --}}
                 <div class="pp-xpj" id="pp-xpj" hidden></div>
             </div>
 
-            {{-- HINT-1: above the list, under the filters, where it is seen --}}
-            <div class="pp-ed-hint pp-hint" id="pp-hint-list" hidden></div>
             {{-- Appears with the first tick; every control in it starts on
                  "leave as is", so an accidental apply changes nothing. --}}
             <div class="bl-bulk" id="pp-bulk" hidden>
@@ -323,6 +335,9 @@
                  Filled by the script; stays until closed, because a toast is
                  gone before a list of keys can be read. --}}
             <div class="bl-bulk-failed" id="pp-bk-failed" hidden></div>
+            {{-- The conditions in use, right above the table: the count, each condition with its ×,
+                 and すべて外す (list-bar.js, renderCond) --}}
+            <div class="pp-cond" id="pp-cond" role="group" aria-label="{{ $lang['cond_label'] }}"></div>
             <div class="bl-tablewrap">
                 <table class="bl-list">
                     <thead><tr id="pp-issue-head">

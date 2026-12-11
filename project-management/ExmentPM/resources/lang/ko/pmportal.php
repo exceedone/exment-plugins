@@ -1834,6 +1834,18 @@ return [
     'oc_menu' => '표시할 열',
     'lv_menu' => '보기',
     'lv_wrap' => '제목 줄바꿈',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '+ 조건',
+    'f_more_tip' => '다른 조건으로 좁히기 (마일스톤, 카테고리, 읽음 등)',
+    'q_more' => '기타',
+    'cond_label' => '현재 조건',
+    'cond_cnt' => ':n건 (전체 :all건)',
+    'cond_rm' => '":name" 제거',
+    'cond_clear' => '모두 제거',
+    'cond_kw' => '키워드',
+    'cond_me' => '나',
+    'cond_sort' => '정렬',
+    'parent_pfx' => '상위 :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [

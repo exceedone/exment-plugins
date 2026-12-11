@@ -137,11 +137,9 @@
         return vis;
     }
     function syncTreeControls(parents) {
-        var btn = document.getElementById('pp-tree-btn');
-        if (btn) {
-            btn.classList.toggle('active', TREE_ON);
-            btn.setAttribute('aria-pressed', TREE_ON ? 'true' : 'false');
-        }
+        // 親子で表示: a box in the 表示 menu
+        var btn = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-tree-btn'));
+        if (btn && btn.checked !== TREE_ON) { btn.checked = TREE_ON; }
         ['pp-tree-open', 'pp-tree-close'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) { el.hidden = !TREE_ON || !parents; }
@@ -683,8 +681,7 @@
             if (ev.target.closest && ev.target.closest('.pp-empty-clear')) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                var clear = document.getElementById('pp-f-clear');
-                if (clear) { clear.click(); }
+                filtersReset();
                 return;
             }
             var pen = ev.target.closest && ev.target.closest('.pp-ed-pen');
@@ -729,16 +726,24 @@
         document.getElementById('pp-sttabs').innerHTML = tabs;
 
         var chips = '';
+        // Counted over the whole project, like the status tabs above -
+        // a count that moved with the other filters would make the row
+        // read as a running total rather than as a set of shortcuts.
+        QCHIP_COUNTS = {};
+        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
-            // Counted over the whole project, like the status tabs above -
-            // a count that moved with the other filters would make the row
-            // read as a running total rather than as a set of shortcuts.
-            var n = (D.issues || []).filter(c.t).length;
+            if (plan.row.indexOf(c.k) < 0) { return; }
             var on = FILTER.q === c.k;
             chips += '<button type="button" class="bl-qchip' + (c.warn ? ' warn' : '') + (on ? ' active' : '') +
                 '" data-q="' + c.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + n + '</span></button>';
+                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + QCHIP_COUNTS[c.k] + '</span></button>';
         });
+        if (plan.more.length) {
+            chips += '<button type="button" class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true">' + esc(L.q_more) +
+                ' <i class="fa fa-caret-down"></i></button>';
+        }
         document.getElementById('pp-qchips').innerHTML = chips + mineAllLink();
 
         var selAs = document.getElementById('pp-f-as');
@@ -818,10 +823,6 @@
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
         setVal('pp-pg-size', String(PAGE.size));
-        // Offered only when there is something to clear, so the row does not
-        // carry a permanently dead link.
-        var clear = document.getElementById('pp-f-clear');
-        if (clear) { clear.hidden = !anyFilter(); }
     }
     function anyFilter() {
         if (sortActive()) { return true; }
@@ -884,6 +885,8 @@
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
+        // the filters in use in the row, the others behind ＋条件 (list-bar.js)
+        fbarLayout();
         renderSortHead();
         var ocols = ocolsShown();
 
@@ -922,8 +925,11 @@
         page.forEach(function (item) {
             shown++;
             var i = TREE_ON ? item.i : item;
-            var parent = i.parent && issueById(i.parent)
-                ? '<span class="parent">' + esc(issueById(i.parent).key) + ' &gt;</span>' : '';
+            // the parent: 「親 425 ›」, a link to it (its whole key and subject on hover)
+            var par = i.parent ? issueById(i.parent) : null;
+            var parent = par
+                ? '<a class="parent" href="#issue-' + esc(keyRef(par)) + '" title="' + esc(L.lbl_parent + ': ' + par.key + ' ' + par.subject) + '">' +
+                    esc(String(L.parent_pfx || ':n').replace(':n', keyNum(par))) + ' ›</a>' : '';
             var tgl = '', ind = '';
             if (TREE_ON) {
                 // The "KEY >" prefix is only needed where the parent is not the
@@ -957,7 +963,8 @@
                 // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
                 // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
                 '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
-                    (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) +
+                    // the unread dot says what it is (a tooltip, and read out)
+                    (i.unread ? '<span class="pp-udot" role="img" title="' + esc(L.row_unread) + '" aria-label="' + esc(L.row_unread) + '"></span>' : '') + parent + rcMark(i) +
                     '<span class="pp-stx">' + esc(i.subject) + '</span>' +
                     (i.sub ? '<span class="pp-subsub">' + esc(i.sub) + '</span>' : '') + '</div></td>' +
                 '<td class="c-as">' + avlist(i.as) + '</td>' +
@@ -978,6 +985,8 @@
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the count and the conditions in use, right above the table
+        renderCond(matched.length);
         // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
         ppListWarm();
         renderPager(total, from, shown, pages, matched.length);

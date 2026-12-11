@@ -1834,6 +1834,18 @@ return [
     'oc_menu' => 'Columnas que se muestran',
     'lv_menu' => 'Vista',
     'lv_wrap' => 'Ajustar los asuntos',
+    // the issue list: ＋条件 (the other filters), ほか (the other chips), the conditions line, the parent of a row
+    'f_more' => '+ Filtros',
+    'f_more_tip' => 'Filtrar por más condiciones (hito, categoría, leído y más)',
+    'q_more' => 'Más',
+    'cond_label' => 'Condiciones actuales',
+    'cond_cnt' => ':n de :all',
+    'cond_rm' => 'Quitar «:name»',
+    'cond_clear' => 'Quitar todo',
+    'cond_kw' => 'Palabra clave',
+    'cond_me' => 'Yo',
+    'cond_sort' => 'Orden',
+    'parent_pfx' => 'Padre :n',
     // the download of the issue list: the heads of the columns
     'export' => [
         'col' => [
@@ -1895,7 +1907,7 @@ return [
         'assignees' => 'Responsables',
         'me' => 'Yo',
         'status' => 'Estado',
-        'open' => 'No terminadas',
+        'open' => 'Sin cerrar',
         'priority' => 'Prioridad',
         'type' => 'Tipo',
         'due' => 'Vencimiento',
