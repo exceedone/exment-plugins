@@ -1759,7 +1759,7 @@ class PmPortalController extends AdminControllerBase
         $ids = $this->issue_table->getValueModel()
             ->where('parent_id', $project->id)
             ->where('parent_type', $this->project_table->table_name)
-            // (the base query: no cast per id; ISS03038)
+            // (the base query: no cast per id)
             ->toBase()->pluck('id')
             ->all();
         $count = Star::markReadMany($this->issue_table->table_name, $ids, \Exment::getUserId());
@@ -2083,7 +2083,7 @@ class PmPortalController extends AdminControllerBase
                 ->whereNull('deleted_at')
                 ->where('parent_type', $projectName)->where('parent_id', $project->id)
                 // the ids from the base query: Eloquent's pluck makes each id go through the
-                // model's cast - 130 ms for 5,000 issues, 3 ms this way (ISS03038)
+                // model's cast - 130 ms for 5,000 issues, 3 ms this way
                 ->toBase()->pluck('id');
         $parentIds = $parentIds->map(function ($id) {
             // as strings, the type of the indexed column, so that its index is used
@@ -2093,7 +2093,7 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $key = $this->dashboardQueryKey($parentColumn);
-        // the ids of the project's issues above; the children below, a chunk of 1,000 at a time (ISS03038)
+        // the ids of the project's issues above; the children below, a chunk of 1,000 at a time
         PortalTiming::mark('xkids-ids');
         $kids = collect();
         foreach (array_chunk($parentIds, 1000) as $chunk) {
@@ -3531,7 +3531,7 @@ class PmPortalController extends AdminControllerBase
         }
         $this->payloadOthers = [];
         $payload = $this->buildPayload($project);
-        // the part "payload" cut into its pieces too (ISS03038): the rest of the build, the JSON, the copy kept
+        // the part "payload" cut into its pieces too: the rest of the build, the JSON, the copy kept
         PortalTiming::mark('payload-build');
         $json = json_encode($payload, static::PAYLOAD_JSON);
         PortalTiming::mark('payload-json');
@@ -3603,7 +3603,7 @@ class PmPortalController extends AdminControllerBase
         list($type_meta) = $this->selectMeta($this->issue_table, array_get($is, 'type'), $project);
         list($priority_meta, $priority_order) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), $project);
         $this->assignPriorityArrows($priority_meta, $priority_order);
-        // The part "meta" of the header, cut into its pieces (ISS03038: 1.1 s of 1.7 s on the
+        // The part "meta" of the header, cut into its pieces (1.1 s of 1.7 s on the
         // first opening of a project of 5,000 issues, in 28 queries): what costs is then seen.
         PortalTiming::mark('meta-select');
 
@@ -3705,7 +3705,7 @@ class PmPortalController extends AdminControllerBase
         PortalTiming::mark('payload-relations');
 
         // The parts of the payload that read or loop over the issues, read before the answer is put
-        // together so the Server-Timing can tell them apart (ISS03038). The same values as before.
+        // together so the Server-Timing can tell them apart. The same values as before.
         $users = $this->usersFor($user_ids);
         $notify_by = (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id));
         PortalTiming::mark('payload-users');
@@ -4267,7 +4267,7 @@ class PmPortalController extends AdminControllerBase
         // Read here rather than handed in: every list of rows wants it, and
         // it is the reader's own, like the marks beside it.
         // The ids once, from the raw attributes: each ->id goes through Eloquent's accessors
-        // (about 2 us), and a project of 5,000 issues asked for them some 50,000 times (ISS03038).
+        // (about 2 us), and a project of 5,000 issues asked for them some 50,000 times.
         $ids = [];
         foreach ($issues as $issue) {
             $ids[] = intval($issue->getAttributes()['id'] ?? $issue->id);
@@ -4380,7 +4380,7 @@ class PmPortalController extends AdminControllerBase
         $is = $this->def['issue'];
         $v = $issue->value;
         // id and times from the raw attributes, read once: ->id and ->updated_at go through
-        // Eloquent's accessors, and ->updated_at makes a Carbon each time (ISS03038). The raw time is
+        // Eloquent's accessors, and ->updated_at makes a Carbon each time. The raw time is
         // the text the database gave, cut to "Y-m-d H:i:s": the same as (string) ->updated_at, which
         // the save compares the version with (PmIssueService), also where the database adds the
         // fraction of a second (SQL Server).
@@ -4406,7 +4406,7 @@ class PmPortalController extends AdminControllerBase
             'st' => strval(array_get($v, array_get($is, 'status'), '')),
             'pr' => strval(array_get($v, array_get($is, 'priority'), '')),
             // plain arrays (no Collection): the rows are kept in the cache as they are, without a
-            // JSON round trip per row (ISS03038)
+            // JSON round trip per row
             'as' => array_values(array_map('intval', (array) array_get($v, array_get($is, 'assignees'), []))),
             'ms' => strval(array_get($v, array_get($is, 'milestone'), '')),
             'cat' => array_values(array_map('strval', (array) array_get($v, array_get($is, 'category'), []))),
@@ -4442,7 +4442,7 @@ class PmPortalController extends AdminControllerBase
             'nu' => $this->userIds($v, 'notified_users'),
             // the custom attributes: definition id => value
             // the column from the definition this controller already holds: PortalAttributes::column()
-            // builds PortalDefinition::config() again, once per row (5,000 times on a big project; ISS03038)
+            // builds PortalDefinition::config() again, once per row (5,000 times on a big project)
             'at' => PortalAttributes::decode(array_get($v, strval(array_get($this->def, 'issue_extra.attributes', PortalSchema::ISSUE_COLUMNS['attributes'])))),
         ];
         if ($lean) {
