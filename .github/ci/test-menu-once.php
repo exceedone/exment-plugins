@@ -244,6 +244,34 @@ namespace {
         $menu::ensureOnce($plugin);
         $ok($t['queries'] === $q + 2 && $t['inserted'] === 3, "$name: without a cache it is looked at each time, and nothing breaks");
 
+        // an update that keeps the version and the row of the plugin: the key the code before kept
+        // ("done") must not hide the new ensure() - the revision of the menu code is in the key
+        $t = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0, 'updates' => []];
+        $plugin->id = 20;
+        $menu::ensureOnce($plugin);
+        $olds = defined($menu . '::OLD_NAMES') ? $menu::OLD_NAMES : [];
+        $oldLang = array_key_first($olds);
+        if ($oldLang !== null) {
+            // the entry as the code before left it: the title of an earlier version
+            $t['rows'][0]->title = $olds[$oldLang][0];
+        }
+        $q = $t['queries'];
+        $menu::ensureOnce($plugin);
+        $ok($t['queries'] === $q, "$name: the same code: kept, no query");
+        $newer = 'Newer' . $name . 'Menu';
+        eval('class ' . $newer . ' extends ' . $menu . ' { const REVISION = ' . ($menu::REVISION + 1) . '; }');
+        $newer::ensureOnce($plugin);
+        $ok($t['queries'] > $q, "$name: the code of a new revision looks again at once");
+        if ($oldLang !== null) {
+            $renamed = array_values(array_filter($t['updates'], function ($u) {
+                return isset($u['title']);
+            }));
+            $ok(count($renamed) === 1 && $renamed[0]['title'] !== $olds[$oldLang][0], "$name: and renames the entry of the version before");
+        }
+        $q = $t['queries'];
+        $newer::ensureOnce($plugin);
+        $ok($t['queries'] === $q, "$name: then keeps it again");
+
         // the page class: once in a request, and through the kept check
         $page = file_get_contents($root . '/' . $dir . '/' . ($name === 'ExmentCRM' ? 'PluginPage.php' : 'Plugin.php'));
         $ctor = substr($page, strpos($page, 'public function __construct($plugin)'));

@@ -23,6 +23,15 @@ class Menu
     const GROUP = 'hr';
 
     /**
+     * The revision of what ensure() does to an entry that is there (its names, the renaming of the
+     * titles of earlier versions). It is in the key of ensureOnce(): an update of the plugin that
+     * keeps its version and its row (the same version number, a row Exment does not write again)
+     * would find the key the code before it kept, and its ensure() would not run until the key
+     * runs out (a day). Raise it with every change of ensure() that an entry made before needs.
+     */
+    const REVISION = 2;
+
+    /**
      * ensure(), asked once for an installation of the plugin instead of on every request: Exment
      * builds the page class of every plugin on every request (more than once on some versions),
      * and the look at the plugin and the menu was two queries each time. The answer is kept for
@@ -37,7 +46,7 @@ class Menu
     {
         $key = null;
         try {
-            $key = static::MENU_NAME . '_menu:' . md5(\DB::connection()->getDatabaseName() . '|' . $plugin->id . '|' . $plugin->version
+            $key = static::MENU_NAME . '_menu:' . md5(\DB::connection()->getDatabaseName() . '|' . $plugin->id . '|' . $plugin->version . '|' . static::REVISION
                 . '|' . strval($plugin->updated_at) . '|' . strval($plugin->active_flg));
             if (\Cache::get($key)) {
                 return;
