@@ -2,7 +2,7 @@
 
 Run against a test site with ExmentPM installed (the test data user `admin` / `adminadmin`),
 with [playwright-core](https://www.npmjs.com/package/playwright-core) and an installed Edge
-(`channel: 'msedge'`). The site address is `http://localhost:8107` in the files; change `BASE`.
+(`channel: 'msedge'`). The site address (with the admin prefix, for example `http://localhost:18080/app`) is `PM_BASE`, `http://localhost:8107` when not given.
 
 - `pm-key-search.e2e.js '<json>' <out dir>`: in project B's list, an issue of project A found by
   its issue key, by A's key-number, by the number alone and from the address (`#issues?kw=`), and
@@ -12,5 +12,4 @@ with [playwright-core](https://www.npmjs.com/package/playwright-core) and an ins
 - `pm-issue-panel.e2e.js <project code> [out dir]`: an issue opened over the list it was clicked in (the
   panel from the right), from the dashboard and from the project's issue list: the address takes the
   issue's hash, the frame reads the light page of the issue (one request), next follows the list, Esc and
-  Back close it, a phone's width. `PM_BASE` is the site
-  address (default `http://localhost:8107`).
+  Back close it, a phone's width.
