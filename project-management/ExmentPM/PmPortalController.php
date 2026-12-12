@@ -4906,6 +4906,14 @@ class PmPortalController extends AdminControllerBase
      * @param mixed $me
      * @return array<string, mixed>
      */
+    /**
+     * The wiki read light: the attachments of all the pages in one query (not one a page), and a page's
+     * label only when it has no title. false: as before (tools/test-pm-wiki-db.php compares the two).
+     *
+     * @var bool
+     */
+    protected $wikiLight = true;
+
     protected function buildWiki($project, $me)
     {
         $wiki_table = CustomTable::getEloquent($this->def['wiki_table']);
@@ -4924,13 +4932,20 @@ class PmPortalController extends AdminControllerBase
         $stars = Star::counts(Star::TYPE_STAR, $wiki_table->table_name, $ids);
         $my_stars = Star::mine(Star::TYPE_STAR, $wiki_table->table_name, $ids, $me);
         $keeps_history = boolval($wiki_table->getOption('revision_flg', true));
+        $documents = $this->wikiLight ? $this->wikiDocuments($wiki_table, $project) : null;
+        $numbers = isset($documents) ? $this->wikiDocumentNumbers($documents) : null;
+        $titleKey = array_get($wk, 'title');
 
         $out = [];
         foreach ($pages as $page) {
-            $docs = $this->wikiPageFiles($page);
+            $docs = isset($documents)
+                ? $this->wikiPageFiles($page, $documents[intval($page->id)] ?? [], $numbers)
+                : $this->wikiPageFiles($page);
             $out[] = [
                 'id' => $page->id,
-                'title' => strval(array_get($page->value, array_get($wk, 'title'), $page->getLabel())),
+                'title' => strval($this->wikiLight && is_string($titleKey) && strpos($titleKey, '.') === false
+                    ? (array_key_exists($titleKey, (array) $page->value) ? $page->value[$titleKey] : $page->getLabel())
+                    : array_get($page->value, $titleKey, $page->getLabel())),
                 'parent' => intval(array_get($page->value, array_get($wk, 'parent'))) ?: null,
                 'content' => strval(array_get($page->value, array_get($wk, 'content'), '')),
                 'up' => $this->fmtAt($page->updated_at ?? $page->created_at),
@@ -5131,13 +5146,62 @@ class PmPortalController extends AdminControllerBase
      *
      * @return array<int, array<string, mixed>>
      */
-    protected function wikiPageFiles($page): array
+    /**
+     * The documents of all the wiki pages of a project, in one query, by page id: what getDocuments gives
+     * a page (the same model and its scopes, parent_type the wiki table, in the order of the table).
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    protected function wikiDocuments(CustomTable $wiki_table, $project): array
     {
-        $documents = $page->getDocuments(['count' => 10]);
+        $pageIds = \DB::table(getDBTableName($wiki_table))
+            ->where('parent_id', $project->id)
+            ->where('parent_type', $this->project_table->table_name)
+            ->select('id');
+        $byPage = [];
+        foreach (getModelName(SystemTableName::DOCUMENT)::where('parent_type', $wiki_table->table_name)
+            ->whereIn('parent_id', $pageIds)
+            ->orderBy('id')
+            ->get() as $doc) {
+            $byPage[intval($doc->parent_id)][] = $doc;
+        }
+
+        return $byPage;
+    }
+
+    /**
+     * The version numbers of all those documents at once (PortalAttachEdit::numbers), null when not used.
+     *
+     * @param array<int, array<int, mixed>> $documents
+     * @return array<int, int>|null
+     */
+    protected function wikiDocumentNumbers(array $documents): ?array
+    {
+        if (!PortalAttachEdit::enabled()) {
+            return null;
+        }
+        $ids = [];
+        foreach ($documents as $docs) {
+            foreach ($docs as $doc) {
+                $ids[] = intval($doc->id);
+            }
+        }
+
+        return PortalAttachEdit::numbers($ids);
+    }
+
+    /**
+     * @param iterable<mixed>|null $documents the page's documents when read before (wikiDocuments)
+     * @param array<int, int>|null $numbers their version numbers when read before (wikiDocumentNumbers)
+     */
+    protected function wikiPageFiles($page, $documents = null, ?array $numbers = null): array
+    {
+        // getDocuments: every document of the page (its count is for paginate only), in the order of the table
+        $documents = $documents ?? $page->getDocuments(['count' => 10]);
         $attachOn = PortalAttachEdit::enabled();
-        $nos = $attachOn ? PortalAttachEdit::numbers(array_map(function ($d) {
+        $nos = !$attachOn ? [] : ($numbers ?? PortalAttachEdit::numbers(array_map(function ($d) {
             return intval($d->id);
-        }, is_array($documents) ? $documents : iterator_to_array($documents))) : [];
+        }, is_array($documents) ? $documents : iterator_to_array($documents))));
         $docs = [];
         foreach ($documents as $doc) {
             $name = strval(array_get($doc->value, 'document_name', ''));
