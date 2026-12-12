@@ -4,6 +4,15 @@ return [
     'feature_mail' => 'Thư',
     'feature_mail_help' => 'Đọc, soạn và gửi thư bạn đang dùng (Xserver, KAGOYA, Microsoft 365, Gmail hoặc bất kỳ máy chủ IMAP / SMTP nào) ngay trên trình duyệt (Exment Plugin Groupware).',
     'feature_office' => 'Office (ibisOffice)',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => 'Mở và chỉnh sửa Word, Excel, PowerPoint trên trình duyệt (chia sẻ tệp và tệp đính kèm dữ liệu; ibisOffice của Exment Plugin Groupware).',
+    'feature_office_elsewhere' => 'Đang dùng ibisOffice ở nơi khác.',
+    'feature_office_installed' => 'ibisOffice :version đã được cài trên trang này.',
+    'feature_office_update' => 'ibisOffice :active đã được cài trên trang này. Có phiên bản mới :version (cho đến khi cập nhật, tệp vẫn mở bằng phiên bản hiện tại).',
+    'feature_office_missing' => 'ibisOffice chưa được cài. Để cài cần phần mở rộng zip của PHP và khoảng 125 MB trống trong public/ của trang (không cần LibreOffice).',
+    'feature_office_problems' => 'Hiện chưa thể cài: :problems',
+    'feature_office_install' => 'Cài ibisOffice',
+    'feature_office_update_to' => 'Cập nhật ibisOffice lên :version',
     'feature_calendar' => 'Lịch',
     'feature_calendar_help' => 'Lịch dùng chung: xem sự kiện của bạn, của người khác và của tổ chức theo ngày, tuần, tháng và danh sách, có lặp lại, người tham dự và phản hồi, cùng phạm vi ai có thể xem (Exment Plugin Groupware).',
     // a secret of the plugin's settings (SecretField): never shown again

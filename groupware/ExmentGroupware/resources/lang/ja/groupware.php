@@ -4,6 +4,15 @@ return [
     'feature_mail' => 'メール',
     'feature_mail_help' => 'ブラウザーで、今お使いのメール（Xserver・KAGOYA・Microsoft 365・Gmail・そのほかの IMAP / SMTP のサーバー）を読む・書く・送る（Exment Plugin Groupware）。',
     'feature_office' => 'Office（ibisOffice）',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => 'ブラウザーで Word・Excel・PowerPoint を開く・編集する（ファイル共有とデータの添付。Exment Plugin Groupware の ibisOffice）。',
+    'feature_office_elsewhere' => 'ほかの場所の ibisOffice を使います。',
+    'feature_office_installed' => 'ibisOffice :version がこのサイトに入っています。',
+    'feature_office_update' => 'ibisOffice :active がこのサイトに入っています。新しい版 :version があります（更新するまでは、今の版で開きます）。',
+    'feature_office_missing' => 'ibisOffice がまだ入っていません。入れるには、PHP の zip の拡張と、サイトの public/ に約 125MB の空きが要ります（LibreOffice は要りません）。',
+    'feature_office_problems' => '今は入れられません: :problems',
+    'feature_office_install' => 'ibisOffice をインストール',
+    'feature_office_update_to' => 'ibisOffice を :version に更新する',
     'feature_calendar' => 'カレンダー',
     'feature_calendar_help' => '共有のカレンダー：自分・ほかの人・部署の予定を日・週・月・リストで表示、くりかえし、参加者と返事、公開の範囲（Exment Plugin Groupware）。',
     // a secret of the plugin's settings (SecretField): never shown again

@@ -4,6 +4,15 @@ return [
     'feature_mail' => 'E-Mail',
     'feature_mail_help' => 'Lesen, schreiben und senden Sie Ihre bestehenden E-Mails (Xserver, KAGOYA, Microsoft 365, Gmail oder jeder IMAP-/SMTP-Server) im Browser (Exment Plugin Groupware).',
     'feature_office' => 'Office (ibisOffice)',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => 'Word, Excel und PowerPoint im Browser öffnen und bearbeiten (Dateifreigabe und an Daten angehängte Dateien; ibisOffice von Exment Plugin Groupware).',
+    'feature_office_elsewhere' => 'Es wird ein ibisOffice an einem anderen Ort verwendet.',
+    'feature_office_installed' => 'ibisOffice :version ist auf dieser Site installiert.',
+    'feature_office_update' => 'ibisOffice :active ist auf dieser Site installiert. Eine neue Version :version ist verfügbar (bis zur Aktualisierung wird mit der aktuellen Version geöffnet).',
+    'feature_office_missing' => 'ibisOffice ist noch nicht installiert. Dafür werden die PHP-Erweiterung zip und etwa 125 MB freier Speicher in public/ der Site benötigt (LibreOffice wird nicht benötigt).',
+    'feature_office_problems' => 'Derzeit nicht installierbar: :problems',
+    'feature_office_install' => 'ibisOffice installieren',
+    'feature_office_update_to' => 'ibisOffice auf :version aktualisieren',
     'feature_calendar' => 'Kalender',
     'feature_calendar_help' => 'Ein gemeinsamer Kalender: Ihre Termine, die anderer Personen und Ihrer Organisation nach Tag, Woche, Monat und als Liste, mit Wiederholungen, Teilnehmern und Antworten und mit der Festlegung, wer welchen Termin sehen kann (Exment Plugin Groupware).',
     // a secret of the plugin's settings (SecretField): never shown again

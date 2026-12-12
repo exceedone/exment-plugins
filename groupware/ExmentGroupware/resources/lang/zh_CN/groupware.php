@@ -4,6 +4,15 @@ return [
     'feature_mail' => '邮件',
     'feature_mail_help' => '在浏览器中阅读、撰写和发送您正在使用的邮件（Xserver、KAGOYA、Microsoft 365、Gmail 或任何 IMAP / SMTP 服务器）（Exment Plugin Groupware）。',
     'feature_office' => 'Office（ibisOffice）',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => '在浏览器中打开和编辑 Word、Excel、PowerPoint（文件共享和附加到数据的文件；Exment Plugin Groupware 的 ibisOffice）。',
+    'feature_office_elsewhere' => '使用其他位置的 ibisOffice。',
+    'feature_office_installed' => '本站点已安装 ibisOffice :version。',
+    'feature_office_update' => '本站点已安装 ibisOffice :active。有新版本 :version（更新之前仍以当前版本打开）。',
+    'feature_office_missing' => '尚未安装 ibisOffice。安装需要 PHP 的 zip 扩展，以及站点 public/ 中约 125MB 的可用空间（不需要 LibreOffice）。',
+    'feature_office_problems' => '目前无法安装：:problems',
+    'feature_office_install' => '安装 ibisOffice',
+    'feature_office_update_to' => '将 ibisOffice 更新到 :version',
     'feature_calendar' => '日历',
     'feature_calendar_help' => '共享日历：按日、周、月和列表查看您的、其他人的和部门的日程，支持重复、参与者与回复，以及公开范围（Exment Plugin Groupware）。',
     // a secret of the plugin's settings (SecretField): never shown again
