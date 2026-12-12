@@ -15,7 +15,7 @@ $plugins = [
     ['support-desk/ExmentSupportDesk/resources/lang', 'sd.php', 'en'],
     ['groupware/ExmentGroupware/resources/lang', 'groupware.php', 'en'],
     ['crm/ExmentCRM/resources/lang', 'crm.php', 'en'],
-    ['line/ExmentLine/resources/lang', 'line.php', 'en'],
+    ['sns/ExmentSns/resources/lang', 'sns.php', 'en'],
 ];
 // the keys a locale does not have by design: [plugin folder => [locale => [prefix, ...]]]. None
 // now: the ja file of the support desk has its "seed.*" lines too (the same text as Schema).
