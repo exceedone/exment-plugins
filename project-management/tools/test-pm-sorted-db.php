@@ -2,7 +2,7 @@
 // ExmentPM: PmPortalController::takeSorted() gives the same rows in the same order whichever way the
 // ids that match reach its second step - a derived table (the default on MySQL / MariaDB) or a list of
 // ids in an IN (...) as before ($sortSubquery false). Sorts with NULLs and ties, a CASE with bindings,
-// a LIKE over a field of value, pages from the first to past the last, no match; Eloquent and base
+// a LIKE over a field of value, a JSON list of assignees, pages from the first to past the last, no match; Eloquent and base
 // query builders. And how long each takes.
 //
 // Run inside a test Exment that has ExmentPM set up (docker-exment):
@@ -77,6 +77,8 @@ try {
         // a third with no due date, many on the same day (ties broken by the id)
         $v[array_get($is, 'due')] = ($i % 3 === 0) ? null : sprintf('2026-%02d-%02d', 1 + $i % 12, 1 + $i % 5);
         $v[array_get($is, 'priority')] = strval(1 + $i % 4);
+        // two in three assigned to the user (a JSON list that has no index: the dashboard's "assigned")
+        $v[array_get($is, 'assignees')] = ($i % 3 === 1) ? [] : [1];
         $r = $row;
         $r['value'] = json_encode($v, JSON_UNESCAPED_UNICODE);
         $r['updated_at'] = sprintf('2026-11-%02d 10:00:00', 1 + $i % 20);
@@ -119,6 +121,9 @@ try {
         },
         'a LIKE over value' => function ($q) use ($subject) {
             return $q->where($subject, 'like', '%alpha%');
+        },
+        'assigned (a JSON list)' => function ($q) use ($is) {
+            return $q->whereInArrayString('value->' . array_get($is, 'assignees'), 1);
         },
         'no match' => function ($q) use ($subject) {
             return $q->where($subject, 'like', '%no such words%');

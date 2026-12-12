@@ -5804,10 +5804,9 @@ class PmPortalController extends AdminControllerBase
         $keysBase->columns = null;
         $keysBase->bindings['select'] = [];
         if ($derived) {
-            // a derived table (the LIMIT makes the server read it first, apart from the sort)
-            $keys->select($table . '.id')->whereIn($table . '.id', function ($q) use ($matchQuery) {
-                $q->fromSub($matchQuery, 'pm_sorted_match')->select('pm_sorted_match.id');
-            });
+            // joined to a derived table (the LIMIT makes the server read it first, apart from the sort; a join
+            // lets it start from those ids rather than from the whole table, which an IN (subquery) did not always)
+            $keys->select($table . '.id')->joinSub($matchQuery, 'pm_sorted_match', 'pm_sorted_match.id', '=', $table . '.id');
         } else {
             $keys->select($table . '.id')->whereIn($table . '.id', $matched);
         }
