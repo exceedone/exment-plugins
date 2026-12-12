@@ -10,12 +10,15 @@ use Exceedone\Exment\Model\System;
  *
  * It is made once; a name or a place an administrator gave it then stays. Its title is stored in
  * the language of the site; the names in the other languages are in its options
- * (name_locale_<locale>), so each user reads it in their language (Exment 7.3 and later).
+ * (name_locale_<locale>), so each user reads it in their language (Exment 7.3 and later). On
+ * Exment 8.0 and later Exment makes it (PluginMenuNames::ensure) with the same names.
  * Only those who may use the plugin see the entry of a plugin.
  */
 class Menu
 {
     const MENU_NAME = 'exment_ga';
+
+    const ICON = 'fa-building-o';
 
     const GROUP = 'ga';
 
@@ -71,6 +74,13 @@ class Menu
                 $menu->title = $title;
                 System::clearCache();
             }
+        }
+        // Exment 8.0 and later: Exment makes the entry with the title in each language, or gives the one
+        // that is there the names it lacks (and keeps the titles in the options of the plugin)
+        if (count($names) > 0 && static::ensureByExment($plugin, $names)) {
+            return true;
+        }
+        if (isset($menu)) {
             static::addNames($menu, $names);
             return true;
         }
@@ -82,7 +92,7 @@ class Menu
             // 1 is the first place (a menu of order 0 comes last in Exment)
             'order' => isset($group) ? 1 : 30,
             'title' => GA::trans('menu_title'),
-            'icon' => 'fa-building-o',
+            'icon' => static::ICON,
             'uri' => '',
             'menu_type' => 'plugin',
             'menu_name' => static::MENU_NAME,
@@ -95,6 +105,29 @@ class Menu
         System::clearCache();
 
         return true;
+    }
+
+    /**
+     * The entry by Exment (PluginMenuNames::ensure of Exment 8.0 and later): made in the group with the
+     * title in the language of the site and name_locale_<locale> for each language; an entry that is
+     * there keeps its title and its place, and gets the names it has none in while its title is
+     * still one of them. False on an Exment without it: the entry is made here, as before.
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     * @param array<string, string> $names
+     */
+    protected static function ensureByExment($plugin, array $names): bool
+    {
+        $class = '\Exceedone\Exment\Services\Plugin\PluginMenuNames';
+        if (!class_exists($class) || !method_exists($class, 'ensure')) {
+            return false;
+        }
+        try {
+            return call_user_func([$class, 'ensure'], $plugin, static::MENU_NAME, $names, ['group' => static::GROUP, 'icon' => static::ICON]) !== null;
+        } catch (\Throwable $e) {
+            // made here, as on an Exment without it
+            return false;
+        }
     }
 
     /**
