@@ -161,6 +161,8 @@ return [
         'pm_open_project' => 'プロジェクトを開く',
     ],
     'feature_chat' => 'チャット',
+    // the group of the left menu the mail, calendar and chat are in (Exment's group "groupware")
+    'menu_group' => 'グループウェア',
     'feature_chat_help' => 'グループと 1 対 1 のルームで話す。@メンション・既読の人数・ファイル（Exment Plugin Groupware）。',
     'feature_call' => '通話',
     'feature_call_help' => 'チャットのルームから、4 人までの声・カメラ・画面の共有で通話する（ブラウザーどうしで直接つなぐ。録音はしない）。',

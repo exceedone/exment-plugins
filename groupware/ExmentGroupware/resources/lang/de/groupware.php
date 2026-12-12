@@ -161,6 +161,8 @@ return [
         'pm_open_project' => 'Projekt öffnen',
     ],
     'feature_chat' => 'Chat',
+    // the group of the left menu the mail, calendar and chat are in (Exment's group "groupware")
+    'menu_group' => 'Groupware',
     'feature_chat_help' => 'Sprechen Sie in Gruppen- und Einzelräumen, mit @Erwähnungen, Lesezahlen und Dateien (Exment Plugin Groupware).',
     'feature_call' => 'Anrufe',
     'feature_call_help' => 'Rufen Sie aus einem Chatraum an, mit bis zu 4 Personen, mit Stimme, Kamera und geteiltem Bildschirm (direkt von Browser zu Browser, ohne Aufzeichnung).',

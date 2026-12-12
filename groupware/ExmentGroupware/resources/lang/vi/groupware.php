@@ -161,6 +161,8 @@ return [
         'pm_open_project' => 'Mở dự án',
     ],
     'feature_chat' => 'Trò chuyện',
+    // the group of the left menu the mail, calendar and chat are in (Exment's group "groupware")
+    'menu_group' => 'Phần mềm nhóm',
     'feature_chat_help' => 'Trò chuyện trong phòng nhóm và phòng 1-1, có @nhắc tên, số người đã đọc và tệp (Exment Plugin Groupware).',
     'feature_call' => 'Cuộc gọi',
     'feature_call_help' => 'Gọi từ phòng trò chuyện, tối đa 4 người, bằng giọng nói, camera và chia sẻ màn hình (kết nối trực tiếp giữa các trình duyệt, không ghi âm).',

@@ -161,6 +161,8 @@ return [
         'pm_open_project' => '打开项目',
     ],
     'feature_chat' => '聊天',
+    // the group of the left menu the mail, calendar and chat are in (Exment's group "groupware")
+    'menu_group' => '协同办公',
     'feature_chat_help' => '在群组和一对一的聊天室中交谈，支持 @提及、已读人数和文件（Exment Plugin Groupware）。',
     'feature_call' => '通话',
     'feature_call_help' => '从聊天室发起最多 4 人的语音、摄像头和屏幕共享通话（浏览器之间直接连接，不录音）。',
