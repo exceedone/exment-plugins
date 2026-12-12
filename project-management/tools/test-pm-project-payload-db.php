@@ -1,8 +1,10 @@
 <?php
 // ExmentPM: the payload of the project page (the list of a project's issues) is the same whichever
-// way the issues are read - the rows of the base query with only the values the page uses
-// (the default), or Eloquent models with the value less its description as before
-// (PmPortalController::$payloadLight false). And how long each part takes, on a project of many issues.
+// way it is read - the rows of the base query with only the values the page uses and the marks
+// (stars, watches, favorites, reads, comments, aliases) through a subquery of the project's issues
+// (the default), or Eloquent models with the value less its description and lists of ids as before
+// (PmPortalController::$payloadLight and $payloadTargets false). And how long each part takes, on
+// a project of many issues. To compare two versions of ExmentPM on the same data, see PM_PROJECT below.
 //
 // Run inside a test Exment that has ExmentPM set up (docker-exment):
 //   cd /path/to/exment && php /path/to/project-management/tools/test-pm-project-payload-db.php
@@ -41,6 +43,27 @@ $is = $def['issue'];
 $issueTable = CustomTable::getEloquent(strval(array_get($def, 'issue_table')));
 $projectTable = CustomTable::getEloquent('project');
 $cols = PortalSchema::ISSUE_COLUMNS;
+
+// The page of a project as it is, to a file (nothing made): to compare two versions of ExmentPM on
+// the same data - a project kept with PM_KEEP=1, dumped with each version, the files compared.
+//   PM_PROJECT=<id> PM_DUMP=/tmp/a.json php .../test-pm-project-payload-db.php
+$given = intval(getenv('PM_PROJECT') ?: 0);
+if ($given > 0) {
+    $project = $projectTable->getValueModel()->newQueryWithoutScopes()->find($given);
+    if ($project === null) {
+        echo "FAIL no project {$given}\n";
+        exit(1);
+    }
+    \Illuminate\Support\Facades\Cache::flush();
+    $payload = (function ($project) {
+        return $this->buildPayload($project);
+    })->call(app(\App\Plugins\ExmentPM\PmPortalController::class), $project);
+    unset($payload['now']); // the time of building
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    file_put_contents(strval(getenv('PM_DUMP') ?: '/tmp/pm-payload.json'), $json);
+    echo 'dumped the page of project ' . $given . ' (' . strlen($json) . " bytes)\n";
+    exit(0);
+}
 
 \DB::beginTransaction();
 try {
@@ -116,12 +139,69 @@ try {
     }
     ok($issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->count() === $count, 'the project has ' . $count . ' issues');
 
+    // stars, watches and reads (the reader's and another person's) and comments by another person:
+    // what the list marks (star, my star, watching, unread)
+    $ids = $issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->orderBy('id')->pluck('id')->all();
+    $other = intval(\DB::table($table)->max('id')) + 7; // not the reader (user 1); whoever it is
+    $marks = [];
+    $now = date('Y-m-d H:i:s');
+    foreach ($ids as $n => $id) {
+        $mark = function (string $type, int $user, $at) use (&$marks, $issueTable, $id, $now) {
+            $marks[] = ['star_type' => $type, 'target_type' => $issueTable->table_name, 'target_id' => strval($id), 'user_id' => $user, 'created_at' => $now, 'updated_at' => $at];
+        };
+        if ($n % 7 === 0) {
+            $mark('star', 1, $now);
+        }
+        if ($n % 11 === 0) {
+            $mark('star', $other, $now);
+        }
+        if ($n % 13 === 0) {
+            $mark('watch', 1, $now);
+        }
+        if ($n % 17 === 0) {
+            $mark('fav', 1, $now);
+        }
+        if ($n % 3 === 0) {
+            // read before or after the issue's last change; every 50th marked unread by hand (no time)
+            $mark('read', 1, ($n % 50 === 0) ? null : (($n % 2) ? '2026-11-01 00:00:00' : '2030-01-01 00:00:00'));
+        }
+    }
+    foreach (array_chunk($marks, 500) as $chunk) {
+        \DB::table('exment_stars')->insert($chunk);
+    }
+    // the alias of some (the list shows it beside the key)
+    if (\App\Plugins\ExmentPM\PortalIssueAliases::exists()) {
+        $aliases = [];
+        foreach ($ids as $n => $id) {
+            if ($n % 19 === 0) {
+                $alias = 'ALIAS' . $n . strtoupper(substr(md5(microtime() . $n), 0, 4));
+                $aliases[] = ['issue_id' => $id, 'kind' => 'name', 'alias' => $alias, 'alias_lower' => strtolower($alias)];
+            }
+        }
+        foreach (array_chunk($aliases, 500) as $chunk) {
+            \DB::table('pm_portal_issue_aliases')->insert($chunk);
+        }
+        ok(count($aliases) > 0, 'aliases: ' . count($aliases));
+    }
+    $commentModel = getModelName(\Exceedone\Exment\Enums\SystemTableName::COMMENT);
+    foreach (array_slice($ids, 0, 40) as $n => $id) {
+        $comment = new $commentModel();
+        $comment->parent_type = $issueTable->table_name;
+        $comment->parent_id = $id;
+        $comment->setValue('comment_detail', 'a comment ' . $n);
+        $comment->save();
+        // by someone else, after the reader's reads of some issues and before others
+        \DB::table($comment->getTable())->where('id', $comment->id)->update(['created_user_id' => $other, 'created_at' => ($n % 2) ? '2029-01-01 00:00:00' : '2026-10-01 00:00:00']);
+    }
+    ok(count($marks) > 0, 'stars, watches and reads: ' . count($marks) . ', comments: 40');
+
     $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
     $build = function (bool $old) use ($controller, $project) {
         \Illuminate\Support\Facades\Cache::flush();
         PortalTiming::start();
         $payload = (function ($project, $old) {
             $this->payloadLight = !$old;
+            $this->payloadTargets = !$old;
             return $this->buildPayload($project);
         })->call($controller, $project, $old);
         return [$payload, PortalTiming::header()];
@@ -147,7 +227,8 @@ try {
         printf("     %-12s old %8.1f ms   new %8.1f ms\n", $k, $t0[$k] ?? 0, $t1[$k] ?? 0);
     }
 
-    // the same page: every part of the payload, as the page gets it
+    // the same page: every part of the payload, as the page gets it (but the time it was built)
+    unset($old['now'], $new['now']);
     $a = json_encode($old, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     $b = json_encode($new, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     $same = $a === $b;
@@ -159,9 +240,18 @@ try {
         }
     }
     ok($same, 'the payload is the same (' . strlen($a) . ' bytes)');
-    ok(count(array_get((array) $new, 'issues', [])) === $count || count((array) array_get((array) $new, 'rows', [])) >= 0, 'the list has the issues');
+    $lists = array_keys(array_filter((array) $new, function ($v) use ($count) {
+        return is_array($v) && count($v) === $count;
+    }));
+    ok(count($lists) > 0, 'the page lists the ' . $count . ' issues (' . implode(', ', $lists) . ')');
 } finally {
-    \DB::rollBack();
+    if (getenv('PM_KEEP') && isset($project->id)) {
+        // kept for PM_PROJECT (a test site only: the project and its issues stay)
+        \DB::commit();
+        echo "     kept project {$project->id}\n";
+    } else {
+        \DB::rollBack();
+    }
 }
 
 echo $fail ? "\n{$fail} FAILED\n" : "\nall ok\n";

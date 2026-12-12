@@ -18,6 +18,9 @@ use Exceedone\Exment\Model\ModelBase;
  */
 class Star extends ModelBase
 {
+    /** A list of target ids this long is read through a subquery when there is one (targetsOf). */
+    public const LONG_LIST = 300;
+
     public const TYPE_STAR = 'star';
     public const TYPE_WATCH = 'watch';
     /**
@@ -344,17 +347,19 @@ class Star extends ModelBase
      * @param string $star_type
      * @param string $target_type
      * @param array<int, mixed> $target_ids
+     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
      * @return array<string, int>
      */
-    public static function counts(string $star_type, string $target_type, array $target_ids): array
+    public static function counts(string $star_type, string $target_type, array $target_ids, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', $star_type)
-            ->where('target_type', $target_type)
-            ->whereIn('target_id', array_map('strval', $target_ids))
+        $query = static::where('star_type', $star_type)
+            ->where('target_type', $target_type);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $counts = $query
             ->selectRaw('target_id, count(*) as cnt')
             ->groupBy('target_id')
             ->pluck('cnt', 'target_id')
@@ -362,6 +367,30 @@ class Star extends ModelBase
                 return intval($v);
             })
             ->toArray();
+        return $keep === null ? $counts : array_intersect_key($counts, $keep);
+    }
+
+    /**
+     * The targets of a query: the given ids, or - a long list (a project of thousands of issues)
+     * with a subquery of where they come from - that subquery, and the ids kept after: MySQL takes
+     * about 35 ms to read a list of 5,000 ids in IN (...), the subquery a few. The result is the
+     * same either way.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param array<int, mixed> $target_ids
+     * @param \Illuminate\Database\Query\Builder|null $within the target ids the given ones are among
+     * @param string $column the column of the target (target_id, kept as text; or another, as it is)
+     * @return array<string, int>|null the ids to keep afterwards (null: the query has them already)
+     */
+    public static function targetsOf($query, array $target_ids, $within, string $column = 'target_id'): ?array
+    {
+        if ($within === null || count($target_ids) < self::LONG_LIST
+            || !in_array($query->getQuery()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $query->whereIn($column, $column === 'target_id' ? array_map('strval', $target_ids) : $target_ids);
+            return null;
+        }
+        $query->whereIn($column, $within);
+        return array_flip(array_map('strval', $target_ids));
     }
 
     /**
@@ -371,20 +400,23 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
+     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
      * @return array<int, string>
      */
-    public static function mine(string $star_type, string $target_type, array $target_ids, $user_id): array
+    public static function mine(string $star_type, string $target_type, array $target_ids, $user_id, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', $star_type)
+        $query = static::where('star_type', $star_type)
             ->where('target_type', $target_type)
-            ->where('user_id', $user_id)
-            ->whereIn('target_id', array_map('strval', $target_ids))
-            ->pluck('target_id')
-            ->toArray();
+            ->where('user_id', $user_id);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $ids = $query->pluck('target_id')->toArray();
+        return $keep === null ? $ids : array_values(array_filter($ids, function ($id) use ($keep) {
+            return isset($keep[strval($id)]);
+        }));
     }
 
     /**
@@ -514,18 +546,20 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
+     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
      * @return array<string, string>
      */
-    public static function readTimes(string $target_type, array $target_ids, $user_id): array
+    public static function readTimes(string $target_type, array $target_ids, $user_id, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', self::TYPE_READ)
+        $query = static::where('star_type', self::TYPE_READ)
             ->where('target_type', $target_type)
-            ->where('user_id', $user_id)
-            ->whereIn('target_id', array_map('strval', $target_ids))
+            ->where('user_id', $user_id);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $times = $query
             // From the base query: Eloquent's pluck made a Carbon of each updated_at (the reads of
             // a project of 5,000 issues: about 130 ms). The text is cut to
             // "Y-m-d H:i:s", what strval() of the Carbon gave (SQL Server adds a fraction).
@@ -536,6 +570,7 @@ class Star extends ModelBase
                 return ($v === null || $v === '') ? '' : substr(strval($v), 0, 19);
             })
             ->toArray();
+        return $keep === null ? $times : array_intersect_key($times, $keep);
     }
 
     /**
