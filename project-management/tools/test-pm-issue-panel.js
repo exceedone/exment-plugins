@@ -1137,7 +1137,9 @@ test('a light page is marked as read by the request that brings it: no request f
 
 test('what a request costs before its own work is in the Server-Timing header; the words and the names are kept', () => {
     const timing = read(path.join(PM, 'PortalTiming.php'));
-    assert.ok(timing.indexOf("static::$marks[] = ['boot', (static::$start - floatval(LARAVEL_START)) * 1000, 0];") > 0);
+    assert.ok(timing.indexOf("static::$marks[] = ['boot', max(0.0, (microtime(true) - floatval(LARAVEL_START)) * 1000), 0];") > 0);
+    // the parts and the total on the steady clock (a wall clock set back gave a total of -1172 ms)
+    assert.ok(timing.indexOf("return hrtime(true) / 1e9;") > 0 && timing.indexOf("(static::now() - static::$start) * 1000") > 0);
     const ctl = read(path.join(PM, 'PmPortalController.php'));
     ['public function issueDetails(Request $request, $id)', 'public function issueRead(Request $request, $id, $issue_id)', 'public function projectData(Request $request, $id)'].forEach((fn) => {
         const body = ctl.slice(ctl.indexOf(fn), ctl.indexOf('    }\n\n', ctl.indexOf(fn)));
