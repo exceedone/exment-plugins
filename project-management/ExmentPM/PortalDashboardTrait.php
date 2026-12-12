@@ -288,10 +288,11 @@ trait PortalDashboardTrait
 
         // Due first, and undated last rather than first - an issue with no due
         // date is not the most urgent thing on the list, which is what a plain
-        // "order by due" would claim.
+        // "order by due" would claim. The same date newest first (as the issue
+        // list), so that the 40 shown do not depend on how the database reads them.
         $byDue = function ($query) use ($due_key) {
             // sorted over the ids: a row with a body of 150,000 characters does not fit MySQL's sort buffer
-            return static::takeSorted($query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc"), static::$dash_list_limit);
+            return static::takeSorted($query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc'), static::$dash_list_limit);
         };
 
         // Both filter every open issue on columns computed from its JSON;
@@ -358,7 +359,7 @@ trait PortalDashboardTrait
                     ->where('updated_at', '>=', PortalTime::dayStartForQuery(
                         \Carbon\Carbon::parse(PortalTime::today())->startOfWeek()->format('Y-m-d')
                     ))
-                    ->orderBy('updated_at', 'desc'), static::$dash_list_limit)
+                    ->orderBy('updated_at', 'desc')->orderBy('id', 'desc'), static::$dash_list_limit)
             );
         }
 
@@ -502,7 +503,7 @@ trait PortalDashboardTrait
 
         $issues = static::takeSorted($this->dashboardLean($this->issue_table->getValueModel()->query())
             ->where('parent_type', $this->project_table->table_name)
-            ->orderBy('updated_at', 'desc'), $limit);
+            ->orderBy('updated_at', 'desc')->orderBy('id', 'desc'), $limit);
 
         $feed = [];
         $keys = [];
