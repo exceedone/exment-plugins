@@ -7,7 +7,7 @@ const path = require('path');
 const info = JSON.parse(process.argv[2]);
 const OUT = process.argv[3];
 fs.mkdirSync(OUT, { recursive: true });
-const BASE = 'http://localhost:8107';
+const BASE = process.env.PM_BASE || 'http://localhost:8107';
 const abs = (u) => (u.startsWith('http') ? u : BASE + u).replace(/^http:\/\/localhost(?!:)/, BASE);
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });

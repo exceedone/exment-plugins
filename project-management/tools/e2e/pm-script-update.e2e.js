@@ -2,7 +2,7 @@
 // (as through pjax after an update), the inline call reads the page's own script.
 //   node pm_script_update.js <project url path>
 const { chromium } = require('playwright-core');
-const BASE = 'http://localhost:8107';
+const BASE = process.env.PM_BASE || 'http://localhost:8107';
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge', headless: true });
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
