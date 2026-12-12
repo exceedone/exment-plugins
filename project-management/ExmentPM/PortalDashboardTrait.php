@@ -890,9 +890,11 @@ trait PortalDashboardTrait
      * other databases read the whole row as before.
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param array<int, string> $also more columns of value to leave out (the project page's list:
+     *     PmPortalController::payloadIssues)
      * @return \Illuminate\Database\Eloquent\Builder
      */
-    protected function dashboardLean($query)
+    protected function dashboardLean($query, array $also = [])
     {
         $desc = strval(array_get($this->def['issue'], 'description', ''));
         $connection = $query->getQuery()->getConnection();
@@ -921,8 +923,34 @@ trait PortalDashboardTrait
         }));
         $grammar = $query->getQuery()->getGrammar();
 
+        $paths = [];
+        foreach (array_values(array_unique(array_merge([$desc], array_filter($also, 'strlen')))) as $column) {
+            $paths[] = '$."' . addcslashes($column, '"\\') . '"';
+        }
+
         return $query->select(array_map(function ($c) use ($table) {
             return $table . '.' . $c;
-        }, $columns))->selectRaw('JSON_REMOVE(' . $grammar->wrap($table . '.value') . ', ?) as ' . $grammar->wrap('value'), ['$."' . addcslashes($desc, '"\\') . '"']);
+        }, $columns))->selectRaw('JSON_REMOVE(' . $grammar->wrap($table . '.value') . str_repeat(', ?', count($paths)) . ') as ' . $grammar->wrap('value'), $paths);
+    }
+
+    /**
+     * Whether dashboardLean trims the value of this query (MySQL / MariaDB, a value column, no plain
+     * columns): then the value the rows give is the json, and a row of the base query can stand for
+     * the model (PortalLeanIssue).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     */
+    protected function dashboardLeanApplies($query): bool
+    {
+        $desc = strval(array_get($this->def['issue'], 'description', ''));
+        $connection = $query->getQuery()->getConnection();
+        if ($desc === '' || !in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return false;
+        }
+        $table = $query->getModel()->getTable();
+        if (!isset($this->dash_columns[$table])) {
+            $this->dash_columns[$table] = \Illuminate\Support\Facades\Schema::connection($connection->getName())->getColumnListing($table);
+        }
+        return in_array('value', $this->dash_columns[$table], true) && !PlainColumns::has($this->dash_columns[$table]);
     }
 }

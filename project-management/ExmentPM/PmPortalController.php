@@ -1891,7 +1891,7 @@ class PmPortalController extends AdminControllerBase
             }
             $last = '';
             if (intval($issue->updated_user_id) !== intval($me)) {
-                $last = strval($issue->updated_at ?? $issue->created_at);
+                $last = strval($this->issueTime($issue, 'updated_at') ?? $this->issueTime($issue, 'created_at'));
             }
             $comment_at = strval($comments[$id] ?? '');
             if ($comment_at > $last) {
@@ -3561,6 +3561,62 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
+     * The project page's list read light: rows of the base query instead of models, and
+     * without the values the page never shows. false: models with the value less its description,
+     * as before (the test compares the two pages: tools/test-pm-project-payload-db.php).
+     *
+     * @var bool
+     */
+    protected $payloadLight = true;
+
+    /**
+     * The values of an issue the project page never reads: what an import left (shown on the
+     * issue's own screen, which is read again in full - see buildPayload's details) and the
+     * columns only a save or a move reads. Left out of the list's json as the description is.
+     */
+    protected const PAYLOAD_UNREAD = ['source_key', 'source_url', 'source_created_by', 'source_created_at', 'source_updated_by',
+        'source_updated_at', 'custom_fields', 'source_assignees', 'resolution', 'versions'];
+
+    /**
+     * An issue's time as text ("Y-m-d H:i:s"), from the row as the database gave it: the same text
+     * as (string) of the model's Carbon, without making one for each of 5,000 issues (as
+     * buildIssueRow reads updated_at). null when there is none.
+     *
+     * @param mixed $issue a model or a PortalLeanIssue
+     */
+    protected function issueTime($issue, string $name): ?string
+    {
+        $raw = $issue->getAttributes();
+        if (array_key_exists($name, $raw)) {
+            $value = $raw[$name];
+            return ($value === null || $value === '') ? null : (is_string($value) ? substr($value, 0, 19) : strval($value));
+        }
+        $value = $issue->{$name};
+        return $value === null ? null : strval($value);
+    }
+
+    /**
+     * The project's issues for its page (not the archived ones, when the project keeps them apart).
+     * Light on MySQL / MariaDB with the json value: 5,000 issues took about 150 ms more as models.
+     *
+     * @param array<string, mixed>|null $archive see archiveScope
+     * @return \Illuminate\Support\Collection
+     */
+    protected function payloadIssues($project, ?array $archive)
+    {
+        $base = $this->projectIssueQuery($project);
+        $light = $this->payloadLight && $this->dashboardLeanApplies($base);
+        $also = $light ? array_values(array_filter(array_map(function ($key) {
+            return PortalSchema::ISSUE_COLUMNS[$key] ?? null;
+        }, self::PAYLOAD_UNREAD))) : [];
+        $query = $this->dashboardLean($base, $also);
+        if ($archive !== null) {
+            $query->whereRaw($archive['active_sql'], $archive['bindings']);
+        }
+        return $light ? PortalLeanIssue::fromQuery($query) : $query->get();
+    }
+
+    /**
      * @param int|null $light the id of the one issue of a light page (0: none that may be read);
      *     null for the whole project
      */
@@ -3581,11 +3637,7 @@ class PmPortalController extends AdminControllerBase
             // one issue and the ones it names, archived or not
             $issues = $this->lightIssues($project, $light);
         } else {
-            $query = $this->dashboardLean($this->projectIssueQuery($project));
-            if ($archive !== null) {
-                $query->whereRaw($archive['active_sql'], $archive['bindings']);
-            }
-            $issues = $query->get();
+            $issues = $this->payloadIssues($project, $archive);
         }
         PortalTiming::mark('issues');
         $issue_ids = $issues->pluck('id')->toArray();
@@ -3668,7 +3720,7 @@ class PmPortalController extends AdminControllerBase
         } else {
             $embedded = $embed_limit > 0
                 ? $issues->sortByDesc(function ($issue) {
-                    return strval($issue->updated_at ?? $issue->created_at);
+                    return strval($this->issueTime($issue, 'updated_at') ?? $this->issueTime($issue, 'created_at'));
                 })->take($embed_limit)->values()
                 : collect();
         }
