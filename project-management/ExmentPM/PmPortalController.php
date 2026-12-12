@@ -475,9 +475,9 @@ class PmPortalController extends AdminControllerBase
             abort(404);
         }
         $url = $this->issueUrl($project, $issue);
-        $comment = strval($request->query('c', ''));
-        if (ctype_digit($comment)) {
-            $url .= '?c=' . $comment;
+        $comment = $request->query('c', '');
+        if (is_string($comment) && ctype_digit($comment)) {
+            $url = static::commentUrl($url, $comment);
         }
 
         return redirect($url);
@@ -1955,8 +1955,9 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * Where one issue opens in the portal, as a full URL for a mail or a
-     * redirect: the project's page by its code, with the issue key after the
-     * # (/plugins/exment_pm/PROJ#issue-<issue key>).
+     * redirect: the project's page by its code, with the issue key in the
+     * query and after the # (/plugins/exment_pm/PROJ?issue=<key>#issue-<key>,
+     * PortalDefinition::issueLinkUrl()).
      *
      * The short /view/KEY links of earlier mails still open (viewIssue()).
      *
@@ -2318,10 +2319,12 @@ class PmPortalController extends AdminControllerBase
      * The address of one comment: the issue's page with ?c=<id> on its hash
      * (#issue-KEY?c=12). The hash is the portal's router, so the comment
      * rides in its query; the screen scrolls to the comment and marks it.
+     * The page's own query has it too (?issue=KEY&c=12), which outlives a
+     * sign-in (PortalDefinition::commentLinkUrl()).
      */
     public static function commentUrl(string $issue_url, $comment_id): string
     {
-        return $issue_url . '?c=' . rawurlencode(strval($comment_id));
+        return PortalDefinition::commentLinkUrl($issue_url, $comment_id);
     }
 
     /**

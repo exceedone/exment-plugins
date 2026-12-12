@@ -208,11 +208,17 @@
     function pageUrl() {
         return (D.urls && D.urls.page) ? String(D.urls.page) : location.origin + location.pathname;
     }
-    function issuePageUrl(id) {
-        return pageUrl() + '#' + issueHash(id);
+    // A link to an issue (or to one of its comments) for someone else: the key in the query
+    // too, which outlives a sign-in (PortalDefinition::issueLinkUrl(), core.js ppIssueQueryMove).
+    function issuePageUrl(id, cid) {
+        var hash = issueHash(id);
+        var ref = hash.slice('issue-'.length);
+        var c = cid ? 'c=' + encodeURIComponent(String(cid)) : '';
+        var query = /^[A-Za-z0-9_-]{1,64}$/.test(ref) ? '?issue=' + ref + (c ? '&' + c : '') : '';
+        return pageUrl() + query + '#' + hash + (c ? '?' + c : '');
     }
     function cmtCopyLink(cid) {
-        copyText(issuePageUrl(currentIssue) + '?c=' + cid, L.cmt_copied);
+        copyText(issuePageUrl(currentIssue, cid), L.cmt_copied);
     }
     function issueCopyLink() {
         copyText(issuePageUrl(currentIssue), L.link_copied);

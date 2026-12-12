@@ -1027,7 +1027,7 @@ class PmIssueService
             $body = strval(PortalDefinition::trans('mail_new_issue')) . ($description !== '' ? "\n\n" . $description : '');
             // The project by its code and the issue by its key, like the
             // other mails (PmPortalController::issueUrl()).
-            $url = PortalDefinition::projectUrlById($row->parent_id) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row));
+            $url = PortalDefinition::issueLinkUrl(PortalDefinition::projectUrlById($row->parent_id), PortalDefinition::issueAnchor($row));
             PortalTeams::afterResponse($table->table_name, $row, $bellMark, \Exment::getUserId(), 'new', $key, $subject, $description !== '' ? [mb_substr($description, 0, 500)] : [], $url, $mail);
         } catch (\Throwable $e) {
             Log::error('pm_portal mail for new issue ' . $row->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);

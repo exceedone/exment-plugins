@@ -209,14 +209,62 @@ class PortalDefinition
     }
 
     /**
-     * Where one issue opens: its project's page with #issue-<issue key>.
+     * Where one issue opens: its project's page with ?issue=<issue key>#issue-<issue key>
+     * (issueLinkUrl()).
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @param \Exceedone\Exment\Model\CustomValue $issue
      */
     public static function issuePageUrl($project, $issue): string
     {
-        return static::projectUrl($project) . '#issue-' . rawurlencode(static::issueAnchor($issue));
+        return static::issueLinkUrl(static::projectUrl($project), static::issueAnchor($issue));
+    }
+
+    /**
+     * An issue's address on its project's page: <project>?issue=<key>#issue-<key>.
+     *
+     * The browser never sends the part after the # to the server. A reader who is not
+     * signed in is sent to the sign-in page, and Laravel then returns them to the address
+     * it was asked for - without the #, so the project opened and the issue did not. The
+     * same key in the query outlives the sign-in; the page's script (core.js,
+     * ppIssueQueryMove) turns it back into the # form the portal routes by. With a comment:
+     * ?issue=<key>&c=<id>#issue-<key>?c=<id> (the # form as commentUrl() always wrote it).
+     *
+     * @param string $projectUrl the project's page (projectUrl(), projectUrlById())
+     * @param string $anchor the issue as issueAnchor() writes it
+     * @param mixed $commentId a comment of the issue, or null
+     */
+    public static function issueLinkUrl(string $projectUrl, string $anchor, $commentId = null): string
+    {
+        $at = strpos($projectUrl, '#');
+        if ($at !== false) {
+            $projectUrl = substr($projectUrl, 0, $at);
+        }
+        $url = $projectUrl . (strpos($projectUrl, '?') === false ? '?' : '&') . 'issue=' . rawurlencode($anchor)
+            . '#issue-' . rawurlencode($anchor);
+
+        return $commentId === null ? $url : static::commentLinkUrl($url, $commentId);
+    }
+
+    /**
+     * One comment's address from its issue's (issueLinkUrl()): ?c=<id> both in the query,
+     * which outlives a sign-in, and on the # (#issue-KEY?c=12), which the portal routes by.
+     *
+     * @param string $issueUrl
+     * @param mixed $commentId
+     */
+    public static function commentLinkUrl(string $issueUrl, $commentId): string
+    {
+        $c = 'c=' . rawurlencode(is_scalar($commentId) ? strval($commentId) : '');
+        $at = strpos($issueUrl, '#');
+        if ($at === false) {
+            return $issueUrl . (strpos($issueUrl, '?') === false ? '?' : '&') . $c;
+        }
+        $page = substr($issueUrl, 0, $at);
+        $hash = substr($issueUrl, $at);
+
+        return $page . (strpos($page, '?') === false ? '?' : '&') . $c
+            . $hash . (strpos($hash, '?') === false ? '?' : '&') . $c;
     }
 
     /**
@@ -945,10 +993,10 @@ class PortalDefinition
         if ($custom_value->parent_type !== $def['project_table'] || is_nullorempty($custom_value->parent_id)) {
             return null;
         }
-        $anchor = $table_name === $def['issue_table']
-            ? '#issue-' . rawurlencode(static::issueAnchor($custom_value))
-            : '#wiki-' . $custom_value->id;
-        return static::projectUrlById($custom_value->parent_id) . $anchor;
+        if ($table_name === $def['issue_table']) {
+            return static::issueLinkUrl(static::projectUrlById($custom_value->parent_id), static::issueAnchor($custom_value));
+        }
+        return static::projectUrlById($custom_value->parent_id) . '#wiki-' . $custom_value->id;
     }
 
     /**
