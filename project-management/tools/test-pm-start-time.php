@@ -27,7 +27,8 @@ ok(strpos($event, "foreach (['due_time', 'start_time'] as \$role) {") !== false,
 
 // -- the rows, the screen and the export -------------------------------------
 $ctl = file_get_contents($dir . 'PmPortalController.php');
-ok(strpos($ctl, "'stm' => \$this->dueTime(\$v, 'start_time'),") !== false, 'the list rows carry the start time (stm)');
+ok(strpos($ctl, "'stm' => \$this->dueTimeIn(\$v, \$p['start_time']),") !== false, 'the list rows carry the start time (stm)');
+ok(strpos($ctl, "\$plan['start_time'] = strval(\$extra('start_time'));") !== false, 'from the column of the definition (issueRowPlan)');
 ok(strpos($ctl, "'dt' => '', 'stm' => '',") !== false, 'and leave it out when empty');
 ok(strpos($ctl, "['difficulty', 'notified_users', 'start_time']") !== false, 'the screen is told whether the column is there');
 $export = file_get_contents($dir . 'PortalExportTrait.php');
