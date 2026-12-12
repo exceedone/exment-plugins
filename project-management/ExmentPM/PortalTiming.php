@@ -27,6 +27,16 @@ class PortalTiming
     /** @var bool */
     protected static $listening = false;
 
+    /**
+     * Seconds on a clock that only goes forward (hrtime): the wall clock (microtime) may be set back
+     * while a page is built - a virtual machine's time sync did, and a page's total came out as
+     * -1172 ms. The parts and the total are spans, so only the steady clock is right for them.
+     */
+    protected static function now(): float
+    {
+        return hrtime(true) / 1e9;
+    }
+
     public static function enabled(): bool
     {
         return boolval(config('exment.pmportal.server_timing', true));
@@ -38,7 +48,7 @@ class PortalTiming
         if (!static::enabled()) {
             return;
         }
-        static::$start = static::$last = microtime(true);
+        static::$start = static::$last = static::now();
         static::$queries = static::$lastQueries = 0;
         static::$marks = [];
         static::$notes = [];
@@ -47,7 +57,9 @@ class PortalTiming
         // portal pays it, the smallest too, so it is shown beside the page's parts. It is
         // not counted in the total, which stays the page's own.
         if (defined('LARAVEL_START')) {
-            static::$marks[] = ['boot', (static::$start - floatval(LARAVEL_START)) * 1000, 0];
+            // LARAVEL_START is the wall clock (microtime): compared with the wall clock, and never shown
+            // below zero when the clock was set back in between
+            static::$marks[] = ['boot', max(0.0, (microtime(true) - floatval(LARAVEL_START)) * 1000), 0];
         }
         if (!static::$listening) {
             static::$listening = true;
@@ -77,7 +89,7 @@ class PortalTiming
         if (!isset(static::$start)) {
             return;
         }
-        $now = microtime(true);
+        $now = static::now();
         static::$marks[] = [$name, ($now - static::$last) * 1000, static::$queries - static::$lastQueries];
         static::$last = $now;
         static::$lastQueries = static::$queries;
@@ -93,7 +105,7 @@ class PortalTiming
         foreach (static::$marks as $mark) {
             $parts[] = sprintf('pm-%s;dur=%.1f;desc="%d queries"', preg_replace('/[^a-z0-9_-]/', '', strtolower($mark[0])), $mark[1], $mark[2]);
         }
-        $parts[] = sprintf('pm-total;dur=%.1f;desc="%d queries"', (microtime(true) - static::$start) * 1000, static::$queries);
+        $parts[] = sprintf('pm-total;dur=%.1f;desc="%d queries"', (static::now() - static::$start) * 1000, static::$queries);
         foreach (static::$notes as $name => $text) {
             $parts[] = sprintf('pm-%s;desc="%s"', preg_replace('/[^a-z0-9_-]/', '', strtolower($name)), preg_replace('/[^A-Za-z0-9_:,.-]/', '', $text));
         }
