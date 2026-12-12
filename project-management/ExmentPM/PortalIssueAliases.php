@@ -33,11 +33,26 @@ class PortalIssueAliases
         return preg_match(static::PATTERN, $alias) === 1;
     }
 
-    /** @return array<int, string> issue id => its alias, for some issues */
-    public static function names(array $issueIds): array
+    /**
+     * @param array<int, mixed> $issueIds
+     * @param \Illuminate\Database\Query\Builder|null $within the ids of the issues the given ones are among
+     * @return array<int, string> issue id => its alias, for some issues
+     */
+    public static function names(array $issueIds, $within = null): array
     {
         $out = [];
         if (empty($issueIds) || !static::exists()) {
+            return $out;
+        }
+        // a long list with a subquery of where the issues come from (the project's page): one read
+        // through it, the given ids kept after - the same names (Star::targetsOf)
+        if ($within !== null && count($issueIds) >= Star::LONG_LIST && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $wanted = array_flip(array_map('intval', $issueIds));
+            foreach (DB::table(static::TABLE)->where('kind', static::NAME)->whereIn('issue_id', $within)->get(['issue_id', 'alias']) as $r) {
+                if (isset($wanted[intval($r->issue_id)])) {
+                    $out[intval($r->issue_id)] = strval($r->alias);
+                }
+            }
             return $out;
         }
         foreach (array_chunk(array_values(array_unique(array_map('intval', $issueIds))), 500) as $chunk) {
