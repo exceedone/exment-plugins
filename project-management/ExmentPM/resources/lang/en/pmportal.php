@@ -2164,7 +2164,7 @@ return [
         'msg_test' => 'This channel will get the notifications of the project.',
     ],
     // UX-E: list, board and gantt (S9, S10, S11, S12, S18, M4, M7, M8)
-    'ed_hint' => 'Click the pencil or double-click to change it in place.',
+    'ed_hint' => 'Click to change it in place (or the pencil, a double-click, Enter). Open the issue from its subject or key.',
     'ed_pen' => 'Change in place',
     'mine_all' => 'See in all projects',
     'gantt_hint' => 'The Gantt chart is for wide screens. You can scroll it sideways.',

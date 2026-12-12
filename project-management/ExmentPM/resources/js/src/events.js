@@ -607,20 +607,15 @@
             // an open inline editor is clicked into, not navigated away from
             if (ev.target.closest('.pp-ed-in')) { return; }
             var hash = issueHash(row.getAttribute('data-issue'));
-            // On an editable cell the click waits a moment: a double-click
-            // there edits the cell instead of opening the issue (edCell).
             // A plain click opens the issue over the list (the panel from
             // the right); with no panel on the page, the issue's own screen.
+            // An editable cell never gets here: one click there opens its
+            // picker (list-events.js), so the subject, the key and the cells
+            // that cannot be changed in place are the ways into the issue.
             var rowId = row.getAttribute('data-issue');
             // With Ctrl / Cmd / Shift held, as it was: the issue's own screen.
             var held = ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey;
-            var openRow = function () { if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); } };
-            if (BULK_ON && ev.target.closest('td[data-ed]')) {
-                clearTimeout(ED_NAV_TIMER);
-                ED_NAV_TIMER = setTimeout(openRow, 280);
-                return;
-            }
-            openRow();
+            if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); }
         }
     });
     document.getElementById('pp-cmt-submit').addEventListener('click', function () { postComment(); });

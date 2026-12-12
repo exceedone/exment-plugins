@@ -669,7 +669,7 @@
         return '<a class="pp-mine-all" href="' + esc(D.urls.projects) + '">' + esc(L.mine_all) + ' <i class="fa fa-angle-right"></i></a>';
     }
     // S11, M7: a pencil in each cell that can be changed in place; one press
-    // opens the same editor a double-click does (edCell), which stays.
+    // opens the same editor a click, a double-click or Enter on the cell does (edCell).
     function edPen() {
         return BULK_ON ? '<button type="button" class="pp-ed-pen" tabindex="-1" title="' + esc(L.ed_pen) + '" aria-label="' + esc(L.ed_pen) + '"><i class="fa fa-pencil"></i></button>' : '';
     }

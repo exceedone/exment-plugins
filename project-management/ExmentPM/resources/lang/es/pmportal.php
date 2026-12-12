@@ -2138,7 +2138,7 @@ return [
         'msg_test' => 'Este canal recibirá los avisos del proyecto.',
     ],
     // UX-E: list, board and gantt (S9, S10, S11, S12, S18, M4, M7, M8)
-    'ed_hint' => 'Pulse el lápiz o haga doble clic para cambiarlo en el sitio.',
+    'ed_hint' => 'Haga clic para cambiarlo en el sitio (o el lápiz, doble clic, Enter). Abra la incidencia desde su asunto o clave.',
     'ed_pen' => 'Cambiar en el sitio',
     'mine_all' => 'Ver en todos los proyectos',
     'gantt_hint' => 'El diagrama de Gantt es para pantallas anchas. Se puede desplazar a los lados.',
