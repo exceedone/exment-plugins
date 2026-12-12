@@ -21,12 +21,12 @@ class Menu
     const ICON = 'fa-building-o';
 
     /**
-     * The titles of earlier versions (locale => title): the Spanish one, before it took the words of
+     * The titles of earlier versions (locale => titles): the Spanish one, before it took the words of
      * the group 「人事・総務」 of Exment (RR. HH. y asuntos generales). An entry still with one is
      * the plugin's own: it gets the title and the names of now (renameOld).
      */
     const OLD_NAMES = [
-        'es' => 'Administración general',
+        'es' => ['Administración general'],
     ];
 
     const GROUP = 'ga';
@@ -169,7 +169,13 @@ class Menu
     protected static function renameOld($menu, array $names): void
     {
         $title = strval($menu->title);
-        $locale = array_search($title, static::OLD_NAMES, true);
+        $locale = false;
+        foreach (static::OLD_NAMES as $lang => $olds) {
+            if (in_array($title, $olds, true)) {
+                $locale = $lang;
+                break;
+            }
+        }
         if ($locale === false && !in_array($title, $names, true)) {
             return;
         }
@@ -180,9 +186,9 @@ class Menu
         $options = json_decode(strval($menu->options ?? ''), true);
         if (is_array($options)) {
             $new = $options;
-            foreach (static::OLD_NAMES as $lang => $old) {
+            foreach (static::OLD_NAMES as $lang => $olds) {
                 $key = 'name_locale_' . $lang;
-                if (isset($new[$key], $names[$lang]) && $new[$key] === $old) {
+                if (isset($new[$key], $names[$lang]) && in_array($new[$key], $olds, true)) {
                     $new[$key] = $names[$lang];
                 }
             }

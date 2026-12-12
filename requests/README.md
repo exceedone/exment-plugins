@@ -21,7 +21,7 @@ Exment 7.3 の申請パック（稟議・経費精算と経費明細・出張申
 
 1. テンプレートの「申請パック」を入れます（管理者）。申請者・承認者を、申請パックの役割グループ「申請者」「承認者」に入れます。
 2. このプラグインを入れて、管理者設定の「機能の管理」で「申請と承認のアプリ」をオンにします（はじめはオフ）。
-3. 管理者が一度アプリを開くと、役割グループ「申請者」「承認者」にこのプラグインを使う権限が付きます（1 回だけ。あとで管理者が変えた権限はそのままです）。左のメニューの「申請・承認」のグループの先頭に「申請・承認」が出ます。
+3. 管理者が一度アプリを開くと、役割グループ「申請者」「承認者」にこのプラグインを使う権限が付きます（1 回だけ。あとで管理者が変えた権限はそのままです）。左のメニューの「申請・承認」のグループの先頭に「申請のアプリ」が出ます。
 
 ## ホーム
 
@@ -69,7 +69,7 @@ The request app on the request pack of Exment 7.3 (approvals 稟議, expense cla
 
 1. Install the template "Request pack" (an administrator), and put the applicants and approvers in its role groups "Applicants" and "Approvers".
 2. Install this plugin and turn on "Request app" in Admin setting → Feature management (off at first).
-3. The first time an administrator opens the app, the role groups "Applicants" and "Approvers" are given the permission to use the plugin (once; a change an administrator makes later stays). "Requests & approvals" appears first in the group "Requests & approvals" of the left menu.
+3. The first time an administrator opens the app, the role groups "Applicants" and "Approvers" are given the permission to use the plugin (once; a change an administrator makes later stays). "Requests app" appears first in the group "Requests & approvals" of the left menu.
 
 ## Home
 

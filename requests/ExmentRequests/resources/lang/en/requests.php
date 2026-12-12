@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Requests & approvals',
-    'menu_title' => 'Requests & approvals',
+    'menu_title' => 'Requests app',
     'feature' => [
         'app' => 'Request app',
         'app_help' => 'A home (your requests by status, the approval inbox, new requests, expense totals) and the approval inbox, on the tables of the request pack. Approvals stay Exment\'s workflow. Who may use it is decided by the permissions of those tables (Applicants, Approvers).',

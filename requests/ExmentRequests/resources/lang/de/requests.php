@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Anträge & Genehmigungen',
-    'menu_title' => 'Anträge & Genehmigungen',
+    'menu_title' => 'Antrags-App',
     'feature' => [
         'app' => 'Antrags-App',
         'app_help' => 'Eine Startseite (Ihre Anträge nach Status, Genehmigungseingang, neue Anträge, Spesensummen) und der Genehmigungseingang auf den Tabellen des Antragspakets. Genehmigungen bleiben Exments Workflow. Wer sie nutzen darf, bestimmen die Berechtigungen dieser Tabellen (Antragsteller, Genehmiger).',
