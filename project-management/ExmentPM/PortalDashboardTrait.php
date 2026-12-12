@@ -78,7 +78,9 @@ trait PortalDashboardTrait
         // 未読: first of the tabs, read with the page (no request of its own)
         list($unread, $unreadCount, $involved) = $this->dashboardUnread($me, $rowCards, $status_meta, $priority_meta, $today);
         $tabs = ['unread' => $unread] + $tabs;
-        PortalTiming::mark('dash-unread');
+        // the unread tab in parts (dashboardUnread): -mine, -ids, -reads, -events (only when something is
+        // unread), and here the rest (its rows). The tab costs the sum of the dash-unread-* parts.
+        PortalTiming::mark('dash-unread-rows');
 
         return [
             'me' => $me,
@@ -640,7 +642,7 @@ trait PortalDashboardTrait
             }
             return $out;
         });
-        PortalTiming::mark('u-mine');
+        PortalTiming::mark('dash-unread-mine');
 
         // watched, told about (a notice: a mention, a notification), marked unread by hand
         $byId = Star::where('star_type', Star::TYPE_WATCH)->where('target_type', $issue_name)->where('user_id', $me)
@@ -671,7 +673,7 @@ trait PortalDashboardTrait
             }
         }
         $involved = array_fill_keys(array_keys($issues), true);
-        PortalTiming::mark('u-ids');
+        PortalTiming::mark('dash-unread-ids');
         if (empty($issues)) {
             return [[], 0, $involved];
         }
@@ -703,7 +705,7 @@ trait PortalDashboardTrait
             }
         }
         $picked = PortalUnread::pick($issues, $comments, $reads, $me, $since);
-        PortalTiming::mark('u-reads');
+        PortalTiming::mark('dash-unread-reads');
         $count = count($picked);
         $picked = array_slice($picked, 0, static::$dash_list_limit, true);
         if (empty($picked)) {
@@ -721,7 +723,7 @@ trait PortalDashboardTrait
         $revs = \DB::table('revisions')->where('revisionable_type', $issue_name)->whereIn('revisionable_id', $ids)
             ->whereNull('deleted_at')->where('created_at', '>=', $since)->where('create_user_id', '<>', $me)
             ->orderBy('id', 'desc')->limit(200)->get()->all();
-        PortalTiming::mark('u-events');
+        PortalTiming::mark('dash-unread-events');
         $this->primeLabels($this->issue_table, $revs);
         foreach ($revs as $rev) {
             $add = intval($rev->revision_no) <= 1;
