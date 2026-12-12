@@ -113,11 +113,24 @@ class PortalTiming
         return implode(', ', $parts);
     }
 
+    /** @var string the value sent last (lastHeader) */
+    protected static $sent = '';
+
+    /**
+     * The value of the header sent last: what a tool that calls a page from the command line (where
+     * no header is sent) reads the times from.
+     */
+    public static function lastHeader(): string
+    {
+        return static::$sent;
+    }
+
     /** Sends the header (before the response's own headers, which keep it). */
     public static function send(): void
     {
         $value = static::header();
         static::$start = null;
+        static::$sent = $value;
         if ($value !== '' && !headers_sent()) {
             header('Server-Timing: ' . $value, false);
         }

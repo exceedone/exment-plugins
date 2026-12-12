@@ -27,6 +27,15 @@ use Exceedone\Exment\Model\CustomColumn;
  */
 trait PortalDashboardTrait
 {
+    /**
+     * The unread tab of the top page read light: the issues as rows of the base query (not 5,000
+     * models), the reads and the comments without lists of thousands of ids (Star::targetsOf).
+     * false: as before (tools/test-pm-top-page-db.php compares the two pages).
+     *
+     * @var bool
+     */
+    protected $dashLight = true;
+
     /** Rows per "my issues" tab. */
     protected static $dash_list_limit = 40;
 
@@ -589,6 +598,17 @@ trait PortalDashboardTrait
      * @return array{0: array<int, array<string, mixed>>, 1: int, 2: array<int, true>}
      *         rows (at most the list limit), how many are unread, the ids of the issues the user is involved in
      */
+    /**
+     * A time as the text the unread tab compares ("Y-m-d H:i:s"): (string) of the model's Carbon, or the
+     * text of the base query's row cut to the same length (as buildIssueRow reads updated_at).
+     *
+     * @param mixed $time
+     */
+    protected function dashTimeText($time): string
+    {
+        return is_string($time) ? substr($time, 0, 19) : strval($time);
+    }
+
     protected function dashboardUnread(int $me, array $cards, array $status_meta, array $priority_meta, string $today): array
     {
         if ($me <= 0) {
@@ -608,16 +628,19 @@ trait PortalDashboardTrait
                 ->where(function ($q) use ($assignee_key, $me) {
                     $q->whereInArrayString($assignee_key, $me)->orWhere('created_user_id', $me);
                 })
-                ->orderBy('id', 'desc')->limit(5000)
-                ->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+                ->orderBy('id', 'desc')->limit(5000);
+            // rows of the base query: 5,000 models (and a Carbon for each time) cost about 80 ms
+            $rows = $this->dashLight ? $rows->toBase()->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id'])
+                : $rows->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
             foreach ($rows as $row) {
                 $out[intval($row->id)] = [
-                    'at' => strval($row->updated_at ?: $row->created_at),
+                    'at' => $this->dashTimeText($row->updated_at ?: $row->created_at),
                     'by' => intval($row->updated_user_id ?: $row->created_user_id),
                 ];
             }
             return $out;
         });
+        PortalTiming::mark('u-mine');
 
         // watched, told about (a notice: a mention, a notification), marked unread by hand
         $byId = Star::where('star_type', Star::TYPE_WATCH)->where('target_type', $issue_name)->where('user_id', $me)
@@ -637,16 +660,18 @@ trait PortalDashboardTrait
         $issues = $mine;
         foreach (array_chunk($byId, 1000) as $chunk) {
             // through the row scope: an issue the user may not open is not theirs to read
-            $rows = $this->issue_table->getValueModel()->query()->where('parent_type', $parent_type)->whereIn('id', $chunk)
-                ->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+            $rows = $this->issue_table->getValueModel()->query()->where('parent_type', $parent_type)->whereIn('id', $chunk);
+            $rows = $this->dashLight ? $rows->toBase()->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id'])
+                : $rows->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
             foreach ($rows as $row) {
                 $issues[intval($row->id)] = [
-                    'at' => strval($row->updated_at ?: $row->created_at),
+                    'at' => $this->dashTimeText($row->updated_at ?: $row->created_at),
                     'by' => intval($row->updated_user_id ?: $row->created_user_id),
                 ];
             }
         }
         $involved = array_fill_keys(array_keys($issues), true);
+        PortalTiming::mark('u-ids');
         if (empty($issues)) {
             return [[], 0, $involved];
         }
@@ -655,16 +680,30 @@ trait PortalDashboardTrait
         $comment_model = getModelName(\Exceedone\Exment\Enums\SystemTableName::COMMENT);
         $comments = [];
         $reads = [];
-        foreach (array_chunk(array_keys($issues), 1000) as $chunk) {
-            // the ids above went through the row scope already
-            $comments += $comment_model::withoutGlobalScopes()
-                ->where('parent_type', $issue_name)->whereIn('parent_id', $chunk)
+        $all = array_keys($issues);
+        if ($this->dashLight && count($all) >= Star::LONG_LIST && in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            // thousands of issues: one read each, without the list of their ids (MySQL takes about 7 ms
+            // for each list of 1,000 in IN (...)), and only these issues kept after - the same comments and
+            // reads. The comments of others in the window on any issue; the reads are the user's own.
+            $comments = array_intersect_key($comment_model::withoutGlobalScopes()
+                ->where('parent_type', $issue_name)
                 ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
                 ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
-                ->pluck('last_at', 'parent_id')->all();
-            $reads += Star::readTimes($issue_name, $chunk, $me);
+                ->pluck('last_at', 'parent_id')->all(), array_flip($all));
+            $reads = Star::readTimes($issue_name, $all, $me, true);
+        } else {
+            foreach (array_chunk($all, 1000) as $chunk) {
+                // the ids above went through the row scope already
+                $comments += $comment_model::withoutGlobalScopes()
+                    ->where('parent_type', $issue_name)->whereIn('parent_id', $chunk)
+                    ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+                    ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
+                    ->pluck('last_at', 'parent_id')->all();
+                $reads += Star::readTimes($issue_name, $chunk, $me);
+            }
         }
         $picked = PortalUnread::pick($issues, $comments, $reads, $me, $since);
+        PortalTiming::mark('u-reads');
         $count = count($picked);
         $picked = array_slice($picked, 0, static::$dash_list_limit, true);
         if (empty($picked)) {
@@ -682,6 +721,7 @@ trait PortalDashboardTrait
         $revs = \DB::table('revisions')->where('revisionable_type', $issue_name)->whereIn('revisionable_id', $ids)
             ->whereNull('deleted_at')->where('created_at', '>=', $since)->where('create_user_id', '<>', $me)
             ->orderBy('id', 'desc')->limit(200)->get()->all();
+        PortalTiming::mark('u-events');
         $this->primeLabels($this->issue_table, $revs);
         foreach ($revs as $rev) {
             $add = intval($rev->revision_no) <= 1;
