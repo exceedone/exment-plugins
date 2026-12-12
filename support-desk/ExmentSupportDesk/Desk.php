@@ -19,6 +19,17 @@ use Illuminate\Support\Facades\DB;
  */
 class Desk
 {
+    /**
+     * The key of the list the request asks for, or the default: a missing value (null), an array
+     * or any key the list does not have is not used as an array offset (PHP 8.5 deprecates null).
+     *
+     * @param array<string, mixed> $list
+     */
+    protected static function pick(array $list, mixed $value, string $default): string
+    {
+        return (is_string($value) || is_int($value)) && array_key_exists((string) $value, $list) ? (string) $value : $default;
+    }
+
     const PER_PAGE = 50;
 
     /** Queues down the left of the inbox, in order. */
@@ -122,7 +133,7 @@ class Desk
             'boot' => [
                 'me' => ['id' => strval($user->getUserId()), 'name' => strval($user->user_name)],
                 'open' => $openId !== null ? intval($openId) : null,
-                'queue' => isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo',
+                'queue' => static::pick(static::QUEUES, $request->get('queue'), 'todo'),
                 'queues' => Lang::labels('words.queue', static::QUEUES),
                 // a link of the report (?category= / ?customer=): the list opens filtered
                 'filter' => [
@@ -141,7 +152,7 @@ class Desk
                 // the 受付箱: kind, group and stages of each, and the groups
                 'boxes' => (object) Tickets::boxes(),
                 'groups' => Queue::groupNames(),
-                'group' => isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '',
+                'group' => static::pick(Queue::GROUPS, $request->get('group'), ''),
                 'customers' => (object) Tickets::options(Its::T_CUSTOMER),
                 'templates' => $this->templates(),
                 'state' => [
@@ -191,9 +202,9 @@ class Desk
         }
         // an agent is on the desk: the website chat says someone will answer
         GuestChat::markAgentSeen();
-        $queue = isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo';
+        $queue = static::pick(static::QUEUES, $request->get('queue'), 'todo');
         // IT support or the inquiries: the list and the counts
-        $this->group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
+        $this->group = static::pick(Queue::GROUPS, $request->get('group'), '');
         $f = $this->filters($request);
         $query = $this->queueQuery($queue);
         $this->applyFilters($query, $f);
@@ -1331,7 +1342,7 @@ class Desk
         }
         $month = preg_match('/^\d{4}-\d{2}$/', strval($request->get('month'))) ? strval($request->get('month')) : Carbon::now()->format('Y-m');
 
-        $group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
+        $group = static::pick(Queue::GROUPS, $request->get('group'), '');
 
         return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::groupNames(), 'kinds' => Queue::kindNames()]));
     }
