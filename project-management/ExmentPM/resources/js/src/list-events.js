@@ -295,19 +295,41 @@
     // Esc or clicking away cancels, a refused save flashes red.
     var ED_NAV_TIMER = null;
     function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" title="' + esc(L.ed_hint) + '"' : ''; }
-    var ED_SRC = { st: 'pp-bk-st', ty: 'pp-bk-ty', pr: 'pp-bk-pr', ms: 'pp-bk-ms', cat: 'pp-f-cat' };
+    // The choices of a cell: [value, label] pairs read from the page's data (the
+    // project's statuses, types, priorities, milestones, categories, already in the
+    // reader's language). Not from the bulk edit's selects: those are only filled
+    // once a row is ticked, so with none ticked the picker held nothing but the
+    // stored value (a priority read 「3」 and nothing else could be chosen).
     function edOptions(field) {
-        var src = document.getElementById(ED_SRC[field]), out = [];
-        if (!src) { return out; }
-        Array.prototype.forEach.call(src.options, function (o) {
-            if (o.value === '' || o.value === '__none__') { return; }
-            out.push([o.value, o.textContent]);
-        });
+        var out = [];
+        if (field === 'st') {
+            (D.statuses || []).forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+        } else if (field === 'ty' || field === 'pr') {
+            var map = field === 'ty' ? D.types : D.priorities;
+            metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });
+        } else if (field === 'ms') {
+            Object.keys(D.milestones || {}).sort(function (a, b) {
+                return cmpText(msSortKey(a), msSortKey(b));
+            }).forEach(function (k) { out.push([String(k), String(D.milestones[k].l)]); });
+        } else if (field === 'cat') {
+            Object.keys(D.categories || {}).sort(function (a, b) {
+                return cmpText(String(D.categories[a]), String(D.categories[b]));
+            }).forEach(function (k) { out.push([String(k), String(D.categories[k])]); });
+        }
         return out;
     }
     function edCurrent(i, f) {
         if (f === 'cat') { return String((i.cat || [])[0] || ''); }
         return String(i[f] == null ? '' : i[f]);
+    }
+    // A saved cell's value, in the shape the list rows carry it (buildIssueRow).
+    function edAdopt(id, f, v) {
+        var i = issueById(id);
+        if (!i) { return; }
+        var s = String(v == null ? '' : v);
+        if (f === 'cat') { i.cat = s ? [s] : []; }
+        else if (f === 'sd' || f === 'dd') { s = s.replace(/\//g, '-'); i[f] = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
+        else { i[f] = s; }
     }
     function edFail(td, msg) {
         td.classList.remove('pp-ed-saving');
@@ -330,6 +352,11 @@
                 edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
             }
+            // The row takes the saved value at once and the list is drawn again: the
+            // refresh below is skipped while rows are ticked (safeToRefresh), and the
+            // cell then stayed a picker as if nothing had been saved.
+            edAdopt(id, f, v);
+            renderIssues();
             refreshData(true);
         }).fail(function (xhr) {
             if (alive()) { edFail(td, xhrErr(xhr, L.bk_fail)); }
@@ -385,7 +412,9 @@
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
         sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
-        sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
+        // Away from the picker: put the cell back. Not while it still has the focus (a
+        // blur seen while its list opens and closes again leaves it focused).
+        sel.addEventListener('blur', function () { setTimeout(function () { if (!done && document.activeElement !== sel) { cancel(); } }, 150); });
         sel.focus();
     }
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {

@@ -871,11 +871,16 @@
             return true;
         }).sort(sortCmp());
     }
-    // The priority in the list: the middle one (中, Backlog's arrow to the right) shows no
-    // mark, so the ones that differ stand out; it is still read out and still edited in place.
+    // The priority in the list. The middle one (中, Backlog's arrow to the right) shows too,
+    // as a quiet grey badge (pp-prio-mid), so the ones that differ still stand out and an
+    // empty cell only ever means "no priority".
     function prioListMark(p) {
         var o = own(D.priorities, p);
-        if (o && o.arrow === 'right') { return '<span class="pp-sr">' + esc(o.l) + '</span>'; }
+        if (o && o.arrow === 'right') {
+            return '<span class="bl-prio pp-prio-mid" title="' + esc(o.l) + '">' +
+                '<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="' + ARROWS.right + '"/></svg>' +
+                esc(o.l) + '</span>';
+        }
         return prio(p);
     }
     function renderIssues() {
@@ -1444,6 +1449,9 @@
         if (FM.el && !FM.el.hidden) { return false; }
         if (NED.el && !NED.el.hidden) { return false; }
         if (!detailOnly && selIds().length) { return false; }
+        // A cell of the list open for editing (edCell): a redraw (the tab or the window
+        // coming back, a change seen elsewhere) took the picker away mid-choice.
+        if (!detailOnly && document.querySelector('#pp-issue-rows .pp-ed-in')) { return false; }
         // A comment being rewritten in place is half-written work too, and a
         // redraw of the timeline is exactly what takes its box away.
         if (document.querySelector('#pp-d-timeline .cedit')) { return false; }

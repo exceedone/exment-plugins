@@ -206,6 +206,9 @@ jobs:
 
       - name: The issue list's bar - ＋条件, the conditions line, the chips, 表示 (ExmentPM)
         run: node project-management/tools/test-pm-list-bar.js
+      # A cell of the issue list edited in place: the choices by name, a choice saved; the 中 badge.
+      - name: The issue list's cells edited in place, the priority mark (ExmentPM)
+        run: node project-management/tools/test-pm-inline-edit.js
 
       - name: Every text the issue screen prints is asked for in every language (ExmentPM)
         run: node project-management/tools/test-pm-blade-lang-keys.js

@@ -1442,6 +1442,8 @@ body.pp-ib-open{overflow:hidden;}
 /* priority as a tinted badge in its own colour; status and type already are pills */
 .pmportal .bl-list .bl-prio,.pmportal .bl-dsum .bl-prio{border-radius:var(--bl-radius-pill);padding:1px 9px 1px 6px;
   font-size:var(--bl-fs-xs);line-height:1.7;background:color-mix(in srgb, currentColor 12%, transparent);}
+/* the middle priority (中): the same badge, grey and not bold, so the others stand out */
+.pmportal .bl-prio.pp-prio-mid{color:var(--bl-muted);font-weight:400;}
 /* overdue / due soon: a tinted chip, and a red edge on the overdue row */
 .pmportal .bl-list .bl-due.over,.pmportal .bl-dsum .bl-due.over{display:inline-block;border-radius:var(--bl-radius-s);
   padding:1px 6px;background:color-mix(in srgb, var(--bl-red) 11%, transparent);}

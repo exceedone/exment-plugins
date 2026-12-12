@@ -3240,11 +3240,16 @@ window.PmPortalBoot = function () {
             return true;
         }).sort(sortCmp());
     }
-    // The priority in the list: the middle one (中, Backlog's arrow to the right) shows no
-    // mark, so the ones that differ stand out; it is still read out and still edited in place.
+    // The priority in the list. The middle one (中, Backlog's arrow to the right) shows too,
+    // as a quiet grey badge (pp-prio-mid), so the ones that differ still stand out and an
+    // empty cell only ever means "no priority".
     function prioListMark(p) {
         var o = own(D.priorities, p);
-        if (o && o.arrow === 'right') { return '<span class="pp-sr">' + esc(o.l) + '</span>'; }
+        if (o && o.arrow === 'right') {
+            return '<span class="bl-prio pp-prio-mid" title="' + esc(o.l) + '">' +
+                '<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="' + ARROWS.right + '"/></svg>' +
+                esc(o.l) + '</span>';
+        }
         return prio(p);
     }
     function renderIssues() {
@@ -3813,6 +3818,9 @@ window.PmPortalBoot = function () {
         if (FM.el && !FM.el.hidden) { return false; }
         if (NED.el && !NED.el.hidden) { return false; }
         if (!detailOnly && selIds().length) { return false; }
+        // A cell of the list open for editing (edCell): a redraw (the tab or the window
+        // coming back, a change seen elsewhere) took the picker away mid-choice.
+        if (!detailOnly && document.querySelector('#pp-issue-rows .pp-ed-in')) { return false; }
         // A comment being rewritten in place is half-written work too, and a
         // redraw of the timeline is exactly what takes its box away.
         if (document.querySelector('#pp-d-timeline .cedit')) { return false; }
@@ -16048,19 +16056,41 @@ window.PmPortalBoot = function () {
     // Esc or clicking away cancels, a refused save flashes red.
     var ED_NAV_TIMER = null;
     function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" title="' + esc(L.ed_hint) + '"' : ''; }
-    var ED_SRC = { st: 'pp-bk-st', ty: 'pp-bk-ty', pr: 'pp-bk-pr', ms: 'pp-bk-ms', cat: 'pp-f-cat' };
+    // The choices of a cell: [value, label] pairs read from the page's data (the
+    // project's statuses, types, priorities, milestones, categories, already in the
+    // reader's language). Not from the bulk edit's selects: those are only filled
+    // once a row is ticked, so with none ticked the picker held nothing but the
+    // stored value (a priority read 「3」 and nothing else could be chosen).
     function edOptions(field) {
-        var src = document.getElementById(ED_SRC[field]), out = [];
-        if (!src) { return out; }
-        Array.prototype.forEach.call(src.options, function (o) {
-            if (o.value === '' || o.value === '__none__') { return; }
-            out.push([o.value, o.textContent]);
-        });
+        var out = [];
+        if (field === 'st') {
+            (D.statuses || []).forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+        } else if (field === 'ty' || field === 'pr') {
+            var map = field === 'ty' ? D.types : D.priorities;
+            metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });
+        } else if (field === 'ms') {
+            Object.keys(D.milestones || {}).sort(function (a, b) {
+                return cmpText(msSortKey(a), msSortKey(b));
+            }).forEach(function (k) { out.push([String(k), String(D.milestones[k].l)]); });
+        } else if (field === 'cat') {
+            Object.keys(D.categories || {}).sort(function (a, b) {
+                return cmpText(String(D.categories[a]), String(D.categories[b]));
+            }).forEach(function (k) { out.push([String(k), String(D.categories[k])]); });
+        }
         return out;
     }
     function edCurrent(i, f) {
         if (f === 'cat') { return String((i.cat || [])[0] || ''); }
         return String(i[f] == null ? '' : i[f]);
+    }
+    // A saved cell's value, in the shape the list rows carry it (buildIssueRow).
+    function edAdopt(id, f, v) {
+        var i = issueById(id);
+        if (!i) { return; }
+        var s = String(v == null ? '' : v);
+        if (f === 'cat') { i.cat = s ? [s] : []; }
+        else if (f === 'sd' || f === 'dd') { s = s.replace(/\//g, '-'); i[f] = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
+        else { i[f] = s; }
     }
     function edFail(td, msg) {
         td.classList.remove('pp-ed-saving');
@@ -16083,6 +16113,11 @@ window.PmPortalBoot = function () {
                 edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
             }
+            // The row takes the saved value at once and the list is drawn again: the
+            // refresh below is skipped while rows are ticked (safeToRefresh), and the
+            // cell then stayed a picker as if nothing had been saved.
+            edAdopt(id, f, v);
+            renderIssues();
             refreshData(true);
         }).fail(function (xhr) {
             if (alive()) { edFail(td, xhrErr(xhr, L.bk_fail)); }
@@ -16138,7 +16173,9 @@ window.PmPortalBoot = function () {
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
         sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
-        sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
+        // Away from the picker: put the cell back. Not while it still has the focus (a
+        // blur seen while its list opens and closes again leaves it focused).
+        sel.addEventListener('blur', function () { setTimeout(function () { if (!done && document.activeElement !== sel) { cancel(); } }, 150); });
         sel.focus();
     }
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {
