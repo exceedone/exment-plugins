@@ -58,7 +58,7 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 ## 入れ方
 
 1. **管理者設定 → プラグイン** で zip をアップロードします。
-2. メニューの **サポートデスク**（または `/admin/plugins/exment_support_desk`）を開き、**セットアップする** を押します。
+2. メニューの **サポートデスク → チケット**（グループのない Exment では **サポートデスク**。または `/admin/plugins/exment_support_desk`）を開き、**セットアップする** を押します。
 3. **設定** で、受付用のメールボックス（IMAP）と窓口のアドレスを入れて保存し、**IMAP につながるか試す** を押します。メールの送信は Exment の **システム設定 → メール** を使います。
 4. 担当者を役割グループ **サポートデスク 担当者** に入れます。ログインするお客様は **サポートデスク お客様** に入れ、**お客様の担当者** の「Exment のユーザー」でつなぎます。
 5. お客様には窓口の URL（`https://あなたの Exment/support`）を案内します。
@@ -79,7 +79,7 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.3.1 から / Since 1.3.1**: まだセットアップしていないサイトでも、左のメニューの「サポートデスク」をユーザーごとの言語で出します（1.3.0 ではセットアップのあとだけでした）。On a site not set up yet, the menu entry "サポートデスク" also follows each user's language (in 1.3.0 only after the setup).
 
-左のメニューは **サポートデスク** 1 つだけです（開くと受付箱）。チケット表・ナレッジ・お客様・連絡先・IT 資産・定型文は受付箱の上のメニューから、すべてのテーブル（チケットの種類・SLA も）は **設定** の「テーブル・権限」から開きます。1.0.6 までの「サポートデスク」のフォルダー（受付箱とテーブル 8 つ）は、1.0.7 に上げたあと、最初に受付箱を開いたとき（またはセットアップの「テーブルを更新」）に 1 つにまとまります。管理者が自分で足したメニューは残ります。
+左のメニューは、グループ **サポートデスク** の中の **チケット** 1 つだけです（開くと受付箱。グループのない Exment では、上の **サポートデスク**）。チケット表・ナレッジ・お客様・連絡先・IT 資産・定型文は受付箱の上のメニューから、すべてのテーブル（チケットの種類・SLA も）は **設定** の「テーブル・権限」から開きます。1.0.6 までの「サポートデスク」のフォルダー（受付箱とテーブル 8 つ）は、1.0.7 に上げたあと、最初に受付箱を開いたとき（またはセットアップの「テーブルを更新」）に 1 つにまとまります。管理者が自分で足したメニューは残ります。
 
 1.0.9 からは、セットアップの前でも左のメニューに **サポートデスク** を出します（Exment 7.2.1 では機能の分類 `it_support` のグループの下）。見えるのはシステム管理者だけで、開くとセットアップの画面です。ほかの人には、セットアップが終わるまで出ません。セットアップのあとも同じメニュー 1 つです（`support-desk/tools/test-menu-before-setup.php` で試せます）。
 
@@ -253,7 +253,7 @@ Exment Support Desk: one Exment plugin for IT support and the inquiry desk. Rena
 
 **Features**: a dedicated three-pane agent desk (queues, ticket list, conversation and properties) that switches tickets without reloading, with keyboard shortcuts, drafts and dark mode; mail intake (IMAP, Japanese encodings, attachments, threading by ticket number and Message-ID, quoted text stripped), public request form with FAQ suggestions, phone intake, monitor / error-log intake with de-duplication, asset expiry tickets; replies by mail, internal notes, canned replies, knowledge suggestions, "someone else is replying" warning; secret no-login links (one ticket per link, hashed, expiring, revocable, logged) with optional one-time codes, a "my requests" link by mail, and a logged-in customer portal; SLA per customer and priority counted in business hours and Japanese holidays, paused while waiting for the customer; auto assignment, reminders, auto resolve/close, satisfaction survey; reports including work time per customer against the contract; partial-match search with AND/OR tags. Every table is an ordinary Exment custom table, so fields, views, workflows and the API are all customisable without code.
 
-**Install**: upload the zip in **Admin settings → Plugins**, open **サポートデスク** and press **セットアップする**, then fill in the mailbox in **設定**. Agents go in the role group **サポートデスク 担当者**, logged-in customers in **サポートデスク お客様**. Customers use `https://your-exment/support`. The left menu has one entry, **サポートデスク**, which opens the desk; the tables are opened from the desk's top bar and from **設定** (1.0.7 folds the folder of 1.0.6 into that one entry the first time the desk is opened, keeping any menu an administrator added). The automation runs every five minutes through Exment's scheduler.
+**Install**: upload the zip in **Admin settings → Plugins**, open **サポートデスク → チケット** (Tickets; **サポートデスク** on an Exment without the menu groups) and press **セットアップする**, then fill in the mailbox in **設定**. Agents go in the role group **サポートデスク 担当者**, logged-in customers in **サポートデスク お客様**. Customers use `https://your-exment/support`. The left menu has one entry, **チケット** (Tickets) in the group **サポートデスク**, which opens the desk (at the top as **サポートデスク** on an Exment without the menu groups); the tables are opened from the desk's top bar and from **設定** (1.0.7 folds the folder of 1.0.6 into that one entry the first time the desk is opened, keeping any menu an administrator added). The automation runs every five minutes through Exment's scheduler.
 
 **Feature management** (Exment versions that have it): Support Desk adds two features, *desk* and *customer portal* (the portal needs the desk). Every feature starts off. Turning the desk off stops the desk, the portal and the batch, and its menu entry, but the tables (tickets and so on) stay as data and can still be opened as ordinary Exment tables (by URL such as `/admin/data/sd_ticket`, from the custom table list, or from a menu an administrator adds); to hide them, remove the table permissions in the role groups.
 

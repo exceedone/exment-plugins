@@ -133,7 +133,9 @@ class Menu
     }
 
     /**
-     * The name of the entry in each language of the plugin (menu_title of resources/lang/<locale>/crm.php).
+     * The name of the entry in each language of the plugin: menu_title of resources/lang/<locale>/crm.php,
+     * then menu_title_<locale> of config.json over them (the languages the app has no lang file in;
+     * Exment reads them in the same order, PluginMenuNames::read).
      *
      * @return array<string, string> locale => name
      */
@@ -145,6 +147,13 @@ class Menu
             $name = is_array($lines) ? ($lines['menu_title'] ?? null) : null;
             if (is_string($name) && trim($name) !== '') {
                 $names[basename(dirname($file))] = $name;
+            }
+        }
+        $path = __DIR__ . '/config.json';
+        $config = is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
+        foreach (is_array($config) ? $config : [] as $key => $value) {
+            if (is_string($value) && trim($value) !== '' && preg_match('/\Amenu_title_([a-z]{2,3}(?:_[A-Za-z]{2,4})?)\z/', strval($key), $m) === 1) {
+                $names[$m[1]] = $value;
             }
         }
         return $names;

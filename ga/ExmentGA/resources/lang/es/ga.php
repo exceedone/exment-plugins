@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Administración general',
-    'menu_title' => 'Administración general',
+    'menu_title' => 'Asuntos generales',
     'feature' => [
         'app' => 'App de administración general',
         'app_help' => 'Los vencimientos de contratos y documentos, las inspecciones y el mantenimiento de activos en un solo lugar. Cada tabla muestra solo las filas que la persona puede ver.',

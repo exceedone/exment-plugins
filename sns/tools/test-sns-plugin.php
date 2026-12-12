@@ -72,7 +72,7 @@ namespace SnsTest {
     check('plugin_name ExmentSns, uri exment_sns', ($config['plugin_name'] ?? '') === 'ExmentSns' && ($config['uri'] ?? '') === 'exment_sns');
     check('version 0.2.0', ($config['version'] ?? '') === '0.2.0');
     check('a uuid of its own (not the one of ExmentLine)', preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/', (string) ($config['uuid'] ?? '')) === 1 && ($config['uuid'] ?? '') !== '66514d4e-b093-42c8-b05f-004ff7a4e6b2');
-    check('the name in the list: Exment Plugin SNS', ($config['plugin_view_name_en'] ?? '') === 'Exment Plugin SNS' && strpos((string) ($config['plugin_view_name'] ?? ''), 'Exment Plugin SNS') === 0);
+    check('the name in the list: Exment Plugin SNS (Social media tool)', ($config['plugin_view_name_en'] ?? '') === 'Exment Plugin SNS (Social media tool)' && strpos((string) ($config['plugin_view_name'] ?? ''), 'Exment Plugin SNS') === 0);
     foreach (['de', 'es', 'ko', 'vi', 'zh_CN'] as $l) {
         check("a name and a description in $l", !empty($config['plugin_view_name_' . $l]) && !empty($config['description_' . $l]));
     }

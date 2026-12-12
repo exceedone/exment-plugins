@@ -1,8 +1,8 @@
 <?php
 
 return [
-    'title' => 'Đề nghị và phê duyệt',
-    'menu_title' => 'Đề nghị và phê duyệt',
+    'title' => 'Đề xuất & phê duyệt',
+    'menu_title' => 'Đề xuất & phê duyệt',
     'feature' => [
         'app' => 'Ứng dụng đề nghị',
         'app_help' => 'Trang chủ (đề nghị của bạn theo trạng thái, hộp phê duyệt, đề nghị mới, tổng chi phí) và hộp phê duyệt, trên các bảng của gói đề nghị. Phê duyệt vẫn là quy trình (workflow) của Exment. Ai được dùng do quyền của các bảng đó quyết định (Người đề nghị, Người phê duyệt).',

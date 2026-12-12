@@ -156,6 +156,8 @@ return [
         'reports' => 'レポート',
         'support_desk_menu' => 'サポートデスクのメニュー',
         'support_desk' => 'サポートデスク',
+        // the entry of the desk in the left menu, in the group 「サポートデスク」
+        'desk_menu' => 'チケット',
     ],
     'js_boxes' => [
         'copied' => 'コピーしました',
