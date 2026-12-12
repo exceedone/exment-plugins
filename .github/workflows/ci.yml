@@ -190,6 +190,9 @@ jobs:
       # An issue opened over its list (the panel from the right): which clicks, the order, the address, the frame.
       - name: ExmentPM issue panel (an issue opened over the list)
         run: node project-management/tools/test-pm-issue-panel.js
+      # A link to an issue through the sign-in page: ?issue=KEY (the # never reaches the server).
+      - name: ExmentPM issue links after a sign-in (?issue=KEY, the script)
+        run: node project-management/tools/test-pm-issue-query.js
       - name: ExmentPM issues by assignee (the script of the page)
         run: node project-management/tools/test-pm-assignee.js
       - name: ExmentPM ranking over time (the script of the page)
@@ -277,6 +280,8 @@ jobs:
         run: php project-management/tools/test-pm-migrate-paths.php
       - name: ExmentPM the bell's list (a notice, where a tap goes)
         run: php project-management/tools/test-pm-notices.php
+      - name: ExmentPM issue links (?issue=KEY#issue-KEY, no DB)
+        run: php project-management/tools/test-pm-issue-link.php
       - name: Simple by default (ExmentPM schema 30)
         run: php project-management/tools/test-pm-features.php
       # the time on the start date (schema 33): the column, the rule start <= due, the screens

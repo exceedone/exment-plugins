@@ -279,7 +279,7 @@ class PortalRecordLinks
                 's' => strval(array_get($issue->value, array_get($def, 'issue.subject'), '')),
                 'st' => strval($issue->getValue(array_get($def, 'issue.status', 'status'), true) ?? ''),
                 'p' => strval($project->getLabel()),
-                'u' => PortalDefinition::projectUrl($project) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
+                'u' => PortalDefinition::issuePageUrl($project, $issue),
             ];
         }
         return $out;

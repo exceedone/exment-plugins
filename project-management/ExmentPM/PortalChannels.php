@@ -599,7 +599,7 @@ class PortalChannels
         $pkey = strtoupper(strval(array_get($project->value, array_get($def, 'project.key'), '')));
         $key = ($pkey !== '' ? $pkey : '#') . '-' . $issue->id;
         $subject = strval(array_get($issue->value, array_get($def, 'issue.subject'), ''));
-        $url = PortalDefinition::projectUrl($project) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue));
+        $url = PortalDefinition::issuePageUrl($project, $issue);
 
         return static::compose([
             'project' => ['id' => intval($project->id), 'name' => strval($project->getLabel()), 'key' => $pkey, 'url' => PortalDefinition::projectUrl($project)],

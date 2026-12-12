@@ -37,6 +37,47 @@ window.PmPortalBoot = function () {
     // timer that outlives the root therefore opens with this check and
     // retires itself the moment its page is gone.
     function alive() { return document.getElementById('pmportal') === root; }
+    // A link to an issue is <project>?issue=KEY#issue-KEY (PortalDefinition::issueLinkUrl()).
+    // The # never reaches the server, so a reader sent to sign in first comes back with
+    // ?issue=KEY alone (and &c=<comment> for a comment). Before anything reads the address,
+    // the query is turned back into the # form the screens route by, and taken out of the
+    // address. A # that already names an issue is kept as it is.
+    // Returns { search, hash } for the address, or null when the query names no issue.
+    function ppIssueQueryMove(search, hash) {
+        var s = String(search || '').replace(/^\?/, '');
+        if (s === '') { return null; }
+        var key = null;
+        var cid = '';
+        var rest = [];
+        s.split('&').forEach(function (pair) {
+            var eq = pair.indexOf('=');
+            var name = eq < 0 ? pair : pair.slice(0, eq);
+            var value = eq < 0 ? '' : pair.slice(eq + 1);
+            try { value = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { value = ''; }
+            if (name === 'issue') { key = value; }
+            else if (name === 'c') { cid = value; }
+            else if (pair !== '') { rest.push(pair); }
+        });
+        if (key === null) { return null; }
+        // only what PortalDefinition::issueAnchor() writes: an issue key or an id
+        var okKey = /^[A-Za-z0-9_-]{1,64}$/.test(key);
+        var okCid = /^[0-9]{1,20}$/.test(cid);
+        var h = String(hash || '');
+        if (okKey && !/^#issue-./.test(h)) {
+            h = '#issue-' + key + (okCid ? '?c=' + cid : '');
+        } else if (okKey && okCid && h.indexOf('?') < 0) {
+            h += '?c=' + cid;
+        }
+        if (!okKey && cid !== '') { rest.push('c=' + encodeURIComponent(cid)); }
+
+        return { search: rest.length ? '?' + rest.join('&') : '', hash: h };
+    }
+    (function () {
+        var moved = ppIssueQueryMove(location.search, location.hash);
+        if (moved && history.replaceState) {
+            history.replaceState(history.state, '', location.pathname + moved.search + moved.hash);
+        }
+    })();
     // Escape, and not the one that cancels a Japanese (IME) conversion: that
     // keydown comes with isComposing (keyCode 229 on some browsers) and only
     // ends the conversion - a box or dialog must not close on it.
@@ -9803,11 +9844,17 @@ window.PmPortalBoot = function () {
     function pageUrl() {
         return (D.urls && D.urls.page) ? String(D.urls.page) : location.origin + location.pathname;
     }
-    function issuePageUrl(id) {
-        return pageUrl() + '#' + issueHash(id);
+    // A link to an issue (or to one of its comments) for someone else: the key in the query
+    // too, which outlives a sign-in (PortalDefinition::issueLinkUrl(), core.js ppIssueQueryMove).
+    function issuePageUrl(id, cid) {
+        var hash = issueHash(id);
+        var ref = hash.slice('issue-'.length);
+        var c = cid ? 'c=' + encodeURIComponent(String(cid)) : '';
+        var query = /^[A-Za-z0-9_-]{1,64}$/.test(ref) ? '?issue=' + ref + (c ? '&' + c : '') : '';
+        return pageUrl() + query + '#' + hash + (c ? '?' + c : '');
     }
     function cmtCopyLink(cid) {
-        copyText(issuePageUrl(currentIssue) + '?c=' + cid, L.cmt_copied);
+        copyText(issuePageUrl(currentIssue, cid), L.cmt_copied);
     }
     function issueCopyLink() {
         copyText(issuePageUrl(currentIssue), L.link_copied);
