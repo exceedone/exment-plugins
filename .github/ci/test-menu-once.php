@@ -13,6 +13,8 @@
 //   - the entry is missing (the plugin was just installed): it is made, once
 //   - the menu cannot be looked at (no table yet): nothing is kept, the next request looks again
 //   - no working cache: looked at every time, as before
+// and the names of the entry in each language (name_locale_<locale>): given by the plugin on an
+// Exment without PluginMenuNames::ensure, made by Exment with it (Exment 8.0 and later).
 
 namespace {
     $GLOBALS['t'] = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0];
@@ -69,6 +71,7 @@ namespace {
         public function update(array $values)
         {
             $GLOBALS['t']['queries']++;
+            $GLOBALS['t']['updates'][] = $values;
 
             return 1;
         }
@@ -147,6 +150,23 @@ namespace Exceedone\Exment\Model {
         public static function clearCache()
         {
             $GLOBALS['t']['cleared']++;
+        }
+    }
+}
+
+namespace Exceedone\Exment\Services\Plugin {
+    // Exment 8.0 and later: the entry is made by Exment. Off ('ensure' false): as on an Exment
+    // without it, the plugin makes the entry itself
+    class PluginMenuNames
+    {
+        public static function ensure($plugin, string $menuName, array $names, array $menu = [])
+        {
+            if (empty($GLOBALS['t']['ensure'])) {
+                return null;
+            }
+            $GLOBALS['t']['ensured'][] = ['plugin' => $plugin, 'menu_name' => $menuName, 'names' => $names, 'menu' => $menu];
+
+            return 1;
         }
     }
 }
@@ -230,6 +250,40 @@ namespace {
         $ctor = substr($ctor, 0, strpos($ctor, "\n    }\n"));
         $ok(strpos($ctor, 'if (static::$registered) {') !== false && strpos($ctor, 'static::$registered = true;') < strpos($ctor, 'Feature::register($plugin);'), "$name: the constructor registers once in a request");
         $ok(strpos($ctor, 'Menu::ensureOnce($plugin);') !== false && strpos($ctor, 'Menu::ensure();') === false, "$name: and asks through the kept check");
+
+        // the names in each language: the entry made here has them (name_locale_<locale>)
+        $t = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0, 'updates' => []];
+        $menu::ensure();
+        $options = json_decode(strval($t['rows'][0]->options ?? ''), true);
+        $ok(is_array($options) && ($options['name_locale_ja'] ?? '') !== '' && ($options['name_locale_en'] ?? '') !== '' && ($options['name_locale_vi'] ?? '') !== ''
+            && $options['name_locale_en'] !== $options['name_locale_ja'], "$name: the entry made here has its name in ja, en and vi");
+        $ok(count(array_filter(array_keys($options ?: []), function ($k) {
+            return strpos($k, 'name_locale_') === 0;
+        })) === 7, "$name: and in the 7 languages of Exment");
+        $names = [];
+        foreach ($options ?: [] as $k => $v) {
+            $names[substr($k, strlen('name_locale_'))] = $v;
+        }
+        // an entry made before, with the title the plugin wrote: gets the names; one renamed by the site: not
+        $t['rows'] = [(object) ['id' => 1, 'menu_name' => $menu::MENU_NAME, 'title' => $names['ja'], 'options' => null]];
+        $menu::ensure();
+        $given = json_decode(strval($t['updates'][0]['options'] ?? ''), true);
+        $ok(count($t['updates']) === 1 && ($given['name_locale_en'] ?? null) === $names['en'], "$name: an entry made before gets the names while its title is the plugin's");
+        $t['updates'] = [];
+        $t['rows'] = [(object) ['id' => 1, 'menu_name' => $menu::MENU_NAME, 'title' => 'Our own title', 'options' => json_encode(['name_locale_en' => 'Mine'])]];
+        $menu::ensure();
+        $ok(count($t['updates']) === 0, "$name: a title the site gave stays, with no names added");
+
+        // Exment 8.0 and later (PluginMenuNames::ensure): Exment makes it, with the same names, group and icon
+        $t['ensure'] = true;
+        $t['ensured'] = [];
+        $t['rows'] = [];
+        $t['inserted'] = 0;
+        $ok($menu::ensure() === true && $t['inserted'] === 0 && count($t['ensured']) === 1, "$name: on Exment 8.0 the entry is made by Exment");
+        $e = $t['ensured'][0] ?? [];
+        $ok(($e['menu_name'] ?? null) === $menu::MENU_NAME && ($e['names'] ?? null) == $names && ($e['plugin'] ?? null) === $plugin
+            && ($e['menu'] ?? null) === ['group' => $menu::GROUP, 'icon' => $menu::ICON], "$name: with its menu_name, the names of each language, its group and icon");
+        $t['ensure'] = false;
     }
 
     echo $fail === 0 ? "all ok\n" : "$fail failed\n";
