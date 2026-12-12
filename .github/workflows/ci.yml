@@ -599,16 +599,18 @@ jobs:
       - name: kintone API check (ExmentKintone)
         run: php kintone/tools/test-kintone-api.php
 
-      # ExmentLine (LINE Official Account), against a fake LINE (nothing is sent to LINE): the plugin
-      # (features off at first, the 7 languages, the tables, no secret in a view or a log line), the
-      # webhook (the signature of the raw body, each event once, follows and blocks out of order),
-      # the sends (retry key, 409, retries, the month's messages, 500 a multicast, a broadcast only
-      # after a test), step messages (once each, quiet hours, stops), and the script of its screens
-      - name: LINE (ExmentLine)
+      # ExmentSns (the SNS tool; LINE Official Account today), against a fake LINE (nothing is sent
+      # to LINE): the plugin (features off at first, the 7 languages, the tables, the providers -
+      # LINE available, Meta, X and Google coming soon -, the account list, no line_ table, no secret
+      # in a view or a log line), the webhook (the provider in the address, the signature of the raw
+      # body, each event once, follows and blocks out of order), the sends (retry key, 409, retries,
+      # the month's messages, 500 a multicast, a broadcast only after a test), step messages (once
+      # each, quiet hours, stops), and the script of its screens
+      - name: SNS (ExmentSns)
         run: |
-          php line/tools/test-line-plugin.php
-          php line/tools/test-line-webhook.php
-          php line/tools/test-line-dbstore-scope.php
-          php line/tools/test-line-send.php
-          php line/tools/test-line-steps.php
-          node line/tools/test-line-ui.js
+          php sns/tools/test-sns-plugin.php
+          php sns/tools/test-sns-webhook.php
+          php sns/tools/test-sns-dbstore-scope.php
+          php sns/tools/test-sns-send.php
+          php sns/tools/test-sns-steps.php
+          node sns/tools/test-sns-ui.js
