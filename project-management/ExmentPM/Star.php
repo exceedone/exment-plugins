@@ -347,7 +347,7 @@ class Star extends ModelBase
      * @param string $star_type
      * @param string $target_type
      * @param array<int, mixed> $target_ids
-     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<string, int>
      */
     public static function counts(string $star_type, string $target_type, array $target_ids, $within = null): array
@@ -378,7 +378,8 @@ class Star extends ModelBase
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
      * @param array<int, mixed> $target_ids
-     * @param \Illuminate\Database\Query\Builder|null $within the target ids the given ones are among
+     * @param \Illuminate\Database\Query\Builder|bool|null $within the target ids the given ones are among; true:
+     *     no filter at all, the given ids kept after (a query of one person's own rows - their reads)
      * @param string $column the column of the target (target_id, kept as text; or another, as it is)
      * @return array<string, int>|null the ids to keep afterwards (null: the query has them already)
      */
@@ -389,7 +390,9 @@ class Star extends ModelBase
             $query->whereIn($column, $column === 'target_id' ? array_map('strval', $target_ids) : $target_ids);
             return null;
         }
-        $query->whereIn($column, $within);
+        if ($within !== true) {
+            $query->whereIn($column, $within);
+        }
         return array_flip(array_map('strval', $target_ids));
     }
 
@@ -400,7 +403,7 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
-     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<int, string>
      */
     public static function mine(string $star_type, string $target_type, array $target_ids, $user_id, $within = null): array
@@ -546,7 +549,7 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
-     * @param \Illuminate\Database\Query\Builder|null $within see targetsOf
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<string, string>
      */
     public static function readTimes(string $target_type, array $target_ids, $user_id, $within = null): array
