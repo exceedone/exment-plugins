@@ -3,6 +3,8 @@
     "app_key_secrets": "none",
     "uuid": "81665c22-f7aa-4d90-9fa3-d667a2ede53d",
     "plugin_view_name": "Exment Plugin kintone 連携",
+    "plugin_view_name_en": "Exment Plugin kintone integration",
+    "plugin_view_name_vi": "Exment Plugin tích hợp kintone",
     "description": "kintone のアプリのレコードを、Exment のテーブルにインポートします（Exment 7.3.0 以降の「データ同期」のコネクタ）。kintone のアプリの定義から、Exment のテーブルも作成できます。",
     "author": "Exceedone",
     "version": "0.1.0",

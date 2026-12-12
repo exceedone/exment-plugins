@@ -2,6 +2,8 @@
     "plugin_name": "ExmentPMBacklog",
     "uuid": "8b90ecb7-6868-4018-9062-5745db63ef36",
     "plugin_view_name": "Exment Plugin PM Backlog 連携",
+    "plugin_view_name_en": "Exment Plugin PM Backlog integration",
+    "plugin_view_name_vi": "Exment Plugin PM tích hợp Backlog",
     "description": "Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ定期的にインポートします（Backlog が正）。Exment Plugin PM（ExmentPM 1.7.7 以降）が必要です。",
     "author": "Exceedone",
     "version": "0.2.2",

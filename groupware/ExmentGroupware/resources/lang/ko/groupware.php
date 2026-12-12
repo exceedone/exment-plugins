@@ -4,6 +4,15 @@ return [
     'feature_mail' => '메일',
     'feature_mail_help' => '지금 사용 중인 메일(Xserver, KAGOYA, Microsoft 365, Gmail 또는 모든 IMAP / SMTP 서버)을 브라우저에서 읽고, 쓰고, 보냅니다(Exment Plugin Groupware).',
     'feature_office' => 'Office (ibisOffice)',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => '브라우저에서 Word·Excel·PowerPoint를 열고 편집합니다(파일 공유와 데이터 첨부 파일. Exment Plugin Groupware의 ibisOffice).',
+    'feature_office_elsewhere' => '다른 위치의 ibisOffice를 사용합니다.',
+    'feature_office_installed' => 'ibisOffice :version이(가) 이 사이트에 설치되어 있습니다.',
+    'feature_office_update' => 'ibisOffice :active이(가) 이 사이트에 설치되어 있습니다. 새 버전 :version이(가) 있습니다(업데이트하기 전까지는 현재 버전으로 엽니다).',
+    'feature_office_missing' => 'ibisOffice가 아직 설치되지 않았습니다. 설치하려면 PHP zip 확장과 사이트의 public/에 약 125MB의 여유 공간이 필요합니다(LibreOffice는 필요하지 않습니다).',
+    'feature_office_problems' => '지금은 설치할 수 없습니다: :problems',
+    'feature_office_install' => 'ibisOffice 설치',
+    'feature_office_update_to' => 'ibisOffice를 :version(으)로 업데이트',
     'feature_calendar' => '캘린더',
     'feature_calendar_help' => '공유 캘린더: 내 일정과 다른 사람·조직의 일정을 일·주·월·목록으로 보기, 반복, 참석자와 응답, 공개 범위(Exment Plugin Groupware).',
     // a secret of the plugin's settings (SecretField): never shown again
