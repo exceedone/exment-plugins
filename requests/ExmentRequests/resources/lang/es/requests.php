@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Solicitudes y aprobaciones',
-    'menu_title' => 'Solicitudes y aprobaciones',
+    'menu_title' => 'App de solicitudes',
     'feature' => [
         'app' => 'App de solicitudes',
         'app_help' => 'Un inicio (sus solicitudes por estado, la bandeja de aprobación, nuevas solicitudes, totales de gastos) y la bandeja de aprobación, sobre las tablas del paquete de solicitudes. Las aprobaciones siguen siendo el flujo de trabajo de Exment. Quién puede usarla lo deciden los permisos de esas tablas (Solicitantes, Aprobadores).',

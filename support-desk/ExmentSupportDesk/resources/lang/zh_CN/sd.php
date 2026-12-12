@@ -156,6 +156,8 @@ return [
         'reports' => '报表',
         'support_desk_menu' => '支持服务台菜单',
         'support_desk' => '支持服务台',
+        // the entry of the desk in the left menu, in the group 「サポートデスク」
+        'desk_menu' => '工单',
     ],
     'js_boxes' => [
         'copied' => '已复制',

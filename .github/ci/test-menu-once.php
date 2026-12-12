@@ -274,6 +274,25 @@ namespace {
         $menu::ensure();
         $ok(count($t['updates']) === 0, "$name: a title the site gave stays, with no names added");
 
+        // the title of an earlier version (OLD_NAMES): the title and the names of now; a name the site gave stays
+        if (defined($menu . '::OLD_NAMES')) {
+            foreach ($menu::OLD_NAMES as $lang => $oldTitles) {
+                foreach ($oldTitles as $oldTitle) {
+                $t['updates'] = [];
+                $t['rows'] = [(object) ['id' => 1, 'menu_name' => $menu::MENU_NAME, 'title' => $oldTitle,
+                    'options' => json_encode(['name_locale_' . $lang => $oldTitle, 'name_locale_xx' => 'Site'], JSON_UNESCAPED_UNICODE)]];
+                $menu::ensure();
+                $given = json_decode(strval($t['updates'][0]['options'] ?? ''), true);
+                $ok(($t['updates'][0]['title'] ?? null) === $names[$lang] && ($given['name_locale_' . $lang] ?? null) === $names[$lang]
+                    && ($given['name_locale_xx'] ?? null) === 'Site', "$name: the old title $oldTitle ($lang) becomes the one of now, in its names too");
+                }
+            }
+            $t['updates'] = [];
+            $t['rows'] = [(object) ['id' => 1, 'menu_name' => $menu::MENU_NAME, 'title' => 'Our own title', 'options' => null]];
+            $menu::ensure();
+            $ok(count($t['updates']) === 0, "$name: a title the site gave is not renamed");
+        }
+
         // Exment 8.0 and later (PluginMenuNames::ensure): Exment makes it, with the same names, group and icon
         $t['ensure'] = true;
         $t['ensured'] = [];

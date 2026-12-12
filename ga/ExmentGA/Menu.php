@@ -20,6 +20,15 @@ class Menu
 
     const ICON = 'fa-building-o';
 
+    /**
+     * The titles of earlier versions (locale => titles): the Spanish one, before it took the words of
+     * the group 「人事・総務」 of Exment (RR. HH. y asuntos generales). An entry still with one is
+     * the plugin's own: it gets the title and the names of now (renameOld).
+     */
+    const OLD_NAMES = [
+        'es' => ['Administración general'],
+    ];
+
     const GROUP = 'ga';
 
     /**
@@ -74,6 +83,7 @@ class Menu
                 $menu->title = $title;
                 System::clearCache();
             }
+            static::renameOld($menu, $names);
         }
         // Exment 8.0 and later: Exment makes the entry with the title in each language, or gives the one
         // that is there the names it lacks (and keeps the titles in the options of the plugin)
@@ -146,6 +156,54 @@ class Menu
             }
         }
         return $names;
+    }
+
+    /**
+     * An entry made by an earlier version, still with its title and names (OLD_NAMES): the title
+     * and the names of now. A title the site gave stays, and so does a name the site gave in a
+     * language.
+     *
+     * @param object $menu a row of admin_menu
+     * @param array<string, string> $names
+     */
+    protected static function renameOld($menu, array $names): void
+    {
+        $title = strval($menu->title);
+        $locale = false;
+        foreach (static::OLD_NAMES as $lang => $olds) {
+            if (in_array($title, $olds, true)) {
+                $locale = $lang;
+                break;
+            }
+        }
+        if ($locale === false && !in_array($title, $names, true)) {
+            return;
+        }
+        $values = [];
+        if ($locale !== false && isset($names[$locale])) {
+            $values['title'] = $names[$locale];
+        }
+        $options = json_decode(strval($menu->options ?? ''), true);
+        if (is_array($options)) {
+            $new = $options;
+            foreach (static::OLD_NAMES as $lang => $olds) {
+                $key = 'name_locale_' . $lang;
+                if (isset($new[$key], $names[$lang]) && in_array($new[$key], $olds, true)) {
+                    $new[$key] = $names[$lang];
+                }
+            }
+            if ($new !== $options) {
+                $values['options'] = json_encode($new, JSON_UNESCAPED_UNICODE);
+            }
+        }
+        if (count($values) === 0) {
+            return;
+        }
+        \DB::table('admin_menu')->where('id', $menu->id)->update($values + ['updated_at' => now()]);
+        foreach ($values as $key => $value) {
+            $menu->{$key} = $value;
+        }
+        System::clearCache();
     }
 
     /**

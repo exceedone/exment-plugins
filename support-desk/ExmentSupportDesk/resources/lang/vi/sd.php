@@ -156,6 +156,8 @@ return [
         'reports' => 'Báo cáo',
         'support_desk_menu' => 'Menu Bộ phận hỗ trợ',
         'support_desk' => 'Bộ phận hỗ trợ',
+        // the entry of the desk in the left menu, in the group 「サポートデスク」
+        'desk_menu' => 'Phiếu hỗ trợ',
     ],
     'js_boxes' => [
         'copied' => 'Đã sao chép',
