@@ -2138,7 +2138,7 @@ return [
         'msg_test' => '此频道将收到项目的通知。',
     ],
     // UX-E: list, board and gantt (S9, S10, S11, S12, S18, M4, M7, M8)
-    'ed_hint' => '点击铅笔或双击即可就地更改。',
+    'ed_hint' => '点击即可就地更改（也可用铅笔、双击、Enter）。从标题或键打开任务。',
     'ed_pen' => '就地更改',
     'mine_all' => '在所有项目中查看',
     'gantt_hint' => '甘特图适合宽屏幕，可以横向滚动。',

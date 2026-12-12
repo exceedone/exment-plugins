@@ -252,8 +252,9 @@
 .pmportal .bl-list td.sub .pp-sbox{display:flex;align-items:flex-start;}
 .pmportal .bl-list td.sub .pp-sbox .pp-tind{flex:none;}
 .pmportal .bl-list td.sub .pp-stext{flex:1 1 auto;min-width:0;}
-/* inline cell edit (double-click) */
-.pmportal .bl-list td[data-ed]{cursor:cell;}
+/* inline cell edit: one click (or the pencil, a double-click, Enter on the focused cell) */
+.pmportal .bl-list td[data-ed]{cursor:pointer;}
+.pmportal .bl-list td[data-ed]:focus-visible{outline:2px solid var(--bl-accent);outline-offset:-2px;}
 .pmportal .bl-list td[data-ed]:hover{box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--bl-accent) 45%, transparent);}
 .pmportal .bl-list td .pp-ed-in{width:100%;min-width:110px;font-size:12px;padding:3px 4px;border:1px solid var(--bl-accent);border-radius:4px;background:var(--bl-box);}
 .pmportal .bl-list td.pp-ed-saving{opacity:.5;}
@@ -1896,7 +1897,7 @@ body.pp-ib-open{overflow:hidden;}
   outline:1px dashed color-mix(in srgb, var(--bl-accent) 55%, var(--bl-line));outline-offset:-3px;}
 .pmportal .pp-ed-pen{position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;border-radius:4px;padding:2px 5px;
   background:var(--bl-box);color:var(--bl-sub);font-size:11px;line-height:1;cursor:pointer;opacity:0;transition:opacity .12s;}
-.pmportal #pp-issue-rows td[data-ed]:hover .pp-ed-pen,.pmportal .pp-ed-pen:focus-visible{opacity:1;}
+.pmportal #pp-issue-rows td[data-ed]:hover .pp-ed-pen,.pmportal #pp-issue-rows td[data-ed]:focus-visible .pp-ed-pen,.pmportal .pp-ed-pen:focus-visible{opacity:1;}
 .pmportal .pp-ed-pen:hover{color:var(--bl-accent-d);background:var(--bl-hover);}
 @media (hover:none){.pmportal .pp-ed-pen{opacity:.55;}}
 .pmportal .pp-ed-hint{display:flex;align-items:center;gap:8px;margin:8px 12px 0;padding:6px 10px;border-radius:var(--bl-radius-s);

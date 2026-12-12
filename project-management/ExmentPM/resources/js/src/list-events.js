@@ -288,13 +288,17 @@
         if (again) { again.focus(); }
     }
     // ---- inline cell edit, like Exment's Excel-style grid ----
-    // Double-click a status / type / priority / milestone / category / start
-    // / due cell: it turns into a picker (dates use the portal's calendar).
-    // Saved through the bulk-edit endpoint for this one issue, so the same
-    // server checks apply (permission per row, values of this project);
-    // Esc or clicking away cancels, a refused save flashes red.
-    var ED_NAV_TIMER = null;
-    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" title="' + esc(L.ed_hint) + '"' : ''; }
+    // One click (a tap) on a status / type / priority / milestone / category /
+    // start / due cell turns it into a picker right there (dates use the
+    // portal's calendar); so do its pencil, a double-click, and Enter on the
+    // focused cell. The issue opens from its subject or its key (and from the
+    // other cells of the row). Saved through the bulk-edit endpoint for this
+    // one issue, so the same server checks apply (permission per row, values
+    // of this project); Esc or clicking away cancels, a refused save flashes
+    // red. A reader who may not edit (BULK_ON off) gets no such cells: a click
+    // anywhere on the row opens the issue, as before.
+    var ED_OPEN = null;
+    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" tabindex="0" title="' + esc(L.ed_hint) + '"' : ''; }
     // The choices of a cell: [value, label] pairs read from the page's data (the
     // project's statuses, types, priorities, milestones, categories, already in the
     // reader's language). Not from the bulk edit's selects: those are only filled
@@ -331,13 +335,25 @@
         else if (f === 'sd' || f === 'dd') { s = s.replace(/\//g, '-'); i[f] = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
         else { i[f] = s; }
     }
+    // Another cell open for editing (not yet chosen or put back): a redraw now
+    // would take it away (its own close draws the list again, with this cell's value).
+    function edBusy() { return !!ED_OPEN; }
+    function edFind(id, f) {
+        var tr = document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
+        return tr ? tr.querySelector('td[data-ed="' + String(f).replace(/[^a-z]/g, '') + '"]') : null;
+    }
+    // Back on the cell after the keyboard's edit, so Tab and Enter go on from there.
+    function edRefocus(id, f) {
+        var td = edFind(id, f);
+        if (td) { td.focus(); }
+    }
     function edFail(td, msg) {
         td.classList.remove('pp-ed-saving');
         td.classList.add('pp-ed-fail');
         toast(msg || L.bk_fail, true);
-        setTimeout(function () { if (alive()) { renderIssues(); } }, 800);
+        setTimeout(function () { if (alive() && !edBusy()) { renderIssues(); } }, 800);
     }
-    function edSave(td, id, f, v) {
+    function edSave(td, id, f, v, kb) {
         var set = {};
         if (f === 'cat') { set.cat = v ? [v] : ''; } else { set[f] = v; }
         td.classList.add('pp-ed-saving');
@@ -356,25 +372,52 @@
             // refresh below is skipped while rows are ticked (safeToRefresh), and the
             // cell then stayed a picker as if nothing had been saved.
             edAdopt(id, f, v);
-            renderIssues();
+            if (!edBusy()) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
+            }
             refreshData(true);
         }).fail(function (xhr) {
             if (alive()) { edFail(td, xhrErr(xhr, L.bk_fail)); }
         });
     }
-    function edCell(td) {
+    // kb: opened from the keyboard (Enter); the focus comes back to the cell after.
+    function edCell(td, kb) {
         var tr = td.closest('tr[data-issue]');
         var id = tr && tr.getAttribute('data-issue');
         var i = id && issueById(id);
-        if (!i || td.querySelector('.pp-ed-in')) { return; }
-        var f = td.getAttribute('data-ed'), cur = edCurrent(i, f), done = false;
+        if (!i || td.querySelector('.pp-ed-in') || td.classList.contains('pp-ed-saving')) { return; }
+        var f = td.getAttribute('data-ed');
+        // One cell at a time: the one open before is put back first (that draws the
+        // list again, so this cell is found again in the new rows).
+        if (ED_OPEN) {
+            ED_OPEN.cancel();
+            td = edFind(id, f);
+            if (!td) { return; }
+        }
+        var cur = edCurrent(i, f), done = false, me = {};
+        function finish() {
+            done = true;
+            if (ED_OPEN === me) { ED_OPEN = null; }
+        }
         function commit(v) {
             if (done) { return; }
-            done = true;
-            if (String(v) === cur) { renderIssues(); return; }
-            edSave(td, id, f, v);
+            finish();
+            if (String(v) === cur) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
+                return;
+            }
+            edSave(td, id, f, v, kb);
         }
-        function cancel() { if (!done) { done = true; renderIssues(); } }
+        function cancel() {
+            if (done) { return; }
+            finish();
+            renderIssues();
+            if (kb) { edRefocus(id, f); }
+        }
+        me.cancel = cancel;
+        ED_OPEN = me;
         td.textContent = '';
         if (f === 'sd' || f === 'dd') {
             var inp = document.createElement('input');
@@ -421,10 +464,32 @@
         if (!BULK_ON) { return; }
         var td = ev.target.closest('td[data-ed]');
         if (!td || ev.target.closest('.pp-tgl')) { return; }
-        clearTimeout(ED_NAV_TIMER);
         ev.preventDefault();
         ev.stopPropagation();
         edCell(td);
+    });
+    // One click (or a tap) on an editable cell: its picker, here; the row's own
+    // click (events.js, which opens the issue) does not see it. Kept for the row:
+    // a link in the cell, the open picker itself, and a click with Ctrl / Cmd /
+    // Shift / Alt held (the issue's own screen, as before).
+    document.getElementById('pp-issue-rows').addEventListener('click', function (ev) {
+        if (!BULK_ON) { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target.closest('a[href], .pp-ed-in, .pp-tgl')) { return; }
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        ev.stopPropagation();
+        edCell(td);
+    });
+    // Enter (or F2, as in a sheet) on a focused cell opens its picker; Esc in the
+    // picker puts the cell back and the focus on it.
+    document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {
+        if (!BULK_ON || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
+        if (ev.key !== 'Enter' && ev.key !== 'F2') { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target !== td) { return; }
+        ev.preventDefault();
+        ev.stopPropagation();
+        edCell(td, true);
     });
 
     // Double-click a ▼/▶: everything opens or closes. The

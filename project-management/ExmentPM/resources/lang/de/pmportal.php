@@ -2138,7 +2138,7 @@ return [
         'msg_test' => 'Dieser Kanal erhält die Benachrichtigungen des Projekts.',
     ],
     // UX-E: list, board and gantt (S9, S10, S11, S12, S18, M4, M7, M8)
-    'ed_hint' => 'Klicken Sie auf den Stift oder doppelklicken Sie, um es direkt zu ändern.',
+    'ed_hint' => 'Klicken, um es direkt zu ändern (auch Stift, Doppelklick, Enter). Das Ticket öffnen Sie über Betreff oder Schlüssel.',
     'ed_pen' => 'Direkt ändern',
     'mine_all' => 'In allen Projekten ansehen',
     'gantt_hint' => 'Das Gantt-Diagramm ist für breite Bildschirme. Sie können es seitwärts verschieben.',

@@ -2138,7 +2138,7 @@ return [
         'msg_test' => 'Kênh này sẽ nhận thông báo của dự án.',
     ],
     // UX-E: list, board and gantt (S9, S10, S11, S12, S18, M4, M7, M8)
-    'ed_hint' => 'Nhấn bút chì hoặc nhấp đúp để thay đổi tại chỗ.',
+    'ed_hint' => 'Nhấp để thay đổi tại chỗ (hoặc bút chì, nhấp đúp, Enter). Mở vấn đề từ tiêu đề hoặc mã.',
     'ed_pen' => 'Thay đổi tại chỗ',
     'mine_all' => 'Xem trong tất cả dự án',
     'gantt_hint' => 'Biểu đồ Gantt dành cho màn hình rộng. Có thể cuộn ngang.',

@@ -1,6 +1,11 @@
 #!/usr/bin/env node
-// ExmentPM: the issue list's priority mark and the cells edited in place (double-click).
+// ExmentPM: the issue list's priority mark and the cells edited in place.
 //   - the middle priority (中) shows in the list, as a quiet badge; the others as before
+//   - one click (a tap) on an editable cell opens its picker there, in every column;
+//     the subject opens the issue (the panel), the key is a link, a cell that cannot be
+//     changed in place opens the issue; Ctrl+click opens the issue's own screen
+//   - the pencil, a double-click, Enter (and Esc) on a focused cell; one picker at a time
+//   - a reader who may not edit (no edit right: BULK_ON off) gets no pickers: a click opens the issue
 //   - a select cell (status, type, priority, milestone, category) offers the project's
 //     choices by their names, the current one chosen, with no row ticked for bulk edit
 //   - choosing another one sends the save with that value, and the row shows it
@@ -9,8 +14,9 @@
 //   node project-management/tools/test-pm-inline-edit.js
 //
 // The functions are read out of resources/js/src/ and run against a small stand-in of the
-// page (no browser): the events come in the order a browser sends them - dblclick on the
-// cell, then on the picker mousedown, focus, (its list), change, and blur.
+// page (no browser): the events come in the order a browser sends them - click (and
+// dblclick) on the cell, then on the picker mousedown, focus, (its list), change, and blur.
+// The row's own click (events.js: the issue over the list) is the page's code too.
 'use strict';
 
 const fs = require('fs');
@@ -24,6 +30,7 @@ const core = read('core.js');
 const errors = read('errors.js');
 const list = read('list.js');
 const listEvents = read('list-events.js');
+const events = read('events.js');
 const review = read('review-reactions.js');
 const style = fs.readFileSync(path.join(PM, 'resources', 'views', 'style.blade.php'), 'utf8');
 
@@ -50,6 +57,19 @@ function statementSource(source, head) {
     }
     throw new Error(head + ' does not end');
 }
+// the block `if (<head>...) { ... }` that follows `from` in the source, whole
+function blockAfter(source, from, head) {
+    const at = source.indexOf(from);
+    assert.ok(at >= 0, from + ' is not in the source');
+    const start = source.indexOf(head, at);
+    assert.ok(start >= 0, head + ' is not in the source');
+    let depth = 0;
+    for (let i = source.indexOf('{', start); i < source.length; i++) {
+        if (source[i] === '{') { depth++; }
+        if (source[i] === '}' && --depth === 0) { return source.slice(at, i + 1); }
+    }
+    throw new Error(head + ' does not end');
+}
 
 let failed = 0;
 function test(name, fn) {
@@ -66,14 +86,16 @@ function test(name, fn) {
 function makeDom() {
     const doc = { activeElement: null, byId: {} };
     function matches(el, sel) {
+        if (sel.indexOf(',') >= 0) { return sel.split(',').some((x) => matches(el, x.trim())); }
         let m;
-        if ((m = /^\.([\w-]+)$/.exec(sel))) { return el.classList.contains(m[1]); }
-        if ((m = /^(\w+)\[([\w-]+)\]$/.exec(sel))) { return el.tagName === m[1].toUpperCase() && el.hasAttribute(m[2]); }
-        if ((m = /^#([\w-]+) \.([\w-]+)$/.exec(sel))) {
-            if (!el.classList.contains(m[2])) { return false; }
+        if ((m = /^#([\w-]+) (.+)$/.exec(sel))) {
+            if (!matches(el, m[2])) { return false; }
             for (let p = el.parentNode; p; p = p.parentNode) { if (p.id === m[1]) { return true; } }
             return false;
         }
+        if ((m = /^\.([\w-]+)$/.exec(sel))) { return el.classList.contains(m[1]); }
+        if ((m = /^(\w+)\[([\w-]+)\]$/.exec(sel))) { return el.tagName === m[1].toUpperCase() && el.hasAttribute(m[2]); }
+        if ((m = /^(\w+)\[([\w-]+)="([^"]*)"\]$/.exec(sel))) { return el.tagName === m[1].toUpperCase() && el.getAttribute(m[2]) === m[3]; }
         throw new Error('selector not in the stand-in: ' + sel);
     }
     function El(tag) {
@@ -101,10 +123,21 @@ function makeDom() {
                 }
                 return null;
             },
-            addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
+            captures: {},
+            addEventListener(type, fn, capture) {
+                const box = capture ? this.captures : this.listeners;
+                (box[type] = box[type] || []).push(fn);
+            },
             removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter((f) => f !== fn); },
             dispatchEvent(ev) {
                 ev.target = ev.target || this;
+                // capture: from the top down to the parent; then the target and up
+                const up = [];
+                for (let e = this.parentNode; e; e = e.parentNode) { up.unshift(e); }
+                for (const e of up) {
+                    (e.captures[ev.type] || []).slice().forEach((fn) => fn.call(e, ev));
+                    if (ev.stopped) { return !ev.defaultPrevented; }
+                }
                 const bubbles = ev.bubbles !== false;
                 for (let e = this; e; e = bubbles ? e.parentNode : null) {
                     (e.listeners[ev.type] || []).slice().forEach((fn) => fn.call(e, ev));
@@ -179,32 +212,77 @@ function payload(lang) {
 function loadPage(lang, opts) {
     opts = opts || {};
     const { doc, El, event } = makeDom();
+    const root = El('div');
+    const table = El('table');
     const tbody = El('tbody');
     tbody.id = 'pp-issue-rows';
     doc.byId['pp-issue-rows'] = tbody;
+    root.appendChild(table);
+    table.appendChild(tbody);
     const D = payload(lang);
     const sent = [];
-    const calls = { render: 0, refresh: 0, toast: [] };
+    const calls = { render: 0, refresh: 0, toast: [], panel: [], go: [], filtersReset: 0 };
     const timers = [];
-    // a row as the list draws it: one td per select column, each double-clickable
+    const bulkOn = opts.bulkOn !== false;
+    let fns = null;
+    // a row as the list draws it: the tick, the type, the key (a link), the subject,
+    // the assignees, the status ... due; the editable ones marked by edAttr, with a pencil
     function drawRow() {
         tbody.textContent = '';
         const i = D.issues[0];
         const tr = El('tr');
         tr.setAttribute('data-issue', String(i.id));
-        ['st', 'ty', 'pr', 'ms', 'cat', 'dd'].forEach((f) => {
+        function cell(f, text, cls) {
             const td = El('td');
-            td.setAttribute('data-ed', f);
-            td.textContent = f + ':' + (f === 'cat' ? (i.cat || []).join(',') : String(i[f] == null ? '' : i[f]));
+            if (cls) { td.className = cls; }
+            const attr = f ? fns.edAttr(f) : '';
+            const m = /data-ed="(\w+)"/.exec(attr);
+            if (m) { td.setAttribute('data-ed', m[1]); }
+            if (/tabindex="0"/.test(attr)) { td.setAttribute('tabindex', '0'); }
+            td.textContent = text;
+            if (m) {
+                const pen = El('button');
+                pen.className = 'pp-ed-pen';
+                td.appendChild(pen);
+            }
             tr.appendChild(td);
+            return td;
+        }
+        if (bulkOn) {
+            const chk = cell(null, '', 'chk');
+            const box = El('input');
+            box.className = 'pp-bchk';
+            chk.appendChild(box);
+        }
+        cell('ty', 'ty:' + i.ty, 'c-ty');
+        const keyTd = cell(null, '');
+        const key = El('a');
+        key.className = 'bl-key';
+        key.setAttribute('href', '#issue-' + i.key);
+        key.textContent = i.key;
+        keyTd.appendChild(key);
+        const sub = cell(null, '', 'sub');
+        const stx = El('span');
+        stx.className = 'pp-stx';
+        stx.textContent = 'subject';
+        sub.appendChild(stx);
+        cell(null, 'assignee', 'c-as');
+        ['st', 'pr', 'ms', 'cat', 'sd', 'dd'].forEach((f) => {
+            cell(f, f + ':' + (f === 'cat' ? (i.cat || []).join(',') : String(i[f] == null ? '' : i[f])));
         });
+        cell(null, '50%', 'pg');
         tbody.appendChild(tr);
     }
-    drawRow();
     const env = {
-        document: doc, D, L: { bk_none: '（なし）', bk_fail: '保存できませんでした', ed_hint: '' }, BULK_ON: true, CSRF: 't',
+        document: doc, D, L: { bk_none: '（なし）', bk_fail: '保存できませんでした', ed_hint: 'hint' }, BULK_ON: bulkOn, CSRF: 't',
         FM: { el: null }, NED: { el: null }, currentScreen: 'issues', cmtBusy: false, QE: {}, COLL: null,
-        ED_NAV_TIMER: null,
+        root,
+        issueHash: (id) => 'issue-' + id,
+        ppPanelOpenFromList: (id) => { calls.panel.push(String(id)); return opts.noPanel ? false : true; },
+        ppHashGo: (h) => { calls.go.push(h); },
+        filtersReset: () => { calls.filtersReset++; },
+        edHintSeen: () => {},
+        MouseEvent: function (type, init) { return event(type, init); },
         selIds: () => opts.ticked || [],
         renderIssues: () => { calls.render++; drawRow(); },
         refreshData: () => { calls.refresh++; },
@@ -230,19 +308,32 @@ function loadPage(lang, opts) {
         functionSource(list, 'cmpText'), functionSource(list, 'metaRank'), functionSource(list, 'metaKeys'), functionSource(list, 'msSortKey'),
         functionSource(list, 'prioListMark'), functionSource(list, 'safeToRefresh'),
         functionSource(review, 'issueById'),
+        'var ED_OPEN = null;',
         functionSource(listEvents, 'edAttr'), functionSource(listEvents, 'edOptions'), functionSource(listEvents, 'edCurrent'),
-        functionSource(listEvents, 'edAdopt'), functionSource(listEvents, 'edFail'), functionSource(listEvents, 'edSave'),
+        functionSource(listEvents, 'edAdopt'), functionSource(listEvents, 'edBusy'), functionSource(listEvents, 'edFind'),
+        functionSource(listEvents, 'edRefocus'), functionSource(listEvents, 'edFail'), functionSource(listEvents, 'edSave'),
         functionSource(listEvents, 'edCell'),
-        // the list's own double-click handler, as the page attaches it
-        statementSource(listEvents, "document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {\n        if (!BULK_ON)")
+        // the list's own handlers, as the page attaches them: double-click, click, Enter
+        statementSource(listEvents, "document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {\n        if (!BULK_ON)"),
+        statementSource(listEvents, "document.getElementById('pp-issue-rows').addEventListener('click', function (ev) {\n        if (!BULK_ON)"),
+        statementSource(listEvents, "document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {\n        if (!BULK_ON"),
+        // the pencil (list.js: a capture listener on the rows, before the row's own click)
+        "var rows = document.getElementById('pp-issue-rows');",
+        statementSource(list, "rows.addEventListener('click', function (ev) {\n            if (ev.target.closest && ev.target.closest('.pp-empty-clear'))"),
+        // the row's own click (events.js): the issue over the list
+        "root.addEventListener('click', function (ev) {\n" +
+            blockAfter(events, "var row = ev.target.closest('tr[data-issue]');", 'if (row && ') + '\n});'
     ];
     const names = Object.keys(env);
-    const body = parts.join('\n') + '\nreturn { prioListMark, prio, edOptions, safeToRefresh, edCell };';
+    const body = parts.join('\n') + '\nreturn { prioListMark, prio, edOptions, safeToRefresh, edCell, edAttr };';
     // eslint-disable-next-line no-new-func
-    const fns = new Function(...names, body)(...names.map((n) => env[n]));
+    fns = new Function(...names, body)(...names.map((n) => env[n]));
+    drawRow();
     function runTimers() { while (timers.length) { const t = timers.shift(); t.fn(); } }
     function cell(f) { return tbody.children[0].children.find((td) => td.getAttribute('data-ed') === f); }
-    return { doc, event, D, tbody, sent, calls, fns, runTimers, cell };
+    function cls(c) { return tbody.children[0].children.find((td) => td.classList.contains(c)); }
+    function openPicker() { return tbody.querySelector('.pp-ed-in'); }
+    return { doc, event, D, tbody, sent, calls, fns, runTimers, cell, cls, openPicker, El };
 }
 
 // Double-click the cell, then pick `value` in its picker the way a browser does it.
@@ -387,9 +478,231 @@ test('a date cell saves its day too', () => {
     assert.strictEqual(page.D.issues[0].dd, '2026-12-24');
 });
 
+// ---- one click opens the picker; the subject opens the issue ----
+const ALL_EDIT = ['st', 'ty', 'pr', 'ms', 'cat', 'sd', 'dd'];
+ALL_EDIT.forEach((f) => {
+    test('one click on the ' + f + ' cell opens its picker there, and not the issue', () => {
+        const page = loadPage('ja');
+        const td = page.cell(f);
+        assert.ok(td, f + ': the cell is editable');
+        assert.strictEqual(td.getAttribute('tabindex'), '0', f + ': the cell takes the focus');
+        td.dispatchEvent(page.event('click'));
+        const ed = td.querySelector('.pp-ed-in');
+        assert.ok(ed, f + ': the picker is in the cell');
+        assert.strictEqual(ed.tagName, f === 'sd' || f === 'dd' ? 'INPUT' : 'SELECT');
+        assert.strictEqual(page.doc.activeElement, ed, f + ': with the focus');
+        assert.deepStrictEqual(page.calls.panel, [], f + ': the issue is not opened');
+        assert.deepStrictEqual(page.calls.go, []);
+        // the picker clicked into: still the picker, still no issue
+        ed.dispatchEvent(page.event('click'));
+        page.runTimers();
+        assert.strictEqual(td.querySelector('.pp-ed-in'), ed);
+        assert.deepStrictEqual(page.calls.panel, []);
+    });
+});
+
+test('one click, then a choice, saves it (no double-click needed)', () => {
+    const page = loadPage('ja');
+    const td = page.cell('st');
+    td.dispatchEvent(page.event('click'));
+    const sel = td.querySelector('.pp-ed-in');
+    assert.deepStrictEqual(sel.options.map((o) => o.textContent), ['未対応', '処理中', '完了']);
+    sel.value = '2';
+    sel.dispatchEvent(page.event('change'));
+    sel.blur();
+    page.runTimers();
+    assert.deepStrictEqual(page.sent[0].req.data, { ids: ['101'], set: { st: '2' } });
+    page.sent[0].d({ ok: true, updated: 1 });
+    assert.strictEqual(page.D.issues[0].st, '2');
+    assert.strictEqual(page.openPicker(), null);
+    assert.deepStrictEqual(page.calls.panel, []);
+});
+
+test('a tap (touch) on a cell opens its picker too', () => {
+    const page = loadPage('ja');
+    page.cell('pr').dispatchEvent(page.event('click', { pointerType: 'touch' }));
+    assert.ok(page.cell('pr').querySelector('.pp-ed-in'));
+    assert.deepStrictEqual(page.calls.panel, []);
+});
+
+test('the subject opens the issue (the panel), no picker', () => {
+    const page = loadPage('ja');
+    const stx = page.cls('sub').children[0];
+    stx.dispatchEvent(page.event('click'));
+    assert.deepStrictEqual(page.calls.panel, ['101']);
+    assert.deepStrictEqual(page.calls.go, [], 'over the list, not the issue\'s own screen');
+    assert.strictEqual(page.openPicker(), null);
+    // with no panel on the page: the issue's own screen
+    const solo = loadPage('ja', { noPanel: true });
+    solo.cls('sub').dispatchEvent(solo.event('click'));
+    assert.deepStrictEqual(solo.calls.go, ['issue-101']);
+});
+
+test('the key is a link: followed as it is, no picker, the row does not open it twice', () => {
+    const page = loadPage('ja');
+    const key = page.tbody.children[0].children.find((td) => td.querySelector('.bl-key')).querySelector('.bl-key');
+    const ev = page.event('click');
+    key.dispatchEvent(ev);
+    assert.strictEqual(ev.defaultPrevented, false, 'the link is followed');
+    assert.deepStrictEqual(page.calls.panel, []);
+    assert.strictEqual(page.openPicker(), null);
+});
+
+test('a cell that cannot be changed in place opens the issue as before', () => {
+    ['c-as', 'pg'].forEach((c) => {
+        const page = loadPage('ja');
+        page.cls(c).dispatchEvent(page.event('click'));
+        assert.deepStrictEqual(page.calls.panel, ['101'], c);
+        assert.strictEqual(page.openPicker(), null, c);
+    });
+});
+
+test('the tick box ticks: no picker, no issue', () => {
+    const page = loadPage('ja');
+    const box = page.cls('chk').children[0];
+    box.dispatchEvent(page.event('click'));
+    assert.deepStrictEqual(page.calls.panel, []);
+    assert.strictEqual(page.openPicker(), null);
+});
+
+test('Ctrl / Cmd / Shift + click on a cell opens the issue\'s own screen, as before', () => {
+    ['ctrlKey', 'metaKey', 'shiftKey'].forEach((k) => {
+        const page = loadPage('ja');
+        page.cell('pr').dispatchEvent(page.event('click', { [k]: true }));
+        assert.strictEqual(page.openPicker(), null, k);
+        assert.deepStrictEqual(page.calls.go, ['issue-101'], k);
+    });
+});
+
+test('a link inside an editable cell is followed, not turned into a picker', () => {
+    const page = loadPage('ja');
+    const a = page.El('a');
+    a.setAttribute('href', '#x');
+    page.cell('ms').appendChild(a);
+    a.dispatchEvent(page.event('click'));
+    assert.strictEqual(page.openPicker(), null);
+    assert.deepStrictEqual(page.calls.panel, []);
+});
+
+test('the pencil and a double-click still open the same picker', () => {
+    let page = loadPage('ja');
+    const pen = page.cell('ty').querySelector('.pp-ed-pen');
+    pen.dispatchEvent(page.event('click'));
+    assert.ok(page.cell('ty').querySelector('.pp-ed-in'), 'the pencil');
+    assert.deepStrictEqual(page.calls.panel, []);
+    page = loadPage('ja');
+    const td = page.cell('cat');
+    td.dispatchEvent(page.event('click'));
+    const first = td.querySelector('.pp-ed-in');
+    td.dispatchEvent(page.event('click'));
+    td.dispatchEvent(page.event('dblclick'));
+    assert.strictEqual(td.querySelector('.pp-ed-in'), first, 'the double-click keeps the one picker');
+    assert.deepStrictEqual(page.calls.panel, []);
+});
+
+test('Enter on a focused cell opens its picker; Esc puts the cell back with the focus on it', () => {
+    const page = loadPage('ja');
+    let td = page.cell('pr');
+    td.focus();
+    const ev = page.event('keydown', { key: 'Enter' });
+    td.dispatchEvent(ev);
+    assert.ok(ev.defaultPrevented);
+    const sel = td.querySelector('.pp-ed-in');
+    assert.ok(sel, 'the picker');
+    assert.strictEqual(page.doc.activeElement, sel);
+    // Enter inside the picker is the picker's, not a second open
+    sel.dispatchEvent(page.event('keydown', { key: 'Enter' }));
+    assert.strictEqual(page.cell('pr').querySelector('.pp-ed-in'), sel);
+    sel.dispatchEvent(page.event('keydown', { key: 'Escape' }));
+    td = page.cell('pr');
+    assert.strictEqual(td.querySelector('.pp-ed-in'), null, 'back');
+    assert.strictEqual(page.doc.activeElement, td, 'the focus is on the cell again');
+    assert.strictEqual(page.sent.length, 0);
+    // F2 too; other keys do nothing
+    td.dispatchEvent(page.event('keydown', { key: 'a' }));
+    assert.strictEqual(page.openPicker(), null);
+    td.dispatchEvent(page.event('keydown', { key: 'F2' }));
+    assert.ok(page.cell('pr').querySelector('.pp-ed-in'));
+});
+
+test('Enter, a choice: saved, and the focus is back on the cell', () => {
+    const page = loadPage('ja');
+    page.cell('ms').focus();
+    page.cell('ms').dispatchEvent(page.event('keydown', { key: 'Enter' }));
+    const sel = page.cell('ms').querySelector('.pp-ed-in');
+    sel.value = '22';
+    sel.dispatchEvent(page.event('change'));
+    page.sent[0].d({ ok: true, updated: 1 });
+    assert.strictEqual(page.D.issues[0].ms, '22');
+    assert.strictEqual(page.doc.activeElement, page.cell('ms'));
+});
+
+test('a click on another cell closes the open picker: one at a time', () => {
+    const page = loadPage('ja');
+    page.cell('st').dispatchEvent(page.event('click'));
+    const first = page.cell('st').querySelector('.pp-ed-in');
+    // the mousedown on the next cell takes the focus away, then its click
+    first.blur();
+    page.cell('pr').dispatchEvent(page.event('click'));
+    const second = page.cell('pr').querySelector('.pp-ed-in');
+    assert.ok(second, 'the second picker');
+    assert.strictEqual(page.cell('st').querySelector('.pp-ed-in'), null, 'the first cell is back');
+    // the first picker's late blur does not take the second away
+    page.runTimers();
+    assert.strictEqual(page.cell('pr').querySelector('.pp-ed-in'), second);
+    assert.strictEqual(page.sent.length, 0);
+});
+
+test('a save coming back while another picker is open leaves that picker alone', () => {
+    const page = loadPage('ja');
+    page.cell('st').dispatchEvent(page.event('click'));
+    const sel = page.cell('st').querySelector('.pp-ed-in');
+    sel.value = '2';
+    sel.dispatchEvent(page.event('change'));
+    page.cell('pr').dispatchEvent(page.event('click'));
+    const open = page.cell('pr').querySelector('.pp-ed-in');
+    assert.ok(open);
+    page.sent[0].d({ ok: true, updated: 1 });
+    assert.strictEqual(page.D.issues[0].st, '2', 'the saved value is kept');
+    assert.strictEqual(page.cell('pr').querySelector('.pp-ed-in'), open, 'the open picker stays');
+    open.dispatchEvent(page.event('keydown', { key: 'Escape' }));
+    assert.ok(page.cell('st').textContent.indexOf('st:2') === 0, 'the list then shows the saved status');
+});
+
+test('a cell being saved is not opened again', () => {
+    const page = loadPage('ja');
+    const td = page.cell('ty');
+    td.classList.add('pp-ed-saving');
+    td.dispatchEvent(page.event('click'));
+    assert.strictEqual(page.openPicker(), null);
+    assert.deepStrictEqual(page.calls.panel, [], 'and not the issue either');
+});
+
+test('a reader who may not edit: no editable cells, a click anywhere opens the issue', () => {
+    const page = loadPage('ja', { bulkOn: false });
+    assert.strictEqual(page.fns.edAttr('pr'), '', 'no data-ed, no tabindex');
+    const tr = page.tbody.children[0];
+    assert.ok(!tr.children.some((td) => td.hasAttribute('data-ed')), 'no cell marked');
+    assert.ok(!tr.children.some((td) => td.querySelector('.pp-ed-pen')), 'no pencil');
+    // the status, priority ... cells: the issue, as before
+    tr.children.filter((td) => !td.querySelector('.bl-key')).forEach((td, n) => {
+        td.dispatchEvent(page.event('click'));
+        assert.strictEqual(page.calls.panel.length, n + 1, 'cell ' + n + ' opens the issue');
+    });
+    tr.children.forEach((td) => { td.dispatchEvent(page.event('dblclick')); td.dispatchEvent(page.event('keydown', { key: 'Enter' })); });
+    assert.strictEqual(page.openPicker(), null, 'no picker by double-click or Enter either');
+});
+
+test('the row\'s own click no longer waits for a double-click', () => {
+    assert.ok(events.indexOf('ED_NAV_TIMER') < 0 && listEvents.indexOf('ED_NAV_TIMER') < 0, 'no timer left');
+    assert.ok(/if \(held \|\| !ppPanelOpenFromList\(rowId\)\) \{ ppHashGo\(hash\); \}/.test(events));
+    assert.ok(/td\[data-ed\]\{cursor:pointer;\}/.test(style), 'the cell looks clickable');
+    assert.ok(/td\[data-ed\]:focus-visible\{outline:/.test(style), 'the focused cell is seen');
+});
+
 test('the built script has the same code', () => {
     const built = fs.readFileSync(path.join(PM, 'resources', 'js', 'script.js'), 'utf8');
-    ['edOptions', 'edAdopt', 'prioListMark', 'safeToRefresh'].forEach((n) => {
+    ['edOptions', 'edAdopt', 'edCell', 'edFind', 'edRefocus', 'prioListMark', 'safeToRefresh'].forEach((n) => {
         assert.ok(built.indexOf(functionSource(n === 'prioListMark' || n === 'safeToRefresh' ? list : listEvents, n)) >= 0, n + ' is built');
     });
 });
