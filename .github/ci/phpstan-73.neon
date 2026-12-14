@@ -1,0 +1,11 @@
+# PHPStan against Exment 7.3 (the run "phpstan" of the CI): phpstan.neon without the plugins that
+# need Exment 8.0 (their config.json says exment_requires >=8.0.0), whose base classes 7.3 does
+# not have. They are checked by the run against Exment 8.0 (phpstan-74.neon).
+# Run from .github/ci after "composer update":  vendor/bin/phpstan analyse -c phpstan-73.neon
+includes:
+    - phpstan.neon
+parameters:
+    excludePaths:
+        analyseAndScan:
+            # the plugin type "column" (PluginColumnBase)
+            - ../../column-color

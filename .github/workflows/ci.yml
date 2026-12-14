@@ -4,8 +4,8 @@ name: ci
 # - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
-# - phpstan:      static analysis against Exment 7.3 and 8.0 (only NEW errors fail; see .github/ci/phpstan.neon
-#                 and .github/ci/phpstan-74.neon)
+# - phpstan:      static analysis against Exment 7.3 and 8.0 (only NEW errors fail; see .github/ci/phpstan.neon;
+#                 7.3: phpstan-73.neon, without the plugins that need 8.0; 8.0: phpstan-74.neon)
 # - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it;
 #                    tsc (checkJs) checks the types of ExmentPM's js
 on:
@@ -107,7 +107,7 @@ jobs:
             exment: "7.3"
             php: "8.2"
             require: ""
-            config: phpstan.neon
+            config: phpstan-73.neon
           # Exment 8.0 (formerly 7.4; Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
           # develop/8.0.0. phpstan-74.neon adds the errors that only Exment 8.0 gives.
           - name: phpstan (Exment 8.0)
@@ -159,6 +159,12 @@ jobs:
       - name: Plugin class on a one-type row (with Exment)
         working-directory: .github/ci
         run: php ../../groupware/tools/test-plugin-class.php --exment
+
+      # ExmentColumnColor (the plugin type "column" of Exment 8.0): config.json needs 8.0; on 8.0 the
+      # class, its type, the value shown and the rule (on 7.3 only config.json)
+      - name: Column color check (with Exment)
+        working-directory: .github/ci
+        run: php ../../column-color/tools/test-column-color.php
 
   exmentpm-script:
     runs-on: ubuntu-24.04
