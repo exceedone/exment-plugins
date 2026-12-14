@@ -2353,6 +2353,9 @@ body.pp-ib-open{overflow:hidden;}
 .pmportal .bl-list .pp-pg small{min-width:28px;color:var(--bl-sub);font-variant-numeric:tabular-nums;}
 .pmportal .bl-list .pp-pg.zero .bl-pbar{opacity:.6;}
 .pmportal .bl-list td.pg .pp-xkids{display:inline-block;margin-left:6px;vertical-align:middle;}
+/* a child in another project (the issue's 子課題): the badge of its project, opening it there */
+.pmportal .bl-children .pp-xpj{display:inline-block;margin-left:6px;padding:0 6px;border:1px solid var(--bl-line);border-radius:9px;background:var(--bl-chip);font-size:11px;color:var(--bl-sub);white-space:nowrap;text-decoration:none;vertical-align:middle;}
+.pmportal .bl-children .pp-xpj:hover{color:var(--bl-accent-d);}
 /* the 表示 menu: the columns under their name, then 件名を折り返す */
 .pmportal .pp-oc-menu .pp-oc-h{margin:2px 0 0;font-size:11.5px;font-weight:700;color:var(--bl-sub);}
 .pmportal .pp-oc-menu .pp-oc-h[hidden],.pmportal .pp-oc-wrap[hidden]{display:none;}

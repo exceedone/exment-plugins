@@ -2203,9 +2203,11 @@ class PmPortalController extends AdminControllerBase
             return $out;
         }
         $cards = null;
-        $describe = function ($row) use (&$cards) {
+        $done = null;
+        $describe = function ($row) use (&$cards, &$done) {
             if ($cards === null) {
                 $cards = $this->topbarCards();
+                $done = PortalReminder::doneStatusIds($this->def);
             }
             $card = array_get($cards, strval(intval($row->parent_id)));
             if (!isset($card)) {
@@ -2217,6 +2219,8 @@ class PmPortalController extends AdminControllerBase
                 's' => strval(array_get($row->value, array_get($this->def['issue'], 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row)),
+                // for the count of the children done (the same rule as crossProjectChildren)
+                'done' => in_array(strval(array_get($row->value, strval(array_get($this->def['issue'], 'status')))), $done ?? [], true) ? 1 : 0,
             ];
         };
         $parentId = intval(array_get($issue->value, $parentColumn));
