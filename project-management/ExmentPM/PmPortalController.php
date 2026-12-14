@@ -44,6 +44,7 @@ class PmPortalController extends AdminControllerBase
     use PortalAttachTrait;
     use PortalExportTrait;
     use PortalAllIssuesTrait;
+    use PortalAssigneeTrait;
     use PortalFeedTrait;
     use PortalRecordLinksTrait;
     use PortalAttributesTrait;
@@ -76,7 +77,7 @@ class PmPortalController extends AdminControllerBase
     /** The mails of "mail this issue" a person sends in an hour at most. */
     private const MAIL_ISSUE_PER_HOUR = 30;
 
-    private const NOTIFY_PICK_LIMIT = 100;
+    private const NOTIFY_PICK_LIMIT = PmIssueService::NOTIFY_PICK_LIMIT;
 
     /**
      * Issues one "mark read / unread" request may name. The list marks up to
@@ -136,6 +137,39 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
+     * The portal's timed work, for a site whose batch is not run: the recurring issues and the
+     * issues of the schedules whose turn has come, the reminders and the morning digests whose
+     * time has come. Each keeps itself to once every few minutes for the whole site.
+     *
+     * Done after the page is sent (the framework's terminating step), not before it: the reader
+     * of the page that happens to come when the time is up no longer waits for the issues to be
+     * made and the notices to be sent, and no page waits for the four checks (measured on a
+     * live site: 161 ms of a page's 867). What the work makes is on the next page, or on this
+     * one when it next asks whether anything changed.
+     */
+    protected function ticksAfterResponse(): void
+    {
+        if (static::$ticksQueued) {
+            return;
+        }
+        static::$ticksQueued = true;
+        app()->terminating(function () {
+            static::$ticksQueued = false;
+            // Recurring issues whose turn has come (at most every few minutes).
+            PortalRecurrence::tick();
+            // the issues of the recurring schedules
+            PortalSchedule::tick();
+            // reminders whose time has come, when the batch is not run
+            PortalReminder::tick();
+            // the morning digests whose time has come
+            PortalDigest::tick();
+        });
+    }
+
+    /** @var bool the timed work is already set to run after this request */
+    protected static $ticksQueued = false;
+
+    /**
      * Project chooser.
      */
     public function index(Request $request, Content $content)
@@ -143,18 +177,13 @@ class PmPortalController extends AdminControllerBase
         if (PortalSetup::needsSetup()) {
             return redirect(PortalDefinition::url('setup'));
         }
-        // Recurring issues whose turn has come (at most every few minutes).
-        PortalRecurrence::tick();
-        // the issues of the recurring schedules
-        PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run
-        PortalReminder::tick();
-        // the morning digests whose time has come
-        PortalDigest::tick();
+        $this->ticksAfterResponse();
 
         if (!isset($this->project_table) || !isset($this->issue_table)) {
             abort(404);
         }
+        // the parts of the top page in the Server-Timing header, as on a project's page
+        PortalTiming::start();
         $this->setPageInfo(PortalDefinition::trans('title'), PortalDefinition::trans('title'), PortalDefinition::trans('description'), 'fa-folder-open');
 
         // The sidebar's settings link stores the plugin path; catch an
@@ -163,6 +192,7 @@ class PmPortalController extends AdminControllerBase
         PortalUpgrade::syncSettingsMenu();
         // a site set up before 1.12.3: the names in the other languages, once
         PortalNames::ensure();
+        PortalTiming::mark('top-setup');
 
         $pj = $this->def['project'];
 
@@ -239,7 +269,9 @@ class PmPortalController extends AdminControllerBase
             ];
         }
 
+        PortalTiming::mark('top-cards');
         $dashboard = $this->buildDashboard($cards);
+        PortalTiming::mark('top-dashboard');
 
         // Starred projects first, because that is the whole point of starring
         // one. Everything else keeps the order the table gave it, so a child
@@ -252,12 +284,14 @@ class PmPortalController extends AdminControllerBase
         })));
         $reorderUrl = static::topbarIsAdmin() && CustomColumn::getEloquent('display_order', $this->project_table) !== null
             ? PortalDefinition::url('lightapi/reorder/' . $this->project_table->table_name) : '';
+        $topbar = $this->topbarData(null, $cards);
+        PortalTiming::mark('topbar');
 
-        return $this->AdminContent($content)->body(view(PortalDefinition::view('list'), [
+        $html = view(PortalDefinition::view('list'), [
             'projects' => $projects,
             'reorder_url' => $reorderUrl,
             'dashboard' => $dashboard,
-            'topbar' => $this->topbarData(null, $cards),
+            'topbar' => $topbar,
             'project_table' => $this->project_table->table_name,
             // The add-project modal: where to POST, which columns to send,
             // and the key rule to explain before the server has to.
@@ -275,7 +309,11 @@ class PmPortalController extends AdminControllerBase
             // admin_url appends extra arguments as path segments, so the
             // query string has to be built by hand.
             'toggle_url' => PortalDefinition::url() . ($showArchived ? '' : '?archived=1'),
-        ])->render());
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return $this->AdminContent($content)->body($html);
     }
 
     /**
@@ -437,9 +475,9 @@ class PmPortalController extends AdminControllerBase
             abort(404);
         }
         $url = $this->issueUrl($project, $issue);
-        $comment = strval($request->query('c', ''));
-        if (ctype_digit($comment)) {
-            $url .= '?c=' . $comment;
+        $comment = $request->query('c', '');
+        if (is_string($comment) && ctype_digit($comment)) {
+            $url = static::commentUrl($url, $comment);
         }
 
         return redirect($url);
@@ -477,7 +515,12 @@ class PmPortalController extends AdminControllerBase
             if (is_nullorempty($column) || CustomColumn::getEloquent($column, $this->issue_table) === null) {
                 continue;
             }
-            $found = $mine($model->where('value->' . $column, $key)->first());
+            // By the column's own index (dashboardQueryKey: the indexed column when it has
+            // one). Asked as value->column, MySQL finds that index by itself; MariaDB does
+            // not, and read every issue of the site to find one - twice when the first
+            // column does not have the key (measured on MariaDB 10.11 with 5,000 issues:
+            // 1.0 s and 0.2 s, against 1 ms each by the index).
+            $found = $mine($model->where($this->dashboardQueryKey($column), $key)->first());
             if (isset($found)) {
                 return $found;
             }
@@ -599,13 +642,20 @@ class PmPortalController extends AdminControllerBase
 
             return redirect(PortalDefinition::projectUrl($project) . ($query !== '' ? '?' . $query : ''));
         }
-        PortalRecurrence::tick();
-        // the issues of the recurring schedules
-        PortalSchedule::tick();
-        // reminders whose time has come, when the batch is not run
-        PortalReminder::tick();
-        // the morning digests whose time has come
-        PortalDigest::tick();
+        // One issue alone, for the panel an issue opens in (issue-panel.js): the light page.
+        $lightRef = $request->query('pp_issue');
+        if (is_scalar($lightRef) && trim(strval($lightRef)) !== '') {
+            return $this->lightIssuePage($project, trim(strval($lightRef)), $request->query('pp_part') === '1');
+        }
+        // The issue's own page, reached from another page of the portal (the panel off): the
+        // issue alone, as the panel's light page has it, in place of the whole project.
+        $own = $this->ownIssue($request, $project);
+        if ($own !== null) {
+            return $this->ownLightPage($content, $project, $own);
+        }
+        // the time of each part of the page, for the browser (Server-Timing)
+        PortalTiming::start();
+        $this->ticksAfterResponse();
 
         $this->setPageInfo(
             PortalDefinition::trans('title'),
@@ -614,27 +664,38 @@ class PmPortalController extends AdminControllerBase
             'fa-folder-open'
         );
 
-        $payload = $this->buildPayload($project);
+        // the project's data: the copy kept for this person while nothing changed, or built
+        list($payload, $payloadJson, $payloadEtag) = $this->wholePayload($project);
+        PortalTiming::mark('payload');
+        $topbar = $this->topbarData(strval($project->id));
+        PortalTiming::mark('topbar');
         $lazy = (bool) config('exment.pmportal.lazy_widgets', true);
         // A project with the chart feature off has no gantt tab at all, so
         // the widget behind it is neither looked for nor rendered.
         $gantt_on = boolval(array_get($payload, 'project.features.gantt', true));
 
-        return $this->AdminContent($content)->body(view(PortalDefinition::view('index'), [
+        $html = view(PortalDefinition::view('index'), [
             'payload' => $payload,
+            // the same data as the text the page carries, and the word that names it (ETag)
+            'payload_json' => $payloadJson,
+            'payload_etag' => $payloadEtag,
             // the link to the recurring schedules of the project, for its manager
             'schedule_url' => (PortalSchedule::enabled() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'schedules') : null,
             // the link to the reminders of the project, for its manager
             'reminder_url' => (PortalReminder::enabled() && PortalReminderRules::exists() && PortalMembership::canManage($project))
                 ? PortalDefinition::url($project->id, 'reminder') : null,
-            'topbar' => $this->topbarData(strval($project->id)),
+            'topbar' => $topbar,
             'lazy_widgets' => $lazy,
             'board_available' => $this->hasEmbeddedView(ViewKindType::KANBAN),
             'gantt_available' => $gantt_on && $this->hasEmbeddedView(ViewKindType::GANTT),
             'board_html' => $lazy ? null : $this->renderEmbedded($project, ViewKindType::KANBAN),
             'gantt_html' => ($lazy || !$gantt_on) ? null : $this->renderEmbedded($project, ViewKindType::GANTT),
-        ])->render());
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return $this->AdminContent($content)->body($html);
     }
 
     /**
@@ -714,6 +775,9 @@ class PmPortalController extends AdminControllerBase
      */
     public function issueDetails(Request $request, $id)
     {
+        // the time of the request's parts, for the browser (Server-Timing): the start of the
+        // framework before this line (boot), then the work
+        PortalTiming::start();
         $project = $this->findProject($id);
         $me = \Exment::getUserId();
 
@@ -743,12 +807,41 @@ class PmPortalController extends AdminControllerBase
             $user_ids = array_merge($user_ids, $this->detailUserIds($details[$key]));
             $details[$key]['issue'] = $this->buildIssueRow($project, $issue);
         }
+        PortalTiming::mark('details');
+        PortalTiming::send();
 
         return response()->json([
             'ok' => true,
             'details' => $details,
             'users' => $this->usersFor(array_values(array_unique($user_ids))),
         ]);
+    }
+
+    /** The setting of a user (Exment's user settings): how a click on an issue of a list opens it. */
+    public const ISSUE_OPEN_SETTING = 'pmportal.issue_open';
+
+    /** 'panel' (over the list, the default) or 'page' (the issue's own page): the user's choice. */
+    public static function issueOpenOf($user): string
+    {
+        try {
+            $value = is_object($user) && method_exists($user, 'getSettingValue') ? strval($user->getSettingValue(static::ISSUE_OPEN_SETTING)) : '';
+        } catch (\Throwable $e) {
+            $value = '';
+        }
+
+        return $value === 'page' ? 'page' : 'panel';
+    }
+
+    /** A click on an issue of a list: in the panel, or on the issue's own page. Saved in the user's own settings. */
+    public function postIssueOpen(Request $request)
+    {
+        $choice = $request->get('issue_open');
+        if (!in_array($choice, ['panel', 'page'], true)) {
+            return $this->messageError(400, 'invalid_params');
+        }
+        \Exment::user()->setSettingValue(static::ISSUE_OPEN_SETTING, $choice);
+
+        return response()->json(['ok' => true, 'issue_open' => $choice]);
     }
 
     /**
@@ -929,7 +1022,7 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         // which of them the reader may open: the table's own permission scope
-        $readable = array_flip(array_map('intval', $this->issue_table->getValueModel()->query()->whereIn('id', array_keys($rows))->pluck('id')->all()));
+        $readable = array_flip(array_map('intval', $this->issue_table->getValueModel()->query()->whereIn('id', array_keys($rows))->toBase()->pluck('id')->all()));
 
         $out = [];
         foreach ($up as $id => $parent) {
@@ -1281,184 +1374,32 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        $changed = $status_to !== '' && $status_to !== $status_old;
-        if ($comment === '' && !$changed) {
-            return $this->messageError(400, 'comment_empty');
-        }
-        if (mb_strlen($comment) > PortalDefinition::maxBody()) {
-            return $this->messageError(422, 'too_long', ['max' => number_format(PortalDefinition::maxBody())]);
-        }
-        $status_meta = [];
-        if ($changed) {
-            if (PortalDefinition::enableEdit($issue, true) !== true) {
-                return $this->messageError(403, 'no_permission');
-            }
-            list($status_meta) = $this->selectMeta($this->issue_table, $status_column, $issue->parent_id);
-            if (!array_key_exists($status_to, $status_meta)) {
-                return $this->messageError(400, 'invalid_params');
-            }
-        }
+        // the checks, the save and the notices (PmIssueService); the status' choices and their names
+        // are the portal's
+        $done = PmIssueService::comment(
+            $this,
+            $request,
+            $project,
+            $issue,
+            function () use ($status_column, $issue) {
+                list($status_meta) = $this->selectMeta($this->issue_table, $status_column, $issue->parent_id);
 
-        // The same comment again: a post whose answer did not come back (a slow mail or
-        // Teams notice, a lost connection) keeps its text in the box, and the person sends it once
-        // more - or the button is pressed twice. The same author, the same issue and the same text
-        // within DUPLICATE_SECONDS make no second comment: the issue is answered as it stands.
-        if ($comment !== '' && !$changed && $this->recentSameComment($issue, $issue_name, $comment)) {
-            return $this->issueDetailResponse($project, $issue->id);
-        }
-
-        // Review request: with "review" ticked, the people picked to
-        // be told are also asked to confirm the comment. It hangs off the
-        // comment, so a status change alone asks nobody; and only people who
-        // can read the issue can be asked - anybody else could never open it
-        // to confirm, and would stand there as pending for ever.
-        $reviewers = [];
-        if ($comment !== '' && $this->wantsReview($request)) {
-            $reviewers = array_values(array_diff(
-                PortalMembership::filterReaders($issue, $this->pickedUsers($request)),
-                [intval(\Exment::getUserId())]
-            ));
-        }
-
-        // Every bell Exment rings for this write - the table's notify for the
-        // status change and for the comment, the @mention pipeline - is a row
-        // past this mark. The portal's own bell then skips whoever got one.
-        $bell_mark = intval(NotifyNavbar::withoutGlobalScopes()->max('id'));
-
-        if ($changed) {
-            try {
-                $issue->setValue([$status_column => $status_to])->save();
-            } catch (ValidationException $e) {
-                // PortalRules refused it (a sub-issue where sub-issues are
-                // off, say); its sentence says what to change.
-                return $this->validationError($e);
-            } catch (\Throwable $e) {
-                Log::error('pm_portal status change of issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-
-                return PortalDefinition::jsonError(500, 'save_failed');
-            }
-        }
-
-        // The address the bells, the mail and Teams link to: the comment
-        // itself once there is one (the screen scrolls to it), else the issue.
-        $notice_url = $this->issueUrl($project, $issue);
-        $comment_id = null;
-        if ($comment !== '') {
-            try {
-                $model = CustomTable::getEloquent(SystemTableName::COMMENT)->getValueModel();
-                $model->parent_id = $issue->id;
-                $model->parent_type = $issue_name;
-                $model->setValue(['comment_detail' => $comment]);
-                $model->save();
-            } catch (\Throwable $e) {
-                // A status changed just before stays changed; posting again
-                // finds it moved and answers "stale" with the fresh issue,
-                // rather than moving it twice.
-                Log::error('pm_portal comment on issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-
-                return PortalDefinition::jsonError(500, 'save_failed');
-            }
-
-            // Stars are kept by comment id, and an id comes round again after
-            // Exment's refreshdata empties the comment table. A comment this
-            // new cannot have been starred yet.
-            Star::purge('comment', $model->id);
-            $comment_id = $model->id;
-            $notice_url = static::commentUrl($notice_url, $model->id);
-
-            // Review request: the picked people are asked to
-            // confirm this comment. After the purge above, which would take
-            // these rows with it. A failure here costs the request, never the
-            // comment: it is saved, and an error answer would get it posted
-            // twice.
-            if (!empty($reviewers)) {
-                try {
-                    Star::askReview('comment', $model->id, $reviewers);
-                } catch (\Throwable $e) {
-                    $reviewers = [];
-                    Log::error('pm_portal review request on comment ' . $model->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-                }
-            }
-
-            // What Exment's own comment form does next (DefaultShow::addComment):
-            // the issue table's notifications for a comment - its assignees,
-            // notified users and creator - which a portal comment never rang.
-            $this->runTableNotifies($issue, NotifySavedType::COMMENT, ['comment' => $comment]);
-            // the project's chat channels that take comments, after the answer
-            PortalChannels::commented($issue, $comment);
-        }
-
-        // ---- the portal's own bell: picked people + watchers.
-        // @mentions are NOT handled here: saving the comment already runs the
-        // core mention pipeline (notifyMentionedUsersInComment), and the mark
-        // above keeps the people it told from being told twice.
-        $lines = [];
-        if ($changed) {
+                return $status_meta;
+            },
             // Labels, not the stored keys: a converted status column stores row
             // ids, and 「状態を 12 から 15 に変更しました」 tells nobody anything.
-            $status_custom_column = CustomColumn::getEloquent($status_column, $this->issue_table);
-            $label = function ($key) use ($status_meta, $status_custom_column) {
+            function (array $status_meta, $key) use ($status_column) {
                 if (isset($status_meta[$key]['l'])) {
                     return strval($status_meta[$key]['l']);
                 }
 
+                $status_custom_column = CustomColumn::getEloquent($status_column, $this->issue_table);
+
                 return isset($status_custom_column) ? $this->formatShort($status_custom_column, $key) : $key;
-            };
-            $lines[] = strval(PortalDefinition::trans('message.status_changed_body', [
-                'from' => $label($status_old),
-                'to' => $label($status_to),
-            ]));
-        }
-        if ($comment !== '') {
-            $lines[] = $comment;
-        }
-        if (!empty($reviewers)) {
-            // First, and with the names: the bell and the mail are where the
-            // asked person learns that this one is theirs to answer.
-            array_unshift($lines, strval(PortalDefinition::trans('message.review_request_body', [
-                'names' => implode('、', array_column($this->usersFor($reviewers), 'n')),
-            ])));
-        }
-        try {
-            $this->ringPortalBells($request, $project, $issue, $bell_mark, implode("\n", $lines), $notice_url);
-        } catch (\Throwable $e) {
-            // Saved is saved: an error answer now would only get the comment
-            // posted a second time.
-            Log::error('pm_portal bells for issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-        }
-
-        // The writer has seen what they wrote: their read receipt moves on.
-        Star::markRead($issue_name, $issue->id, \Exment::getUserId());
-
-        // The mail and Teams: everyone who got a bell for this write, as each of them
-        // chose (or the default of the site); "also by e-mail" mails all of them. After the
-        // answer has gone out.
-        PortalTeams::afterResponse(
-            $issue_name,
-            $issue,
-            $bell_mark,
-            \Exment::getUserId(),
-            'updated',
-            $this->issueKey($project, $issue->id),
-            strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')),
-            $lines,
-            $notice_url,
-            $this->wantsMail($request)
+            }
         );
-        // "also by Teams" - to the people of these bells who would not get it anyway.
-        if ($this->wantsTeams($request)) {
-            PortalNotifyTo::teamsAfterResponse(
-                $issue_name,
-                $issue,
-                $bell_mark,
-                \Exment::getUserId(),
-                'updated',
-                $this->issueKey($project, $issue->id),
-                strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')),
-                $lines,
-                $notice_url,
-                intval($project->id)
-            );
+        if ($done instanceof JsonResponse) {
+            return $done;
         }
 
         // Answer with the refreshed detail so the screen patches itself -
@@ -1466,43 +1407,9 @@ class PmPortalController extends AdminControllerBase
         // with who got a mail and who a Teams message, which the
         // writer is told (「メールで知らせた: 山田」).
         return response()->json(array_merge(
-            ['ok' => true, 'notice_to' => $this->noticeTo($issue_name, $issue, $bell_mark, $request, intval($project->id), $comment_id)],
+            ['ok' => true, 'notice_to' => $done['notice_to']],
             $this->issueDetailBody($project, $issue->id)
         ));
-    }
-
-    /**
-     * Who of the people the bells of this write went to gets it by mail and
-     * who by Teams, by name. Empty lists when nobody does, or when it cannot
-     * be told (the write is saved either way).
-     *
-     * @param \Exceedone\Exment\Model\CustomValue $issue
-     * @return array{mail: array<int, string>, teams: array<int, string>}
-     */
-    protected function noticeTo(string $issue_name, $issue, int $bell_mark, Request $request, int $project_id, $comment_id = null): array
-    {
-        try {
-            $targets = PortalMail::bellTargets($issue_name, intval($issue->id), $bell_mark, \Exment::getUserId());
-            $plan = PortalNotifyTo::plan($targets, $this->wantsMail($request), $this->wantsTeams($request), $project_id);
-            // kept under the comment (「メールで知らせた: 山田」), read back with the
-            // detail drawn after this. A post with no comment has no line to keep it on.
-            if (!is_null($comment_id) && (!empty($plan['mail']) || !empty($plan['teams']))) {
-                Star::noticeLog('comment', $comment_id, $plan['mail'], $plan['teams']);
-            }
-            $names = $this->usersFor(array_merge($plan['mail'], $plan['teams']));
-            $name = function ($id) use ($names) {
-                return strval(array_get($names, strval($id) . '.n', ''));
-            };
-
-            return [
-                'mail' => array_values(array_filter(array_map($name, $plan['mail']))),
-                'teams' => array_values(array_filter(array_map($name, $plan['teams']))),
-            ];
-        } catch (\Throwable $e) {
-            Log::warning('pm_portal notice list for issue ' . $issue->id . ' failed: ' . $e->getMessage());
-
-            return ['mail' => [], 'teams' => []];
-        }
     }
 
     /**
@@ -1547,7 +1454,8 @@ class PmPortalController extends AdminControllerBase
      *
      * The issue keeps its id, key, comments, files and history. The lists it
      * picks from belong to a project, so its status and type become the new
-     * project's ones of the same name (or the new project's first one); its
+     * project's ones of the same name (else, for the status, one of the same
+     * kind: done or not; else the new project's first one); its
      * category, milestone, versions and parent issue are the old project's
      * and are taken off; assignees and people to notify who are not on the
      * new project are taken off. PortalRules checks the result when it is
@@ -1594,21 +1502,12 @@ class PmPortalController extends AdminControllerBase
             list($old_meta) = $this->selectMeta($this->issue_table, $column, $project->id);
             list($new_meta, $new_order) = $this->selectMeta($this->issue_table, $column, $target->id);
             $label = strval(array_get($old_meta, $now . '.l', ''));
-            $pick = null;
-            foreach ($new_order as $key) {
-                if ($label !== '' && strval(array_get($new_meta, $key . '.l')) === $label) {
-                    $pick = $key;
-                    break;
-                }
-            }
-            if ($pick === null && $now !== '' && array_key_exists($now, $new_meta)) {
-                // a list the whole space shares
-                $pick = $now;
-            }
-            if ($pick === null) {
-                $pick = $new_order[0] ?? null;
-            }
-            $changes[$column] = $pick;
+            // the same name; else a status of the same kind - a finished issue stays finished
+            // (PortalStatusSets::pickOnMove); a type, the first of the list
+            $done = $column === array_get($is, 'status') && array_key_exists('done', (array) array_get($old_meta, $now, []))
+                ? boolval(array_get($old_meta, $now . '.done'))
+                : null;
+            $changes[$column] = PortalStatusSets::pickOnMove($now, $label, $done, $new_meta, $new_order);
         }
 
         // The old project's own lists, and the parent issue, do not travel.
@@ -1645,13 +1544,14 @@ class PmPortalController extends AdminControllerBase
             }
         }
 
-        // The custom attributes: those the new project has too (the same name and kind).
+        // The custom attributes: the shared ones as they are, the project's own where the new
+        // project has one of the same name and kind.
         $attrColumn = PortalAttributes::column();
         if (PortalAttributes::exists() && !is_nullorempty(array_get($issue->value, $attrColumn))) {
             $members = array_map('intval', array_keys(PortalMembership::roles((array) $target->value)));
             [$moved] = PortalAttributes::move(
-                PortalAttributes::forProject(intval($project->id), true),
-                PortalAttributes::forProject(intval($target->id)),
+                PortalAttributes::all(intval($project->id), true),
+                PortalAttributes::all(intval($target->id)),
                 array_get($issue->value, $attrColumn),
                 empty($members) ? null : $members
             );
@@ -1772,6 +1672,7 @@ class PmPortalController extends AdminControllerBase
      */
     public function issueRead(Request $request, $id, $issue_id)
     {
+        PortalTiming::start();
         $project = $this->findProject($id);
         $issue = $this->findIssue($project, $issue_id);
         $me = \Exment::getUserId();
@@ -1785,6 +1686,8 @@ class PmPortalController extends AdminControllerBase
         foreach (($readers[strval($issue->id)] ?? []) as $row) {
             $reads[] = ['by' => $row['by'], 'at' => $this->fmtAt($row['ts'])];
         }
+        PortalTiming::mark('read');
+        PortalTiming::send();
 
         return response()->json([
             'ok' => true,
@@ -1843,7 +1746,7 @@ class PmPortalController extends AdminControllerBase
             ->where('parent_id', $project->id)
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('id', $wanted)
-            ->pluck('id')
+            ->toBase()->pluck('id')
             ->all();
         $count = Star::markReadMany($this->issue_table->table_name, $ids, \Exment::getUserId(), $read);
 
@@ -1859,7 +1762,8 @@ class PmPortalController extends AdminControllerBase
         $ids = $this->issue_table->getValueModel()
             ->where('parent_id', $project->id)
             ->where('parent_type', $this->project_table->table_name)
-            ->pluck('id')
+            // (the base query: no cast per id)
+            ->toBase()->pluck('id')
             ->all();
         $count = Star::markReadMany($this->issue_table->table_name, $ids, \Exment::getUserId());
 
@@ -1948,7 +1852,7 @@ class PmPortalController extends AdminControllerBase
      * @param mixed $me
      * @return array<int, true> issue id => true
      */
-    protected function unreadIssues($issues, $me): array
+    protected function unreadIssues($issues, $me, $project = null): array
     {
         if ($issues->isEmpty()) {
             return [];
@@ -1957,17 +1861,24 @@ class PmPortalController extends AdminControllerBase
         $ids = $issues->pluck('id')->map(function ($v) {
             return intval($v);
         })->all();
-        $reads = Star::readTimes($issue_name, $ids, $me);
+        // the issues of the project's page: through the project's issues, not a list of thousands
+        // of ids (Star::targetsOf); the same reads either way
+        $within = ($project !== null && $this->payloadTargets) ? $this->projectTargets($project, true) : null;
+        $reads = Star::readTimes($issue_name, $ids, $me, $within);
         // Only comments on issues the user can already see (the ids above),
         // so the table's own scope adds nothing but cost here.
-        $comments = getModelName(SystemTableName::COMMENT)::withoutGlobalScopes()
-            ->whereIn('parent_id', $ids)
+        $commentQuery = getModelName(SystemTableName::COMMENT)::withoutGlobalScopes()
             ->where('parent_type', $issue_name)
-            ->where('created_user_id', '<>', $me)
+            ->where('created_user_id', '<>', $me);
+        $keep = Star::targetsOf($commentQuery, $ids, ($project !== null && $this->payloadTargets) ? $this->projectTargets($project, false) : null, 'parent_id');
+        $comments = $commentQuery
             ->groupBy('parent_id')
             ->selectRaw('parent_id, max(created_at) as last_at')
             ->pluck('last_at', 'parent_id')
             ->all();
+        if ($keep !== null) {
+            $comments = array_intersect_key($comments, array_flip($ids));
+        }
 
         $out = [];
         foreach ($issues as $issue) {
@@ -1979,7 +1890,7 @@ class PmPortalController extends AdminControllerBase
             }
             $last = '';
             if (intval($issue->updated_user_id) !== intval($me)) {
-                $last = strval($issue->updated_at ?? $issue->created_at);
+                $last = strval($this->issueTime($issue, 'updated_at') ?? $this->issueTime($issue, 'created_at'));
             }
             $comment_at = strval($comments[$id] ?? '');
             if ($comment_at > $last) {
@@ -1991,16 +1902,6 @@ class PmPortalController extends AdminControllerBase
         }
 
         return $out;
-    }
-
-    /**
-     * Whether the writer ticked "also send by e-mail".
-     */
-    public function wantsMail(Request $request): bool
-    {
-        $flag = $request->input('notify_mail');
-
-        return is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
     }
 
     /**
@@ -2045,52 +1946,10 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * Whether the writer ticked "also send by Teams".
-     */
-    public function wantsTeams(Request $request): bool
-    {
-        $flag = $request->input('notify_teams');
-
-        return PortalTeams::teamsAvailable() && is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
-     * Whether the writer ticked "ask them to confirm".
-     */
-    public function wantsReview(Request $request): bool
-    {
-        $flag = $request->input('review');
-
-        return is_scalar($flag) && in_array(strval($flag), ['1', 'true', 'on'], true);
-    }
-
-    /**
-     * The people the writer picked in the dock (notify_users), as user ids:
-     * who the bell rings for, and who a review request asks. Capped, see
-     * NOTIFY_PICK_LIMIT; whether each may read the issue is the caller's to
-     * check (filterReaders).
-     *
-     * @return array<int, int>
-     */
-    protected function pickedUsers(Request $request): array
-    {
-        return collect((array) $request->get('notify_users', []))
-            ->filter(function ($v) {
-                return is_numeric($v) && intval($v) > 0;
-            })
-            ->map(function ($v) {
-                return intval($v);
-            })
-            ->unique()
-            ->take(self::NOTIFY_PICK_LIMIT)
-            ->values()
-            ->all();
-    }
-
-    /**
      * Where one issue opens in the portal, as a full URL for a mail or a
-     * redirect: the project's page by its code, with the issue key after the
-     * # (/plugins/exment_pm/PROJ#issue-<issue key>).
+     * redirect: the project's page by its code, with the issue key in the
+     * query and after the # (/plugins/exment_pm/PROJ?issue=<key>#issue-<key>,
+     * PortalDefinition::issueLinkUrl()).
      *
      * The short /view/KEY links of earlier mails still open (viewIssue()).
      *
@@ -2134,75 +1993,6 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
-     * The portal's own bell for one update: whoever the poster picked, plus
-     * everyone watching the issue - but only people who can read the issue.
-     *
-     * A bell carries the issue's title and the comment, and Exment's
-     * notification page shows both without asking whether the reader may open
-     * the issue. A watcher taken off the project, or any user id typed into
-     * the request, would otherwise go on reading. Whoever Exment already rang
-     * for this same write (rows past $bell_mark) is skipped as well: one
-     * comment is one event, and one bell.
-     *
-     * Each bell is its own insert in its own try. The comment is saved by now,
-     * and a failed bell must cost neither the other bells nor the answer - an
-     * error here would only invite posting the same comment again.
-     *
-     * @param \Exceedone\Exment\Model\CustomValue $project
-     * @param \Exceedone\Exment\Model\CustomValue $issue
-     */
-    protected function ringPortalBells(Request $request, $project, $issue, int $bell_mark, string $body, ?string $url = null): void
-    {
-        $me = intval(\Exment::getUserId());
-        $issue_name = $this->issue_table->table_name;
-
-        $watchers = Star::userIds(Star::TYPE_WATCH, $issue_name, $issue->id);
-        $candidates = collect($this->pickedUsers($request))->merge($watchers)->unique()->values()->all();
-        if (empty($candidates)) {
-            return;
-        }
-
-        $rung = NotifyNavbar::withoutGlobalScopes()
-            ->where('id', '>', $bell_mark)
-            ->where('parent_type', $issue_name)
-            ->where('parent_id', $issue->id)
-            ->where('trigger_user_id', $me)
-            ->pluck('target_user_id')
-            ->map(function ($v) {
-                return intval($v);
-            })
-            ->all();
-
-        $targets = array_diff(PortalMembership::filterReaders($issue, $candidates), [$me], $rung);
-        if (empty($targets)) {
-            return;
-        }
-
-        $subject = PortalDefinition::notifySubject('[' . $this->issueKey($project, $issue->id) . '] '
-            . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')));
-        // the issue's address under the text: on the notification's own page
-        // it is the way to the issue
-        $body = PortalDefinition::notifyBodyWithLink($body, $url ?? $this->issueUrl($project, $issue));
-        foreach ($targets as $target_user_id) {
-            try {
-                $notify = new NotifyNavbar();
-                $notify->fill([
-                    'notify_id' => 0,
-                    'parent_id' => $issue->id,
-                    'parent_type' => $issue_name,
-                    'target_user_id' => $target_user_id,
-                    'notify_subject' => $subject,
-                    'notify_body' => $body,
-                    'trigger_user_id' => $me,
-                ]);
-                $notify->save();
-            } catch (\Throwable $e) {
-                Log::warning('pm_portal bell to user ' . $target_user_id . ' on issue ' . $issue->id . ' failed: ' . $e->getMessage(), ['exception' => $e]);
-            }
-        }
-    }
-
-    /**
      * What Exment's detail screen does after it stores a comment or a file
      * (DefaultShow::addComment, fileupload): every notification of the issue
      * table that listens for this kind of save gets to run. Without it the
@@ -2217,13 +2007,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function runTableNotifies($issue, string $saved_type, array $options): void
     {
-        foreach ($this->issue_table->notifies as $notify) {
-            try {
-                $notify->notifyCreateUpdateUser($issue, $saved_type, $options);
-            } catch (\Throwable $e) {
-                Log::error('pm_portal ' . $saved_type . ' notify ' . $notify->id . ' failed for issue ' . $issue->id . ': ' . $e->getMessage(), ['exception' => $e]);
-            }
-        }
+        PmIssueService::runTableNotifies($issue, $saved_type, $options);
     }
 
     /**
@@ -2285,29 +2069,55 @@ class PmPortalController extends AdminControllerBase
      * roll-up of the progress and the mark in the list. A child in a project the user may not
      * open counts as there ('hidden') and nothing else - it is left out of the roll-up.
      *
+     * $only: the issues whose children are asked for (the light page: the ones it holds) -
+     * the project's issues are then not read at all. Null: every issue of the project.
+     *
      * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param array<int, int|string>|null $only
      * @return array<string, array<int, array<string, mixed>>>
      */
-    protected function crossProjectChildren($project): array
+    protected function crossProjectChildren($project, ?array $only = null): array
     {
         $is = $this->def['issue'];
         $parentColumn = strval(array_get($is, 'parent', 'parent_issue'));
         if (CustomColumn::getEloquent($parentColumn, $this->issue_table) === null) {
             return [];
         }
-        $db = getDBTableName($this->issue_table);
         $projectName = $this->project_table->table_name;
-        $kids = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
-            ->whereNull('deleted_at')
-            ->where('parent_type', $projectName)
-            ->where('parent_id', '<>', $project->id)
-            ->whereIn($this->dashboardQueryKey($parentColumn), function ($q) use ($db, $projectName, $project) {
-                $q->select('id')->from($db)->whereNull('deleted_at')
-                    ->where('parent_type', $projectName)->where('parent_id', $project->id);
-            })
-            ->orderBy('id')->limit(2000)->get();
+        // The ids of this project's issues first, then the children by the index of the
+        // parent column. As one query with "in (select id ...)", MySQL compared the indexed column
+        // (a string) with the ids (numbers) and read the whole issue table: 1.7 s on every switch
+        // of the project on a test site (one query of about 140; the rest took 0.3 s together).
+        $parentIds = $only !== null
+            ? collect($only)
+            : $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
+                ->whereNull('deleted_at')
+                ->where('parent_type', $projectName)->where('parent_id', $project->id)
+                // the ids from the base query: Eloquent's pluck makes each id go through the
+                // model's cast - 130 ms for 5,000 issues, 3 ms this way
+                ->toBase()->pluck('id');
+        $parentIds = $parentIds->map(function ($id) {
+            // as strings, the type of the indexed column, so that its index is used
+            return strval(intval($id));
+        })->unique()->values()->all();
+        if (empty($parentIds)) {
+            return [];
+        }
+        $key = $this->dashboardQueryKey($parentColumn);
+        // the ids of the project's issues above; the children below, a chunk of 1,000 at a time
+        PortalTiming::mark('xkids-ids');
+        $kids = collect();
+        foreach (array_chunk($parentIds, 1000) as $chunk) {
+            $kids = $kids->merge($this->crossChildrenOf($project, $key, $chunk));
+        }
+        PortalTiming::mark('xkids-children');
+        $kids = $kids->sortBy('id')->take(2000)->values();
         if ($kids->isEmpty()) {
             return [];
+        }
+        // (for the kept copy of the data: it is not used once one of these projects' issues moved)
+        foreach ($kids as $kid) {
+            $this->payloadOthers[] = intval($kid->parent_id);
         }
         $cards = $this->topbarCards();
         $done = PortalReminder::doneStatusIds($this->def);
@@ -2336,6 +2146,47 @@ class PmPortalController extends AdminControllerBase
         return $out;
     }
 
+    /**
+     * The issues of other projects whose parent is one of these (ids as strings), at most 2,000.
+     *
+     * Read through the index of the parent column, by name. Left to choose, MariaDB takes
+     * another index for a long list of ids and reads every issue of the site once for each
+     * thousand of them (measured on MariaDB 10.11, 5,000 issues, a project of 2,000: 0.8 s a
+     * thousand, 6 ms with the index named; MySQL 8.4: 40 ms and under 1 ms). Where the
+     * index cannot be named (a column without one, an older framework) or the database
+     * refuses the name, the query is asked as it always was.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param array<int, string> $parentIds
+     * @return \Illuminate\Support\Collection
+     */
+    protected function crossChildrenOf($project, string $key, array $parentIds)
+    {
+        $build = function (bool $named) use ($project, $key, $parentIds) {
+            $query = $this->issue_table->getValueModel()->query()->withoutGlobalScopes();
+            if ($named) {
+                // (called by name: the method is not in every version of the framework)
+                call_user_func([$query->getQuery(), 'forceIndex'], 'index_' . $key);
+            }
+
+            return $query->whereNull('deleted_at')
+                ->where('parent_type', $this->project_table->table_name)
+                ->where('parent_id', '<>', $project->id)
+                ->whereIn($key, $parentIds)
+                ->orderBy('id')->limit(2000);
+        };
+        $base = $this->issue_table->getValueModel()->query()->getQuery();
+        if (strpos($key, 'value->') !== 0 && preg_match('/^[A-Za-z0-9_]+$/', $key) === 1 && method_exists($base, 'forceIndex')) {
+            try {
+                return $build(true)->get();
+            } catch (\Illuminate\Database\QueryException $e) {
+                // no index of that name here: as before
+            }
+        }
+
+        return $build(false)->get();
+    }
+
     protected function crossProjectRelatives($project, $issue): array
     {
         $out = ['parent' => null, 'children' => []];
@@ -2344,9 +2195,11 @@ class PmPortalController extends AdminControllerBase
             return $out;
         }
         $cards = null;
-        $describe = function ($row) use (&$cards) {
+        $done = null;
+        $describe = function ($row) use (&$cards, &$done) {
             if ($cards === null) {
                 $cards = $this->topbarCards();
+                $done = PortalReminder::doneStatusIds($this->def);
             }
             $card = array_get($cards, strval(intval($row->parent_id)));
             if (!isset($card)) {
@@ -2358,6 +2211,8 @@ class PmPortalController extends AdminControllerBase
                 's' => strval(array_get($row->value, array_get($this->def['issue'], 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row)),
+                // for the count of the children done (the same rule as crossProjectChildren)
+                'done' => in_array(strval(array_get($row->value, strval(array_get($this->def['issue'], 'status')))), $done ?? [], true) ? 1 : 0,
             ];
         };
         $parentId = intval(array_get($issue->value, $parentColumn));
@@ -2460,10 +2315,12 @@ class PmPortalController extends AdminControllerBase
      * The address of one comment: the issue's page with ?c=<id> on its hash
      * (#issue-KEY?c=12). The hash is the portal's router, so the comment
      * rides in its query; the screen scrolls to the comment and marks it.
+     * The page's own query has it too (?issue=KEY&c=12), which outlives a
+     * sign-in (PortalDefinition::commentLinkUrl()).
      */
     public static function commentUrl(string $issue_url, $comment_id): string
     {
-        return $issue_url . '?c=' . rawurlencode(strval($comment_id));
+        return PortalDefinition::commentLinkUrl($issue_url, $comment_id);
     }
 
     /**
@@ -2525,31 +2382,8 @@ class PmPortalController extends AdminControllerBase
         return $this->issueDetailResponse($project, $comment->parent_id);
     }
 
-    /** A comment repeated within these seconds is the same post. */
+    /** A comment repeated within these seconds is the same post (PmIssueService::recentSameComment). */
     public const DUPLICATE_SECONDS = 120;
-
-    /**
-     * Whether the login user wrote this very text on the issue within DUPLICATE_SECONDS.
-     *
-     * @param \Exceedone\Exment\Model\CustomValue $issue
-     */
-    protected function recentSameComment($issue, string $issue_name, string $comment): bool
-    {
-        $rows = getModelName(SystemTableName::COMMENT)::withoutGlobalScopes()
-            ->where('parent_id', $issue->id)
-            ->where('parent_type', $issue_name)
-            ->where('created_user_id', \Exment::getUserId())
-            ->where('created_at', '>=', now()->subSeconds(static::DUPLICATE_SECONDS))
-            ->orderByDesc('id')
-            ->limit(10)
-            ->get();
-        foreach ($rows as $row) {
-            if (trim(strval(array_get($row->value, 'comment_detail', ''))) === $comment) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     /**
      * Remove one of your own comments.
@@ -2780,10 +2614,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function messageError(int $status, string $key, array $replace = []): JsonResponse
     {
-        $text = PortalDefinition::trans('message.' . $key, $replace);
-        $extra = PortalDefinition::isUnresolved($text) ? [] : ['message' => strval($text)];
-
-        return PortalDefinition::jsonError($status, $key, $extra, $replace);
+        return PmIssueService::messageError($status, $key, $replace);
     }
 
     /**
@@ -2793,9 +2624,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function validationError(ValidationException $e): JsonResponse
     {
-        $text = $this->validationText($e);
-
-        return PortalDefinition::jsonError(422, 'validation', $text !== null ? ['message' => $text] : []);
+        return PmIssueService::validationError($e);
     }
 
     /**
@@ -2803,15 +2632,7 @@ class PmPortalController extends AdminControllerBase
      */
     protected function validationText(ValidationException $e): ?string
     {
-        foreach ($e->errors() as $messages) {
-            foreach ((array) $messages as $message) {
-                if (is_string($message) && trim($message) !== '' && !PortalDefinition::isUnresolved($message)) {
-                    return $message;
-                }
-            }
-        }
-
-        return null;
+        return PmIssueService::validationText($e);
     }
 
     /**
@@ -3050,9 +2871,47 @@ class PmPortalController extends AdminControllerBase
         if (PortalSetup::needsSetup()) {
             return $this->messageError(409, 'setup_required');
         }
+        PortalTiming::start();
         $project = $this->findProject($id);
+        // The data of a light page (one issue), as light as the page was: read again after a
+        // change, or for the next issue of the same project (by its key or its id), which the
+        // page then shows without being read again itself.
+        $light = $request->query('pp_issue');
+        if (is_scalar($light) && trim(strval($light)) !== '') {
+            $issue = $this->lightIssue($project, trim(strval($light)));
+            $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
+            PortalTiming::mark('payload');
+            PortalTiming::send();
 
-        return response()->json(['ok' => true, 'payload' => $this->buildPayload($project)]);
+            return response()->json(['ok' => true, 'payload' => $payload]);
+        }
+        // The whole project. The page says which data it holds (If-None-Match: the word the
+        // data came with); while that word still names the project's data for this person the
+        // answer is "not modified" - no data is built or sent. fresh=1 (the "refresh" button,
+        // the reading after a person's own change) never uses a kept copy.
+        $fresh = $request->query('fresh') === '1';
+        $asked = trim(strval($request->header('If-None-Match')));
+        if (!$fresh && $asked !== '') {
+            $parts = $this->payloadParts($project);
+            // "not modified" only while the copy that word names is still good (it also knows
+            // of the other projects it shows issues of)
+            if ($parts !== null && $asked === '"' . PortalPayloadCache::word($parts) . '"' && PortalPayloadCache::get($project, $parts) !== null) {
+                PortalTiming::note('cache', 'hit');
+                PortalTiming::mark('unchanged');
+                PortalTiming::send();
+
+                return response('', 304, ['ETag' => $asked, 'Cache-Control' => 'private, no-cache']);
+            }
+        }
+        list($payload, $json, $etag) = $this->wholePayload($project, $fresh);
+        PortalTiming::mark('payload');
+        PortalTiming::send();
+        $headers = ['Cache-Control' => 'private, no-cache'] + ($etag !== null ? ['ETag' => '"' . $etag . '"'] : []);
+        if (!is_string($json)) {
+            return response()->json(['ok' => true, 'payload' => $payload], 200, $headers);
+        }
+
+        return response('{"ok":true,"payload":' . $json . '}', 200, $headers + ['Content-Type' => 'application/json']);
     }
 
     /**
@@ -3256,13 +3115,14 @@ class PmPortalController extends AdminControllerBase
         // the custom attributes: {"12": value or "__none__"}, merged into each row
         if (array_key_exists('at', $set)) {
             $defs = [];
-            foreach (PortalAttributes::forProject(intval($project->id)) as $d) {
+            // the shared ones and, while the project's switch is on, its own
+            foreach (PortalAttributes::forIssues($project) as $d) {
                 $defs[strval($d['id'])] = $d;
             }
             $merge = [];
             foreach ((array) $set['at'] as $attrId => $raw) {
                 $d = $defs[strval($attrId)] ?? null;
-                if ($d === null || !PortalAttributes::projectOn($project)) {
+                if ($d === null) {
                     return [[], PortalDefinition::trans('message.invalid_params')];
                 }
                 // "__none__" (the screen) or an empty value (the API) empties it
@@ -3272,7 +3132,7 @@ class PmPortalController extends AdminControllerBase
                 }
                 [$value, $why] = PortalAttributes::normalize($d, $raw);
                 if ($why !== null || $value === null) {
-                    return [[], PortalDefinition::trans('rules.' . ($why ?? 'attr_required'), ['label' => $d['label']])];
+                    return [[], PortalDefinition::trans('rules.' . ($why ?? 'attr_required'), ['label' => PortalAttributes::labelFor($d, PortalI18n::locale())])];
                 }
                 $merge[strval($attrId)] = $value;
             }
@@ -3386,7 +3246,396 @@ class PmPortalController extends AdminControllerBase
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @return array<string, mixed>
      */
-    protected function buildPayload($project)
+    /** The issues beside the one of a light page (its children and theirs, the related ones), at most. */
+    const LIGHT_MAX = 200;
+
+    /**
+     * One issue of a project by what an address calls it (its key, an older key, its id): the
+     * one the user may read, of this project; null otherwise.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return \Exceedone\Exment\Model\CustomValue|null
+     */
+    protected function lightIssue($project, string $ref)
+    {
+        if ($ref === '' || strlen($ref) > 200) {
+            return null;
+        }
+        $issue = ctype_digit($ref) ? $this->issue_table->getValueModel()->find(intval($ref)) : $this->issueByKey($ref);
+        if (!isset($issue) || intval($issue->parent_id) !== intval($project->id)
+            || $issue->parent_type != $this->project_table->table_name || $issue->enableAccess() !== true) {
+            return null;
+        }
+
+        return $issue;
+    }
+
+    /**
+     * The issue a page loading of the portal asks for (the header X-PP-First: its key or id, as
+     * an address writes it - the address names the issue after its #, which is not sent), when
+     * it is one of this project the user may read: its id. Null otherwise, and for an address
+     * opened by itself (a new tab, a reload, Back, Forward send no such header): the page is
+     * then the whole one.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function ownIssue(Request $request, $project): ?int
+    {
+        $ref = $request->header('X-PP-First');
+        if (!$request->pjax() || !is_string($ref) || trim($ref) === '') {
+            return null;
+        }
+        $issue = $this->lightIssue($project, trim(rawurldecode($ref)));
+
+        return isset($issue) ? intval($issue->id) : null;
+    }
+
+    /**
+     * The issue's own page as the admin's page loading puts it in place of the page it was
+     * asked from (a list, the dashboard): the light page's content - the one issue and what it
+     * names, not the project's issues, wiki, files, charts or settings pane - under the
+     * portal's bar. One request; nothing of the project is read after it. The page's script
+     * (routing.js) reads the whole page when the reader leaves the issue for another screen of
+     * the project.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function ownLightPage(Content $content, $project, int $issueId)
+    {
+        PortalTiming::start();
+        $this->setPageInfo(
+            PortalDefinition::trans('title'),
+            strval($project->getLabel()),
+            strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
+            'fa-folder-open'
+        );
+        $this->markLightRead($issueId);
+        $payload = $this->buildPayload($project, $issueId);
+        $payload['light']['read'] = true;
+        PortalTiming::mark('payload');
+        $topbar = $this->topbarData(strval($project->id));
+        PortalTiming::mark('topbar');
+        $html = view(PortalDefinition::view('index'), [
+            'payload' => $payload,
+            // light, with the portal's bar (the frame of the panel has none)
+            'light' => 'own',
+            'schedule_url' => null,
+            'reminder_url' => null,
+            'topbar' => $topbar,
+            'lazy_widgets' => true,
+            'board_available' => false,
+            'gantt_available' => false,
+            'board_html' => null,
+            'gantt_html' => null,
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return $this->AdminContent($content)->body($html);
+    }
+
+    /**
+     * The light page: the project's page with one issue alone, as a plain document (no menu, no
+     * header of the admin, only the scripts the issue's screen needs). The panel an issue opens
+     * in shows it in its frame. The same view and the same script as the project's page, so the
+     * issue's screen is the one implementation; what differs is how much is read and sent: the
+     * issue, the issues it names (parents, children, related ones), and the lists a form needs
+     * (states, people, milestones) - not the project's issues, wiki, files or charts.
+     *
+     * $part: the inside alone (the project's view), for a light page already in the frame: it
+     * puts that in place of its own and starts it, as the admin's page loading does between
+     * projects - the styles and the script are not read a second time.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function lightIssuePage($project, string $ref, bool $part = false)
+    {
+        PortalTiming::start();
+        $issue = $this->lightIssue($project, $ref);
+        if (isset($issue)) {
+            $this->markLightRead(intval($issue->id));
+        }
+        $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
+        if (isset($issue)) {
+            $payload['light']['read'] = true;
+        }
+        PortalTiming::mark('payload');
+        $html = view(PortalDefinition::view('index'), [
+            'payload' => $payload,
+            'light' => true,
+            'schedule_url' => null,
+            'reminder_url' => null,
+            'topbar' => null,
+            'lazy_widgets' => true,
+            'board_available' => false,
+            'gantt_available' => false,
+            'board_html' => null,
+            'gantt_html' => null,
+        ])->render();
+        if ($part) {
+            PortalTiming::mark('render');
+            PortalTiming::send();
+
+            return response($html, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+        }
+        $page = view(PortalDefinition::view('light'), [
+            'body' => $html,
+            'title' => (isset($issue) ? $this->issueKey($project, $issue->id) . ' ' : '') . strval($project->getLabel()),
+            'scripts' => static::lightScripts(),
+        ])->render();
+        PortalTiming::mark('render');
+        PortalTiming::send();
+
+        return response($page, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+    }
+
+    /**
+     * A light page is asked for when its issue is shown - a click on a row, the panel's next
+     * and previous; nothing reads one ahead - so the request that brings it marks the issue as
+     * read by the user, as the request the page sent for that right after used to (one request
+     * less for every issue opened). Before the page's data is read, which then says so. The
+     * data of a light page read again (projectData) marks nothing.
+     */
+    protected function markLightRead(int $issueId): void
+    {
+        try {
+            Star::markRead($this->issue_table->table_name, $issueId, \Exment::getUserId(), true);
+        } catch (\Throwable $e) {
+            // not marked: the page still comes, and the next opening marks it
+        }
+    }
+
+    /**
+     * The scripts of the admin's layout the issue's screen needs, by their own addresses (the
+     * ones the browser already has): the date picker. jQuery comes apart (Admin::jQuery()).
+     *
+     * @return array<int, string>
+     */
+    protected static function lightScripts(): array
+    {
+        try {
+            $view = \ExmentAdminCore\Admin\Facades\Admin::js();
+            $tags = $view instanceof \Illuminate\Contracts\Support\Renderable ? strval($view->render()) : '';
+        } catch (\Throwable $e) {
+            return [];
+        }
+        if (!preg_match_all('/<script[^>]+src="([^"]+)"/i', $tags, $m)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter($m[1], function ($src) {
+            return preg_match('~/(flatpickr|moment|bootstrap-datetimepicker|eonasdan)[^?]*\.js~i', $src) === 1;
+        })));
+    }
+
+    /**
+     * The issues of a light page: the one asked for, the ones above it, the ones under it, and
+     * the related ones of this project - without their bodies.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    protected function lightIssues($project, int $issueId)
+    {
+        $model = $this->issue_table->getValueModel();
+        $lean = function () use ($project) {
+            return $this->dashboardLean($this->projectIssueQuery($project));
+        };
+        $target = $issueId > 0 ? $lean()->where('id', $issueId)->first() : null;
+        if (!isset($target)) {
+            return $model->newCollection();
+        }
+        $parent = strval(array_get($this->def['issue'], 'parent'));
+        $set = [intval($target->id) => $target];
+        // above: the parents, for the trail
+        $at = $target;
+        for ($n = 0; $n < 8 && $parent !== ''; $n++) {
+            $pid = intval(array_get($at->value, $parent));
+            if ($pid <= 0 || isset($set[$pid])) {
+                break;
+            }
+            $at = $lean()->where('id', $pid)->first();
+            if (!isset($at)) {
+                break;
+            }
+            $set[$pid] = $at;
+        }
+        // under: the children and theirs (the list of children, the progress they add up to)
+        $front = [intval($target->id)];
+        for ($n = 0; $n < 5 && !empty($front) && $parent !== '' && count($set) < static::LIGHT_MAX; $n++) {
+            $kids = $lean()->whereIn($this->dashboardQueryKey($parent), array_map('strval', $front))
+                ->take(static::LIGHT_MAX - count($set) + 1)->get();
+            $front = [];
+            foreach ($kids as $kid) {
+                if (!isset($set[intval($kid->id)]) && count($set) < static::LIGHT_MAX) {
+                    $set[intval($kid->id)] = $kid;
+                    $front[] = intval($kid->id);
+                }
+            }
+        }
+        // beside: the related issues of this project
+        list($links) = $this->buildRelations($project, $model->newCollection([$target]));
+        $others = [];
+        foreach ($links as $link) {
+            foreach ([intval($link['f']), intval($link['t'])] as $end) {
+                if ($end > 0 && !isset($set[$end])) {
+                    $others[$end] = true;
+                }
+            }
+        }
+        if (!empty($others)) {
+            foreach ($lean()->whereIn('id', array_slice(array_keys($others), 0, static::LIGHT_MAX))->get() as $other) {
+                $set[intval($other->id)] = $other;
+            }
+        }
+
+        return $model->newCollection(array_values($set));
+    }
+
+    /** How the data of a page is written into the page (and kept): Japanese as itself, safe inside a script tag. */
+    const PAYLOAD_JSON = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+
+    /**
+     * What the kept copy of the project's data depends on for this person, by name
+     * (PortalPayloadCache::parts); null when nothing is kept.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return array<string, string>|null
+     */
+    protected function payloadParts($project): ?array
+    {
+        return PortalPayloadCache::parts($project, $this->projectStampValue($project), [
+            $this->issue_table->table_name, $this->project_table->table_name,
+        ]);
+    }
+
+    /** @var array<int, int> the other projects the data being built shows issues of (children, related issues) */
+    protected $payloadOthers = [];
+
+    /**
+     * The whole project's data: the copy kept for this person while nothing it shows changed
+     * (PortalPayloadCache), else built and kept. Says which in the Server-Timing header
+     * (pm-cache: hit, or miss and why).
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @param bool $fresh built whatever is kept (and kept in its place)
+     * @return array{0: array<string, mixed>, 1: string|null, 2: string|null} the data as the
+     *     view reads it, the same as the text the page carries, the word that names it
+     */
+    protected function wholePayload($project, bool $fresh = false): array
+    {
+        $parts = $this->payloadParts($project);
+        $why = $parts === null ? PortalPayloadCache::$why : ($fresh ? 'fresh' : '');
+        if ($parts !== null && !$fresh) {
+            $kept = PortalPayloadCache::get($project, $parts);
+            $data = $kept !== null ? PortalPayloadCache::decode($kept) : null;
+            if ($data !== null) {
+                // "as of": the copy was just found to be the project's data as it is now
+                $now = PortalTime::now()->format('H:i');
+                if (isset($data['now']) && is_string($data['now']) && $data['now'] !== $now) {
+                    $swapped = preg_replace('/"now":"' . preg_quote($data['now'], '/') . '"/', '"now":"' . $now . '"', $kept, 1, $count);
+                    if (is_string($swapped) && $count === 1) {
+                        $kept = $swapped;
+                        $data['now'] = $now;
+                    }
+                }
+                PortalTiming::note('cache', 'hit');
+                PortalTiming::mark('kept');
+
+                return [$data, $kept, PortalPayloadCache::word($parts)];
+            }
+            $why = $kept !== null ? 'store-failed' : PortalPayloadCache::$why;
+        }
+        $this->payloadOthers = [];
+        $payload = $this->buildPayload($project);
+        // the part "payload" cut into its pieces too: the rest of the build, the JSON, the copy kept
+        PortalTiming::mark('payload-build');
+        $json = json_encode($payload, static::PAYLOAD_JSON);
+        PortalTiming::mark('payload-json');
+        if (!is_string($json)) {
+            PortalTiming::note('cache', 'miss:store-failed');
+
+            return [$payload, null, null];
+        }
+        if ($parts !== null && !PortalPayloadCache::put($project, $parts, $json, $this->payloadOthers)) {
+            // not kept: said in place of why the copy was not used
+            $why = PortalPayloadCache::$why;
+        }
+        PortalTiming::note('cache', 'miss:' . $why);
+
+        return [$payload, $json, $parts !== null ? PortalPayloadCache::word($parts) : null];
+    }
+
+    /**
+     * The project page's list read light: rows of the base query instead of models, and
+     * without the values the page never shows. false: models with the value less its description,
+     * as before (the test compares the two pages: tools/test-pm-project-payload-db.php).
+     *
+     * @var bool
+     */
+    protected $payloadLight = true;
+
+    /**
+     * The stars, watches, reads and comments of the project page's issues read through the project's
+     * issues rather than a list of their ids (Star::targetsOf). false: the list of ids, as before (the
+     * test compares the two pages).
+     *
+     * @var bool
+     */
+    protected $payloadTargets = true;
+
+    /**
+     * The values of an issue the project page never reads: what an import left (shown on the
+     * issue's own screen, which is read again in full - see buildPayload's details) and the
+     * columns only a save or a move reads. Left out of the list's json as the description is.
+     */
+    protected const PAYLOAD_UNREAD = ['source_key', 'source_url', 'source_created_by', 'source_created_at', 'source_updated_by',
+        'source_updated_at', 'custom_fields', 'source_assignees', 'resolution', 'versions'];
+
+    /**
+     * An issue's time as text ("Y-m-d H:i:s"), from the row as the database gave it: the same text
+     * as (string) of the model's Carbon, without making one for each of 5,000 issues (as
+     * buildIssueRow reads updated_at). null when there is none.
+     *
+     * @param mixed $issue a model or a PortalLeanIssue
+     */
+    protected function issueTime($issue, string $name): ?string
+    {
+        $raw = $issue->getAttributes();
+        if (array_key_exists($name, $raw)) {
+            $value = $raw[$name];
+            return ($value === null || $value === '') ? null : (is_string($value) ? substr($value, 0, 19) : strval($value));
+        }
+        $value = $issue->{$name};
+        return $value === null ? null : strval($value);
+    }
+
+    /**
+     * The project's issues for its page (not the archived ones, when the project keeps them apart).
+     * Light on MySQL / MariaDB with the json value: 5,000 issues took about 150 ms more as models.
+     *
+     * @param array<string, mixed>|null $archive see archiveScope
+     * @return \Illuminate\Support\Collection
+     */
+    protected function payloadIssues($project, ?array $archive)
+    {
+        $base = $this->projectIssueQuery($project);
+        $light = $this->payloadLight && $this->dashboardLeanApplies($base);
+        $also = $light ? array_values(array_filter(array_map(function ($key) {
+            return PortalSchema::ISSUE_COLUMNS[$key] ?? null;
+        }, self::PAYLOAD_UNREAD))) : [];
+        $query = $this->dashboardLean($base, $also);
+        if ($archive !== null) {
+            $query->whereRaw($archive['active_sql'], $archive['bindings']);
+        }
+        return $light ? PortalLeanIssue::fromQuery($query) : $query->get();
+    }
+
+    /**
+     * @param int|null $light the id of the one issue of a light page (0: none that may be read);
+     *     null for the whole project
+     */
+    protected function buildPayload($project, ?int $light = null)
     {
         $pj = $this->def['project'];
         $is = $this->def['issue'];
@@ -3399,11 +3648,13 @@ class PmPortalController extends AdminControllerBase
         // issues finished long ago are left out (see archiveScope)
         // and come only when the list asks for them.
         $archive = $this->archiveScope($project);
-        $query = $this->dashboardLean($this->projectIssueQuery($project));
-        if ($archive !== null) {
-            $query->whereRaw($archive['active_sql'], $archive['bindings']);
+        if ($light !== null) {
+            // one issue and the ones it names, archived or not
+            $issues = $this->lightIssues($project, $light);
+        } else {
+            $issues = $this->payloadIssues($project, $archive);
         }
-        $issues = $query->get();
+        PortalTiming::mark('issues');
         $issue_ids = $issues->pluck('id')->toArray();
         // read shares once - all of this project's issues, and every
         // readable project (each issue's edit check also checks its project) -
@@ -3411,6 +3662,7 @@ class PmPortalController extends AdminControllerBase
         // the first preload of a table for the rest of the request.
         $this->issue_table->setGridAuthoritable($issues);
         $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        PortalTiming::mark('shares');
 
         list($status_meta, $status_order) = $this->selectMeta($this->issue_table, array_get($is, 'status'), $project);
         $statuses = [];
@@ -3426,33 +3678,51 @@ class PmPortalController extends AdminControllerBase
                     : in_array($key, $this->def['done_statuses']),
             ];
         }
+        // a project that holds its list twice (two 完了): the copies point at the first of their
+        // name, and the screen shows and counts them as one (PortalStatusSets)
+        $statuses = PortalStatusSets::same($statuses);
         list($type_meta) = $this->selectMeta($this->issue_table, array_get($is, 'type'), $project);
         list($priority_meta, $priority_order) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), $project);
         $this->assignPriorityArrows($priority_meta, $priority_order);
+        // The part "meta" of the header, cut into its pieces (1.1 s of 1.7 s on the
+        // first opening of a project of 5,000 issues, in 28 queries): what costs is then seen.
+        PortalTiming::mark('meta-select');
 
         $milestones = $this->buildMilestones($project, $issues);
         $categories = $this->buildLookup($this->def['category_table'], $issues, array_get($is, 'category'), $project);
+        PortalTiming::mark('meta-lists');
 
-        $star_counts = Star::counts(Star::TYPE_STAR, $issue_name, $issue_ids);
-        $my_stars = Star::mine(Star::TYPE_STAR, $issue_name, $issue_ids, $me);
+        // The ids of 5,000 issues in IN (...) cost MySQL about 35 ms a query: the stars, the
+        // watches and the reads are read through the project's issues instead (Star::targetsOf)
+        $within = $this->payloadTargets ? $this->projectTargets($project, true) : null;
+        $star_counts = Star::counts(Star::TYPE_STAR, $issue_name, $issue_ids, $within);
+        PortalTiming::mark('marks-counts');
+        $my_stars = Star::mine(Star::TYPE_STAR, $issue_name, $issue_ids, $me, $within);
+        PortalTiming::mark('marks-mine');
         // One more indexed read on the same table the stars come from, so the
         // list can offer ウォッチ中 the way the dashboard does.
-        $my_watches = Star::mine(Star::TYPE_WATCH, $issue_name, $issue_ids, $me);
-        $unread = $this->unreadIssues($issues, $me);
+        $my_watches = Star::mine(Star::TYPE_WATCH, $issue_name, $issue_ids, $me, $within);
+        PortalTiming::mark('marks-watch');
+        $unread = $this->unreadIssues($issues, $me, $project);
+        PortalTiming::mark('meta-marks');
 
         // Lean rows: what the page's script rebuilds is not built at all.
         $rows = $this->issueRowsWith($project, $issues, $star_counts, $my_stars, $my_watches, $unread, true);
+        PortalTiming::mark('meta-rows');
 
         // A switched-off feature costs nothing: the tab is not rendered and
         // the data behind it is not read. Nothing is deleted either - turning
         // it back on brings every page and file straight back.
         $features = $this->projectFeatures($project);
-        $wiki = $features['wiki']
+        // (a light page shows neither: not read)
+        $wiki = ($features['wiki'] && $light === null)
             ? $this->buildWiki($project, $me)
             : ['enabled' => false, 'pages' => [], 'create_url' => null];
-        $files = $features['file']
+        PortalTiming::mark('meta-wiki');
+        $files = ($features['file'] && $light === null)
             ? $this->buildFiles($project, $issues, $rows, $wiki)
             : ['rows' => [], 'partial' => false];
+        PortalTiming::mark('meta-files');
         // 「最近の更新」 is read after the page, ten at a time (projectFeed).
         $feed = null;
         $archived = $this->projectIsArchived($project);
@@ -3460,14 +3730,24 @@ class PmPortalController extends AdminControllerBase
         // The issue screens come with the page: opening one then costs no
         // request. Bounded, so a huge project does not build a huge page -
         // the rest is fetched in one batch, on demand.
-        // 30 costs ~100ms and ~80KB on a heavy project, and covers the rows
-        // people actually open; the background top-up fetches the next batch.
-        $embed_limit = intval(config('exment.pmportal.embed_details', 30));
-        $embedded = $embed_limit > 0
-            ? $issues->sortByDesc(function ($issue) {
-                return strval($issue->updated_at ?? $issue->created_at);
-            })->take($embed_limit)->values()
-            : collect();
+        // The ten changed last: the ones a reader most often comes for. Thirty cost a
+        // quarter of the page's time on a live site (210 ms of 867) on every opening of a
+        // project, whatever screen was asked for. The list asks for the screens of the rows
+        // it shows once it is on the screen (issue-detail.js, ppListWarm), and any other
+        // issue is read when it is opened.
+        $embed_limit = intval(config('exment.pmportal.embed_details', 10));
+        if ($light !== null) {
+            // the one issue of the page; the others are fetched when one is opened
+            $embedded = $issues->filter(function ($issue) use ($light) {
+                return intval($issue->id) === $light;
+            })->values();
+        } else {
+            $embedded = $embed_limit > 0
+                ? $issues->sortByDesc(function ($issue) {
+                    return strval($this->issueTime($issue, 'updated_at') ?? $this->issueTime($issue, 'created_at'));
+                })->take($embed_limit)->values()
+                : collect();
+        }
         if ($embedded->isNotEmpty()) {
             // The list was read without bodies; these need theirs.
             $full = $this->issue_table->getValueModel()->whereIn('id', $embedded->pluck('id')->all())->get()->keyBy('id');
@@ -3475,7 +3755,9 @@ class PmPortalController extends AdminControllerBase
                 return $full->get($issue->id) ?? $issue;
             })->values();
         }
+        PortalTiming::mark('meta');
         $details = $this->trimEmbedded($this->detailsFor($project, $embedded, $me));
+        PortalTiming::mark('details');
 
         // Members and viewers as the screen uses them - to offer assignees
         // and to name people: those the columns name first, in their order,
@@ -3505,7 +3787,29 @@ class PmPortalController extends AdminControllerBase
             ->merge(collect($details)->pluck('timeline')->flatten(1)->pluck('rv')->filter()->flatten(1)->pluck('by'))
             ->filter()->unique()->values()->toArray();
 
+        PortalTiming::mark('payload-people');
         list($relations, $relation_types, $related_meta) = $this->buildRelations($project, $issues);
+        PortalTiming::mark('payload-relations');
+
+        // The parts of the payload that read or loop over the issues, read before the answer is put
+        // together so the Server-Timing can tell them apart. The same values as before.
+        $users = $this->usersFor($user_ids);
+        $notify_by = (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id));
+        PortalTiming::mark('payload-users');
+        $packed = $this->packRows($rows);
+        PortalTiming::mark('payload-pack');
+        $xkids = (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null);
+        PortalTiming::mark('payload-xkids');
+        // Issues plus their revision history: kept until an issue of the
+        // project changes, or the day does (0.16s on a large site).
+        $burndown = ($features['gantt'] && $light === null) ? $this->pmCached('burndown', [
+            intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
+        ], function () use ($project, $issues, $archive, $milestones) {
+            return $this->buildBurndown($project, $this->withArchivedOf($project, $issues, $archive, $milestones), $milestones);
+        }) : [];
+        PortalTiming::mark('payload-burndown');
+        $archive_summary = $this->archiveSummary($project, $archive);
+        PortalTiming::mark('payload-archive');
 
         $project_status_key = strval(array_get($project->value, array_get($pj, 'status'), ''));
         list($project_status_meta) = $this->selectMeta($this->project_table, array_get($pj, 'status'));
@@ -3525,8 +3829,9 @@ class PmPortalController extends AdminControllerBase
                 'viewers' => $viewer_ids,
                 'edit_url' => admin_url('data', [$this->project_table->table_name, $project->id, 'edit']),
                 'features' => $features,
-                // the custom attributes of the project's issues, while it uses them
-                'attributes' => !empty($features['attributes']) ? PortalAttributes::payload(intval($project->id)) : [],
+                // the custom attributes of the project's issues: the shared ones, then the
+                // project's own while it uses them
+                'attributes' => PortalAttributes::payload($project),
                 // Read-only while archived: the comment, attachment and bulk
                 // routes refuse, so the screen can say so before anyone types.
                 'archived' => $archived,
@@ -3573,11 +3878,11 @@ class PmPortalController extends AdminControllerBase
             // What the screen can compare against later to find out whether
             // anything moved while it was sitting open.
             'stamp' => $this->projectStampValue($project),
-            'users' => $this->usersFor($user_ids),
+            'users' => $users,
             // where each person of the project gets a notice besides
             // the bell (user id => {mail, teams}), shown on the chips of the
             // comment dock; one query for all of them.
-            'notify_by' => (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id)),
+            'notify_by' => $notify_by,
             'notify_teams' => PortalTeams::teamsAvailable(),
             'statuses' => $statuses,
             'types' => $type_meta,
@@ -3593,9 +3898,10 @@ class PmPortalController extends AdminControllerBase
             // shown time, empty values) is left out and filled back in by
             // the script before anything reads the rows. A project of 2,400
             // open issues sent 1.6MB of rows; this is under half of that.
-            'issues' => $this->packRows($rows),
+            'issues' => $packed,
             // the children of this project's issues that are in other projects (cross_parent)
-            'xkids' => (object) $this->crossProjectChildren($project),
+            // (a light page: of the issues it holds - the project's are not read for it)
+            'xkids' => $xkids,
             'row_pack' => [
                 'defaults' => (object) self::ROW_DEFAULTS,
                 'url' => admin_url('data', [$issue_name]),
@@ -3603,14 +3909,12 @@ class PmPortalController extends AdminControllerBase
             ],
             'details' => (object) $details,
             'feed' => $feed,
-            // Issues plus their revision history: kept until an issue of the
-            // project changes, or the day does (0.16s on a large site).
-            'burndown' => $features['gantt'] ? $this->pmCached('burndown', [
-                intval($project->id), $this->issueStamp(intval($project->id)), \Carbon\Carbon::today()->format('Y-m-d'), $milestones, $archive,
-            ], function () use ($project, $issues, $archive, $milestones) {
-                return $this->buildBurndown($project, $this->withArchivedOf($project, $issues, $archive, $milestones), $milestones);
-            }) : [],
-            'archive' => $this->archiveSummary($project, $archive),
+            // The page is of one issue alone (the panel): which one, and that the lists of the
+            // project's issues are not here.
+            'light' => $light !== null ? ['id' => $light] : null,
+            // (read above: payload-burndown)
+            'burndown' => $burndown,
+            'archive' => $archive_summary,
             'wiki' => $wiki,
             'files' => $files,
             'issue_table' => $issue_name,
@@ -3627,6 +3931,8 @@ class PmPortalController extends AdminControllerBase
             // upgrade has not got the roles of schema 27).
             'issue_extra_on' => $this->issueExtraOn(),
             'difficulties' => PortalSchema::DIFFICULTIES,
+            // the related issues of other projects, as their rows show them (id => key, subject, status)
+            'rel_far' => (object) $related_meta['far'],
             'related_table' => $related_meta['table'],
             'related_cols' => $related_meta['cols'],
             'wiki_table' => $this->def['wiki_table'],
@@ -3694,7 +4000,10 @@ class PmPortalController extends AdminControllerBase
                 'ai_test' => PortalDefinition::url($project->id, 'ai', 'test'),
                 'delete_project' => PortalDefinition::url($project->id, 'delete'),
                 'dashboard' => PortalDefinition::url(),
-                'data' => PortalDefinition::url($project->id, 'data'),
+                // read again as it was read: a light page stays light
+                'data' => PortalDefinition::url($project->id, 'data') . ($light !== null ? '?pp_issue=' . $light : ''),
+                // every issue of the project (a light page reads them when something needs them)
+                'data_full' => PortalDefinition::url($project->id, 'data'),
                 'stamp' => PortalDefinition::url($project->id, 'stamp'),
                 'bulk' => PortalDefinition::url($project->id, 'issues', 'bulk'),
             ],
@@ -3724,7 +4033,7 @@ class PmPortalController extends AdminControllerBase
     {
         $related_table = CustomTable::getEloquent(array_get($this->def, 'related_table'));
         $rel = (array) array_get($this->def, 'related_row', []);
-        $meta = ['table' => null, 'cols' => null];
+        $meta = ['table' => null, 'cols' => null, 'far' => []];
         if (!isset($related_table)) {
             return [[], (object) [], $meta];
         }
@@ -3748,6 +4057,7 @@ class PmPortalController extends AdminControllerBase
                 't' => strval(array_get($rel, 'to')),
                 'rt' => strval(array_get($rel, 'type')),
             ],
+            'far' => [],
         ];
 
         $ids = $issues->pluck('id')->map(function ($v) {
@@ -3788,14 +4098,19 @@ class PmPortalController extends AdminControllerBase
         }
 
         // This project's issues came through the row scope already; an end
-        // elsewhere is checked the same way, in one query.
-        $readable = empty($far) ? [] : array_flip($this->issue_table->getValueModel()->query()
+        // elsewhere is checked the same way, in one query - which also brings what the
+        // row of such an issue shows (relationFarCards), so the screen does not ask for
+        // each of them one by one once it is drawn.
+        $far_rows = empty($far) ? collect() : $this->dashboardLean($this->issue_table->getValueModel()->query())
             ->whereIn('id', array_keys($far))
-            ->pluck('id')
-            ->map(function ($v) {
-                return intval($v);
-            })
-            ->all());
+            ->get();
+        $readable = array_flip($far_rows->pluck('id')->map(function ($v) {
+            return intval($v);
+        })->all());
+        $meta['far'] = $this->relationFarCards($far_rows);
+        foreach ($far_rows as $far_row) {
+            $this->payloadOthers[] = intval($far_row->parent_id);
+        }
 
         $out = [];
         foreach ($links as $row) {
@@ -3813,12 +4128,88 @@ class PmPortalController extends AdminControllerBase
         return [$out, (object) $types, $meta];
     }
 
+    /** The related issues of other projects a page carries the rows of, at most. */
+    const REL_FAR_MAX = 300;
+
+    /**
+     * What the row of a related issue of another project shows - its key, its subject and
+     * the label of its status as its own project words it -, by the issue's id: the answer
+     * the card endpoint (lightapi/card/issue) gives, for the issues the user may read. The
+     * page used to ask that endpoint for each of them once the issue was drawn: several
+     * requests at once behind every issue with relations across projects.
+     *
+     * @param \Illuminate\Support\Collection $rows the issues, already read through the user's scope
+     * @return array<string, array<string, string>>
+     */
+    protected function relationFarCards($rows): array
+    {
+        $rows = $rows->take(static::REL_FAR_MAX);
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $is = (array) $this->def['issue'];
+        $pj = (array) $this->def['project'];
+        $projects = $this->project_table->getValueModel()->newQueryWithoutScopes()
+            ->whereIn('id', $rows->pluck('parent_id')->filter()->unique()->values()->all())
+            ->get()->keyBy('id');
+        // the labels of the statuses: rows of a table each project owns, or the words of the column
+        $statusColumn = is_nullorempty(array_get($is, 'status')) ? null : CustomColumn::getEloquent(array_get($is, 'status'), $this->issue_table);
+        $labels = [];
+        if (isset($statusColumn)) {
+            $values = $rows->map(function ($row) use ($is) {
+                return strval(array_get($row->value, array_get($is, 'status')));
+            })->filter()->unique()->values()->all();
+            if ($statusColumn->column_type == ColumnType::SELECT_TABLE) {
+                $target = $statusColumn->select_target_table;
+                if (isset($target) && !empty($values)) {
+                    foreach ($target->getValueModel()->newQueryWithoutScopes()->whereNull('deleted_at')->whereIn('id', $values)->get() as $status) {
+                        $labels[strval($status->id)] = strval($status->getLabel());
+                    }
+                }
+            } else {
+                foreach ((array) $statusColumn->createSelectOptions() as $value => $label) {
+                    $labels[strval($value)] = strval($label);
+                }
+            }
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            $project = $projects->get($row->parent_id);
+            $key = isset($project) ? strtoupper(strval(array_get($project->value, array_get($pj, 'key'), ''))) : '';
+            $out[strval($row->id)] = [
+                'key' => ($key !== '' ? $key : '#') . '-' . $row->id,
+                'subject' => strval(array_get($row->value, array_get($is, 'subject'), '')),
+                'st_l' => strval(array_get($labels, strval(array_get($row->value, array_get($is, 'status'))), '')),
+            ];
+        }
+
+        return $out;
+    }
+
     /**
      * The project's issues, as a query.
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @return \Illuminate\Database\Eloquent\Builder
      */
+    /**
+     * The ids of the project's issues as a subquery (all of them, the archived and the deleted too, and
+     * without the table's scopes: only ever narrowed to the given ids afterwards - Star::targetsOf).
+     *
+     * @param bool $asText the ids as text (the stars keep target_id as text), else as they are
+     * @return \Illuminate\Database\Query\Builder
+     */
+    protected function projectTargets($project, bool $asText)
+    {
+        $model = $this->issue_table->getValueModel();
+        $query = $model->newQueryWithoutScopes()
+            ->where('parent_id', $project->id)
+            ->where('parent_type', $this->project_table->table_name)
+            ->toBase();
+        $id = $query->getGrammar()->wrap($model->getTable() . '.id');
+        return $query->selectRaw($asText ? 'CAST(' . $id . ' AS CHAR)' : $id);
+    }
+
     protected function projectIssueQuery($project)
     {
         return $this->issue_table->getValueModel()
@@ -3980,24 +4371,51 @@ class PmPortalController extends AdminControllerBase
     {
         // Read here rather than handed in: every list of rows wants it, and
         // it is the reader's own, like the marks beside it.
-        $review = $this->reviewPendingIssues($issues->pluck('id')->all(), \Exment::getUserId());
+        // The ids once, from the raw attributes: each ->id goes through Eloquent's accessors
+        // (about 2 us), and a project of 5,000 issues asked for them some 50,000 times.
+        $ids = [];
+        foreach ($issues as $issue) {
+            $ids[] = intval($issue->getAttributes()['id'] ?? $issue->id);
+        }
+        $review = $this->reviewPendingIssues($ids, \Exment::getUserId());
         $rows = [];
         // Keyed once: in_array over every row was quadratic on a big project.
         $my_stars = array_flip(array_map('strval', (array) $my_stars));
         $my_watches = array_flip(array_map('strval', (array) $my_watches));
         // the reader's own favorites, one indexed read
-        $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $issues->pluck('id')->all(), \Exment::getUserId())));
+        // (through the project's issues on a big project: Star::targetsOf)
+        $my_favs = array_flip(array_map('strval', Star::mine(Star::TYPE_FAV, $this->issue_table->table_name, $ids, \Exment::getUserId(),
+            $this->payloadTargets ? $this->projectTargets($project, true) : null)));
         // the alias of each, one read
-        $aliases = PortalIssueAliases::names($issues->pluck('id')->all());
-        foreach ($issues as $issue) {
-            $row = $this->buildIssueRow($project, $issue, $lean);
-            $row['my_rv'] = isset($review[intval($issue->id)]);
-            $row['star'] = intval(array_get($star_counts, strval($issue->id), 0));
-            $row['my_star'] = isset($my_stars[strval($issue->id)]);
-            $row['my_watch'] = isset($my_watches[strval($issue->id)]);
-            $row['my_fav'] = isset($my_favs[strval($issue->id)]);
-            $row['al'] = $aliases[intval($issue->id)] ?? '';
-            $row['unread'] = isset($unread[intval($issue->id)]);
+        $aliases = PortalIssueAliases::names($ids, $this->payloadTargets ? $this->projectTargets($project, false) : null);
+        // the reader's marks above; then the rows (kept or built), then this reader's bits on them
+        PortalTiming::mark('rows-reads');
+        // The rows themselves depend on the issues only (their values, the key, the times in the reader's
+        // zone): kept until an issue of the project changes (issueStamp), for this set of issues (the
+        // archive scope decides it). Building them was the costliest part of the project page: 0.22-0.26s
+        // for 1,600 issues (Server-Timing "meta", exment-plugins #356). pmCached keys on the reader,
+        // the language and the zone too, and keeps arrays only (the Collections become arrays).
+        $built = $this->pmCached('rows', [intval($project->id), $this->issueStamp(intval($project->id)), $lean, md5(implode(',', $ids))], function () use ($project, $issues, $lean) {
+            $built = [];
+            $plan = $this->issueRowPlan();
+            foreach ($issues as $issue) {
+                $row = $this->buildIssueRow($project, $issue, $lean, $plan);
+                $built[strval($row['id'])] = $row;
+            }
+            return $built;
+        });
+        PortalTiming::mark('rows-build');
+        foreach ($issues->values() as $i => $issue) {
+            $id = $ids[$i];
+            $sid = strval($id);
+            $row = $built[$sid] ?? $this->buildIssueRow($project, $issue, $lean);
+            $row['my_rv'] = isset($review[$id]);
+            $row['star'] = intval($star_counts[$sid] ?? 0);
+            $row['my_star'] = isset($my_stars[$sid]);
+            $row['my_watch'] = isset($my_watches[$sid]);
+            $row['my_fav'] = isset($my_favs[$sid]);
+            $row['al'] = $aliases[$id] ?? '';
+            $row['unread'] = isset($unread[$id]);
             $rows[] = $row;
         }
 
@@ -4039,14 +4457,25 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * The due time as HH:MM, or '' when the issue has none (a whole-day due
-     * date, and every issue from before schema 22).
+     * date, and every issue from before schema 22). With $role 'start_time',
+     * the time on the start date the same way (schema 33).
      *
      * @param mixed $value the issue's value array
      * @return string
      */
-    protected function dueTime($value): string
+    protected function dueTime($value, string $role = 'due_time'): string
     {
-        $raw = strval(array_get((array) $value, strval(array_get($this->def, 'issue_extra.due_time', 'due_time')), ''));
+        return $this->dueTimeIn($value, strval(array_get($this->def, 'issue_extra.' . $role, $role)));
+    }
+
+    /**
+     * dueTime off the column (issueRowPlan)
+     *
+     * @param mixed $value the issue's value array
+     */
+    protected function dueTimeIn($value, string $column): string
+    {
+        $raw = strval(array_get((array) $value, $column, ''));
 
         if (!preg_match('/^(\d{1,2}):(\d{2})/', $raw, $m)) {
             return '';
@@ -4064,59 +4493,108 @@ class PmPortalController extends AdminControllerBase
      * @param \Exceedone\Exment\Model\CustomValue $issue
      * @return array<string, mixed>
      */
-    protected function buildIssueRow($project, $issue, bool $lean = false)
+    /**
+     * What buildIssueRow reads of the definition, the same for every row of a list: read once
+     * (5,000 rows looked the column names up some 125,000 times, ten of them a row through dotted keys).
+     *
+     * @return array<string, mixed>
+     */
+    protected function issueRowPlan(): array
     {
         $is = $this->def['issue'];
+        $extra = function (string $role, $default = null) {
+            return array_get($this->def, 'issue_extra.' . $role, $default ?? $role);
+        };
+        $plan = [];
+        foreach (['subject', 'type', 'status', 'priority', 'assignees', 'milestone', 'category', 'start', 'due', 'progress', 'estimate', 'actual', 'parent'] as $key) {
+            $plan[$key] = array_get($is, $key);
+        }
+        $plan['key'] = strval(array_get($this->def, 'issue.key', 'issue_key'));
+        $plan['recurrence'] = strval($extra('recurrence', PortalSchema::ISSUE_COLUMNS['recurrence']));
+        $plan['due_time'] = strval($extra('due_time'));
+        $plan['start_time'] = strval($extra('start_time'));
+        foreach (['sub_assignees', 'managers', 'reviewers', 'notified_users'] as $role) {
+            $plan[$role] = $extra($role);
+        }
+        $plan['difficulty'] = $extra('difficulty');
+        $plan['attributes'] = strval($extra('attributes', PortalSchema::ISSUE_COLUMNS['attributes']));
+        $plan['differs'] = PortalTime::differs();
+
+        return $plan;
+    }
+
+    /**
+     * @param array<string, mixed>|null $plan issueRowPlan (a list passes it once; null: read here)
+     */
+    protected function buildIssueRow($project, $issue, bool $lean = false, ?array $plan = null)
+    {
+        $p = $plan ?? $this->issueRowPlan();
         $v = $issue->value;
+        // id and times from the raw attributes, read once: ->id and ->updated_at go through
+        // Eloquent's accessors, and ->updated_at makes a Carbon each time. The raw time is
+        // the text the database gave, cut to "Y-m-d H:i:s": the same as (string) ->updated_at, which
+        // the save compares the version with (PmIssueService), also where the database adds the
+        // fraction of a second (SQL Server).
+        $raw = $issue->getAttributes();
+        $id = isset($raw['id']) ? intval($raw['id']) : intval($issue->id);
+        $updated = array_key_exists('updated_at', $raw) ? $raw['updated_at'] : $issue->updated_at;
+        $updated = ($updated === null || $updated === '') ? null : (is_string($updated) ? substr($updated, 0, 19) : (string) $updated);
+        $created = array_key_exists('created_at', $raw) ? $raw['created_at'] : $issue->created_at;
 
         $row = [
-            'id' => $issue->id,
-            'key' => $lean ? null : $this->issueKey($project, $issue->id),
+            'id' => $id,
+            'key' => $lean ? null : $this->issueKey($project, $id),
             // The issue key the address uses.
-            'ik' => $this->issueKeyFrom($v),
-            'url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id]),
-            'edit_url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $issue->id, 'edit']),
-            'subject' => strval(array_get($v, array_get($is, 'subject'), '')),
+            'ik' => $this->issueKeyIn($v, $p['key']),
+            'url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $id]),
+            'edit_url' => $lean ? null : admin_url('data', [$this->issue_table->table_name, $id, 'edit']),
+            'subject' => strval(array_get($v, $p['subject'], '')),
             // Schema 19: the second subject line (empty before the upgrade).
             'sub' => strval(array_get($v, 'subject_sub', '')),
             // Schema 20: daily / weekdays / weekly / monthly / yearly, or ''.
-            'rc' => strval(array_get($v, strval(array_get($this->def, 'issue_extra.recurrence', PortalSchema::ISSUE_COLUMNS['recurrence'])), '')),
-            'ty' => strval(array_get($v, array_get($is, 'type'), '')),
-            'st' => strval(array_get($v, array_get($is, 'status'), '')),
-            'pr' => strval(array_get($v, array_get($is, 'priority'), '')),
-            'as' => collect((array) array_get($v, array_get($is, 'assignees'), []))->map(function ($v) { return intval($v); })->values(),
-            'ms' => strval(array_get($v, array_get($is, 'milestone'), '')),
-            'cat' => collect((array) array_get($v, array_get($is, 'category'), []))->map('strval')->values(),
-            'sd' => $this->rawDate(array_get($v, array_get($is, 'start'))),
-            'dd' => $this->rawDate(array_get($v, array_get($is, 'due'))),
+            'rc' => strval(array_get($v, $p['recurrence'], '')),
+            'ty' => strval(array_get($v, $p['type'], '')),
+            'st' => strval(array_get($v, $p['status'], '')),
+            'pr' => strval(array_get($v, $p['priority'], '')),
+            // plain arrays (no Collection): the rows are kept in the cache as they are, without a
+            // JSON round trip per row
+            'as' => array_values(array_map('intval', (array) array_get($v, $p['assignees'], []))),
+            'ms' => strval(array_get($v, $p['milestone'], '')),
+            'cat' => array_values(array_map('strval', (array) array_get($v, $p['category'], []))),
+            'sd' => $this->rawDate(array_get($v, $p['start'])),
+            'dd' => $this->rawDate(array_get($v, $p['due'])),
             // Schema 22: HH:MM on the due date, or '' for the whole day.
-            'dt' => $this->dueTime($v),
-            'pg' => is_numeric(array_get($v, array_get($is, 'progress'))) ? floatval(array_get($v, array_get($is, 'progress'))) : null,
+            'dt' => $this->dueTimeIn($v, $p['due_time']),
+            // Schema 33: HH:MM on the start date, or '' for the whole day.
+            'stm' => $this->dueTimeIn($v, $p['start_time']),
+            'pg' => is_numeric(array_get($v, $p['progress'])) ? floatval(array_get($v, $p['progress'])) : null,
             // Numbers or nothing, like the progress above: the screen prints
             // the hours straight into the page, and a column that is not a
             // decimal one could otherwise hand it any text at all.
-            'eh' => is_numeric(array_get($v, array_get($is, 'estimate'))) ? floatval(array_get($v, array_get($is, 'estimate'))) : null,
-            'ah' => is_numeric(array_get($v, array_get($is, 'actual'))) ? floatval(array_get($v, array_get($is, 'actual'))) : null,
-            'parent' => intval(array_get($v, array_get($is, 'parent'))) ?: null,
-            'up' => ($lean && $issue->updated_at && !PortalTime::differs()) ? null : $this->fmtAt($issue->updated_at ?? $issue->created_at),
+            'eh' => is_numeric(array_get($v, $p['estimate'])) ? floatval(array_get($v, $p['estimate'])) : null,
+            'ah' => is_numeric(array_get($v, $p['actual'])) ? floatval(array_get($v, $p['actual'])) : null,
+            'parent' => intval(array_get($v, $p['parent'])) ?: null,
+            'up' => ($lean && $updated !== null && !$p['differs']) ? null : $this->fmtAt($updated ?? $created),
             // The version as the server compares it, sent back with an edit
             // so a change made in between is refused rather than overwritten.
-            'ua' => $issue->updated_at ? (string) $issue->updated_at : null,
+            'ua' => $updated,
             // Who raised it. The dashboard already offers a 作成 list off this
             // column; carrying it on the row lets the project's own list do
             // the same without a second query.
             'by' => intval($issue->created_user_id) ?: null,
             // Schema 27: sub-assignees, managers, reviewers and difficulty
             // (empty before the upgrade).
-            'sa' => $this->userIds($v, 'sub_assignees'),
-            'mg' => $this->userIds($v, 'managers'),
-            'rv' => $this->userIds($v, 'reviewers'),
-            'df' => strval(array_get($v, array_get($this->def, 'issue_extra.difficulty', 'difficulty'), '')),
+            'sa' => $this->userIdsIn($v, $p['sub_assignees']),
+            'mg' => $this->userIdsIn($v, $p['managers']),
+            'rv' => $this->userIdsIn($v, $p['reviewers']),
+            'df' => strval(array_get($v, $p['difficulty'], '')),
             // The people told of every change (お知らせ先), shown and set on
             // the issue's own side as well as in the form.
-            'nu' => $this->userIds($v, 'notified_users'),
+            'nu' => $this->userIdsIn($v, $p['notified_users']),
             // the custom attributes: definition id => value
-            'at' => PortalAttributes::decode(array_get($v, PortalAttributes::column())),
+            // the column from the definition this controller already holds: PortalAttributes::column()
+            // builds PortalDefinition::config() again, once per row (5,000 times on a big project)
+            'at' => PortalAttributes::decode(array_get($v, $p['attributes'])),
         ];
         if ($lean) {
             // Rebuilt by the page's script (unpackRows) from the id, the
@@ -4124,7 +4602,7 @@ class PmPortalController extends AdminControllerBase
             unset($row['url'], $row['edit_url'], $row['key']);
             // The shown time is ua cut short - in the time zone of the site.
             // For a user in another time zone it is sent as formatted.
-            if ($issue->updated_at && !PortalTime::differs()) {
+            if ($updated !== null && !$p['differs']) {
                 unset($row['up']);
             }
         }
@@ -4142,7 +4620,17 @@ class PmPortalController extends AdminControllerBase
      */
     protected function issueKeyFrom($value): string
     {
-        $key = array_get((array) $value, strval(array_get($this->def, 'issue.key', 'issue_key')));
+        return $this->issueKeyIn($value, strval(array_get($this->def, 'issue.key', 'issue_key')));
+    }
+
+    /**
+     * issueKeyFrom off the column (issueRowPlan)
+     *
+     * @param mixed $value the issue's value array
+     */
+    protected function issueKeyIn($value, string $column): string
+    {
+        $key = array_get((array) $value, $column);
         $key = is_scalar($key) ? trim(strval($key)) : '';
 
         return preg_match('/^[A-Za-z0-9_\-]{1,64}$/', $key) ? $key : '';
@@ -4153,7 +4641,7 @@ class PmPortalController extends AdminControllerBase
      * empty ones; the script puts them back (see unpackRows in script).
      */
     const ROW_DEFAULTS = [
-        'sub' => '', 'rc' => '', 'ms' => '', 'dt' => '', 'df' => '',
+        'sub' => '', 'rc' => '', 'ms' => '', 'dt' => '', 'stm' => '', 'df' => '',
         'sd' => null, 'dd' => null, 'pg' => null, 'eh' => null, 'ah' => null, 'parent' => null, 'by' => null,
         'as' => [], 'cat' => [], 'sa' => [], 'mg' => [], 'rv' => [], 'nu' => [], 'at' => [],
         'my_rv' => false, 'star' => 0, 'my_star' => false, 'my_watch' => false, 'my_fav' => false, 'al' => '', 'unread' => false,
@@ -4194,10 +4682,13 @@ class PmPortalController extends AdminControllerBase
     protected function issueExtraOn(): array
     {
         $out = [];
-        foreach (array_merge(PortalSchema::ROLE_COLUMNS, ['difficulty', 'notified_users']) as $role) {
+        foreach (array_merge(PortalSchema::ROLE_COLUMNS, ['difficulty', 'notified_users', 'start_time']) as $role) {
             $column = strval(array_get($this->def, 'issue_extra.' . $role, PortalSchema::ISSUE_COLUMNS[$role] ?? $role));
             $out[$role] = $column !== '' && CustomColumn::getEloquent($column, $this->issue_table) !== null;
         }
+        // the column of the custom attributes' values: set in place from the issue's info box
+        $column = PortalAttributes::column();
+        $out['attributes'] = PortalAttributes::exists() && $column !== '' && CustomColumn::getEloquent($column, $this->issue_table) !== null;
 
         return $out;
     }
@@ -4211,8 +4702,18 @@ class PmPortalController extends AdminControllerBase
      */
     protected function userIds($value, string $role): array
     {
-        $column = array_get($this->def, 'issue_extra.' . $role, $role);
+        return $this->userIdsIn($value, array_get($this->def, 'issue_extra.' . $role, $role));
+    }
 
+    /**
+     * userIds off the column (issueRowPlan)
+     *
+     * @param mixed $value the issue's value array
+     * @param mixed $column
+     * @return array<int, int>
+     */
+    protected function userIdsIn($value, $column): array
+    {
         return array_values(array_filter(array_map('intval', (array) array_get((array) $value, $column, []))));
     }
 
@@ -4407,6 +4908,14 @@ class PmPortalController extends AdminControllerBase
      * @param mixed $me
      * @return array<string, mixed>
      */
+    /**
+     * The wiki read light: the attachments of all the pages in one query (not one a page), and a page's
+     * label only when it has no title. false: as before (tools/test-pm-wiki-db.php compares the two).
+     *
+     * @var bool
+     */
+    protected $wikiLight = true;
+
     protected function buildWiki($project, $me)
     {
         $wiki_table = CustomTable::getEloquent($this->def['wiki_table']);
@@ -4425,13 +4934,20 @@ class PmPortalController extends AdminControllerBase
         $stars = Star::counts(Star::TYPE_STAR, $wiki_table->table_name, $ids);
         $my_stars = Star::mine(Star::TYPE_STAR, $wiki_table->table_name, $ids, $me);
         $keeps_history = boolval($wiki_table->getOption('revision_flg', true));
+        $documents = $this->wikiLight ? $this->wikiDocuments($wiki_table, $project) : null;
+        $numbers = isset($documents) ? $this->wikiDocumentNumbers($documents) : null;
+        $titleKey = array_get($wk, 'title');
 
         $out = [];
         foreach ($pages as $page) {
-            $docs = $this->wikiPageFiles($page);
+            $docs = isset($documents)
+                ? $this->wikiPageFiles($page, $documents[intval($page->id)] ?? [], $numbers)
+                : $this->wikiPageFiles($page);
             $out[] = [
                 'id' => $page->id,
-                'title' => strval(array_get($page->value, array_get($wk, 'title'), $page->getLabel())),
+                'title' => strval($this->wikiLight && is_string($titleKey) && strpos($titleKey, '.') === false
+                    ? (array_key_exists($titleKey, (array) $page->value) ? $page->value[$titleKey] : $page->getLabel())
+                    : array_get($page->value, $titleKey, $page->getLabel())),
                 'parent' => intval(array_get($page->value, array_get($wk, 'parent'))) ?: null,
                 'content' => strval(array_get($page->value, array_get($wk, 'content'), '')),
                 'up' => $this->fmtAt($page->updated_at ?? $page->created_at),
@@ -4632,13 +5148,62 @@ class PmPortalController extends AdminControllerBase
      *
      * @return array<int, array<string, mixed>>
      */
-    protected function wikiPageFiles($page): array
+    /**
+     * The documents of all the wiki pages of a project, in one query, by page id: what getDocuments gives
+     * a page (the same model and its scopes, parent_type the wiki table, in the order of the table).
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    protected function wikiDocuments(CustomTable $wiki_table, $project): array
     {
-        $documents = $page->getDocuments(['count' => 10]);
+        $pageIds = \DB::table(getDBTableName($wiki_table))
+            ->where('parent_id', $project->id)
+            ->where('parent_type', $this->project_table->table_name)
+            ->select('id');
+        $byPage = [];
+        foreach (getModelName(SystemTableName::DOCUMENT)::where('parent_type', $wiki_table->table_name)
+            ->whereIn('parent_id', $pageIds)
+            ->orderBy('id')
+            ->get() as $doc) {
+            $byPage[intval($doc->parent_id)][] = $doc;
+        }
+
+        return $byPage;
+    }
+
+    /**
+     * The version numbers of all those documents at once (PortalAttachEdit::numbers), null when not used.
+     *
+     * @param array<int, array<int, mixed>> $documents
+     * @return array<int, int>|null
+     */
+    protected function wikiDocumentNumbers(array $documents): ?array
+    {
+        if (!PortalAttachEdit::enabled()) {
+            return null;
+        }
+        $ids = [];
+        foreach ($documents as $docs) {
+            foreach ($docs as $doc) {
+                $ids[] = intval($doc->id);
+            }
+        }
+
+        return PortalAttachEdit::numbers($ids);
+    }
+
+    /**
+     * @param iterable<mixed>|null $documents the page's documents when read before (wikiDocuments)
+     * @param array<int, int>|null $numbers their version numbers when read before (wikiDocumentNumbers)
+     */
+    protected function wikiPageFiles($page, $documents = null, ?array $numbers = null): array
+    {
+        // getDocuments: every document of the page (its count is for paginate only), in the order of the table
+        $documents = $documents ?? $page->getDocuments(['count' => 10]);
         $attachOn = PortalAttachEdit::enabled();
-        $nos = $attachOn ? PortalAttachEdit::numbers(array_map(function ($d) {
+        $nos = !$attachOn ? [] : ($numbers ?? PortalAttachEdit::numbers(array_map(function ($d) {
             return intval($d->id);
-        }, is_array($documents) ? $documents : iterator_to_array($documents))) : [];
+        }, is_array($documents) ? $documents : iterator_to_array($documents))));
         $docs = [];
         foreach ($documents as $doc) {
             $name = strval(array_get($doc->value, 'document_name', ''));
@@ -4676,7 +5241,7 @@ class PmPortalController extends AdminControllerBase
      * @param mixed $issue_id
      * @return string
      */
-    protected function issueKey($project, $issue_id)
+    public function issueKey($project, $issue_id)
     {
         $key = strtoupper(strval(array_get($project->value, array_get($this->def['project'], 'key'), '')));
 
@@ -4780,7 +5345,9 @@ class PmPortalController extends AdminControllerBase
                 $label = strval($row->getLabel());
             }
             // the names ExmentPM gave the states, kinds and priorities, in the reader's language
-            $label = PortalI18n::labelOf($target->table_name, $label);
+            $before = PortalI18n::labelOf($target->table_name, $label);
+            // and the names the site gave a priority or a reason in that language (PortalTranslations)
+            $label = PortalI18n::labelOf($target->table_name, $label, is_array($row->value) ? $row->value : (array) $row->value);
 
             $color = isset($map['color']) ? strval(array_get($row->value, $map['color'], '')) : '';
             $entry = [
@@ -4788,6 +5355,11 @@ class PmPortalController extends AdminControllerBase
                 'c' => $this->safeColor($color, $index),
                 'o' => $index,
             ];
+            // b: the name as it read before (the lists of all the projects filter by it: their
+            // addresses and saved conditions stay the same when a translation is added)
+            if ($before !== $label) {
+                $entry['b'] = $before;
+            }
             if (isset($map['done'])) {
                 $entry['done'] = boolval(array_get($row->value, $map['done']));
             }
@@ -5079,7 +5651,7 @@ class PmPortalController extends AdminControllerBase
      * @param array<int, mixed> $ids
      * @return array<string, array<string, string>>
      */
-    protected function usersFor(array $ids)
+    public function usersFor(array $ids)
     {
         $ids = array_values(array_filter(array_unique(array_map('intval', $ids))));
         if (empty($ids)) {
@@ -5192,6 +5764,16 @@ class PmPortalController extends AdminControllerBase
     /** The ids takeSorted() sorts at most (the first step reads them unsorted). */
     const SORT_MATCH_CAP = 20000;
 
+    /**
+     * takeSorted() on MySQL / MariaDB: the ids that match go to the second step as a derived table
+     * (the same query and LIMIT, materialized by the server) instead of a list of thousands of ids
+     * sent back in an IN (...): the same ids in the same order, 28 ms to 9 ms for 3,000 issues.
+     * false: as before (tools/test-pm-sorted-db.php compares the two).
+     *
+     * @var bool
+     */
+    public static $sortSubquery = true;
+
     public static function takeSorted($query, int $take, int $skip = 0, ?array $columns = null)
     {
         $eloquent = $query instanceof \Illuminate\Database\Eloquent\Builder;
@@ -5205,9 +5787,16 @@ class PmPortalController extends AdminControllerBase
         $matchBase->bindings['select'] = [];
         $matchBase->offset = null;
         $matchBase->limit = null;
-        $matched = $match->select($table . '.id')->take(static::SORT_MATCH_CAP)->pluck($table . '.id')->all();
-        if (empty($matched)) {
-            return $eloquent ? $query->getModel()->newCollection() : collect();
+        // (from the base query, the scopes applied: Eloquent's pluck puts each id through the
+        // model's cast - 130 ms for 5,000 ids)
+        $match->select($table . '.id')->take(static::SORT_MATCH_CAP);
+        $matchQuery = $eloquent ? $match->toBase() : $match;
+        $derived = static::$sortSubquery && in_array($matchQuery->getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+        if (!$derived) {
+            $matched = $matchQuery->pluck($table . '.id')->all();
+            if (empty($matched)) {
+                return $eloquent ? $query->getModel()->newCollection() : collect();
+            }
         }
         // 2. those ids in the order: the WHERE reads nothing but the id now
         $keys = clone $query;
@@ -5216,12 +5805,18 @@ class PmPortalController extends AdminControllerBase
         $keysBase->bindings['where'] = [];
         $keysBase->columns = null;
         $keysBase->bindings['select'] = [];
-        $keys->select($table . '.id')->whereIn($table . '.id', $matched);
+        if ($derived) {
+            // joined to a derived table (the LIMIT makes the server read it first, apart from the sort; a join
+            // lets it start from those ids rather than from the whole table, which an IN (subquery) did not always)
+            $keys->select($table . '.id')->joinSub($matchQuery, 'pm_sorted_match', 'pm_sorted_match.id', '=', $table . '.id');
+        } else {
+            $keys->select($table . '.id')->whereIn($table . '.id', $matched);
+        }
         if ($skip > 0) {
             $keys->skip($skip);
         }
         $keys->take($take);
-        $ids = $keys->pluck($table . '.id')->map(function ($v) {
+        $ids = ($eloquent ? $keys->toBase() : $keys)->pluck($table . '.id')->map(function ($v) {
             return intval($v);
         })->all();
         $empty = $eloquent ? $query->getModel()->newCollection() : collect();
@@ -5372,15 +5967,17 @@ class PmPortalController extends AdminControllerBase
             $names[intval($uid)] = strval(is_array($u) ? ($u['n'] ?? '') : $u);
         }
         $rows = [];
+        // in the reader's language: the name and the choices the site gave it (PortalTranslations)
+        $locale = PortalI18n::locale();
         foreach ($ids as $id) {
             $d = $defs[$id] ?? null;
             if ($d === null || json_encode($old[$id] ?? null) === json_encode($new[$id] ?? null)) {
                 continue;
             }
             $rows[] = [
-                $d['label'],
-                mb_strimwidth(PortalAttributes::text($d, $old[$id] ?? null, $names), 0, 40, '…'),
-                mb_strimwidth(PortalAttributes::text($d, $new[$id] ?? null, $names), 0, 40, '…'),
+                PortalAttributes::labelFor($d, $locale),
+                mb_strimwidth(PortalAttributes::text($d, $old[$id] ?? null, $names, $locale), 0, 40, '…'),
+                mb_strimwidth(PortalAttributes::text($d, $new[$id] ?? null, $names, $locale), 0, 40, '…'),
             ];
         }
         return $rows;

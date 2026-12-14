@@ -59,11 +59,11 @@ trait PortalExportTrait
         }
 
         $columns = $this->exportColumns($all);
-        // the project's custom attributes, a column each, after the others
+        // the custom attributes (the shared ones, then the project's own), a column each, after the others
         $attrNames = [];
-        if (PortalAttributes::projectOn($project)) {
+        if (PortalAttributes::active($project)) {
             $people = [];
-            foreach (PortalAttributes::forProject(intval($project->id)) as $d) {
+            foreach (PortalAttributes::forIssues($project) as $d) {
                 $columns['attr:' . $d['id']] = ['label' => $d['label'], 'type' => $d['type'] === 'number' ? 'number' : ($d['type'] === 'date' ? 'date' : 'text'), 'col' => null, 'attr' => $d];
                 if ($d['type'] === 'user') {
                     foreach ($issues as $issue) {
@@ -150,6 +150,7 @@ trait PortalExportTrait
             'milestone' => $screen['milestone'],
             'parent' => ['label' => $t('parent'), 'type' => 'text', 'col' => $is['parent'] ?? null],
             'start' => $screen['start'],
+            'start_time' => ['label' => $t('start_time'), 'type' => 'text', 'col' => $extra['start_time'] ?? 'start_time'],
             'due' => $screen['due'],
             'due_time' => ['label' => $t('due_time'), 'type' => 'text', 'col' => $extra['due_time'] ?? 'due_time'],
             'progress' => $screen['progress'],
@@ -281,8 +282,8 @@ trait PortalExportTrait
             $d = $this->rawDate($raw);
             return $d === '' || $d === null ? null : $d;
         }
-        if ($key === 'due_time') {
-            return $this->dueTime($issue->value);
+        if ($key === 'due_time' || $key === 'start_time') {
+            return $this->dueTime($issue->value, $key);
         }
         if (is_nullorempty($raw)) {
             return '';

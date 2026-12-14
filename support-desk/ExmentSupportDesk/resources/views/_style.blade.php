@@ -121,6 +121,8 @@
 .sd-flash a,.sd-warn a{color:inherit;text-decoration:underline;font-weight:600}
 .sd-grid3{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
 @media (max-width:1100px){.sd-grid3{grid-template-columns:minmax(0,1fr)}}
+/* a card with a form of its own (the senders of the settings) spans the two columns: the side column is too narrow for a label and its field */
+.sd-grid3>.sd-wide{grid-column:1/-1}
 .sd-scroll{overflow-x:auto;margin:0 -20px;padding:0 20px}
 .sd-table{width:100%;border-collapse:collapse}
 .sd-table th{font-size:11.5px;color:var(--sd-faint);font-weight:600;text-align:left;padding:8px 10px;border-bottom:1px solid var(--sd-line);white-space:nowrap;text-transform:none;background:transparent}

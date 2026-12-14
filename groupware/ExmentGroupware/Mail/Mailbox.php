@@ -54,8 +54,8 @@ class Mailbox
         $a = $this->account;
         $imap = new ImapClient(30);
         try {
-            HostGuard::check(strval($a->imap_host), intval($a->imap_port));
-            $imap->connect(strval($a->imap_host), intval($a->imap_port), strval($a->imap_security));
+            $ip = HostGuard::check(strval($a->imap_host), intval($a->imap_port), strval($a->imap_security));
+            $imap->connect(strval($a->imap_host), intval($a->imap_port), strval($a->imap_security), $ip);
             if ($a->auth_type === 'oauth') {
                 $imap->authenticateXoauth2(strval($a->username), $this->oauth->accessToken($a));
             } else {

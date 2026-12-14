@@ -294,6 +294,114 @@ class Syncer
         // run that took everything, so a half-done first import is not
         // mistaken for deletions.
         $this->dailyCheck(!$failed && count($todo) < $limit);
+
+        $this->wiki();
+        $this->pullRequests();
+        $this->sharedFiles();
+    }
+
+    /**
+     * The pull requests of the Backlog project's Git repositories, kept in the Wiki, while the
+     * Exment project uses the Wiki. A failure here is a problem of the run, never the run.
+     */
+    protected function pullRequests(): void
+    {
+        try {
+            if (!WikiImporter::wanted($this->conn)) {
+                return;
+            }
+            static::ensureExmentPM();
+            $importer = new PullRequestImporter(
+                $this->conn,
+                $this->bl,
+                function (string $line) {
+                    $this->problem($line);
+                },
+                function (...$args) {
+                    $this->stamp(...$args);
+                },
+                function (int $exmentId) {
+                    return UrlMap::exmentUrl('issue', $exmentId, null);
+                }
+            );
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Git: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog pull requests of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
+    }
+
+    /**
+     * The Backlog project's shared files, while the Exment project uses Files. A failure here is a
+     * problem of the run, never the run.
+     */
+    protected function sharedFiles(): void
+    {
+        try {
+            if (!SharedFileImporter::wanted($this->conn)) {
+                return;
+            }
+            // the workspace of the project is ExmentPM's (PortalFiles)
+            static::ensureExmentPM();
+            $importer = new SharedFileImporter($this->conn, $this->bl, function (string $line) {
+                $this->problem($line);
+            });
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Files: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog shared files of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
+    }
+
+    /** ExmentPM's classes, loaded once when Exment has not loaded them yet. */
+    public static function ensureExmentPM(): void
+    {
+        if (!static::$pmLoadTried && !class_exists('App\Plugins\ExmentPM\PortalDefinition')) {
+            static::$pmLoadTried = true;
+            static::loadExmentPM();
+        }
+    }
+
+    /**
+     * The Backlog project's Wiki pages, while the Exment project uses the Wiki. A failure here is
+     * a problem of the run, never the run: the issues are written.
+     */
+    protected function wiki(): void
+    {
+        try {
+            if (!WikiImporter::wanted($this->conn)) {
+                return;
+            }
+            $importer = new WikiImporter(
+                $this->conn,
+                $this->bl,
+                function (string $line) {
+                    $this->problem($line);
+                },
+                function (...$args) {
+                    $this->stamp(...$args);
+                }
+            );
+            $importer->run();
+            foreach ($importer->counts as $key => $n) {
+                $this->counts[$key] = ($this->counts[$key] ?? 0) + $n;
+            }
+        } catch (\Throwable $e) {
+            $this->counts['error']++;
+            $error = Secrets::scrub($e->getMessage(), [Connections::apiKey($this->conn)]);
+            $this->problem('Wiki: ' . Lang::t('problem_error') . ' ' . mb_substr($error, 0, 300));
+            Log::warning('pm_backlog wiki of connection ' . intval($this->conn->id) . ': ' . $error);
+        }
     }
 
     /**
@@ -683,7 +791,16 @@ class Syncer
                 $this->problem(Lang::t('problem_file_too_big', ['key' => $issue['issueKey'], 'name' => $name]));
                 continue;
             }
-            $bytes = $this->bl->download('issues/' . intval($issue['id']) . '/attachments/' . $aid);
+            try {
+                $bytes = $this->bl->download('issues/' . intval($issue['id']) . '/attachments/' . $aid, static::MAX_FILE_BYTES);
+            } catch (BacklogException $e) {
+                if ($e->getCode() !== Backlog::TOO_BIG) {
+                    throw $e;
+                }
+                // bigger than Backlog said (or it said nothing)
+                $this->problem(Lang::t('problem_file_too_big', ['key' => $issue['issueKey'], 'name' => $name]));
+                continue;
+            }
             $file = \Exceedone\Exment\Model\File::storeAs(
                 \Exceedone\Exment\Enums\FileType::CUSTOM_VALUE_DOCUMENT, $bytes, $this->issueTable->table_name, $name
             )->saveCustomValue($row->id, null, $this->issueTable);

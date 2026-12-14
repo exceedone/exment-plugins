@@ -5,7 +5,7 @@
     // the row by who is asking, so the button carries no user id.
     function rvBar(e) {
         if (!e.rv || !e.rv.length) { return ''; }
-        var mine = null;
+        var mine = /** @type {any} */ (null);
         var chips = e.rv.map(function (r) {
             if (String(r.by) === String(D.me)) { mine = r; }
             return '<span class="pp-rvp ' + (r.ok ? 'ok' : 'wait') + '" title="' +

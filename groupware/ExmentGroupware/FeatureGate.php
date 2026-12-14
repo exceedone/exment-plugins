@@ -91,8 +91,8 @@ class FeatureGate
             return;
         }
         call_user_func([static::FEATURES, 'register'], static::MAIL, [
-            'label' => static::text('feature_mail', 'メール'),
-            'description' => static::text('feature_mail_help', 'ブラウザーで、今お使いのメール（Xserver・KAGOYA・Microsoft 365・Gmail・そのほかの IMAP / SMTP のサーバー）を読む・書く・送る（Exment Plugin Groupware）。'),
+            'label' => static::text('feature_mail'),
+            'description' => static::text('feature_mail_help'),
             'endpoints' => [$plugin->getRouteUri('mail')],
             'plugin' => $plugin->plugin_name,
             // the plugin had the mail before Feature management: it stays on in the sites
@@ -115,24 +115,26 @@ class FeatureGate
         $office = new IbisOffice($plugin);
         $missing = !$office->isAvailable() && $office->customUrl() === null;
         $update = $office->customUrl() === null && $office->updateAvailable();
-        $description = 'ブラウザーで Word・Excel・PowerPoint を開く・編集する（ファイル共有とデータの添付。Exment Plugin Groupware の ibisOffice）。';
+        // the texts in the language of the user (resources/lang): the description is made of
+        // several lines, with the versions in it, so it is put together here, not by Exment
+        $description = GwText::get('feature_office_help');
         if (!$missing) {
             if ($office->customUrl() !== null) {
-                $description .= ' ほかの場所の ibisOffice を使います。';
+                $description .= ' ' . GwText::get('feature_office_elsewhere');
             } elseif ($update) {
-                $description .= ' ibisOffice ' . $office->activeVersion() . ' がこのサイトに入っています。新しい版 ' . IbisOffice::VERSION . ' があります（更新するまでは、今の版で開きます）。';
+                $description .= ' ' . GwText::get('feature_office_update', ['active' => $office->activeVersion(), 'version' => IbisOffice::VERSION]);
             } else {
-                $description .= ' ibisOffice ' . IbisOffice::VERSION . ' がこのサイトに入っています。';
+                $description .= ' ' . GwText::get('feature_office_installed', ['version' => IbisOffice::VERSION]);
             }
         } else {
-            $description .= ' ibisOffice がまだ入っていません。入れるには、PHP の zip の拡張と、サイトの public/ に約 125MB の空きが要ります（LibreOffice は要りません）。';
+            $description .= ' ' . GwText::get('feature_office_missing');
             $problems = $office->problems();
             if (!empty($problems)) {
-                $description .= ' 今は入れられません: ' . implode(' ', $problems);
+                $description .= ' ' . GwText::get('feature_office_problems', ['problems' => implode(' ', $problems)]);
             }
         }
         $definition = [
-            'label' => static::text('feature_office', 'Office（ibisOffice）'),
+            'label' => static::text('feature_office'),
             'description' => $description,
             'endpoints' => [$plugin->getRouteUri('office'), $plugin->getRouteUri('view'), $plugin->getRouteUri('edit'), $plugin->getRouteUri('blank')],
             'plugin' => $plugin->plugin_name,
@@ -140,9 +142,9 @@ class FeatureGate
             'manual' => 'plugin_groupware?id=office',
         ];
         if ($missing) {
-            $definition['action'] = ['label' => 'ibisOffice をインストール', 'url' => $plugin->getFullUrl()];
+            $definition['action'] = ['label' => static::text('feature_office_install'), 'url' => $plugin->getFullUrl()];
         } elseif ($update) {
-            $definition['action'] = ['label' => 'ibisOffice を ' . IbisOffice::VERSION . ' に更新する', 'url' => $plugin->getFullUrl()];
+            $definition['action'] = ['label' => GwText::get('feature_office_update_to', ['version' => IbisOffice::VERSION]), 'url' => $plugin->getFullUrl()];
         }
         call_user_func([static::FEATURES, 'register'], static::OFFICE, $definition);
     }
@@ -154,8 +156,8 @@ class FeatureGate
             return;
         }
         call_user_func([static::FEATURES, 'register'], static::CALL, [
-            'label' => static::text('feature_call', '通話'),
-            'description' => static::text('feature_call_help', 'チャットのルームから、4 人までの声・カメラ・画面の共有で通話する（ブラウザーどうしで直接つなぐ。録音はしない）。'),
+            'label' => static::text('feature_call'),
+            'description' => static::text('feature_call_help'),
             'endpoints' => [],
             'plugin' => $plugin->plugin_name,
             'requires' => static::CHAT,
@@ -169,8 +171,8 @@ class FeatureGate
             return;
         }
         call_user_func([static::FEATURES, 'register'], static::CHAT, [
-            'label' => static::text('feature_chat', 'チャット'),
-            'description' => static::text('feature_chat_help', 'グループと 1 対 1 のルームで話す。@メンション・既読の人数・ファイル（Exment Plugin Groupware）。'),
+            'label' => static::text('feature_chat'),
+            'description' => static::text('feature_chat_help'),
             'endpoints' => [$plugin->getRouteUri('chat')],
             'plugin' => $plugin->plugin_name,
             'existing' => false,
@@ -180,11 +182,13 @@ class FeatureGate
     /**
      * The key of a text of the plugin's language files (resources/lang):
      * Exment translates it when it shows the page, in the language of the
-     * viewer. The Japanese text when Exment does not load those files.
+     * viewer. The text itself (GwText: read from the files, in the language of the
+     * request) when Exment does not load those files yet.
      */
-    protected static function text(string $key, string $default): string
+    protected static function text(string $key): string
     {
         $name = 'exment_exment_groupware::groupware.' . $key;
+        $default = GwText::get($key);
         if (!class_exists('Illuminate\Support\Facades\Lang')) {
             return $default;
         }
@@ -214,8 +218,8 @@ class FeatureGate
             return;
         }
         call_user_func([static::FEATURES, 'register'], static::CALENDAR, [
-            'label' => static::text('feature_calendar', 'カレンダー'),
-            'description' => static::text('feature_calendar_help', '共有のカレンダー：自分・ほかの人・部署の予定を日・週・月・リストで表示、繰り返し、参加者と返事、公開の範囲（Exment Plugin Groupware）。'),
+            'label' => static::text('feature_calendar'),
+            'description' => static::text('feature_calendar_help'),
             'endpoints' => [$plugin->getRouteUri('cal')],
             'plugin' => $plugin->plugin_name,
         ]);
@@ -235,8 +239,8 @@ class FeatureGate
             return;
         }
         call_user_func([static::FEATURES, 'register'], static::CALENDAR_LINKS, [
-            'label' => static::text('feature_calendar_links', 'カレンダーの連携（ICS）'),
-            'description' => static::text('feature_calendar_links_help', '自分のカレンダーを ICS の URL でほかのカレンダーに見せる・ほかのカレンダー（ICS の URL）を読みこむ（Exment Plugin Groupware）。'),
+            'label' => static::text('feature_calendar_links'),
+            'description' => static::text('feature_calendar_links_help'),
             'endpoints' => [],
             'plugin' => $plugin->plugin_name,
             'requires' => static::CALENDAR,

@@ -19,6 +19,26 @@
         return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
             ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
     }
+    // The children of an issue in other projects: from the detail when it carries them
+    // (res.xrel), else from the page (D.xkids, by the parent's id) - a prefetched detail does
+    // not. shown: the ones the user may open; hidden: how many of the others.
+    function crossChildren(id, res) {
+        var list = (res && res.xrel && res.xrel.children) || (D.xkids || {})[String(id)] || [];
+        var shown = list.filter(function (x) { return x && !x.hidden; });
+        return { all: list.length, shown: shown, hidden: list.length - shown.length };
+    }
+    // Their rows in the box of the children: the key, the title and a badge of the project,
+    // both opening the child in its project; the hidden ones only counted.
+    function crossChildRows(xc) {
+        return xc.shown.map(function (k) {
+            return '<div class="row pp-xchild"><div class="k"><span class="bl-key">' + esc(k.k) + '</span></div>' +
+                '<div class="v"><a class="bl-issuelink" href="' + esc(k.u) + '">' + esc(k.s) + '</a>' +
+                ' <a class="pp-xpj" href="' + esc(k.u) + '">' + esc(k.p) + '</a></div></div>';
+        }).join('') + (xc.hidden
+            ? '<div class="row pp-xchild-hidden"><div class="k"></div><div class="v"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+                esc(String(L.xkids_n || '').replace(':n', String(xc.hidden))) + '</small></div></div>'
+            : '');
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -28,6 +48,11 @@
             if (el) { el.inert = on; }
         });
         root.querySelectorAll('.pp-next-status').forEach(function (b) { b.disabled = on; });
+        // While the change is on its way the buttons of the status say so (a turning mark,
+        // aria-busy): a dimmed button alone looked like nothing was happening.
+        root.querySelectorAll('#pp-issue .pp-next-status, #pp-issue .pp-st-btn').forEach(function (b) {
+            if (on) { b.setAttribute('aria-busy', 'true'); } else { b.removeAttribute('aria-busy'); }
+        });
     }
     // The page carries the details of its issues, so opening one costs no
     // request at all - which is the only thing that helps here: a request
@@ -97,6 +122,7 @@
             if (!DET[id].partial) { return; }
             var seq = ++DET_SEQ;
             ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
                 return $.getJSON(D.urls.base + '/issue/' + id);
             }).then(function (res) {
                 if (!alive() || !res || !res.ok) { return; }
@@ -114,18 +140,18 @@
         }
         fetchDetails(id, false, epoch);
     }
-    // Only a project bigger than the embed limit ever gets here. One request
-    // then brings the missing issue AND its neighbours in the list, so the
-    // clicks around it are free too.
-    function fetchDetails(id, low, epoch) {
+    // Only a project bigger than the embed limit ever gets here. The request is
+    // for the issue asked for and no other: it used to bring 29 of its neighbours
+    // in the list as well, so the reader waited for thirty screens to see one
+    // (measured on a live site: 2.7 s for that request).
+    // more: other issues for the same request (the rows the list shows, ppListWarm).
+    function fetchDetails(id, low, epoch, more) {
         if (epoch === undefined) { epoch = detailEpoch; }
         var initialPaint = !issueById(id) && !DET[id];
-        var want = [id];
-        (D.issues || []).forEach(function (row) {
-            if (want.length < 30 && !own(DET, String(row.id)) && String(row.id) !== String(id)) { want.push(row.id); }
-        });
+        var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
         ppQueue(function () {
+            if (!alive()) { return null; }   // the page was replaced while this waited
             return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
         }, low).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
@@ -148,7 +174,7 @@
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
                 toast(L.post_fail, true);       // asked for an issue that is not here
-                location.hash = 'issues';
+                ppHashGo('issues');
             }
         }, function (xhr) {
             if (detailCurrent(id, epoch) && !DET[id]) {
@@ -156,12 +182,33 @@
             }
         });
     }
-    // Whatever the page could not embed is topped up once in the background.
-    function prefetchDetails() {
-        if (!(D.features && D.features.prefetch)) { return; }
-        var missing = (D.issues || []).filter(function (row) { return !DET[row.id]; });
-        if (!missing.length) { return; }
-        fetchDetails(missing[0].id, true);
+    // The list shows rows the reader is about to open. An issue whose screen did not come
+    // with the page costs a request when it is opened, and the reader waits for it; so the
+    // list asks, once it has stood still for a moment, for the screens of the rows it shows
+    // that the page does not hold - one request in the background for the page of the list
+    // on the screen (at most LIST_WARM_MAX), not for rows the reader does not see. Only on
+    // the list's own screen; not in the panel's frame, not on a light page, and not with
+    // exment.pmportal.prefetch switched off. A row opened before the answer is there is
+    // read on its own, as always.
+    var LIST_WARM_MAX = 30;
+    var listWarmTimer = null;
+    var listWarmAsked = {};
+    function ppListWarm() {
+        if (listWarmTimer) { clearTimeout(listWarmTimer); listWarmTimer = null; }
+        if (PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
+        listWarmTimer = setTimeout(function () {
+            listWarmTimer = null;
+            if (!alive() || document.hidden || String(currentScreen) !== 'issues') { return; }
+            var ids = [];
+            Array.prototype.forEach.call(document.querySelectorAll('#pp-issue-rows tr[data-issue]'), function (tr) {
+                var id = String(tr.getAttribute('data-issue') || '');
+                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, id) || !issueById(id)) { return; }
+                ids.push(id);
+            });
+            if (!ids.length) { return; }
+            ids.forEach(function (id) { listWarmAsked[id] = true; });
+            fetchDetails(ids[0], true, undefined, ids.slice(1));
+        }, 700);
     }
     function buildDetail(res) {
         var i = res.issue;
@@ -169,21 +216,25 @@
         // show() names the screen from what the list already knows; once the
         // detail lands it can name the ticket even if the list never had it.
         if (String(currentIssue) === String(i.id)) { setTitle(i.key + ' ' + i.subject); }
-        var next = null, seen = false;
-        (D.statuses || []).forEach(function (s) {
+        // in the panel: the page above names the issue in its head, and takes it as read
+        if (PP_FRAME && String(currentIssue) === String(i.id)) {
+            ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
+        }
+        var next = /** @type {any} */ (null), seen = false;
+        stOwn().forEach(function (s) {
             if (seen && !next) { next = s; }
-            if (s.k === i.st) { seen = true; }
+            if (String(s.k) === stSame(i.st)) { seen = true; }
         });
         // The way back is the trail above the issue (S19): where it sits, each
         // step a link, with no big button of its own.
-        var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
+        var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + (PP_FRAME ? '' : ppPanelSwitch('issue')) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
             '<span class="bl-key" style="font-size:14px;">' + esc(i.key) + '</span>' + ikCopyButton(i) +
             // the alias, and a way to set it
             (local.al ? '<span class="pp-al-d" title="' + esc(L.alias) + '">' + esc(local.al) + '</span>' : '') +
             (res.editable && D.can && D.can.alias ? '<a href="javascript:void(0);" class="pp-al-set" data-issue="' + esc(i.id) + '" data-al="' + esc(local.al || '') + '" title="' + esc(L.alias_set) + '"><i class="fa fa-tag"></i></a>' : '') +
             issueNav(i) +
             '<span style="margin-left:auto;display:flex;gap:8px;">' +
-            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '" style="padding:5px 12px;font-size:12px;">' +
+            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '"' + (cmtBusy ? ' disabled aria-busy="true"' : '') + ' style="padding:5px 12px;font-size:12px;">' +
                 '<i class="fa fa-arrow-right"></i> ' + fmt(esc(L.to_next), esc(next.l)) + '</button>' : '') +
             // Button map: the main action (the next status) and 編集 stay
             // buttons; everything else about the issue waits in its one ⋯
@@ -256,7 +307,7 @@
         ].concat(qfRoleProps(i), [
             ['ms', L.col_ms, ms ? '<i class="fa fa-flag-checkered" style="color:var(--bl-sub);margin-right:5px;"></i>' + esc(ms.l) : '—'],
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
-            ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
+            ['sd', L.col_sd, i.sd ? esc(startText(i)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
             // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
@@ -302,29 +353,29 @@
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
-        var xkids = (res.xrel && res.xrel.children) || [];
+        var xc = crossChildren(i.id, res);
+        var xkids = xc.shown;
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = (kids.length || xkids.length) ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xc.all) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
-        }).join('') + xkids.map(function (k) {
-            // a child in another project: its key says which (or only that one is there)
-            return '<div class="row"><div class="k">' + (k.hidden ? '' : '<span class="bl-key">' + esc(k.k) + '</span>') + '</div>' +
-                '<div class="v">' + xrelHtml(k, true) + '</div></div>';
-        }).join('') + (canAddChild
+        }).join('') + crossChildRows(xc) + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
                 + '<i class="fa fa-plus"></i> ' + esc(L.child_add) + '</a></div></div>'
             : '');
         // Backlog's childIssueSummary, from what the list already knows.
+        // (the children in other projects the user may open count too, done as the server said)
         var kidsAr = arIn('kids', i.id);
-        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr;
+        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr +
+            xkids.filter(function (k) { return !!k.done; }).length;
+        var kidsAll = kids.length + kidsAr + xkids.length;
         document.getElementById('pp-d-childsum').textContent =
-            (kids.length + kidsAr) ? fmt(L.children_done, kidsDone, kids.length + kidsAr) : '';
+            kidsAll ? fmt(L.children_done, kidsDone, kidsAll) : '';
 
         // What the reader had picked in the dock for this same issue outlives
         // the redraw - the status to move it to and who to tell - the way the
@@ -350,7 +401,7 @@
         var sel = document.getElementById('pp-cmt-status');
         var stNow = own(ST, i.st);
         sel.innerHTML = '<option value="">' + esc(fmt(L.st_keep, stNow ? stNow.l : i.st)) + '</option>' +
-            (D.statuses || []).filter(function (s) { return s.k !== i.st; }).map(function (s) {
+            stOwn().filter(function (s) { return String(s.k) !== stSame(i.st); }).map(function (s) {
                 return '<option value="' + esc(s.k) + '">→ ' + esc(s.l) + '</option>';
             }).join('');
         sel.disabled = !res.editable;
@@ -474,10 +525,12 @@
     // is stored under.
     var QE_COLS = {
         pr: 'priority', as: 'assignees', ms: 'milestone', cat: 'category',
-        sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
+        sd: 'start', stm: 'start_time', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
-        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users'
+        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
+        // the custom attributes' values, one JSON (an attribute set in place: qfOpen)
+        at: 'attributes'
     };
     // Column names live in the def map, not in this file: an install that
     // renamed one overrides the map instead of patching code. The columns the
@@ -761,7 +814,7 @@
             as: (i.as || []).map(String),
             ms: i.ms == null ? '' : String(i.ms),
             cat: (i.cat || []).map(String),
-            sd: i.sd || '', dd: i.dd || '', dt: i.dt || '',
+            sd: i.sd || '', stm: i.stm || '', dd: i.dd || '', dt: i.dt || '',
             eh: i.eh == null ? '' : String(i.eh),
             ah: i.ah == null ? '' : String(i.ah),
             pg: i.pg == null ? '' : String(i.pg),
@@ -842,7 +895,17 @@
             }), QE.base.df, L.empty), 'w-sel'));
         }
         box.appendChild(qeRow(L.col_cat, qeChips('cat', cats, QE.base.cat), 'w-full'));
-        box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        // The start time beside the start date, like the due time (schema 33),
+        // where the issue table has its column.
+        if (qeCol('start_time')) {
+            var sdRow = qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date pp-qe-due');
+            var stmIn = qeInput('stm', 'time', QE.base.stm, { title: L.col_stm, 'aria-label': L.col_stm });
+            stmIn.classList.add('pp-qe-dt');
+            sdRow.querySelector('.v').appendChild(stmIn);
+            box.appendChild(sdRow);
+        } else {
+            box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        }
         // The due time sits beside the due date it belongs to, small.
         var ddRow = qeRow(L.col_dd, qeInput('dd', 'date', QE.base.dd), 'w-date pp-qe-due');
         var dtIn = qeInput('dt', 'time', QE.base.dt, { title: L.col_dt, 'aria-label': L.col_dt });
@@ -957,7 +1020,7 @@
             out[name] = String(el.value == null ? '' : el.value);
             // The due time leaves as HH:MM, and 00:00 (where the picker's
             // spinner starts) as no time at all.
-            if (name === 'dt') { out[name] = qeRowValue('dt', out[name]) || ''; }
+            if (name === 'dt' || name === 'stm') { out[name] = qeRowValue(name, out[name]) || ''; }
         });
 
         return out;
@@ -1027,8 +1090,8 @@
             document.body.classList.remove('pp-dock-on');
             return;
         }
-        var host = screen.parentNode && screen.parentNode.getBoundingClientRect
-            ? screen.parentNode : screen;
+        var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect
+            ? screen.parentNode : screen);
         var r = host.getBoundingClientRect();
         dock.style.setProperty('--pp-dock-l', Math.round(r.left) + 'px');
         dock.style.setProperty('--pp-dock-w', Math.round(r.width) + 'px');
@@ -1078,7 +1141,7 @@
             && title.offsetParent !== null
             && title.getBoundingClientRect().bottom < top;
         if (on) {
-            var host = screen.parentNode && screen.parentNode.getBoundingClientRect ? screen.parentNode : screen;
+            var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect ? screen.parentNode : screen);
             var r = host.getBoundingClientRect();
             bar.style.setProperty('--pp-dbar-l', Math.round(r.left) + 'px');
             bar.style.setProperty('--pp-dbar-w', Math.round(r.width) + 'px');
@@ -1142,6 +1205,8 @@
         var stored = null;
         try { stored = localStorage.getItem('pmportal.fold.' + card.id); } catch (e) { /* ignore */ }
         var side = !!(card.parentNode && card.parentNode.id === 'pp-d-side');
+        // in the panel the issue's fields are always open at first: they are what is changed there
+        if (PP_FRAME && card.id === 'pp-d-propbox') { return; }
         if (stored === '1' || (stored === null && side && PHONE && PHONE.matches)) { card.classList.add('bl-collapsed'); }
     });
     // The boxes about the issue stand beside its text on a wide screen
@@ -1185,11 +1250,11 @@
     }
     document.addEventListener('click', function onPpMoreDoc(ev) {
         if (!alive()) { document.removeEventListener('click', onPpMoreDoc); return; }
-        if (!root.contains(ev.target)) { ppMoreClose(); }
+        if (!root.contains(/** @type {Node} */ (ev.target))) { ppMoreClose(); }
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
-        if (ev.key === 'Escape') { ppMoreClose(); }
+        if (ppEscKey(ev)) { ppMoreClose(); }
     });
     // The issue list scrolls inside its own frame on a wide screen, so its
     // column heads can stay at the frame's top (position:sticky only works
@@ -1311,7 +1376,8 @@
             } else if (p[0] === 'notify') {
                 show = true;
             } else if (p[0] === 'pg') {
-                show = Number(i.pg || 0) > 0 || String(p[2]).indexOf('pp-rollup') >= 0;
+                // 0 is a value (the list says 0%): not set only when there is none
+                show = (i.pg !== null && i.pg !== undefined && i.pg !== '' && isFinite(Number(i.pg))) || String(p[2]).indexOf('pp-rollup') >= 0;
             } else {
                 show = !empty(p[2]);
             }
@@ -1399,7 +1465,7 @@
     // endpoint, which notifies people and refuses a stale move).
     function stBtn(i, res) {
         if (!res || !res.editable || !(D.statuses || []).length) { return pill(i.st); }
-        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false">' +
+        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false"' + (cmtBusy ? ' aria-busy="true"' : '') + '>' +
             pill(i.st) + '<i class="fa fa-caret-down"></i></button>';
     }
     function stMenuClose() {
@@ -1416,8 +1482,8 @@
         var menu = document.createElement('div');
         menu.className = 'pp-st-menu';
         menu.setAttribute('role', 'menu');
-        menu.innerHTML = (D.statuses || []).map(function (st) {
-            var cur = String(st.k) === String(i.st);
+        menu.innerHTML = stOwn().map(function (st) {
+            var cur = String(st.k) === stSame(i.st);
             return '<button type="button" role="menuitem" data-st="' + esc(st.k) + '"' + (cur ? ' disabled aria-current="true"' : '') + '>' +
                 '<span class="dot" style="background:' + ppColor(st.c) + '"></span>' + esc(st.l) + (cur ? ' <i class="fa fa-check"></i>' : '') + '</button>';
         }).join('');
@@ -1433,7 +1499,7 @@
         menu.addEventListener('keydown', function (ev) {
             var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled])'));
             var at = items.indexOf(document.activeElement);
-            if (ev.key === 'Escape') { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
             if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                 ev.preventDefault();
                 var next = items[(at + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
@@ -1461,6 +1527,8 @@
     // somebody who may edit the issue, and only for a column the table has.
     function qfField(key, res) {
         if (!res || !res.editable) { return ''; }
+        // a custom attribute: where the issue table has their column
+        if (atQfDef(key)) { return qeCol('attributes') ? key : ''; }
         var cols = { as: 'assignees', pr: 'priority', ms: 'milestone', cat: 'category', sd: 'start', dd: 'due', pg: 'progress' };
         if (own(cols, key)) { return qeCol(cols[key]) ? key : ''; }
         if (key === 'time') { return (qeCol('estimate') || qeCol('actual')) ? 'time' : ''; }
@@ -1475,11 +1543,14 @@
     function qfKeys(field) {
         if (field === 'time') { return ['eh', 'ah']; }
         if (field === 'dd') { return qeCol('due_time') ? ['dd', 'dt'] : ['dd']; }
+        if (field === 'sd') { return qeCol('start_time') ? ['sd', 'stm'] : ['sd']; }
 
         return [field];
     }
     // What a field holds now, in the shape the widgets read back.
     function qfValue(i, k) {
+        var atd = atQfDef(k);
+        if (atd) { return atQfValue(i, atd); }
         var v = i[k];
         if (Array.isArray(v)) { return v.map(String); }
         if (k === 'as' || k === 'cat' || k === 'sa' || k === 'mg' || k === 'rv' || k === 'nu') { return []; }
@@ -1502,6 +1573,12 @@
     function qfWidget(k, i, fields) {
         var w;
         var people = function (v) { var u = own(D.users, v); return u ? String(u.n) : qeUnlisted(v); };
+        var atd = atQfDef(k);
+        if (atd) {
+            w = atQfWidget(atd, atQfValue(i, atd));
+            fields.appendChild(qeRow(atd.l, w, atQfSize(atd), atd.t === 'number' && atd.u ? atd.u : undefined));
+            return w;
+        }
         if (k === 'eh' || k === 'ah') {
             w = qeInput(k, 'number', qfValue(i, k), { min: '0', step: '0.5' });
             fields.appendChild(qeRow(k === 'eh' ? L.lbl_eh_only : L.lbl_ah_only, w, 'w-num', 'h'));
@@ -1533,9 +1610,9 @@
                 row.querySelector('.v').appendChild(quick);
             }
             fields.appendChild(row);
-        } else if (k === 'dt') {
-            w = qeInput('dt', 'time', qfValue(i, 'dt'));
-            fields.appendChild(qeRow(L.col_dt, w, 'w-time'));
+        } else if (k === 'dt' || k === 'stm') {
+            w = qeInput(k, 'time', qfValue(i, k));
+            fields.appendChild(qeRow(k === 'dt' ? L.col_dt : L.col_stm, w, 'w-time'));
         } else if (k === 'pg') {
             w = qeInput('pg', 'number', qfValue(i, 'pg'), { min: '0', max: '100', step: '1' });
             fields.appendChild(qeRow(L.lbl_pg, w, 'w-num', '%'));
@@ -1575,7 +1652,7 @@
         }
         var v = String(w.value == null ? '' : w.value);
 
-        return w.dataset.qe === 'dt' ? (qeRowValue('dt', v) || '') : v;
+        return (w.dataset.qe === 'dt' || w.dataset.qe === 'stm') ? (qeRowValue(w.dataset.qe, v) || '') : v;
     }
     // Write and draw again. undo: what to put back when the toast's undo
     // button is pressed; none for the undo itself.
@@ -1632,7 +1709,7 @@
         var save = foot.querySelector('.pp-qf-save');
         foot.querySelector('.pp-qf-cancel').addEventListener('click', qfClose);
         box.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.stopPropagation(); qfClose(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); qfClose(); return; }
             // Enter in a text field saves, as a one-field form would.
             if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); save.click(); }
         });
@@ -1645,6 +1722,12 @@
                 if (!qeSame(now, was)) { changed[k] = now; undo[k] = was; }
             });
             if (!Object.keys(changed).length) { qfClose(); return; }
+            var atd = atQfDef(field);
+            if (atd) {
+                // a custom attribute: the whole column, the issue's other values kept
+                changed = { at: atQfJson(i, atd, changed[field]) };
+                undo = { at: atJson([], atDecode(i.at || {}), {}) };
+            }
             save.disabled = true;
             msg.textContent = L.dock_saving;
             qfApply(issueId, changed, undo, function (r) {
@@ -1655,8 +1738,9 @@
         });
         // The first field takes the focus - but not a date, whose calendar
         // would open over the buttons beside it before anything is asked.
-        var first = box.querySelector('input, select, .bl-chip');
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && /^(sd|dd|dt)$/.test(first.dataset.qe || ''))) {
+        var first = box.querySelector('input, select, textarea, .bl-chip');
+        var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|stm|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');
@@ -1975,6 +2059,8 @@
     // going back to it between issues. The order and the membership are the
     // grid's own, filters included - what the user is actually looking at.
     function issueNav(current) {
+        // a light page holds the issue and the ones it names, not the list: no place in it to show
+        if (D.light) { return ''; }
         var list = filteredIssues();
         // In tree mode the grid's order is the tree's, folded rows included.
         if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
@@ -2530,7 +2616,7 @@
                 : false;
         }
         if (!issueRefRe || !window.NodeFilter) { return; }
-        var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+        var walker = /** @type {any} */ (document).createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
         var nodes = [];
         while (walker.nextNode()) {
             var n = walker.currentNode;
@@ -2584,7 +2670,7 @@
     // endpoint's answer, or false while it is being asked.
     var REL_FAR = {};
     function relFarText(id) {
-        var c = REL_FAR[id];
+        var c = REL_FAR[id] || (D.rel_far && own(D.rel_far, String(id)) ? D.rel_far[String(id)] : null);
         return c ? esc(c.key || ('#' + id)) + ' ' + esc(c.subject || '') : '#' + esc(id);
     }
     function relFarPaint(a) {
@@ -2604,6 +2690,8 @@
     }
     function relFarFill(a) {
         var id = a.dataset.issue;
+        // it came with the page (rel_far): no request
+        if (!REL_FAR[id] && D.rel_far && own(D.rel_far, String(id))) { REL_FAR[id] = D.rel_far[String(id)]; }
         if (REL_FAR[id]) { relFarPaint(a); return; }
         if (REL_FAR[id] === false) { return; }
         REL_FAR[id] = false;

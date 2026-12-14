@@ -568,6 +568,14 @@ function renderTicket(draft) {
             SDL['due_input_type_date_id'] + esc(t.trial_until) + '"></div>' +
             SDL['used_for_and_in_replies'];
     }
+    if (t.ai_on) {
+        h += '<div class="d-sec" id="d-ai"><h4><i class="fa fa-android" aria-hidden="true"></i>' + esc(SDL['ai_reply']) + '</h4>' +
+            (t.ai_state ? '<div class="sd-sub">' + esc(t.ai_state.text) + '</div>' : '') +
+            (t.ai_draft ? '<div style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:6px 0">' + esc(t.ai_draft) + '</div><button type="button" class="sd-btn small" id="d-ai-use"><i class="fa fa-level-down" aria-hidden="true"></i>' + esc(SDL['ai_use_draft']) + '</button>' : '') +
+            (t.ai_memo ? '<div class="sd-sub" style="white-space:pre-wrap;margin-top:6px"><b>' + esc(SDL['ai_memo']) + '</b><br>' + esc(t.ai_memo) + '</div>' : '') +
+            (t.ai_can ? '<div style="margin-top:6px"><button type="button" class="sd-btn small" id="d-ai-ask"><i class="fa fa-magic" aria-hidden="true"></i>' + esc(SDL['ai_ask']) + '</button></div>' : '') +
+            '</div>';
+    }
     if (t.pm_on) {
         h += '<div class="d-sec"><h4><i class="fa fa-tasks" aria-hidden="true"></i>ExmentPM</h4>' + (t.pm
             ? (t.pm.url ? '<a href="' + esc(t.pm.url) + '" target="_blank" rel="noopener"><b>' + esc(t.pm.subject) + '</b></a>' : '<b>' + esc(t.pm.subject) + '</b>') + (t.pm.status ? ' ' + soft(t.pm.status, '#3b82f6', 'fa-flag-o', SDL['issue_status']) : '')
@@ -599,6 +607,8 @@ function renderTicket(draft) {
     var th = $('d-thread'); th.scrollTop = th.scrollHeight;
     setKind(draft ? draft.kind : 'reply');
     var saved = draft ? draft.body : loadDraft(t.id); if (saved) { $('d-body').value = saved; }
+    // the draft of the AI (BYO AI) in an empty reply: the person checks it and sends it
+    else if (t.ai_on && t.ai_draft && !draft) { $('d-body').value = t.ai_draft; }
     bindTicket();
 }
 function knHtml(list) { if (!list || !list.length) { return SDL['nothing_found']; } return list.map(function (k) { return '<a href="#" data-k="' + k.id + '">' + esc(k.title) + (k.public ? SDL['public'] : '') + '<small>' + esc(k.snippet) + '</small></a>'; }).join(''); }
@@ -768,6 +778,15 @@ function bindTicket() {
                 toast(r.mailed ? SDL['the_call_link_was_sent'] : SDL['the_link_was_made_but'], !r.mailed);
                 callOpen(r.call, r.ice || [], t, r.ice_outside);
             });
+        };
+    }
+    var aiUse = $('d-ai-use');
+    if (aiUse) { aiUse.onclick = function () { setKind('reply'); $('d-body').value = t.ai_draft; $('d-body').focus(); hold(); }; }
+    var aiAsk = $('d-ai-ask');
+    if (aiAsk) {
+        aiAsk.onclick = function () {
+            aiAsk.disabled = true;
+            api(u('ai_reply', t.id), new FormData()).then(function (r) { toast(r.message || (r.ok === false ? SDL['could_not_do_it'] : SDL['ai_asked']), r.ok === false); openTicket(t.id, true); });
         };
     }
     var qm = $('d-quote-make');

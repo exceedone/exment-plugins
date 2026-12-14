@@ -18,6 +18,9 @@ use Exceedone\Exment\Model\ModelBase;
  */
 class Star extends ModelBase
 {
+    /** A list of target ids this long is read through a subquery when there is one (targetsOf). */
+    public const LONG_LIST = 300;
+
     public const TYPE_STAR = 'star';
     public const TYPE_WATCH = 'watch';
     /**
@@ -74,6 +77,8 @@ class Star extends ModelBase
      */
     public static function askReview(string $target_type, $target_id, array $user_ids): void
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $have = static::where('target_type', $target_type)
             ->where('target_id', strval($target_id))
             ->whereIn('star_type', [self::TYPE_REVIEW, self::TYPE_REVIEW_OK])
@@ -108,6 +113,8 @@ class Star extends ModelBase
      */
     public static function setReview(string $target_type, $target_id, $user_id, bool $ok): bool
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $from = $ok ? self::TYPE_REVIEW : self::TYPE_REVIEW_OK;
         $to = $ok ? self::TYPE_REVIEW_OK : self::TYPE_REVIEW;
         // updated_at moves with the flip: it is the time of the confirmation.
@@ -128,6 +135,8 @@ class Star extends ModelBase
      */
     public static function noticeLog(string $target_type, $target_id, array $mail_ids, array $teams_ids): void
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         foreach ([self::TYPE_NOTICE_MAIL => $mail_ids, self::TYPE_NOTICE_TEAMS => $teams_ids] as $type => $ids) {
             foreach (array_unique(array_map('intval', $ids)) as $user_id) {
                 if ($user_id <= 0) {
@@ -290,6 +299,8 @@ class Star extends ModelBase
      */
     public static function toggle(string $star_type, string $target_type, $target_id, $user_id): array
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         $query = static::target($star_type, $target_type, $target_id)->where('user_id', $user_id);
         if ($query->exists()) {
             $query->delete();
@@ -323,6 +334,8 @@ class Star extends ModelBase
      */
     public static function purge(string $target_type, $target_id): int
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, $target_id);
         return static::where('target_type', $target_type)
             ->where('target_id', strval($target_id))
             ->delete();
@@ -334,17 +347,19 @@ class Star extends ModelBase
      * @param string $star_type
      * @param string $target_type
      * @param array<int, mixed> $target_ids
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<string, int>
      */
-    public static function counts(string $star_type, string $target_type, array $target_ids): array
+    public static function counts(string $star_type, string $target_type, array $target_ids, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', $star_type)
-            ->where('target_type', $target_type)
-            ->whereIn('target_id', array_map('strval', $target_ids))
+        $query = static::where('star_type', $star_type)
+            ->where('target_type', $target_type);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $counts = $query
             ->selectRaw('target_id, count(*) as cnt')
             ->groupBy('target_id')
             ->pluck('cnt', 'target_id')
@@ -352,6 +367,33 @@ class Star extends ModelBase
                 return intval($v);
             })
             ->toArray();
+        return $keep === null ? $counts : array_intersect_key($counts, $keep);
+    }
+
+    /**
+     * The targets of a query: the given ids, or - a long list (a project of thousands of issues)
+     * with a subquery of where they come from - that subquery, and the ids kept after: MySQL takes
+     * about 35 ms to read a list of 5,000 ids in IN (...), the subquery a few. The result is the
+     * same either way.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param array<int, mixed> $target_ids
+     * @param \Illuminate\Database\Query\Builder|bool|null $within the target ids the given ones are among; true:
+     *     no filter at all, the given ids kept after (a query of one person's own rows - their reads)
+     * @param string $column the column of the target (target_id, kept as text; or another, as it is)
+     * @return array<string, int>|null the ids to keep afterwards (null: the query has them already)
+     */
+    public static function targetsOf($query, array $target_ids, $within, string $column = 'target_id'): ?array
+    {
+        if ($within === null || count($target_ids) < self::LONG_LIST
+            || !in_array($query->getQuery()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $query->whereIn($column, $column === 'target_id' ? array_map('strval', $target_ids) : $target_ids);
+            return null;
+        }
+        if ($within !== true) {
+            $query->whereIn($column, $within);
+        }
+        return array_flip(array_map('strval', $target_ids));
     }
 
     /**
@@ -361,20 +403,23 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<int, string>
      */
-    public static function mine(string $star_type, string $target_type, array $target_ids, $user_id): array
+    public static function mine(string $star_type, string $target_type, array $target_ids, $user_id, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', $star_type)
+        $query = static::where('star_type', $star_type)
             ->where('target_type', $target_type)
-            ->where('user_id', $user_id)
-            ->whereIn('target_id', array_map('strval', $target_ids))
-            ->pluck('target_id')
-            ->toArray();
+            ->where('user_id', $user_id);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $ids = $query->pluck('target_id')->toArray();
+        return $keep === null ? $ids : array_values(array_filter($ids, function ($id) use ($keep) {
+            return isset($keep[strval($id)]);
+        }));
     }
 
     /**
@@ -412,6 +457,16 @@ class Star extends ModelBase
     public static function markRead(string $target_type, $target_id, $user_id, bool $read = true): void
     {
         $query = static::target(self::TYPE_READ, $target_type, $target_id)->where('user_id', $user_id);
+        // The kept data of the project's page: everybody's when who has read changes (a first
+        // reading, a mark taken back) - their pages show the readers; only the reader's own when
+        // an issue already read is read again (their own "unread" may go, nothing else does).
+        try {
+            $before = (clone $query)->first(['updated_at']);
+            $wasRead = isset($before) && $before->updated_at !== null;
+        } catch (\Throwable $e) {
+            $wasRead = !$read;
+        }
+        PortalPayloadCache::markChanged($target_type, $target_id, $wasRead !== $read);
         $at = $read ? \Carbon\Carbon::now() : null;
         if ($query->update(['updated_at' => $at]) > 0) {
             return;
@@ -446,6 +501,8 @@ class Star extends ModelBase
      */
     public static function markReadMany(string $target_type, array $target_ids, $user_id, bool $read = true): int
     {
+        // a mark changes what the person's page of that project shows: its kept data is not used again
+        PortalPayloadCache::markChanged($target_type, !empty($target_ids) ? reset($target_ids) : null);
         $ids = array_values(array_unique(array_map('strval', $target_ids)));
         $now = \Carbon\Carbon::now();
         $at = $read ? $now : null;
@@ -492,24 +549,31 @@ class Star extends ModelBase
      * @param string $target_type
      * @param array<int, mixed> $target_ids
      * @param mixed $user_id
+     * @param \Illuminate\Database\Query\Builder|bool|null $within see targetsOf
      * @return array<string, string>
      */
-    public static function readTimes(string $target_type, array $target_ids, $user_id): array
+    public static function readTimes(string $target_type, array $target_ids, $user_id, $within = null): array
     {
         if (empty($target_ids)) {
             return [];
         }
 
-        return static::where('star_type', self::TYPE_READ)
+        $query = static::where('star_type', self::TYPE_READ)
             ->where('target_type', $target_type)
-            ->where('user_id', $user_id)
-            ->whereIn('target_id', array_map('strval', $target_ids))
+            ->where('user_id', $user_id);
+        $keep = static::targetsOf($query, $target_ids, $within);
+        $times = $query
+            // From the base query: Eloquent's pluck made a Carbon of each updated_at (the reads of
+            // a project of 5,000 issues: about 130 ms). The text is cut to
+            // "Y-m-d H:i:s", what strval() of the Carbon gave (SQL Server adds a fraction).
+            ->toBase()
             ->pluck('updated_at', 'target_id')
             ->map(function ($v) {
                 // '' = marked unread by hand
-                return $v === null ? '' : strval($v);
+                return ($v === null || $v === '') ? '' : substr(strval($v), 0, 19);
             })
             ->toArray();
+        return $keep === null ? $times : array_intersect_key($times, $keep);
     }
 
     /**

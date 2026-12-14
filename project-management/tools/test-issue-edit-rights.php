@@ -49,7 +49,9 @@ function fresh($table, $id)
 function patch($kernel, int $issueId, string $subject)
 {
     $server = ['HTTP_HOST' => 'localhost', 'HTTP_ACCEPT' => 'application/json', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest', 'CONTENT_TYPE' => 'application/json'];
-    $r = Illuminate\Http\Request::create('http://localhost/admin/plugins/exment_pm/lightapi/data/pm_issue/' . $issueId, 'PATCH', [], [], [], $server, json_encode(['value' => ['subject' => $subject]]));
+    // the path with the site's own prefix of the admin pages ("admin", or none)
+    $path = parse_url(admin_url('plugins/exment_pm/lightapi/data/pm_issue/' . $issueId), PHP_URL_PATH);
+    $r = Illuminate\Http\Request::create('http://localhost' . $path, 'PATCH', [], [], [], $server, json_encode(['value' => ['subject' => $subject]]));
     $user = \Auth::guard('admin')->user();
     $res = $kernel->handle($r);
     \Auth::guard('admin')->login($user);
@@ -165,3 +167,4 @@ try {
     \DB::rollBack();
 }
 echo $fail ? "\n$fail FAILED\n" : "\nall passed\n";
+exit($fail ? 1 : 0);

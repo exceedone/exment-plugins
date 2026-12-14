@@ -19,13 +19,34 @@ class Links
         return $row ?: null;
     }
 
-    public static function put(int $connId, string $host, string $kind, int $backlogId, int $exmentId, ?string $key = null, ?int $parentBacklogId = null): void
+    /**
+     * @param string|null $path the whole name of a Wiki page or the whole path of a shared file (the
+     *                          table of the old and new addresses), kept where the column is
+     */
+    public static function put(int $connId, string $host, string $kind, int $backlogId, int $exmentId, ?string $key = null, ?int $parentBacklogId = null, ?string $path = null): void
     {
-        static::upsert(
-            ['space_host' => $host, 'kind' => $kind, 'backlog_id' => $backlogId],
-            ['connection_id' => $connId, 'exment_id' => $exmentId, 'backlog_key' => mb_substr(strval($key), 0, 64) ?: null,
-                'parent_backlog_id' => $parentBacklogId]
-        );
+        $values = ['connection_id' => $connId, 'exment_id' => $exmentId, 'backlog_key' => mb_substr(strval($key), 0, 64) ?: null,
+            'parent_backlog_id' => $parentBacklogId];
+        if ($path !== null && static::hasPath()) {
+            $values['backlog_path'] = mb_substr($path, 0, 1000);
+        }
+        static::upsert(['space_host' => $host, 'kind' => $kind, 'backlog_id' => $backlogId], $values);
+    }
+
+    /** @var bool|null whether the links have the column backlog_path */
+    protected static $hasPath = null;
+
+    protected static function hasPath(): bool
+    {
+        if (static::$hasPath === null) {
+            try {
+                static::$hasPath = \Illuminate\Support\Facades\Schema::hasColumn(static::TABLE, 'backlog_path');
+            } catch (\Throwable $e) {
+                static::$hasPath = false;
+            }
+        }
+
+        return static::$hasPath;
     }
 
     /**

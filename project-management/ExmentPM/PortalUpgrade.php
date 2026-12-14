@@ -109,6 +109,95 @@ class PortalUpgrade
     }
 
     /**
+     * The name the upgrades of this plugin are kept under (SchemaUpdates of Exment).
+     */
+    const OWNER_NAME = 'ExmentPM';
+
+    /**
+     * The service of Exment that shows, keeps and takes back the tables and
+     * columns an update adds (Exment 7.4 and later), or null on an Exment
+     * without it: the upgrade then runs as before, without the list and the
+     * undo. A name, not a class constant, so this plugin loads on any Exment.
+     *
+     * @return string|null
+     */
+    public static function schemaUpdates(): ?string
+    {
+        $class = '\\Exceedone\\Exment\\Services\\SchemaUpdates';
+
+        return class_exists($class) ? $class : null;
+    }
+
+    /**
+     * What the upgrade would add: the tables and the columns, with their
+     * labels (null on an Exment without SchemaUpdates, or when nothing is due).
+     *
+     * @return array{tables: array<string, string>, columns: array<string, array<string, string>>}|null
+     */
+    public static function pending(): ?array
+    {
+        if (!static::needed()) {
+            return null;
+        }
+        $fragment = PortalSchema::template(static::names(), PortalSetup::prefix());
+        unset($fragment['notifies']);
+
+        return static::pendingOf($fragment);
+    }
+
+    /**
+     * @param array<string, mixed> $fragment
+     * @return array{tables: array<string, string>, columns: array<string, array<string, string>>}|null
+     */
+    protected static function pendingOf(array $fragment): ?array
+    {
+        $service = static::schemaUpdates();
+
+        return isset($service) ? $service::pending($fragment) : null;
+    }
+
+    /**
+     * The last upgrade whose tables and columns can be taken back, or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function lastUpdate(): ?array
+    {
+        $service = static::schemaUpdates();
+
+        return isset($service) ? $service::last($service::pluginOwner(static::OWNER_NAME)) : null;
+    }
+
+    /**
+     * Take back the tables and columns of the last upgrade, only where no data
+     * is (SchemaUpdates::undoLast); what holds data stays. The schema version
+     * goes back, so the upgrade is offered again; what it changed in the
+     * stored values is not taken back (the once-only steps stay done).
+     *
+     * @return array{ok: bool, removed: array<int, string>, kept: array<int, string>, busy?: bool}
+     */
+    public static function undoLast(): array
+    {
+        $service = static::schemaUpdates();
+        if (!isset($service)) {
+            return ['ok' => false, 'removed' => [], 'kept' => []];
+        }
+
+        return static::exclusive(function () use ($service) {
+            $undone = $service::undoLast($service::pluginOwner(static::OWNER_NAME));
+            $from = array_get((array) $undone['update'], 'from');
+            if (is_numeric($from)) {
+                PortalSetup::setSchemaVersion(intval($from));
+            }
+            System::clearCache();
+
+            return ['ok' => isset($undone['update']), 'removed' => $undone['removed'], 'kept' => $undone['kept']];
+        }, function () {
+            return ['ok' => false, 'busy' => true, 'removed' => [], 'kept' => []];
+        });
+    }
+
+    /**
      * Apply the schema.
      *
      * @param bool $convert false leaves the three select columns alone, which
@@ -303,12 +392,25 @@ class PortalUpgrade
             $fragment = PortalSchema::template($names, PortalSetup::prefix());
             unset($fragment['notifies']);
 
+            // what the run adds, to show it and take it back (an Exment with SchemaUpdates)
+            $before = static::pendingOf($fragment);
+
             $importer = new TemplateImporter();
             $importer->import($fragment, false, true);
             $steps[] = PortalDefinition::trans('upgrade.step_tables');
 
             PortalSetup::syncTables();
             System::clearCache();
+
+            if (isset($before)) {
+                $service = static::schemaUpdates();
+                $after = static::pendingOf($fragment);
+                if (isset($service, $after)) {
+                    $service::record($service::pluginOwner(static::OWNER_NAME), ['from' => strval($from), 'to' => strval(PortalSchema::VERSION)] + $service::made($before, $after));
+                    // a run asked for by a person takes back what an undo declined
+                    $service::setDeclined($service::pluginOwner(static::OWNER_NAME), []);
+                }
+            }
 
             $notified = static::createMissingNotifies($names);
             if ($notified > 0) {
@@ -407,6 +509,17 @@ class PortalUpgrade
             if ($repaired > 0) {
                 $steps[] = PortalDefinition::trans('upgrade.step_repair_names', ['count' => $repaired]);
             }
+
+            // Schema 35: the names in other languages in one JSON column (PortalTranslations):
+            // name_en / name_vi copied in, the rows ExmentPM made given the translations of the
+            // lang files where a language has none, and the columns kept out of Exment's own
+            // forms. Only fills what is empty, so it runs every time (a new install's rows are
+            // made above).
+            $translated = static::seedTranslations($names);
+            if ($translated > 0) {
+                $steps[] = PortalDefinition::trans('upgrade.step_translations', ['count' => $translated]);
+            }
+            static::hideTranslationFields($names);
 
             // Schema 9: the project key becomes a required column. The rules
             // already refuse an empty key on every form that submits the
@@ -976,6 +1089,115 @@ class PortalUpgrade
         }
 
         return $repaired;
+    }
+
+    /** Schema 35: the lists whose names have translations (PortalTranslations), role => kind. */
+    const TRANSLATED_KINDS = ['priority_table' => 'priority', 'resolution_table' => 'resolution'];
+
+    /**
+     * Schema 35: each row of the priorities and the reasons to close gets in its column name_i18n
+     * what PortalTranslations::upgraded() says: the translations of name_en / name_vi (schema 34),
+     * and, for a row that still has the name ExmentPM gave it, the translations of the lang files
+     * for the languages that have none. A row the site renamed keeps what it has; a translation
+     * someone typed is never replaced. name_en / name_vi are left as they are.
+     *
+     * @param array<string, string> $names
+     * @return int rows written
+     */
+    protected static function seedTranslations(array $names): int
+    {
+        $written = 0;
+        foreach (static::TRANSLATED_KINDS as $role => $kind) {
+            $table = CustomTable::getEloquent(array_get($names, $role));
+            $c = PortalSchema::COLUMNS[$kind];
+            $json = $c['name_i18n'] ?? null;
+            if (!isset($table) || !is_string($json) || CustomColumn::getEloquent($json, $table) === null) {
+                continue;
+            }
+            $columns = [PortalTranslations::JSON_ROLE => $json];
+            foreach (PortalTranslations::LEGACY_LOCALES as $locale) {
+                $legacy = $c[PortalTranslations::key('name', $locale)] ?? null;
+                if (is_string($legacy)) {
+                    $columns[$locale] = $legacy;
+                }
+            }
+            $builtIns = PortalTranslations::builtIns($kind);
+            $table->getValueModel()->newQuery()->chunkById(200, function ($rows) use ($c, $json, $columns, $builtIns, &$written) {
+                foreach ($rows as $row) {
+                    $values = is_array($row->value) ? $row->value : (array) $row->value;
+                    $text = PortalTranslations::upgraded($values, $c['name'], $columns, $builtIns);
+                    if ($text === null) {
+                        continue;
+                    }
+                    $row->saved_notify(false);
+                    $row->setValue($json, $text);
+                    $row->save();
+                    $written++;
+                }
+            });
+        }
+
+        return $written;
+    }
+
+    /**
+     * Schema 35: Exment's own forms of the priorities and the reasons to close do not show the
+     * columns of the translations (name_i18n, and name_en / name_vi of schema 34): a JSON text is
+     * not for typing, and the settings screen of ExmentPM is where they are edited. Their place in
+     * a form becomes "internal" (Exment's 「内部パラメータ」: not drawn, the stored value kept on a
+     * save). The default form is made first if the table has none yet (Exment would make it, with
+     * every column, the first time it is opened). A place an administrator set to something else
+     * (read only, view only, hidden) is left as it is.
+     *
+     * @param array<string, string> $names
+     * @return int places changed
+     */
+    protected static function hideTranslationFields(array $names): int
+    {
+        $changed = 0;
+        foreach (static::TRANSLATED_KINDS as $role => $kind) {
+            try {
+                $table = CustomTable::getEloquent(array_get($names, $role));
+                if (!isset($table)) {
+                    continue;
+                }
+                $c = PortalSchema::COLUMNS[$kind];
+                $ids = [];
+                foreach ([$c['name_i18n'] ?? null, $c['name_en'] ?? null, $c['name_vi'] ?? null] as $name) {
+                    $column = is_string($name) ? CustomColumn::getEloquent($name, $table) : null;
+                    if (isset($column)) {
+                        $ids[] = $column->id;
+                    }
+                }
+                if ($ids === []) {
+                    continue;
+                }
+                \Exceedone\Exment\Model\CustomForm::getDefault($table);
+                $places = \Exceedone\Exment\Model\CustomFormColumn::query()
+                    ->where('form_column_type', \Exceedone\Exment\Enums\FormColumnType::COLUMN)
+                    ->whereIn('form_column_target_id', $ids)
+                    ->get();
+                foreach ($places as $place) {
+                    $options = is_array($place->options) ? $place->options : [];
+                    // stored as Exment's form editor stores 「フィールド種類」: one flag
+                    // (Services\FormSetting\FormColumn\Column::prepareSavingOptions())
+                    $type = $options['field_showing_type'] ?? null;
+                    $flagged = !empty($options['read_only']) || !empty($options['view_only']) || !empty($options['hidden']) || !empty($options['internal']);
+                    if ($flagged || ($type !== null && $type !== '' && $type !== 'default')) {
+                        continue;
+                    }
+                    $options['internal'] = 1;
+                    $place->options = $options;
+                    $place->save();
+                    $changed++;
+                }
+            } catch (\Throwable $e) {
+                // the forms are a convenience: the upgrade goes on
+                \Log::warning('PmPortal: the translation columns stay in the form of ' . $kind . ' (' . get_class($e) . ': ' . $e->getMessage() . ')');
+            }
+        }
+
+        return $changed;
     }
 
     /**

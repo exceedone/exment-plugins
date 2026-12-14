@@ -31,6 +31,8 @@
                     // The bare key is what linkifyIssueRefs turns back into a
                     // link, so that is what is written - not "#KEY", which
                     // would read as a link and render as text.
+                    // on a light page (the panel) the project's issues are read now, once
+                    ppLightFull();
                     return (D.issues || []).map(function (i) {
                         return { label: i.subject, key: i.key, insert: i.key + ' ' };
                     });
@@ -249,7 +251,7 @@
         // its caret and before Ctrl+Enter posts a half-typed mention.
         el.addEventListener('keydown', function (ev) {
             if (!alive() || !taIsOpen() || TA.ta !== el) { return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); taMove(1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); taMove(-1); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {

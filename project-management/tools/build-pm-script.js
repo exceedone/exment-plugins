@@ -28,10 +28,12 @@ const { execFileSync } = require('child_process');
 const FILES = [
     'core.js',             // request queue, page title, form styles, small helpers
     'errors.js',           // error wording
+    'panel.js',            // an issue opened over its list (the panel from the right): under it, and inside its frame
     'attributes.js',       // the custom attributes of the issues: form, detail, list, filters, bulk
     'review-reactions.js', // review request, reactions
     'home.js',             // project head, home, archive
     'list.js',             // issue list, bulk edit, CSV, saved conditions, staying current
+    'list-bar.js',         // the list's bar: ＋条件, the conditions line, the chips
     'burndown.js',
     'issue-detail.js',     // issue detail, quick edit, related issues
     'issue-record-links.js', // the records of other tables an issue links to

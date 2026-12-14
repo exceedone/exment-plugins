@@ -32,7 +32,7 @@ class PortalRecordLinks
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \Schema::hasTable(static::LINKS) && \Schema::hasTable(static::TABLES);
+                static::$exists = PortalTables::hasTable(static::LINKS) && PortalTables::hasTable(static::TABLES);
             } catch (\Throwable $e) {
                 return false;
             }
@@ -279,7 +279,7 @@ class PortalRecordLinks
                 's' => strval(array_get($issue->value, array_get($def, 'issue.subject'), '')),
                 'st' => strval($issue->getValue(array_get($def, 'issue.status', 'status'), true) ?? ''),
                 'p' => strval($project->getLabel()),
-                'u' => PortalDefinition::projectUrl($project) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
+                'u' => PortalDefinition::issuePageUrl($project, $issue),
             ];
         }
         return $out;

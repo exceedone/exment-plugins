@@ -77,8 +77,8 @@ class PortalPush
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('push.feature')),
-                'description' => strval(PortalDefinition::trans('push.feature_help')),
+                'label' => PortalDefinition::featureWord('push.feature'),
+                'description' => PortalDefinition::featureWord('push.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {

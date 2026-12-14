@@ -47,9 +47,13 @@ DB::beginTransaction();
 try {
     $options = (array) $plugin->options;
     $options[$S::STATE_KEY] = [];
+    // "all users" off, as on a fresh install (a site can have it on: the admin, or the patch of Exment 3.2)
+    $options['all_user_enabled'] = '0';
     $plugin->options = $options;
     $plugin->save();
     (new ReflectionProperty($S, 'state_cache'))->setValue(null, null);
+    // the page class registers once in a request (part 1 built it already): a new request here
+    (new ReflectionProperty($page, 'registered'))->setValue(null, false);
     DB::table('admin_menu')->whereIn('id', $entries()->pluck('id'))->delete();
     // the role groups get the plugin in the setup
     DB::table('role_group_permissions')->where('role_group_permission_type', RoleType::PLUGIN)->where('role_group_target_id', $plugin->id)->delete();

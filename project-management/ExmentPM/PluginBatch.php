@@ -45,6 +45,9 @@ use Illuminate\Support\Facades\Log;
  *           (PortalRunShares::repair)
  *   --param1=schedule_keys lists the issues that show the key of an older issue (a dry
  *           run); --param2=apply gives each a key of its own (PortalRecurrence::repairKeys)
+ *   --param1=dup_lists lists the projects that hold a status or a type twice by name (a dry
+ *           run); --param2=apply puts the issues of each copy on one row of the name and moves
+ *           the copies to the trash (PortalStatusSets::repair)
  *
  * Meant for the issues that were there before the switch was turned on,
  * and for a day on which the switch was off while a CSV was imported. One
@@ -96,6 +99,38 @@ class PluginBatch extends PluginBatchBase
     /**
      * @return int|false
      */
+    /**
+     * Whether the batch has something to do now. Exment's scheduler asks it before it starts the
+     * batch from its cron (each run is a PHP process of its own), and does not start it when it
+     * says false: the nightly AI fill is not due, and the schedules are not used or did not change
+     * since the last run (PortalSchedule::batchDue: the day, a schedule, an exception or a date
+     * made; at least once in PortalSchedule::IDLE_MAX_MINUTES). Then the batch is counted as run,
+     * so that the page loads keep leaving the schedules to it. When it cannot tell, true. An older
+     * Exment does not ask, and starts it every time.
+     *
+     * @param mixed $plugin
+     */
+    public static function scheduleDue($plugin = null): bool
+    {
+        try {
+            $now = now();
+            if (PortalNightly::due(IssueAutofill::option(PortalNightly::OPTION, null), intval($now->format('G')), $now->format('Y-m-d'), PortalNightly::lastDay())) {
+                return true;
+            }
+            if (!PortalSchedule::enabled()) {
+                return false;
+            }
+            if (PortalSchedule::batchDue()) {
+                return true;
+            }
+            PortalSchedule::batchRan();
+
+            return false;
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     public function execute()
     {
         $options = (array) ($this->pluginOptions->command_options ?? []);
@@ -198,6 +233,26 @@ class PluginBatch extends PluginBatchBase
                     . ($f['key'] ? 'key ' : '') . ($f['source'] ? 'source_key=' . $f['source_key'] . ' ' : '') . '(#' . $f['dup_of'] . ")\n";
             }
             $this->say($apply ? 'schedule_keys' : 'schedule_keys_dry', ['issues' => $r['issues'], 'count' => count($r['found']), 'fixed' => $r['fixed'], 'failed' => count($r['failed'])]);
+
+            return empty($r['failed']) ? 0 : 1;
+        }
+
+        // --param1=dup_lists: list the projects that hold a status or a type twice by name. A dry
+        // run unless --param2=apply, which puts the issues of each copy onto one row of the name
+        // and moves the copies to the trash (PortalStatusSets::repair); a second run finds nothing.
+        if ($target === 'dup_lists') {
+            \Exceedone\Exment\Middleware\Morph::defineMorphMap();
+            $apply = strtolower(strval(array_get($options, 'param2') ?? '')) === 'apply';
+            $r = PortalStatusSets::repair($apply);
+            foreach ($r['found'] as $f) {
+                echo static::pad($f['kind'], 11) . ' ' . static::pad('project ' . $f['project'], 12) . ' '
+                    . static::pad($f['name'], 14) . ' #' . $f['copy'] . ' -> #' . $f['keep'] . ' (' . $f['issues'] . ")\n";
+            }
+            foreach ($r['conflicts'] as $c) {
+                echo static::pad($c['kind'], 11) . ' ' . static::pad('project ' . $c['project'], 12) . ' '
+                    . static::pad($c['name'], 14) . ' ! #' . implode(', #', $c['rows']) . "\n";
+            }
+            $this->say($apply ? 'dup_lists' : 'dup_lists_dry', ['count' => count($r['found']), 'conflicts' => count($r['conflicts']), 'issues' => $r['issues'], 'removed' => $r['removed'], 'failed' => count($r['failed'])]);
 
             return empty($r['failed']) ? 0 : 1;
         }
@@ -415,10 +470,19 @@ class PluginBatch extends PluginBatchBase
 
             return 0;
         }
+        // what the schedules were before the run: a change while it runs is seen by the next one
+        try {
+            $signature = $dry ? null : PortalSchedule::signature();
+        } catch (\Throwable $e) {
+            $signature = null;
+        }
         $made = PortalSchedule::run($dry);
         if (!$dry) {
             // only after a run that got through: a batch that keeps failing leaves the page loads on
             PortalSchedule::batchRan();
+            if ($signature !== null) {
+                PortalSchedule::batchRanWith($signature);
+            }
         }
         $this->say($dry ? 'schedule_dry' : 'schedule', ['count' => count($made)]);
 

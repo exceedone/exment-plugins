@@ -101,6 +101,8 @@ trait PortalAllIssuesTrait
             'type' => $this->allLabels('type'),
             'users' => $this->allUsers(),
             'per' => static::$all_per_page,
+            // the dates of this year are shown without the year (all-issues.blade.php, dateShort)
+            'today' => PortalTime::today(),
         ];
 
         return $this->AdminContent($content)->body(view(PortalDefinition::view('all-issues'), [
@@ -344,6 +346,7 @@ trait PortalAllIssuesTrait
             $row['up'] = $this->fmtAt($issue->updated_at ?? $issue->created_at);
             $rows[] = $row;
         }
+        $rows = $this->dashboardParents($rows, $cards);
 
         return response()->json(['ok' => true, 'rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages]);
     }
@@ -360,12 +363,18 @@ trait PortalAllIssuesTrait
         $out = [];
         foreach ($meta as $m) {
             $l = strval(array_get($m, 'l', ''));
-            if ($l === '' || isset($out[$l])) {
+            // v: what the filter keeps (the address, the saved conditions) - the name as it read
+            // before the site gave it one in the reader's language (PortalTranslations); l: shown
+            $v = strval(array_get($m, 'b', $l));
+            if ($v === '' || isset($out[$v])) {
                 continue;
             }
-            $out[$l] = ['l' => $l, 'c' => strval(array_get($m, 'c', '')), 'o' => intval(array_get($m, 'o', 99))];
+            $out[$v] = ['l' => $l, 'c' => strval(array_get($m, 'c', '')), 'o' => intval(array_get($m, 'o', 99))];
+            if ($v !== $l) {
+                $out[$v]['v'] = $v;
+            }
             if ($withDone) {
-                $out[$l]['done'] = (bool) array_get($m, 'done');
+                $out[$v]['done'] = (bool) array_get($m, 'done');
             }
         }
         uasort($out, function ($a, $b) {
@@ -380,7 +389,8 @@ trait PortalAllIssuesTrait
     {
         $ids = [];
         foreach ($meta as $id => $m) {
-            if (in_array(strval(array_get($m, 'l', '')), $labels, true)) {
+            // the name the filter keeps (b, see allLabels), or the one shown
+            if (in_array(strval(array_get($m, 'b', array_get($m, 'l', ''))), $labels, true) || in_array(strval(array_get($m, 'l', '')), $labels, true)) {
                 $ids[] = intval($id);
             }
         }

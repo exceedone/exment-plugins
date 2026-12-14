@@ -758,7 +758,15 @@ class PortalRules
         }
 
         $due = static::column($def, 'issue.due', 'due_date');
-        $dates = static::dateOrder($input, $current, static::column($def, 'issue.start', 'start_date'), $due);
+        // Schema 22 and 33: on the same day, the start time is not after the due time.
+        $dates = static::dateOrder(
+            $input,
+            $current,
+            static::column($def, 'issue.start', 'start_date'),
+            $due,
+            static::column($def, 'issue_extra.start_time', 'start_time'),
+            static::column($def, 'issue_extra.due_time', 'due_time')
+        );
         if ($dates) {
             $errors[$due] = $dates;
         }
@@ -783,7 +791,10 @@ class PortalRules
     /**
      * The custom attributes of the project: each value as its definition says, the
      * required ones filled, a person one of the project's. A new issue is checked even when the
-     * write has no attributes at all (a required one is then missing).
+     * write has no attributes at all (a required one is then missing). The shared attributes count
+     * in every project; the project's own while its switch is on. A change of an issue there is
+     * may leave a required one empty that was empty already (made required later): only a new
+     * issue, or emptying a value, is refused.
      *
      * @param array<string, mixed> $input
      * @param array<string, mixed> $def
@@ -796,10 +807,11 @@ class PortalRules
             return [];
         }
         $project = static::findRow(strval(array_get($def, 'project_table')), $projectId, true);
-        if (!$project || !PortalAttributes::projectOn($project)) {
+        if (!$project) {
             return [];
         }
-        $defs = PortalAttributes::forProject(intval($projectId), true);
+        // the shared ones, and the project's own while its switch is on
+        $defs = PortalAttributes::forIssues($project, true);
         if (empty($defs)) {
             return [];
         }
@@ -812,7 +824,7 @@ class PortalRules
         }
         $stored = (!$creating && !static::moving($current)) ? array_get(PortalMembership::storedValue($current), $column) : '';
         $members = array_map('intval', array_keys(PortalMembership::roles((array) $project->value)));
-        [, $problems] = PortalAttributes::check($defs, $input[$column], $stored, empty($members) ? null : $members);
+        [, $problems] = PortalAttributes::check($defs, $input[$column], $stored, empty($members) ? null : $members, !$creating);
         if (empty($problems)) {
             return [];
         }
@@ -1679,17 +1691,30 @@ class PortalRules
 
     /**
      * Compare two dates, taking whichever side the edit did not supply from
-     * the row as it stands.
+     * the row as it stands. With the time columns of the two dates, two
+     * dates on the same day compare their times as well - only when both
+     * have one: a date without a time is the whole day.
      *
      * @param array<string, mixed> $input
      * @param CustomValue|null $current
      * @param string $fromColumn
      * @param string $toColumn
+     * @param string|null $fromTimeColumn
+     * @param string|null $toTimeColumn
      * @return string|null
      */
-    protected static function dateOrder(array $input, ?CustomValue $current, string $fromColumn, string $toColumn): ?string
+    protected static function dateOrder(array $input, ?CustomValue $current, string $fromColumn, string $toColumn, ?string $fromTimeColumn = null, ?string $toTimeColumn = null): ?string
     {
-        if (!array_key_exists($fromColumn, $input) && !array_key_exists($toColumn, $input)) {
+        $watched = array_filter([$fromColumn, $toColumn, $fromTimeColumn, $toTimeColumn], function ($c) {
+            return $c !== null && $c !== '';
+        });
+        $touched = false;
+        foreach ($watched as $column) {
+            if (array_key_exists($column, $input)) {
+                $touched = true;
+            }
+        }
+        if (!$touched) {
             return null;
         }
 
@@ -1720,7 +1745,31 @@ class PortalRules
             return PortalDefinition::trans('rules.date_order');
         }
 
+        if ($fromTimeColumn !== null && $toTimeColumn !== null && $fromAt->format('Y-m-d') === $toAt->format('Y-m-d')) {
+            $fromTime = static::hourMinute($pick($fromTimeColumn));
+            $toTime = static::hourMinute($pick($toTimeColumn));
+            if ($fromTime !== null && $toTime !== null && $toTime < $fromTime) {
+                return PortalDefinition::trans('rules.time_order');
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * A time value as HH:MM, or null for none. 00:00 is none, as
+     * PluginEvent::clearMidnightDueTime() stores it.
+     *
+     * @param mixed $raw
+     */
+    public static function hourMinute($raw): ?string
+    {
+        if (!is_scalar($raw) || !preg_match('/^\s*(\d{1,2}):(\d{2})/', strval($raw), $m)) {
+            return null;
+        }
+        $time = sprintf('%02d:%s', intval($m[1]), $m[2]);
+
+        return $time === '00:00' ? null : $time;
     }
 
     /**

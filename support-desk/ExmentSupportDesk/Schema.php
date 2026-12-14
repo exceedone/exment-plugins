@@ -51,14 +51,25 @@ class Schema
      *    may show it (chat_sites); the channel chat of the tickets.
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
+     * 16: the draft of the reply by the AI (BYO AI of Exment 7.5): ai_reply_draft and ai_memo of the
+     *    ticket, and the trigger "After the AI wrote" of the plugin row.
+     * 17: the entry of the desk in the group 「サポートデスク」 is 「チケット」 (it had the name of the
+     *    group); SdNames::menu().
      */
-    const VERSION = 15;
+    const VERSION = 17;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
      * which takes both IT support and inquiries).
      */
     const MENU_TITLE = 'サポートデスク';
+
+    /**
+     * The name of the entry of the desk (sd_desk) when it is in the group it_support, whose name is
+     * MENU_TITLE: the same name twice, the group and its entry, told nothing. At the top of the
+     * menu (a core without the groups) it keeps MENU_TITLE. Lang: v_nav.desk_menu.
+     */
+    const DESK_TITLE = 'チケット';
 
     /**
      * Tables in creation order: a select_table column needs its target first.
@@ -253,6 +264,8 @@ class Schema
                     ['sales_quote', '見積', 'text', ['help' => 'このチケットからできた見積（営業のパックの「見積」の ID）。']],
                     ['trial_key', '試用キー', 'text', ['help' => 'お客様に出した試用キー。返事の {trial_key} に入ります。']],
                     ['trial_until', '試用の期限', 'date', ['help' => '返事の {trial_until} に入ります。']],
+                    ['ai_reply_draft', 'AI の返信案', 'textarea', ['help' => 'AI 作業者（BYO AI）が書いた返信の案。担当者の画面で返信に入ります。送るのは人です。']],
+                    ['ai_memo', 'AI メモ', 'textarea', ['help' => 'AI 作業者（BYO AI）のメモ：要約・根拠・人が確かめること。']],
                 ],
             ],
             Its::T_MESSAGE => [
@@ -726,7 +739,12 @@ class Schema
             $tables[] = Its::T_TICKET;
         }
         $triggers = array_values(array_filter(array_map('strval', stringToArray(array_get($options, 'event_triggers', []))), 'strlen'));
-        foreach (['saving', 'saved'] as $t) {
+        $wanted = ['saving', 'saved'];
+        // the AI wrote on a ticket (BYO AI of Exment 7.5): its draft is copied to an internal note
+        if (defined('Exceedone\Exment\Enums\PluginEventTrigger::AI_AGENT_WRITTEN')) {
+            $wanted[] = 'ai_agent_written';
+        }
+        foreach ($wanted as $t) {
             if (!in_array($t, $triggers, true)) {
                 $triggers[] = $t;
             }
@@ -816,13 +834,16 @@ class Schema
                 ->update(['title' => static::MENU_TITLE, 'updated_at' => now()]);
         }
 
+        // in the group (named MENU_TITLE) the entry is the tickets; at the top it is the desk
+        $deskTitle = isset($group) ? static::DESK_TITLE : static::MENU_TITLE;
         $values = ['menu_target' => $plugin->id];
         if (isset($root)) {
-            $values += ['parent_id' => $root->parent_id, 'order' => $root->order, 'title' => static::MENU_TITLE, 'icon' => 'fa-life-ring'];
+            $values += ['parent_id' => $root->parent_id, 'order' => $root->order, 'title' => $deskTitle, 'icon' => 'fa-life-ring'];
         }
-        // the old name, not one an administrator gave: the new one
+        // the old name, not one an administrator gave: the new one (MENU_TITLE in the group:
+        // SdNames::menu(), which gives the other languages too)
         if (isset($desk) && $desk->title === 'ITサポート') {
-            $values['title'] = static::MENU_TITLE;
+            $values['title'] = $deskTitle;
         }
         // still at the top (an administrator did not move it): into the group
         $parentNow = array_key_exists('parent_id', $values) ? intval($values['parent_id']) : (isset($desk) ? intval($desk->parent_id) : 0);
@@ -841,7 +862,7 @@ class Schema
             \DB::table('admin_menu')->insert($values + [
                 'parent_id' => $group ?? 0,
                 'order' => isset($group) ? 1 : 40,
-                'title' => static::MENU_TITLE,
+                'title' => $deskTitle,
                 'icon' => 'fa-life-ring',
                 'uri' => '',
                 'menu_type' => 'plugin',

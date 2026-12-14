@@ -14,34 +14,37 @@ parameters:
             - ../../.github
             - ../../vendor (?)
             - ../../*.blade.php
-            # the data sync of Exment 7.3.0 (Services\Sync), which the Exment installed here (the
-            # release, ^7.0) does not have yet: checked again from 7.3.0 on
-            - ../../project-management/ExmentPMBacklog/BacklogConnector.php
-            - ../../project-management/ExmentPMBacklog/SyncBridge.php
-            # also ExmentKintone, for the same reason
-            - ../../kintone/ExmentKintone
-            # its test reads KintoneApi from that folder
-            - ../../kintone/tools
             # ExmentPM's test of the chat channels declares a stand-in PortalDefinition
             - ../../project-management/tools/test-pm-channels.php
             - ../../project-management/tools/test-pm-digest.php
             # also the test of Web Push (and stand-ins of Log, app() and config())
             - ../../project-management/tools/test-pm-push.php
             - ../../project-management/tools/test-pm-push-migrate.php
+            # the test of the migration bundle's file paths (stand-ins of DB, Define, PortalDefinition and config())
+            - ../../project-management/tools/test-pm-migrate-paths.php
             # Groupware's test of the web mail's client secrets declares stand-ins of Laravel and of the form field
             - ../../groupware/tools/test-gw-mail-secret.php
             # and its test of the words of the screens (a stand-in of app() for the locale)
             - ../../groupware/tools/test-gw-text.php
+            # and its test of the mail connections (a stand-in of app() for the locale)
+            - ../../groupware/tools/test-gw-mail-guard.php
+            # and its test of the Office check outs (stand-ins of DB, Schema and an uploaded file)
+            - ../../groupware/tools/test-gw-office-lease.php
+            # and its test of the Office attachment content (stand-ins of Exment's File and CustomTable)
+            - ../../groupware/tools/test-gw-office-file.php
             # Groupware's test of the calendar's ICS declares stand-ins of Laravel's facades (DB, Crypt...)
             - ../../groupware/tools/test-gw-calendar-ics.php
             # and its test of the Google and Microsoft calendars (part 6)
             - ../../groupware/tools/test-gw-calendar-cloud.php
-            # Support Desk's connectors of the data sync (7.3.0), and their test in an Exment 7.3
-            - ../../support-desk/ExmentSupportDesk/Sync
+            # Support Desk's test of the data sync connectors in an Exment 7.3
             - ../../support-desk/tools/test-asset-sync-db.php
+            # and its test of the desk turned off (stand-ins of Features and MenuVisibility)
+            - ../../support-desk/tools/test-feature-off.php
             # the test of the Plugin class of multi-type plugins declares stand-ins of Exment's
             # PluginPageBase and PluginBase (used without --exment)
             - ../../groupware/tools/test-plugin-class.php
+            # ExmentSns's tests: a store in memory, a fake LINE and a stand-in of Features
+            - ../../sns/tools
     bootstrapFiles:
         - bootstrap.php
     # The baseline may list files that a branch does not have yet.

@@ -14,20 +14,25 @@ function ok($cond, $label)
 }
 $dir = __DIR__ . '/../ExmentPM/';
 $ctl = file_get_contents($dir . 'PmPortalController.php');
+// the writing of a comment is in PmIssueService (the screens and the other callers go through it)
+$svc = file_get_contents($dir . 'PmIssueService.php');
 
 // the server: the same author, issue and text within a while make no second comment
-$post = substr($ctl, strpos($ctl, 'public function postComment('));
-$post = substr($post, 0, strpos($post, "\n    public function ", 10));
-$check = strpos($post, '$this->recentSameComment($issue, $issue_name, $comment)');
+$post = substr($svc, strpos($svc, 'public static function comment('));
+$post = substr($post, 0, strpos($post, "\n    public static function ", 10));
+$check = strpos($post, 'static::recentSameComment($issue, $issue_name, $comment)');
 $create = strpos($post, "\$model->setValue(['comment_detail' => \$comment]);");
-ok($check !== false, 'postComment asks whether the same comment was just posted');
+ok($check !== false, 'the writing of a comment asks whether the same comment was just posted');
 ok($check !== false && $create !== false && $check < $create, '...before a comment is made');
-ok(strpos($post, "if (\$comment !== '' && !\$changed && \$this->recentSameComment(") !== false, 'only for a comment, not a change of the status');
-ok(strpos($post, "return \$this->issueDetailResponse(\$project, \$issue->id);\n        }") !== false, 'the issue is answered as it stands (the screen shows the comment)');
+ok(strpos($post, "if (\$comment !== '' && !\$changed && static::recentSameComment(") !== false, 'only for a comment, not a change of the status');
+ok(strpos($post, "return ['notice_to' => [], 'duplicate' => true];") !== false, 'nothing written, nobody told: the caller answers with the issue as it stands');
+$caller = substr($ctl, strpos($ctl, 'public function postComment('));
+$caller = substr($caller, 0, strpos($caller, "\n    public function ", 10));
+ok(strpos($caller, '$this->issueDetailBody($project, $issue->id)') !== false, 'the screen gets the issue as it stands (it shows the comment)');
 ok(preg_match('/const DUPLICATE_SECONDS = (\d+);/', $ctl, $m) === 1 && intval($m[1]) >= 30 && intval($m[1]) <= 600, 'a while of 30 seconds to 10 minutes');
-$same = substr($ctl, strpos($ctl, 'protected function recentSameComment('));
+$same = substr($svc, strpos($svc, 'public static function recentSameComment('));
 $same = substr($same, 0, strpos($same, "\n    }\n") + 6);
-foreach (["->where('parent_id', \$issue->id)", "->where('parent_type', \$issue_name)", "->where('created_user_id', \\Exment::getUserId())", "->where('created_at', '>=', now()->subSeconds(static::DUPLICATE_SECONDS))"] as $cond) {
+foreach (["->where('parent_id', \$issue->id)", "->where('parent_type', \$issue_name)", "->where('created_user_id', \\Exment::getUserId())", "->where('created_at', '>=', now()->subSeconds(PmPortalController::DUPLICATE_SECONDS))"] as $cond) {
     ok(strpos($same, $cond) !== false, 'the same comment: ' . $cond);
 }
 ok(strpos($same, "trim(strval(array_get(\$row->value, 'comment_detail', ''))) === \$comment") !== false, 'the same text (trimmed, as posted)');

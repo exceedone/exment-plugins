@@ -502,6 +502,10 @@ class Exporter
         $missing = [];
 
         foreach ($this->filePaths as $uuid => $path) {
+            if (!Bundle::validUuid(strval($uuid))) {
+                $missing[] = strval($uuid);
+                continue;
+            }
             $stream = null;
             try {
                 $stream = $disk->exists($path) ? $disk->readStream($path) : null;

@@ -274,9 +274,9 @@ class PortalRecurrence
     /**
      * Make the next issue and move the setting to it.
      *
-     * The setting is taken off the old issue first, in one statement that
-     * only succeeds while it is still there, so two runs at once cannot
-     * both make a copy. A copy that fails puts it back.
+     * The setting is taken off the old issue first, with the row locked and
+     * read again, so that only a run that still finds it there goes on: two
+     * runs at once cannot both make a copy. A copy that fails puts it back.
      *
      * @return int|null the new issue's id
      */
@@ -298,13 +298,13 @@ class PortalRecurrence
         Cache::forget($logKey);
 
         $col = static::columnName();
-        $kind = strval(array_get($issue->value, $col));
-        $db = getDBTableName($issue_table);
-        $path = '$."' . $col . '"';
-        $claimed = DB::table($db)->where('id', $issue->id)
-            ->whereRaw('JSON_EXTRACT(value, ?) IS NOT NULL', [$path])
-            ->update(['value' => DB::raw("JSON_REMOVE(value, '" . $path . "')")]);
-        if ($claimed !== 1) {
+        $claimed = DB::transaction(function () use ($issue_table, $issue, $col) {
+            $row = $issue_table->getValueModel()->newQuery()->withoutGlobalScopes()
+                ->lockForUpdate()->find($issue->id);
+
+            return static::takeSetting($row, $col);
+        });
+        if ($claimed === null) {
             return null;
         }
 
@@ -321,12 +321,74 @@ class PortalRecurrence
 
             return intval($row->id);
         } catch (\Throwable $e) {
-            DB::table($db)->where('id', $issue->id)
-                ->update(['value' => DB::raw("JSON_SET(value, '" . $path . "', " . DB::getPdo()->quote($kind) . ')')]);
+            try {
+                $row = $issue_table->getValueModel()->newQuery()->withoutGlobalScopes()->find($issue->id);
+                if ($row !== null) {
+                    static::putSetting($row, $col, $claimed);
+                }
+            } catch (\Throwable $e2) {
+                Log::warning('PmPortal recurrence: issue ' . $issue->id . ': the setting could not be put back: ' . $e2->getMessage());
+            }
             Log::warning('PmPortal recurrence: issue ' . $issue->id . ': ' . $e->getMessage());
 
             return null;
         }
+    }
+
+    /**
+     * Take the setting off a row (read under a lock): its value, or null when it is no longer
+     * there (another run took it first).
+     *
+     * Written through Exment's model, not with an SQL on the JSON: on a table with plain columns
+     * (Exment 7.4) the typed column is written with the JSON, so the two never say different
+     * things. A JSON edit alone left the typed column with the old setting: the issue still
+     * showed it, and Exment refused to save the row.
+     *
+     * @param mixed $row the issue (a custom value), or null
+     */
+    public static function takeSetting($row, string $col): ?string
+    {
+        if ($row === null) {
+            return null;
+        }
+        $value = (array) ($row->value ?? []);
+        if (!array_key_exists($col, $value) || $value[$col] === null) {
+            return null;
+        }
+        $kind = strval($value[$col]);
+        $row->setValue($col, null, true);
+        static::saveQuietly($row);
+
+        return $kind;
+    }
+
+    /**
+     * Put the setting back on a row (a copy that failed).
+     *
+     * @param mixed $row the issue (a custom value)
+     */
+    public static function putSetting($row, string $col, string $kind): void
+    {
+        $row->setValue($col, $kind);
+        static::saveQuietly($row);
+    }
+
+    /**
+     * Save a row the way the SQL it replaces wrote it: moving the setting is not anyone's edit.
+     * No saving events (no operations, saving plugins or recalculation; the encrypted columns are
+     * still written encrypted), no saved events (no revision, saved plugins, sharing or
+     * notifications), no notice, and its last-changed time and person kept.
+     *
+     * @param mixed $row the issue (a custom value)
+     */
+    public static function saveQuietly($row): void
+    {
+        $row->disable_saving_event(true);
+        $row->disable_saved_event(true);
+        $row->saved_notify(false);
+        $row->saving_users = false;
+        $row->timestamps = false;
+        $row->save();
     }
 
     /**

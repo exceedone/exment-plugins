@@ -154,9 +154,101 @@ class Bundle
         }
     }
 
+    /**
+     * @throws MigrateException the uuid is not one
+     */
     public function filePath(string $uuid): string
     {
+        if (!static::validUuid($uuid)) {
+            throw new MigrateException(PortalDefinition::trans('migrate.msg.bad_file_rows', ['count' => '1']));
+        }
+
         return $this->dir . DIRECTORY_SEPARATOR . static::FILE_DIR . DIRECTORY_SEPARATOR . $uuid;
+    }
+
+    /**
+     * The bytes of a file row in the bundle: a regular file inside the bundle's files folder,
+     * or null when there is none.
+     *
+     * @throws MigrateException the uuid is not one
+     */
+    public function fileSource(string $uuid): ?string
+    {
+        $path = $this->filePath($uuid);
+        if (!is_file($path) || is_link($path)) {
+            return null;
+        }
+
+        return static::inside($this->dir . DIRECTORY_SEPARATOR . static::FILE_DIR, $path) ? $path : null;
+    }
+
+    /** A uuid as Exment makes them (8-4-4-4-12 hex). */
+    public static function validUuid($uuid): bool
+    {
+        return is_string($uuid) && preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $uuid) === 1;
+    }
+
+    /**
+     * The path of a file row on the upload disk (local_dirname/local_filename), or null when
+     * a part is not a plain relative name: empty, "." or "..", a drive, a backslash or a
+     * control character; the file name without any separator.
+     *
+     * @param array<string, mixed> $row
+     */
+    public static function diskPath(array $row): ?string
+    {
+        $dir = $row['local_dirname'] ?? null;
+        $name = $row['local_filename'] ?? null;
+        if (!is_string($dir) || !is_string($name) || !static::validUuid($row['uuid'] ?? null)) {
+            return null;
+        }
+        if (!static::plainName($name)) {
+            return null;
+        }
+        $dir = trim($dir, '/');
+        if ($dir === '') {
+            return $name;
+        }
+        foreach (explode('/', $dir) as $part) {
+            if (!static::plainName($part)) {
+                return null;
+            }
+        }
+
+        return $dir . '/' . $name;
+    }
+
+    protected static function plainName(string $part): bool
+    {
+        return $part !== '' && $part !== '.' && $part !== '..' && strlen($part) <= 255
+            && preg_match('/[\/\\\\:\x00-\x1f\x7f]/', $part) !== 1;
+    }
+
+    /**
+     * Whether $path (when it exists, else its nearest folder that exists) is inside $root
+     * after the links are resolved.
+     */
+    public static function inside(string $root, string $path): bool
+    {
+        $base = realpath($root);
+        if ($base === false) {
+            return false;
+        }
+        $probe = $path;
+        while (!file_exists($probe)) {
+            $parent = dirname($probe);
+            if ($parent === $probe) {
+                return false;
+            }
+            $probe = $parent;
+        }
+        $real = realpath($probe);
+        if ($real === false) {
+            return false;
+        }
+        $base = rtrim($base, '/\\');
+
+        return $real === $base || strpos($real, $base . DIRECTORY_SEPARATOR) === 0;
     }
 
     // ---- housekeeping ---------------------------------------------------

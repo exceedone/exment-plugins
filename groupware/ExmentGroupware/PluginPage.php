@@ -70,6 +70,8 @@ class PluginPage extends PluginPageBase
             return $this->mailDenied() ?? $this->webMail()->page();
         }
         $office = new IbisOffice($this->plugin);
+        // a site installed by an older version of the plugin gets the current .htaccess
+        $office->refreshHtaccess();
         $user = \Exment::user();
         return $this->pluginView('index', [
             'mail_used' => $mailUsed,
@@ -179,6 +181,7 @@ class PluginPage extends PluginPageBase
             return $denied;
         }
         $office = new IbisOffice($this->plugin);
+        $office->refreshHtaccess();
         $ws = intval($workspace);
         $id = intval($node);
         $user = \Exment::user();
@@ -189,6 +192,14 @@ class PluginPage extends PluginPageBase
 
         // ?view=1: read only, shown in the preview of the file page (no lock, no save)
         $view = boolval(request()->get('view'));
+        // a check out the editor left behind (its page silent for a while) is released first
+        if (!$view && OfficeLeases::ready()) {
+            try {
+                OfficeLeases::releaseIdle($id);
+            } catch (\Throwable $e) {
+                \Log::warning('[ExmentGroupware] office check out release: ' . get_class($e));
+            }
+        }
 
         return response(view('exment_exment_groupware::office', [
             'view' => $view,
@@ -199,6 +210,8 @@ class PluginPage extends PluginPageBase
             'office_origin' => $office->officeOrigin(),
             'info_url' => admin_urls('file_server', $ws, 'nodes', $id, 'info'),
             'back_url' => admin_urls('file_server', $ws, 'nodes', $id),
+            'lease_url' => OfficeLeases::ready() ? $this->plugin->getFullUrl('office-lease', $ws, $id) : null,
+            'lease_seconds' => OfficeLeases::BEAT_SECONDS,
             'settings_url' => $this->plugin->getFullUrl(),
             'user_name' => $userName,
             'locale' => str_starts_with(strval(app()->getLocale()), 'ja') ? 'ja' : 'en',
@@ -206,6 +219,42 @@ class PluginPage extends PluginPageBase
             'version' => IbisOffice::VERSION,
             'blank_url' => $this->plugin->getFullUrl('blank', '__EXT__'),
         ])->render())->header('X-Frame-Options', 'SAMEORIGIN');
+    }
+
+    /**
+     * The Office page says what happened to its check out: act=start (checked out), beat (still
+     * open), end (checked in). Only for the user's own check out of the file.
+     *
+     * @param string|int $workspace
+     * @param string|int $node
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function officeLease($workspace, $node)
+    {
+        if (!OfficeLeases::ready() || !OfficeOpener::fileServerAvailable()) {
+            return response()->json(['result' => false], 404);
+        }
+        if (($denied = FeatureGate::deny(FeatureGate::FILE_SERVER)) !== null) {
+            return $denied;
+        }
+        $userId = \Exment::getUserId();
+        if (!isset($userId)) {
+            return response()->json(['result' => false], 403);
+        }
+        $id = intval($node);
+        $act = strval(request()->input('act'));
+        if ($act === 'start') {
+            $active = OfficeLeases::start($id, intval($userId));
+        } elseif ($act === 'beat') {
+            $active = OfficeLeases::beat($id, intval($userId));
+        } elseif ($act === 'end') {
+            OfficeLeases::end($id, intval($userId));
+            $active = false;
+        } else {
+            return response()->json(['result' => false], 422);
+        }
+
+        return response()->json(['result' => true, 'active' => $active]);
     }
 
     /**
@@ -237,6 +286,36 @@ class PluginPage extends PluginPageBase
 
         // without the right to edit, the same file read only
         return $this->attachmentPage($file, $this->mayEdit($record, $file), false);
+    }
+
+    /**
+     * The bytes of an attachment for the editor (file/{uuid}), sent by the
+     * site itself. Exment's files/{uuid} redirects to the storage when it has
+     * temporary URLs (Amazon S3), and the editor's fetch() of that address is
+     * refused by the storage (CORS). The same readers as view/{uuid}; the
+     * file is read from the disk piece by piece, never whole in memory.
+     *
+     * @param string $uuid
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function officeFile($uuid)
+    {
+        list($file) = $this->attachment($uuid);
+        $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
+        $path = strval($file->path);
+        try {
+            $exists = $path !== '' && $disk->exists($path);
+        } catch (\Throwable $e) {
+            \Log::warning('[ExmentGroupware] office file: storage check failed: ' . get_class($e));
+            $exists = false;
+        }
+        if (!$exists) {
+            return response('', 404);
+        }
+
+        return response()->stream(function () use ($disk, $path) {
+            OfficeAttachment::send($disk, $path);
+        }, 200, OfficeAttachment::headers(strval($file->filename), OfficeAttachment::size($disk, $path)));
     }
 
     /**
@@ -302,8 +381,8 @@ class PluginPage extends PluginPageBase
     }
 
     /**
-     * The attachment and the record it hangs on, or 404. Keep this in step
-     * with core FileController::downloadFile (the same getData and
+     * The attachment and the record it hangs on, or 404 (OfficeAttachment::find).
+     * Keep this in step with core FileController::downloadFile (the same getData and
      * hasPermissionData), only stricter: only a file attached to a record of
      * a table that still exists, and that this user may read - anything else
      * answers as if it were not there, so no page names a file it cannot
@@ -314,21 +393,12 @@ class PluginPage extends PluginPageBase
      */
     protected function attachment($uuid): array
     {
-        $uuid = strval($uuid);
-        $file = \Exceedone\Exment\Model\File::getData([$uuid, pathinfo($uuid, PATHINFO_FILENAME)]);
-        if (!$file || !isset($file->parent_id) || !isset($file->parent_type)) {
-            abort(404);
-        }
-        $custom_table = \Exceedone\Exment\Model\CustomTable::getEloquent($file->parent_type);
-        if (!isset($custom_table) || !$custom_table->hasPermissionData($file->parent_id)) {
-            abort(404);
-        }
-        $record = $custom_table->getValueModel($file->parent_id);
-        if (!isset($record) || !IbisOffice::opens(strval($file->filename))) {
+        $found = OfficeAttachment::find($uuid);
+        if ($found === null) {
             abort(404);
         }
 
-        return [$file, $record];
+        return $found;
     }
 
     /**
@@ -439,11 +509,13 @@ class PluginPage extends PluginPageBase
     protected function attachmentPage($file, bool $edit, bool $offerEdit)
     {
         $office = new IbisOffice($this->plugin);
+        $office->refreshHtaccess();
         $uuid = strval($file->uuid);
+        // the button 「ダウンロード」 and 「戻る」: Exment's own address of the file
         $download = admin_url('files', [$uuid]);
         $hash = '';
         if ($edit) {
-            $hash = hash('sha256', strval(\Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'))->get($file->path)));
+            $hash = OfficeAttachment::hash(\Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk')), strval($file->path));
         }
 
         return response(view('exment_exment_groupware::office', [
@@ -451,6 +523,9 @@ class PluginPage extends PluginPageBase
             'file' => [
                 'name' => strval($file->filename),
                 'download' => $download,
+                // what the editor reads: from the site itself (file/{uuid}), never a
+                // redirect to the storage, which the browser's fetch() cannot follow (CORS)
+                'content' => $this->plugin->getFullUrl('file', $uuid),
                 'edit' => $edit,
                 'base' => $hash,
                 'save_url' => $edit ? $this->plugin->getFullUrl('edit', $uuid, 'save') : null,

@@ -248,5 +248,5 @@
         }
     });
     document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && document.getElementById('pp-aed')) { attachClose(); }
+        if (ppEscKey(ev) && document.getElementById('pp-aed')) { attachClose(); }
     });

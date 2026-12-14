@@ -47,6 +47,8 @@ try {
     $sd = $I::plugin();
     $options = (array) $sd->options;
     $options[$I::STATE_KEY] = [];
+    // "all users" off, as on a fresh install (a site can have it on: the admin, or the patch of Exment 3.2)
+    $options['all_user_enabled'] = '0';
     $sd->options = $options;
     $sd->save();
     DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_target', strval($plugin->id))->delete();

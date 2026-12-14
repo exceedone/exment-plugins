@@ -220,7 +220,7 @@
 </div>
 
 <div class="gwm-comp" id="gwm-comp" role="dialog" aria-label="{{ $t('compose') }}">
-    <div class="gwm-chead" data-act="comp-min">
+    <div class="gwm-chead" data-act="comp-min" data-exment-fab-avoid>
         <b id="gwm-ctitle">{{ $t('new_mail') }}</b>
         <button type="button" class="ib" data-act="comp-min" title="{{ $t('minimize') }}"><i class="fa fa-minus" aria-hidden="true"></i></button>
         <button type="button" class="ib" data-act="comp-max" title="{{ $t('maximize') }}"><i class="fa fa-expand" aria-hidden="true"></i></button>
@@ -250,7 +250,7 @@
     </div>
     <div class="gwm-ed" id="gwm-ed" contenteditable="true" role="textbox" aria-multiline="true" aria-label="{{ $t('body') }}"></div>
     <div class="gwm-catts" id="gwm-catts"></div>
-    <div class="gwm-cfoot">
+    <div class="gwm-cfoot" data-exment-fab-avoid>
         <button type="button" class="btnp" data-act="send" id="gwm-send"><i class="fa fa-paper-plane" aria-hidden="true"></i> {{ $t('send') }}</button>
         <label class="ib sq" title="{{ $t('attach') }}" style="margin:0"><i class="fa fa-paperclip" aria-hidden="true"></i><input type="file" id="gwm-file" multiple style="display:none"></label>
         <button type="button" class="ib" data-act="save-draft" title="{{ $t('save_draft') }}"><i class="fa fa-floppy-o" aria-hidden="true"></i> {{ $t('draft') }}</button>
@@ -629,9 +629,11 @@ function editDraft() {
 }
 function compData() {
     var c = S.comp, fd = new FormData();
-    fd.append('to', $('gwm-cto').value); fd.append('cc', $('gwm-ccc').value); fd.append('bcc', $('gwm-cbcc').value);
-    fd.append('subject', $('gwm-csubj').value); fd.append('html', $('gwm-ed').innerHTML);
-    ['in_reply_to', 'references', 'reply_folder', 'reply_uid', 'draft_uid', 'source_folder', 'source_uid'].forEach(function (k) { if (c[k]) { fd.append(k, c[k]); } });
+    // The words of the mail go as one JSON part (a file part), not as form fields.
+    var m = { to: $('gwm-cto').value, cc: $('gwm-ccc').value, bcc: $('gwm-cbcc').value, subject: $('gwm-csubj').value, html: $('gwm-ed').innerHTML,
+        in_reply_to: c.in_reply_to || '', references: c.references || '' };
+    fd.append('message', new Blob([JSON.stringify(m)], { type: 'application/json' }), 'message.json');
+    ['reply_folder', 'reply_uid', 'draft_uid', 'source_folder', 'source_uid'].forEach(function (k) { if (c[k]) { fd.append(k, c[k]); } });
     c.keep.forEach(function (k) { fd.append('keep[]', k.index); });
     c.files.forEach(function (f) { fd.append('files[]', f, f.name); });
     return fd;

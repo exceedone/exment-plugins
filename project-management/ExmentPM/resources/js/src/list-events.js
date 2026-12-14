@@ -26,7 +26,7 @@
     function setFilterVal(id, v) {
         var el = document.getElementById(id);
         if (!el) { return; }
-        var made = el.querySelector('option.pp-fmulti');
+        var made = /** @type {HTMLOptionElement} */ (el.querySelector('option.pp-fmulti'));
         if (String(v).indexOf(',') >= 0) {
             var head = (el.options[0] ? el.options[0].text.split(':')[0] : '');
             if (!made) {
@@ -77,7 +77,7 @@
             document.removeEventListener('keydown', esc1);
         }
         function away(ev) { if (!box.contains(ev.target)) { close(); } }
-        function esc1(ev) { if (ev.key === 'Escape') { close(); sel.focus(); } }
+        function esc1(ev) { if (ppEscKey(ev)) { close(); sel.focus(); } }
         document.addEventListener('mousedown', away, true);
         document.addEventListener('keydown', esc1);
         box.addEventListener('click', function (ev) {
@@ -139,7 +139,7 @@
         var anyUnread = ids.some(function (k) { return !!(issueById(k) || {}).unread; });
         var items = [];
         if (ids.length === 1) {
-            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = issueHash(id); } });
+            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo(issueHash(id)); } });
         }
         items.push(anyUnread
             ? { l: L.ctx_read + (ids.length > 1 ? ' (' + ids.length + ')' : ''), i: 'fa-envelope-open-o', f: function () { ids.slice(0, 100).forEach(function (k) { markRead(k, true); }); } }
@@ -154,7 +154,7 @@
             }
             if (row.editable !== false) {
                 // the editor lives in the issue's own screen: go there with ?edit, as the address of the editor does
-                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { location.hash = '#' + issueHash(id) + '?edit'; } });
+                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { ppHashGo('#' + issueHash(id) + '?edit'); } });
             }
             items.push({ l: L.ctx_copy_link, i: 'fa-link', f: function () { copyText(issuePageUrl(id), L.link_copied); } });
             items.push(row.my_fav
@@ -232,7 +232,7 @@
             ev.preventDefault();
             var wid = nd.getAttribute('data-wiki');
             var below = wikiBelow(wid);
-            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = 'wiki-' + wid; } }];
+            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo('wiki-' + wid); } }];
             if (below.length) {
                 items.push(wikiFolded(wid)
                     ? { l: L.tree_ctx_open_w, i: 'fa-caret-down', f: function () { wikiSet([wid], false, wid); } }
@@ -288,34 +288,72 @@
         if (again) { again.focus(); }
     }
     // ---- inline cell edit, like Exment's Excel-style grid ----
-    // Double-click a status / type / priority / milestone / category / start
-    // / due cell: it turns into a picker (dates use the portal's calendar).
-    // Saved through the bulk-edit endpoint for this one issue, so the same
-    // server checks apply (permission per row, values of this project);
-    // Esc or clicking away cancels, a refused save flashes red.
-    var ED_NAV_TIMER = null;
-    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" title="' + esc(L.ed_hint) + '"' : ''; }
-    var ED_SRC = { st: 'pp-bk-st', ty: 'pp-bk-ty', pr: 'pp-bk-pr', ms: 'pp-bk-ms', cat: 'pp-f-cat' };
+    // One click (a tap) on a status / type / priority / milestone / category /
+    // start / due cell turns it into a picker right there (dates use the
+    // portal's calendar); so do its pencil, a double-click, and Enter on the
+    // focused cell. The issue opens from its subject or its key (and from the
+    // other cells of the row). Saved through the bulk-edit endpoint for this
+    // one issue, so the same server checks apply (permission per row, values
+    // of this project); Esc or clicking away cancels, a refused save flashes
+    // red. A reader who may not edit (BULK_ON off) gets no such cells: a click
+    // anywhere on the row opens the issue, as before.
+    var ED_OPEN = null;
+    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" tabindex="0" title="' + esc(L.ed_hint) + '"' : ''; }
+    // The choices of a cell: [value, label] pairs read from the page's data (the
+    // project's statuses, types, priorities, milestones, categories, already in the
+    // reader's language). Not from the bulk edit's selects: those are only filled
+    // once a row is ticked, so with none ticked the picker held nothing but the
+    // stored value (a priority read 「3」 and nothing else could be chosen).
     function edOptions(field) {
-        var src = document.getElementById(ED_SRC[field]), out = [];
-        if (!src) { return out; }
-        Array.prototype.forEach.call(src.options, function (o) {
-            if (o.value === '' || o.value === '__none__') { return; }
-            out.push([o.value, o.textContent]);
-        });
+        var out = [];
+        if (field === 'st') {
+            stOwn().forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+        } else if (field === 'ty' || field === 'pr') {
+            var map = field === 'ty' ? D.types : D.priorities;
+            metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });
+        } else if (field === 'ms') {
+            Object.keys(D.milestones || {}).sort(function (a, b) {
+                return cmpText(msSortKey(a), msSortKey(b));
+            }).forEach(function (k) { out.push([String(k), String(D.milestones[k].l)]); });
+        } else if (field === 'cat') {
+            Object.keys(D.categories || {}).sort(function (a, b) {
+                return cmpText(String(D.categories[a]), String(D.categories[b]));
+            }).forEach(function (k) { out.push([String(k), String(D.categories[k])]); });
+        }
         return out;
     }
     function edCurrent(i, f) {
         if (f === 'cat') { return String((i.cat || [])[0] || ''); }
         return String(i[f] == null ? '' : i[f]);
     }
+    // A saved cell's value, in the shape the list rows carry it (buildIssueRow).
+    function edAdopt(id, f, v) {
+        var i = issueById(id);
+        if (!i) { return; }
+        var s = String(v == null ? '' : v);
+        if (f === 'cat') { i.cat = s ? [s] : []; }
+        else if (f === 'sd' || f === 'dd') { s = s.replace(/\//g, '-'); i[f] = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
+        else { i[f] = s; }
+    }
+    // Another cell open for editing (not yet chosen or put back): a redraw now
+    // would take it away (its own close draws the list again, with this cell's value).
+    function edBusy() { return !!ED_OPEN; }
+    function edFind(id, f) {
+        var tr = document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
+        return tr ? tr.querySelector('td[data-ed="' + String(f).replace(/[^a-z]/g, '') + '"]') : null;
+    }
+    // Back on the cell after the keyboard's edit, so Tab and Enter go on from there.
+    function edRefocus(id, f) {
+        var td = edFind(id, f);
+        if (td) { td.focus(); }
+    }
     function edFail(td, msg) {
         td.classList.remove('pp-ed-saving');
         td.classList.add('pp-ed-fail');
         toast(msg || L.bk_fail, true);
-        setTimeout(function () { if (alive()) { renderIssues(); } }, 800);
+        setTimeout(function () { if (alive() && !edBusy()) { renderIssues(); } }, 800);
     }
-    function edSave(td, id, f, v) {
+    function edSave(td, id, f, v, kb) {
         var set = {};
         if (f === 'cat') { set.cat = v ? [v] : ''; } else { set[f] = v; }
         td.classList.add('pp-ed-saving');
@@ -327,27 +365,59 @@
             if (!alive()) { return; }
             if (!res || !res.ok || !res.updated) {
                 var why = res && Array.isArray(res.failed) && res.failed[0] ? res.failed[0].message : null;
-                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', 1) : null) : null));
+                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
+            }
+            // The row takes the saved value at once and the list is drawn again: the
+            // refresh below is skipped while rows are ticked (safeToRefresh), and the
+            // cell then stayed a picker as if nothing had been saved.
+            edAdopt(id, f, v);
+            if (!edBusy()) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
             }
             refreshData(true);
         }).fail(function (xhr) {
             if (alive()) { edFail(td, xhrErr(xhr, L.bk_fail)); }
         });
     }
-    function edCell(td) {
+    // kb: opened from the keyboard (Enter); the focus comes back to the cell after.
+    function edCell(td, kb) {
         var tr = td.closest('tr[data-issue]');
         var id = tr && tr.getAttribute('data-issue');
         var i = id && issueById(id);
-        if (!i || td.querySelector('.pp-ed-in')) { return; }
-        var f = td.getAttribute('data-ed'), cur = edCurrent(i, f), done = false;
+        if (!i || td.querySelector('.pp-ed-in') || td.classList.contains('pp-ed-saving')) { return; }
+        var f = td.getAttribute('data-ed');
+        // One cell at a time: the one open before is put back first (that draws the
+        // list again, so this cell is found again in the new rows).
+        if (ED_OPEN) {
+            ED_OPEN.cancel();
+            td = edFind(id, f);
+            if (!td) { return; }
+        }
+        var cur = edCurrent(i, f), done = false, me = {};
+        function finish() {
+            done = true;
+            if (ED_OPEN === me) { ED_OPEN = null; }
+        }
         function commit(v) {
             if (done) { return; }
-            done = true;
-            if (String(v) === cur) { renderIssues(); return; }
-            edSave(td, id, f, v);
+            finish();
+            if (String(v) === cur) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
+                return;
+            }
+            edSave(td, id, f, v, kb);
         }
-        function cancel() { if (!done) { done = true; renderIssues(); } }
+        function cancel() {
+            if (done) { return; }
+            finish();
+            renderIssues();
+            if (kb) { edRefocus(id, f); }
+        }
+        me.cancel = cancel;
+        ED_OPEN = me;
         td.textContent = '';
         if (f === 'sd' || f === 'dd') {
             var inp = document.createElement('input');
@@ -357,7 +427,7 @@
             if (window.ppDateField) { window.ppDateField(inp, 'date'); }
             inp.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); commit(inp.value.trim()); }
-                else if (e.key === 'Escape') { cancel(); }
+                else if (ppEscKey(e)) { cancel(); }
             });
             inp.addEventListener('change', function () { commit(inp.value.trim()); });
             if (window.jQuery) { jQuery(inp).on('dp.change', function () { commit(inp.value.trim()); }); }
@@ -384,18 +454,42 @@
         });
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
-        sel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cancel(); } });
-        sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
+        sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
+        // Away from the picker: put the cell back. Not while it still has the focus (a
+        // blur seen while its list opens and closes again leaves it focused).
+        sel.addEventListener('blur', function () { setTimeout(function () { if (!done && document.activeElement !== sel) { cancel(); } }, 150); });
         sel.focus();
     }
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {
         if (!BULK_ON) { return; }
         var td = ev.target.closest('td[data-ed]');
         if (!td || ev.target.closest('.pp-tgl')) { return; }
-        clearTimeout(ED_NAV_TIMER);
         ev.preventDefault();
         ev.stopPropagation();
         edCell(td);
+    });
+    // One click (or a tap) on an editable cell: its picker, here; the row's own
+    // click (events.js, which opens the issue) does not see it. Kept for the row:
+    // a link in the cell, the open picker itself, and a click with Ctrl / Cmd /
+    // Shift / Alt held (the issue's own screen, as before).
+    document.getElementById('pp-issue-rows').addEventListener('click', function (ev) {
+        if (!BULK_ON) { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target.closest('a[href], .pp-ed-in, .pp-tgl')) { return; }
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        ev.stopPropagation();
+        edCell(td);
+    });
+    // Enter (or F2, as in a sheet) on a focused cell opens its picker; Esc in the
+    // picker puts the cell back and the focus on it.
+    document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {
+        if (!BULK_ON || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
+        if (ev.key !== 'Enter' && ev.key !== 'F2') { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target !== td) { return; }
+        ev.preventDefault();
+        ev.stopPropagation();
+        edCell(td, true);
     });
 
     // Double-click a ▼/▶: everything opens or closes. The
@@ -500,17 +594,6 @@
             toast((e && e.message) || L.f_dl_fail, true);
         });
     }
-    document.getElementById('pp-jump').addEventListener('input', function () {
-        FILTER.kw = this.value;
-        if (parseHash().path !== 'issues') {
-            if (!this.value) { return; }
-            // Switching to the list from another tab: the hash change re-routes,
-            // and route() renders and mirrors the filter into the URL from there.
-            location.hash = 'issues';
-            return;
-        }
-        afterFilterChange();
-    });
     document.getElementById('pp-bd-select').addEventListener('change', function () {
         renderBurndown(parseInt(this.value, 10) || 0);
     });

@@ -45,6 +45,8 @@ const f = new Function(
     'var D = { issues: [{ id: 1, key: "WEB-1", subject: "トップページのデザイン" }, { id: 2, key: "WEB-2", subject: "お問い合わせフォーム" }, { id: 3, key: "OPS-9", subject: "デザインの確認" }] };' +
     'var hashes = []; var location = { set hash(v) { hashes.push(v); } };' +
     'function issueHash(id) { return "issue-" + id; }\n' +
+    // a move to another screen goes through ppHashGo (src/panel.js)
+    'var PP_FRAME = false;\n' + functionSource(fs.readFileSync(path.join(SRC, 'panel.js'), 'utf8'), 'ppHashGo') + '\n' +
     functionSource(ta, 'taMatch') + '\n' + functionSource(pal, 'palMatch') + '\n' + functionSource(pal, 'palIssues') + '\n' + functionSource(pal, 'palKey') +
     '\nreturn { palMatch: palMatch, palIssues: palIssues, palKey: palKey, hashes: hashes };'
 )();
@@ -82,7 +84,7 @@ test('the key: Ctrl+K or ⌘K, not with Shift or Alt', () => {
 });
 test('every action presses what is on the screen, and the forms keep the key', () => {
     const cmds = functionSource(pal, 'palCommands');
-    ['.bl-tab[data-scr]', '.pp-top-addmain', 'pp-jump', '.pp-next-status', 'ppStMenuFromKey', 'palAssignMe', '.pp-mlink', 'ppDockOpen', '.pp-watch', '.pp-fav', '.pp-linkcopy', '.bl-inav', 'keyHelp'].forEach((s) => {
+    ['.bl-tab[data-scr]', '.pp-top-addmain', 'pp-f-kw', '.pp-next-status', 'ppStMenuFromKey', 'palAssignMe', '.pp-mlink', 'ppDockOpen', '.pp-watch', '.pp-fav', '.pp-linkcopy', '.bl-inav', 'keyHelp'].forEach((s) => {
         assert.ok(cmds.indexOf(s) >= 0, s);
     });
     assert.ok(/tab\.offsetParent === null/.test(cmds), 'a hidden tab is not offered');

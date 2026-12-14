@@ -2,8 +2,8 @@
 // ExmentCRM: the plugin's names, its feature and its words. Plain PHP, no Exment needed (CI):
 //   php crm/tools/test-plugin-name.php
 // The internal names are ExmentCRM / exment_crm / App\Plugins\ExmentCRM, the shown name is
-// 「Exment Plugin CRM（営業）」; the feature keys are exment_crm.*, the app needs Exment's row
-// "sales" and starts off; every ja word is in en.
+// 「Exment Plugin CRM（営業）」; the feature keys are exment_crm.*, the app starts off and does not
+// require Exment's row "sales" (test-feature.php); every ja word is in en.
 $dir = dirname(__DIR__) . '/ExmentCRM';
 $bad = 0;
 $check = function (string $name, bool $ok) use (&$bad) {
@@ -38,7 +38,7 @@ $check('feature keys are exment_crm.* (' . count($keys) . ')', count($keys) > 0
     && count(array_filter($keys, function ($k) {
         return strpos($k, 'exment_crm.') !== 0;
     })) === 0);
-$check('the app needs the row "sales" of Exment', strpos($feature, "const SALES = 'sales';") !== false && strpos($feature, "'requires' => static::SALES") !== false);
+$check('the app does not require another row (its pages open once it is on)', strpos($feature, "'requires'") === false);
 $check('the app starts off (existing: false, no default)', strpos($feature, "'existing' => false") !== false && strpos($feature, "'default'") === false);
 $check('who may use it: the permissions of the tables (who: false)', strpos($feature, "'who' => false") !== false);
 

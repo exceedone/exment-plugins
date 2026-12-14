@@ -36,18 +36,19 @@ ok(strpos($ctl, "\$detail['xrel'] = \$this->crossProjectRelatives(\$project, \$i
 $rel = substr($ctl, strpos($ctl, 'protected function crossProjectRelatives('));
 ok(strpos($rel, "return ['hidden' => true];") !== false, 'one the user may not open: hidden, nothing else');
 ok(strpos($rel, '$cards = $this->topbarCards();') !== false, 'by the projects the user may open');
+ok(strpos($rel, "'done' => in_array(") !== false && strpos($rel, '$done = PortalReminder::doneStatusIds($this->def);') !== false, 'a child of another project says whether it is done');
 $det = file_get_contents($dir . 'resources/js/src/issue-detail.js');
-ok(strpos($det, ": xrelHtml(res.xrel && res.xrel.parent)],") !== false && strpos($det, 'xkids.map(function (k)') !== false, 'the screen shows the parent and the children of other projects');
+ok(strpos($det, ": xrelHtml(res.xrel && res.xrel.parent)],") !== false && strpos($det, 'crossChildRows(xc)') !== false, 'the screen shows the parent and the children of other projects');
 foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {
     $l = file_get_contents($dir . "resources/lang/$lang/pmportal.php");
     ok(strpos($l, "'cross_parent' =>") !== false && strpos($l, "'feat_cross_parent' =>") !== false && strpos($l, "'parent_no_access' =>") !== false && strpos($l, "'xrel_hidden' =>") !== false, "the words in $lang");
 }
 // (2) the roll-up and the mark in the list
-ok(strpos($ctl, "'xkids' => (object) \$this->crossProjectChildren(\$project),") !== false, 'the page carries the children in other projects');
+ok(strpos($ctl, "'xkids' => (object) \$this->crossProjectChildren(\$project, \$light !== null ? \$issue_ids : null),") !== false, 'the page carries the children in other projects');
 $xk = substr($ctl, strpos($ctl, 'protected function crossProjectChildren('));
 $xk = substr($xk, 0, strpos($xk, 'protected function crossProjectRelatives('));
 ok(strpos($xk, "\$out[\$pid][] = ['hidden' => 1];") !== false, 'one the user may not open: only that it is there');
-ok(strpos($xk, "->where('parent_id', '<>', \$project->id)") !== false && strpos($xk, '->whereIn($this->dashboardQueryKey($parentColumn), function ($q)') !== false, 'the children of this project\'s issues, in other projects, in one query');
+ok(strpos($xk, '$this->crossChildrenOf($project, $key, $chunk)') !== false && strpos($xk, "->where('parent_id', '<>', \$project->id)") !== false && strpos($xk, '->whereIn($key, $parentIds)') !== false, 'the children of this project\'s issues, in other projects, by the index of the parent column');
 $err = file_get_contents($dir . 'resources/js/src/errors.js');
 ok(strpos($err, "if (x.hidden) { return; }\n                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });") !== false, 'the roll-up counts them, not the hidden ones');
 ok(strpos($err, "if (i.xdone) { return 100; }") !== false, 'a done child of another project is 100%');

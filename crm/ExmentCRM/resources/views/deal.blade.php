@@ -47,7 +47,7 @@
         <div class="crm-card" data-id="{{ $d['id'] }}" data-amount="{{ $d['amount'] }}" style="max-width:260px;margin-bottom:10px">
             <label for="crm-move-{{ $d['id'] }}" style="font-weight:normal;font-size:12px">{{ $Crm::trans('pipeline.move_to') }}</label>
             <select id="crm-move-{{ $d['id'] }}" class="crm-move form-control input-sm">
-                <option value=""></option>
+                <option value="">{{ $Crm::trans('deal.choose_stage') }}</option>
                 @foreach(\App\Plugins\ExmentCRM\Pipeline::STAGES as $stage)
                 @if($stage !== $d['stage'])<option value="{{ $stage }}">{{ $stageLabels[$stage] ?? $stage }}</option>@endif
                 @endforeach

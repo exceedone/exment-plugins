@@ -23,6 +23,53 @@
     // timer that outlives the root therefore opens with this check and
     // retires itself the moment its page is gone.
     function alive() { return document.getElementById('pmportal') === root; }
+    // A link to an issue is <project>?issue=KEY#issue-KEY (PortalDefinition::issueLinkUrl()).
+    // The # never reaches the server, so a reader sent to sign in first comes back with
+    // ?issue=KEY alone (and &c=<comment> for a comment). Before anything reads the address,
+    // the query is turned back into the # form the screens route by, and taken out of the
+    // address. A # that already names an issue is kept as it is.
+    // Returns { search, hash } for the address, or null when the query names no issue.
+    function ppIssueQueryMove(search, hash) {
+        var s = String(search || '').replace(/^\?/, '');
+        if (s === '') { return null; }
+        var key = null;
+        var cid = '';
+        var rest = [];
+        s.split('&').forEach(function (pair) {
+            var eq = pair.indexOf('=');
+            var name = eq < 0 ? pair : pair.slice(0, eq);
+            var value = eq < 0 ? '' : pair.slice(eq + 1);
+            try { value = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { value = ''; }
+            if (name === 'issue') { key = value; }
+            else if (name === 'c') { cid = value; }
+            else if (pair !== '') { rest.push(pair); }
+        });
+        if (key === null) { return null; }
+        // only what PortalDefinition::issueAnchor() writes: an issue key or an id
+        var okKey = /^[A-Za-z0-9_-]{1,64}$/.test(key);
+        var okCid = /^[0-9]{1,20}$/.test(cid);
+        var h = String(hash || '');
+        if (okKey && !/^#issue-./.test(h)) {
+            h = '#issue-' + key + (okCid ? '?c=' + cid : '');
+        } else if (okKey && okCid && h.indexOf('?') < 0) {
+            h += '?c=' + cid;
+        }
+        if (!okKey && cid !== '') { rest.push('c=' + encodeURIComponent(cid)); }
+
+        return { search: rest.length ? '?' + rest.join('&') : '', hash: h };
+    }
+    (function () {
+        var moved = ppIssueQueryMove(location.search, location.hash);
+        if (moved && history.replaceState) {
+            history.replaceState(history.state, '', location.pathname + moved.search + moved.hash);
+        }
+    })();
+    // Escape, and not the one that cancels a Japanese (IME) conversion: that
+    // keydown comes with isComposing (keyCode 229 on some browsers) and only
+    // ends the conversion - a box or dialog must not close on it.
+    function ppEscKey(ev) {
+        return !!ev && ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229;
+    }
 
     var D = JSON.parse(document.getElementById('pmportal-data').textContent);
     // The page sends its list rows packed (PmPortalController::packRows):
@@ -62,6 +109,16 @@
     // stands aside the moment real work appears. Published on window so the
     // settings pane and the top bar queue into the same line, and built once
     // per document so a pjax swap does not start a second queue beside it.
+    // The page in the panel's frame queues into the line of the page above it: a frame is a
+    // document of its own, and with a line of its own its requests ran beside that page's.
+    if (!window.ppQueue) {
+        try {
+            if (window.parent !== window && window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')
+                && typeof window.parent.ppQueue === 'function') {
+                window.ppQueue = window.parent.ppQueue;
+            }
+        } catch (e) { /* another origin above: a line of its own */ }
+    }
     if (!window.ppQueue) {
         window.ppQueue = (function () {
             var hi = [];
@@ -69,6 +126,7 @@
             var runHi = 0;
             var runLo = 0;
             var gap = null;
+            var held = false;
             var GAP_MS = 700;
 
             function start(job) {
@@ -98,23 +156,25 @@
                 }
                 // Speculative work waits for a clear line: nothing of the
                 // user's running or queued, plus a moment of quiet after it.
-                if (!lo.length || gap || runLo || runHi || hi.length) { return; }
+                if (held || !lo.length || gap || runLo || runHi || hi.length) { return; }
                 gap = setTimeout(function () {
                     gap = null;
-                    if (runLo || runHi || hi.length) { pump(); return; }
+                    if (held || runLo || runHi || hi.length) { pump(); return; }
                     var bg = lo.shift();
                     if (bg) { start(bg); }
                 }, GAP_MS);
             }
-            function queue(task, low) {
-                var job = { task: task, started: false, low: !!low };
+            // keep: a background job that is not dropped when the page is replaced (a read
+            // mark: the issue was read, whatever page comes next).
+            function queue(task, low, keep) {
+                var job = { task: task, started: false, low: !!low, keep: !!keep };
                 var p = new Promise(function (resolve, reject) {
                     job.resolve = resolve;
                     job.reject = reject;
                 });
                 // Carried on the promise so a click can promote the very job
                 // a prewarm queued a moment earlier instead of waiting it out.
-                p.ppJob = job;
+                /** @type {any} */ (p).ppJob = job;
                 (low ? lo : hi).push(job);
                 pump();
                 return p;
@@ -129,16 +189,93 @@
             // A pjax swap replaced the page: nothing the old one wanted to
             // warm up is worth a request now.
             queue.dropLow = function () {
+                var kept = [];
                 lo.splice(0, lo.length).forEach(function (job) {
+                    if (job.keep) { kept.push(job); return; }
                     job.reject(new Error('pp-queue-dropped'));
                 });
+                kept.forEach(function (job) { lo.push(job); });
             };
             queue.waiting = function () { return hi.length + lo.length + runHi + runLo; };
+            // While the next page is on its way (a pjax click), nothing
+            // speculative starts, and what the old page queued is dropped
+            // at once: its warm-ups name the project being left (8107: an
+            // edit form of the old project went out 0.2 s into the switch,
+            // beside the page itself - on a server of six workers, one of
+            // them spent on a page nobody will open).
+            queue.hold = function (on) {
+                held = !!on;
+                if (held) {
+                    if (gap) { clearTimeout(gap); gap = null; }
+                    queue.dropLow();
+                } else {
+                    pump();
+                }
+            };
+            if (window.jQuery) {
+                window.jQuery(document)
+                    .on('pjax:send.ppqueue', function () { queue.hold(true); })
+                    .on('pjax:end.ppqueue pjax:error.ppqueue', function () { queue.hold(false); });
+            }
 
             return queue;
         })();
     }
     var ppQueue = window.ppQueue;
+
+    /* ------------------------------------------------ after the first paint */
+    // Opening a project (or switching to another one) is one page; what the
+    // screen shows first comes inside it (#pmportal-data). Every other request
+    // costs a whole framework boot on the server, and on a server of a few
+    // PHP workers the ones fired together wait for each other: switching used
+    // to fire about fifteen at once. So the extras come in two steps:
+    //   ppAfterPaint  - what is on the screen but below the fold or decoration
+    //                   (the feed of 最近の動き, the avatars): once the browser
+    //                   is idle after drawing the page;
+    //   ppAfterSettle - what only warms things up for a later click (edit and
+    //                   create forms, issue details): once the reader has
+    //                   stayed on the project a moment. Someone clicking
+    //                   through projects sends none of it.
+    // Both run once per page and not at all for a page that has been replaced.
+    var PP_SETTLE_MS = 2500;
+    var PP_PHASE = { painted: false, settled: false, paint: [], settle: [] };
+    function ppPhaseRun(list) {
+        list.splice(0, list.length).forEach(function (fn) {
+            if (!alive()) { return; }
+            try { fn(); } catch (e) { if (window.console) { window.console.warn('pmportal:', e && e.message); } }
+        });
+    }
+    function ppAfterPaint(fn) {
+        if (PP_PHASE.painted) { if (alive()) { fn(); } return; }
+        PP_PHASE.paint.push(fn);
+    }
+    function ppAfterSettle(fn) {
+        if (PP_PHASE.settled) { if (alive()) { fn(); } return; }
+        PP_PHASE.settle.push(fn);
+    }
+    // Called by boot.js once the first screen is drawn.
+    function ppPhaseStart() {
+        var idle = window.requestIdleCallback
+            ? function (fn, ms) { return window.requestIdleCallback(fn, { timeout: ms }); }
+            : function (fn) { return setTimeout(fn, 50); };
+        // a frame for the browser to paint what boot drew, then the first quiet moment
+        window.requestAnimationFrame(function () {
+            idle(function () {
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+            }, 800);
+        });
+        setTimeout(function () {
+            if (!alive()) { return; }
+            idle(function () {
+                // the paint step first, should the browser have been too busy for it
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+                PP_PHASE.settled = true;
+                ppPhaseRun(PP_PHASE.settle);
+            }, 1000);
+        }, PP_SETTLE_MS);
+    }
 
     /* ------------------------------------------------ page title -------- */
     // Every screen here shares one URL path and differs only by the hash, so
@@ -195,6 +332,20 @@
 
     var ST = {};
     (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+    // A project can hold its status list twice (two 完了, PortalStatusSets): a copy carries
+    // "same", the key of the first status of its name. The screens show and offer each status
+    // once (stOwn), and an issue in a copy is counted and filtered with the first (stSame).
+    function stSame(k) {
+        var s = own(ST, k);
+        return s && s.same ? String(s.same) : (k === undefined || k === null ? '' : String(k));
+    }
+    function stOwn() {
+        return (D.statuses || []).filter(function (s) { return !s.same; });
+    }
+    // the keys of a status and of its copies
+    function stKeys(k) {
+        return (D.statuses || []).filter(function (s) { return stSame(s.k) === String(k); }).map(function (s) { return String(s.k); });
+    }
     var ARROWS = {
         dd: 'M6 0l4 5H8v2H4V5H2zM6 6l4 5H8v3H4v-3H2z',
         up: 'M6 1l5 6H8v6H4V7H1z',

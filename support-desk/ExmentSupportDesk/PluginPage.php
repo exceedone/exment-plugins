@@ -28,6 +28,8 @@ class PluginPage extends PluginPageBase
         ManualLink::register($plugin);
         try {
             Feature::register($plugin);
+            // while the desk is off (or not for this user), no entry in the left menu
+            Feature::hideMenuWhenClosed($plugin);
         } catch (\Throwable $e) {
             \Log::error('ExmentSupportDesk could not register its features: ' . $e->getMessage());
         }
@@ -61,21 +63,93 @@ class PluginPage extends PluginPageBase
         return app(Desk::class);
     }
 
+    /** The name of a page (a word of v_nav or v_settings), by its view; the others have the name of the app. */
+    protected const PAGE_TITLES = [
+        'dashboard' => 'v_nav.reports',
+        'boxes' => 'v_nav.boxes',
+        'problems' => 'v_nav.problems',
+        'problem' => 'v_nav.problems',
+        'settings' => 'v_settings.settings',
+    ];
+
     /**
-     * A view goes back as a view: PluginPageController puts it inside
-     * Exment's page, menu and all. Redirects and JSON pass through.
+     * A view goes back inside Exment's page, menu and all, with its name as
+     * the title of the page: the tab of the browser shows "<site> | <title>"
+     * (it was "<site> |", no title). The app draws its own heading, so the
+     * heading of Exment stays out of sight, as before. Redirects and JSON
+     * pass through.
      *
      * @param mixed $result
      * @return mixed
      */
     protected function respond($result)
     {
+        if (!$result instanceof \Illuminate\Contracts\View\View) {
+            return $result;
+        }
+        $app = Lang::t('v_nav.support_desk');
+        $parts = explode('::', strval($result->name()));
+        $name = strval(end($parts));
+        $title = isset(static::PAGE_TITLES[$name]) ? Lang::t(static::PAGE_TITLES[$name]) : '';
+        if ($title === '') {
+            $title = $app;
+        } elseif (mb_strpos($title, $app) === false) {
+            $title = $title . ' - ' . $app;
+        }
+        foreach (['ExmentAdminCore\Admin\Layout\Content', 'Encore\Admin\Layout\Content'] as $class) {
+            if (class_exists($class)) {
+                $content = new $class();
+                $content->row('<style>section.content-header > h1{height:0;overflow:hidden;visibility:hidden}</style>' . $result->render());
+
+                return response($content->header($title));
+            }
+        }
+
         return $result;
     }
 
     public function index()
     {
+        if ($closed = $this->deskClosed()) {
+            return $closed;
+        }
+
         return $this->respond($this->desk()->index(request()));
+    }
+
+    /**
+     * The first page while the desk is off in Exment's feature management, or
+     * the user may not use it: Exment does not stop this page (Feature::register),
+     * so it says why here, instead of a 404. A system administrator gets the
+     * link to feature management; anyone else is asked to tell an administrator.
+     * 403, as the plugin's other "you cannot use this screen". A request that
+     * wants JSON (not a page) gets Exment's own answer (404 or 403, JSON).
+     *
+     * @return mixed null: the desk is open for this user
+     */
+    protected function deskClosed()
+    {
+        if (Feature::allowed(Feature::DESK)) {
+            return null;
+        }
+        $request = request();
+        $core = Feature::CORE;
+        if (!$request->headers->has('X-PJAX') && ($request->ajax() || $request->expectsJson()) && method_exists($core, 'deny')) {
+            return $core::deny(Feature::DESK, $request);
+        }
+        $off = !Feature::on(Feature::DESK);
+        $admin = Desk::isAdmin();
+        $response = $this->respond(view(Its::view('feature_off'), [
+            'admin' => $admin,
+            'featureUrl' => $off && $admin ? Feature::manageUrl() : null,
+        ]));
+        if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
+            $response->setStatusCode(403);
+
+            return $response;
+        }
+
+        return response($response, 403);
     }
 
     public function setup()
@@ -106,6 +180,11 @@ class PluginPage extends PluginPageBase
     public function postPmIssue($id)
     {
         return $this->desk()->postPmIssue(request(), $id);
+    }
+
+    public function postAiReply($id)
+    {
+        return $this->desk()->postAiReply(request(), $id);
     }
 
     public function postCallLink($id)

@@ -5,7 +5,7 @@
     "license": "GPL-3.0-or-later",
     "require": {
         "php": "^8.2",
-        "exceedone/exment": "^7.0"
+        "exceedone/exment": "^7.3.1"
     },
     "require-dev": {
         "phpstan/phpstan": "^2.1"

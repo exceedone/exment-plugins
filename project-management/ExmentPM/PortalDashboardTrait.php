@@ -27,6 +27,15 @@ use Exceedone\Exment\Model\CustomColumn;
  */
 trait PortalDashboardTrait
 {
+    /**
+     * The unread tab of the top page read light: the issues as rows of the base query (not 5,000
+     * models), the reads and the comments without lists of thousands of ids (Star::targetsOf).
+     * false: as before (tools/test-pm-top-page-db.php compares the two pages).
+     *
+     * @var bool
+     */
+    protected $dashLight = true;
+
     /** Rows per "my issues" tab. */
     protected static $dash_list_limit = 40;
 
@@ -54,16 +63,29 @@ trait PortalDashboardTrait
         list($priority_meta) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), null);
 
         $done_ids = $this->dashboardDoneIds($status_meta);
+        // the parts of "top-dashboard" in the Server-Timing header
+        PortalTiming::mark('dash-meta');
 
         $this->dashboardProjectCounts($cards, $done_ids, $today);
+        PortalTiming::mark('dash-counts');
         $this->dashboardStars($cards);
+        PortalTiming::mark('dash-stars');
 
         // the "my issues" tabs also list the issues of the user's own inbox (not the project cards)
-        $tabs = $this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(), $status_meta, $priority_meta, $today);
+        $rowCards = $cards + $this->ownInboxCards();
+        $tabs = $this->dashboardTabs($me, $done_ids, $rowCards, $status_meta, $priority_meta, $today);
+        PortalTiming::mark('dash-tabs');
+        // 未読: first of the tabs, read with the page (no request of its own)
+        list($unread, $unreadCount, $involved) = $this->dashboardUnread($me, $rowCards, $status_meta, $priority_meta, $today);
+        $tabs = ['unread' => $unread] + $tabs;
+        // the unread tab in parts (dashboardUnread): -mine, -ids, -reads, -events (only when something is
+        // unread), and here the rest (its rows). The tab costs the sum of the dash-unread-* parts.
+        PortalTiming::mark('dash-unread-rows');
 
         return [
             'me' => $me,
             'kpi' => [
+                'unread' => $unreadCount,
                 'open' => count($tabs['assigned']),
                 'overdue' => count($tabs['overdue']),
                 'soon' => count($tabs['soon']),
@@ -72,9 +94,9 @@ trait PortalDashboardTrait
             'tabs' => $tabs,
             // Kept until an issue, a comment, a file or a history line is
             // added (UX S15): it was read again on every visit.
-            'feed' => $this->pmCached('dashfeed', [$this->issueStamp(), $this->feedChangeStamp(), array_keys($cards)], function () use ($cards) {
+            'feed' => $this->dashboardFeedMine($this->pmCached('dashfeed', ['iid', $this->issueStamp(), $this->feedChangeStamp(), array_keys($cards)], function () use ($cards) {
                 return $this->dashboardFeed($cards);
-            }),
+            }), $me, $involved),
             // So the view can say "there are more of these" rather than
             // quietly showing the first forty as if they were all of them.
             'limit' => static::$dash_list_limit,
@@ -260,24 +282,26 @@ trait PortalDashboardTrait
                 }
             }
 
-            return $out;
+            // the parent issues: one query per list
+            return $this->dashboardParents($out, $cards);
         };
 
         // Due first, and undated last rather than first - an issue with no due
         // date is not the most urgent thing on the list, which is what a plain
-        // "order by due" would claim.
+        // "order by due" would claim. The same date newest first (as the issue
+        // list), so that the 40 shown do not depend on how the database reads them.
         $byDue = function ($query) use ($due_key) {
             // sorted over the ids: a row with a body of 150,000 characters does not fit MySQL's sort buffer
-            return static::takeSorted($query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc"), static::$dash_list_limit);
+            return static::takeSorted($query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc'), static::$dash_list_limit);
         };
 
         // Both filter every open issue on columns computed from its JSON;
         // kept until an issue changes, or the day or the cards do.
         $listKey = [$this->issueStamp(), $done_ids, $today, md5(json_encode([$cards, $status_meta, $priority_meta]))];
-        $assigned = $this->pmCached('assigned', $listKey, function () use ($map, $byDue, $open, $assignee_key, $me) {
+        $assigned = $this->pmCached('assigned2', $listKey, function () use ($map, $byDue, $open, $assignee_key, $me) {
             return $map($byDue($open()->whereInArrayString($assignee_key, $me)));
         });
-        $created = $this->pmCached('created', $listKey, function () use ($map, $byDue, $open, $me) {
+        $created = $this->pmCached('created2', $listKey, function () use ($map, $byDue, $open, $me) {
             return $map($byDue($open()->where('created_user_id', $me)));
         });
 
@@ -335,7 +359,7 @@ trait PortalDashboardTrait
                     ->where('updated_at', '>=', PortalTime::dayStartForQuery(
                         \Carbon\Carbon::parse(PortalTime::today())->startOfWeek()->format('Y-m-d')
                     ))
-                    ->orderBy('updated_at', 'desc'), static::$dash_list_limit)
+                    ->orderBy('updated_at', 'desc')->orderBy('id', 'desc'), static::$dash_list_limit)
             );
         }
 
@@ -402,7 +426,63 @@ trait PortalDashboardTrait
             'soon' => $due !== null && $due >= $today && $due <= \Carbon\Carbon::parse($today)->addDay()->format('Y-m-d'),
             'progress' => is_numeric(array_get($v, array_get($is, 'progress')))
                 ? intval(array_get($v, array_get($is, 'progress'))) : null,
+            // the parent issue's id: dashboardParents() puts the parent itself in its place (pa)
+            'pa_id' => $this->dashboardParentId($v, $is),
         ];
+    }
+
+    /**
+     * The id of an issue's parent issue, or null.
+     *
+     * @param array<string, mixed>|mixed $v the issue's value
+     * @param array<string, mixed> $is
+     */
+    protected function dashboardParentId($v, array $is): ?int
+    {
+        $column = strval(array_get($is, 'parent', ''));
+        $id = $column !== '' ? array_get((array) $v, $column) : null;
+
+        return is_scalar($id) && intval($id) > 0 ? intval($id) : null;
+    }
+
+    /**
+     * The parent issues of the rows of a list (dashboardRow), put on the rows: one query for the
+     * whole list. A parent is shown when the user can read it (Exment's row permissions, through
+     * getValueModel()) and open its project ($cards); otherwise the row has none (pa = null).
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, array<string, mixed>> $cards
+     * @return array<int, array<string, mixed>>
+     */
+    protected function dashboardParents(array $rows, array $cards): array
+    {
+        $ids = PortalIssueParents::ids($rows);
+        $parents = [];
+        if (!empty($ids)) {
+            $is = $this->def['issue'];
+            try {
+                $found = $this->dashboardLean($this->issue_table->getValueModel()->query())
+                    ->where('parent_type', $this->project_table->table_name)
+                    ->whereIn('id', $ids)->get();
+            } catch (\Throwable $e) {
+                \Log::warning('pm_portal: the parent issues of a list could not be read: ' . $e->getMessage());
+                $found = [];
+            }
+            foreach ($found as $parent) {
+                $card = array_get($cards, strval(intval($parent->parent_id)));
+                if (!isset($card)) {
+                    continue;
+                }
+                $parents[intval($parent->id)] = [
+                    'id' => intval($parent->id),
+                    'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $parent->id,
+                    's' => PortalIssueParents::short(strval(array_get($parent->value, array_get($is, 'subject'), ''))),
+                    'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($parent)),
+                ];
+            }
+        }
+
+        return PortalIssueParents::attach($rows, $parents);
     }
 
     /**
@@ -423,7 +503,7 @@ trait PortalDashboardTrait
 
         $issues = static::takeSorted($this->dashboardLean($this->issue_table->getValueModel()->query())
             ->where('parent_type', $this->project_table->table_name)
-            ->orderBy('updated_at', 'desc'), $limit);
+            ->orderBy('updated_at', 'desc')->orderBy('id', 'desc'), $limit);
 
         $feed = [];
         $keys = [];
@@ -438,6 +518,7 @@ trait PortalDashboardTrait
             $created = strval($issue->created_at);
             $updated = strval($issue->updated_at ?: $issue->created_at);
             $feed[] = [
+                'iid' => intval($issue->id),
                 'tp' => $updated === $created ? 'add' : 'chg',
                 'by' => intval($issue->updated_user_id ?: $issue->created_user_id),
                 'ts' => $updated,
@@ -462,6 +543,7 @@ trait PortalDashboardTrait
                     continue;
                 }
                 $feed[] = [
+                    'iid' => intval($comment->parent_id),
                     'tp' => 'cmt',
                     'by' => intval($comment->created_user_id),
                     'ts' => strval($comment->created_at),
@@ -494,6 +576,214 @@ trait PortalDashboardTrait
             } catch (\Exception $e) {
                 $feed[$i]['day'] = '';
             }
+        }
+
+        return $feed;
+    }
+
+    /** Changes older than this many days do not make an issue unread. */
+    protected static $dash_unread_days = 30;
+
+    /**
+     * The 未読 tab: the issues that involve this user (assignee, creator, watcher, or a notice
+     * about it) that somebody else changed or commented on since the user last opened them
+     * (PortalUnread::pick), with one line of what happened (PortalUnread::summary).
+     *
+     * By indexes, as the switch of the project does (#365): the ids of the issues first, then
+     * everything else by those ids - the reads (exment_stars, its unique key), the comments
+     * (parent_type, parent_id), the history (revisionable_id). The one scan, the issues the user
+     * is assigned to or wrote (the assignee column, created_user_id), reads three small columns
+     * and is kept until an issue changes (issueStamp), like the other tabs.
+     *
+     * @param array<string, array<string, mixed>> $cards
+     * @param array<string, array<string, string>> $status_meta
+     * @param array<string, array<string, string>> $priority_meta
+     * @return array{0: array<int, array<string, mixed>>, 1: int, 2: array<int, true>}
+     *         rows (at most the list limit), how many are unread, the ids of the issues the user is involved in
+     */
+    /**
+     * A time as the text the unread tab compares ("Y-m-d H:i:s"): (string) of the model's Carbon, or the
+     * text of the base query's row cut to the same length (as buildIssueRow reads updated_at).
+     *
+     * @param mixed $time
+     */
+    protected function dashTimeText($time): string
+    {
+        return is_string($time) ? substr($time, 0, 19) : strval($time);
+    }
+
+    protected function dashboardUnread(int $me, array $cards, array $status_meta, array $priority_meta, string $today): array
+    {
+        if ($me <= 0) {
+            return [[], 0, []];
+        }
+        $is = $this->def['issue'];
+        $issue_name = $this->issue_table->table_name;
+        $parent_type = $this->project_table->table_name;
+        $assignee_key = $this->dashboardQueryKey(array_get($is, 'assignees'));
+        $since = \Carbon\Carbon::now()->subDays(static::$dash_unread_days)->format('Y-m-d H:i:s');
+
+        // assigned or written by the user, open or done: id, last change, by whom
+        $mine = $this->pmCached('unread_mine', [$this->issueStamp()], function () use ($parent_type, $assignee_key, $me) {
+            $out = [];
+            $rows = $this->issue_table->getValueModel()->query()
+                ->where('parent_type', $parent_type)
+                ->where(function ($q) use ($assignee_key, $me) {
+                    $q->whereInArrayString($assignee_key, $me)->orWhere('created_user_id', $me);
+                })
+                ->orderBy('id', 'desc')->limit(5000);
+            // rows of the base query: 5,000 models (and a Carbon for each time) cost about 80 ms
+            $rows = $this->dashLight ? $rows->toBase()->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id'])
+                : $rows->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+            foreach ($rows as $row) {
+                $out[intval($row->id)] = [
+                    'at' => $this->dashTimeText($row->updated_at ?: $row->created_at),
+                    'by' => intval($row->updated_user_id ?: $row->created_user_id),
+                ];
+            }
+            return $out;
+        });
+        PortalTiming::mark('dash-unread-mine');
+
+        // watched, told about (a notice: a mention, a notification), marked unread by hand
+        $byId = Star::where('star_type', Star::TYPE_WATCH)->where('target_type', $issue_name)->where('user_id', $me)
+            ->pluck('target_id')->all();
+        try {
+            $byId = array_merge($byId, \Exceedone\Exment\Model\NotifyNavbar::withoutGlobalScopes()
+                ->where('target_user_id', $me)->where('parent_type', $issue_name)->where('created_at', '>=', $since)
+                ->orderBy('id', 'desc')->limit(500)->pluck('parent_id')->all());
+        } catch (\Throwable $e) {
+            // no notices table: the other ways in still count
+        }
+        $byId = array_merge($byId, Star::where('star_type', Star::TYPE_READ)->where('target_type', $issue_name)
+            ->where('user_id', $me)->whereNull('updated_at')->limit(500)->pluck('target_id')->all());
+        $byId = array_values(array_diff(array_unique(array_filter(array_map(function ($v) {
+            return intval($v);
+        }, $byId))), array_keys($mine)));
+        $issues = $mine;
+        foreach (array_chunk($byId, 1000) as $chunk) {
+            // through the row scope: an issue the user may not open is not theirs to read
+            $rows = $this->issue_table->getValueModel()->query()->where('parent_type', $parent_type)->whereIn('id', $chunk);
+            $rows = $this->dashLight ? $rows->toBase()->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id'])
+                : $rows->get(['id', 'updated_at', 'updated_user_id', 'created_at', 'created_user_id']);
+            foreach ($rows as $row) {
+                $issues[intval($row->id)] = [
+                    'at' => $this->dashTimeText($row->updated_at ?: $row->created_at),
+                    'by' => intval($row->updated_user_id ?: $row->created_user_id),
+                ];
+            }
+        }
+        $involved = array_fill_keys(array_keys($issues), true);
+        PortalTiming::mark('dash-unread-ids');
+        if (empty($issues)) {
+            return [[], 0, $involved];
+        }
+
+        // the newest comment of somebody else on each, in the window; and the user's reads
+        $comment_model = getModelName(\Exceedone\Exment\Enums\SystemTableName::COMMENT);
+        $comments = [];
+        $reads = [];
+        $all = array_keys($issues);
+        if ($this->dashLight && count($all) >= Star::LONG_LIST && in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            // thousands of issues: one read each, without the list of their ids (MySQL takes about 7 ms
+            // for each list of 1,000 in IN (...)), and only these issues kept after - the same comments and
+            // reads. The comments of others in the window on any issue; the reads are the user's own.
+            $comments = array_intersect_key($comment_model::withoutGlobalScopes()
+                ->where('parent_type', $issue_name)
+                ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+                ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
+                ->pluck('last_at', 'parent_id')->all(), array_flip($all));
+            $reads = Star::readTimes($issue_name, $all, $me, true);
+        } else {
+            foreach (array_chunk($all, 1000) as $chunk) {
+                // the ids above went through the row scope already
+                $comments += $comment_model::withoutGlobalScopes()
+                    ->where('parent_type', $issue_name)->whereIn('parent_id', $chunk)
+                    ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+                    ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
+                    ->pluck('last_at', 'parent_id')->all();
+                $reads += Star::readTimes($issue_name, $chunk, $me);
+            }
+        }
+        $picked = PortalUnread::pick($issues, $comments, $reads, $me, $since);
+        PortalTiming::mark('dash-unread-reads');
+        $count = count($picked);
+        $picked = array_slice($picked, 0, static::$dash_list_limit, true);
+        if (empty($picked)) {
+            return [[], 0, $involved];
+        }
+        $ids = array_keys($picked);
+
+        // what happened to each: the comments and the history of others, in the window
+        $events = [];
+        foreach ($comment_model::withoutGlobalScopes()->where('parent_type', $issue_name)->whereIn('parent_id', $ids)
+            ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
+            ->orderBy('id', 'desc')->limit(500)->get(['parent_id', 'created_at', 'created_user_id']) as $c) {
+            $events[intval($c->parent_id)][] = ['tp' => 'cmt', 'at' => strval($c->created_at), 'by' => intval($c->created_user_id)];
+        }
+        $revs = \DB::table('revisions')->where('revisionable_type', $issue_name)->whereIn('revisionable_id', $ids)
+            ->whereNull('deleted_at')->where('created_at', '>=', $since)->where('create_user_id', '<>', $me)
+            ->orderBy('id', 'desc')->limit(200)->get()->all();
+        PortalTiming::mark('dash-unread-events');
+        $this->primeLabels($this->issue_table, $revs);
+        foreach ($revs as $rev) {
+            $add = intval($rev->revision_no) <= 1;
+            $events[intval($rev->revisionable_id)][] = [
+                'tp' => $add ? 'add' : 'chg',
+                'at' => strval($rev->created_at),
+                'by' => intval($rev->create_user_id),
+                'changes' => $add ? [] : $this->diffRevision($this->issue_table, $rev),
+            ];
+        }
+
+        $words = [
+            'comments' => strval(PortalDefinition::trans('dash.unread_comments')),
+            'created' => strval(PortalDefinition::trans('dash.unread_created')),
+            'more' => strval(PortalDefinition::trans('dash.unread_more')),
+        ];
+        $rows = [];
+        $who = [];
+        $lean = $this->dashboardLean($this->issue_table->getValueModel()->query())->where('parent_type', $parent_type)->whereIn('id', $ids)->get()->keyBy('id');
+        foreach ($picked as $id => $last) {
+            $issue = $lean->get($id);
+            if (!$issue) {
+                continue;
+            }
+            $row = $this->dashboardRow($issue, $cards, $status_meta, $priority_meta, $is, $today);
+            if ($row === null) {
+                continue;
+            }
+            $read = array_key_exists(strval($id), $reads) ? strval($reads[strval($id)]) : null;
+            $sum = PortalUnread::summary($events[$id] ?? [], $read, $me, $words);
+            $row['chg'] = $sum['line'];
+            $row['by'] = $sum['by'] > 0 ? $sum['by'] : intval($issues[$id]['by'] ?? 0);
+            $row['at'] = $this->fmtAt($sum['at'] !== '' ? $sum['at'] : $last);
+            $row['read_url'] = PortalDefinition::url($row['project_id'], 'issue', $id, 'read');
+            $row['reads_url'] = PortalDefinition::url($row['project_id'], 'reads');
+            $who[] = $row['by'];
+            $rows[] = $row;
+        }
+        $rows = $this->dashboardParents($rows, $cards);
+        $users = $this->usersFor($who);
+        foreach ($rows as $i => $row) {
+            $rows[$i]['who'] = strval(array_get($users, strval($row['by']) . '.n', ''));
+        }
+
+        return [$rows, $count, $involved];
+    }
+
+    /**
+     * Each entry of 最近の更新 says whether its issue involves the user (the 「自分に関係」
+     * switch of the panel): by the ids dashboardUnread found, read with the page.
+     *
+     * @param array<int, array<string, mixed>> $feed
+     * @param array<int, true> $involved
+     * @return array<int, array<string, mixed>>
+     */
+    protected function dashboardFeedMine(array $feed, int $me, array $involved): array
+    {
+        foreach ($feed as $i => $entry) {
+            $feed[$i]['mine'] = intval($entry['by'] ?? 0) === $me || isset($involved[intval($entry['iid'] ?? 0)]);
         }
 
         return $feed;
@@ -569,7 +859,10 @@ trait PortalDashboardTrait
                 $query->where('parent_id', $projectId);
             }
             $row = $query->selectRaw('count(*) as pm_n, max(updated_at) as pm_at')->first();
-            $this->issue_stamps[$k] = intval(array_get($row, 'pm_n', 0)) . '/' . substr(strval(array_get($row, 'pm_at', '')), 0, 19);
+            // with the number of saves (PortalIssueGen): a time in the future or two edits in one
+            // second do not move the newest updated_at
+            $this->issue_stamps[$k] = intval(array_get($row, 'pm_n', 0)) . '/' . substr(strval(array_get($row, 'pm_at', '')), 0, 19)
+                . '/' . PortalIssueGen::get($projectId);
         }
 
         return $this->issue_stamps[$k];
@@ -640,9 +933,11 @@ trait PortalDashboardTrait
      * other databases read the whole row as before.
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param array<int, string> $also more columns of value to leave out (the project page's list:
+     *     PmPortalController::payloadIssues)
      * @return \Illuminate\Database\Eloquent\Builder
      */
-    protected function dashboardLean($query)
+    protected function dashboardLean($query, array $also = [])
     {
         $desc = strval(array_get($this->def['issue'], 'description', ''));
         $connection = $query->getQuery()->getConnection();
@@ -656,6 +951,12 @@ trait PortalDashboardTrait
         if (!in_array('value', $this->dash_columns[$table], true)) {
             return $query; // no value column: nothing to trim
         }
+        if (PlainColumns::has($this->dash_columns[$table])) {
+            // A table with plain columns (Exment 7.4): the issue is read from its typed columns,
+            // the description's among them, so a JSON without it would save nothing, and how
+            // Exment reads such a row is left to Exment. The whole row, as on other databases.
+            return $query;
+        }
         // Nor the index columns (column_<hash>): generated from value, each
         // up to 768 characters, and never read - the model reads value. A
         // list of 363 issues out of 2,400 took 1.6s with the 20 of them in
@@ -665,8 +966,34 @@ trait PortalDashboardTrait
         }));
         $grammar = $query->getQuery()->getGrammar();
 
+        $paths = [];
+        foreach (array_values(array_unique(array_merge([$desc], array_filter($also, 'strlen')))) as $column) {
+            $paths[] = '$."' . addcslashes($column, '"\\') . '"';
+        }
+
         return $query->select(array_map(function ($c) use ($table) {
             return $table . '.' . $c;
-        }, $columns))->selectRaw('JSON_REMOVE(' . $grammar->wrap($table . '.value') . ', ?) as ' . $grammar->wrap('value'), ['$."' . addcslashes($desc, '"\\') . '"']);
+        }, $columns))->selectRaw('JSON_REMOVE(' . $grammar->wrap($table . '.value') . str_repeat(', ?', count($paths)) . ') as ' . $grammar->wrap('value'), $paths);
+    }
+
+    /**
+     * Whether dashboardLean trims the value of this query (MySQL / MariaDB, a value column, no plain
+     * columns): then the value the rows give is the json, and a row of the base query can stand for
+     * the model (PortalLeanIssue).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     */
+    protected function dashboardLeanApplies($query): bool
+    {
+        $desc = strval(array_get($this->def['issue'], 'description', ''));
+        $connection = $query->getQuery()->getConnection();
+        if ($desc === '' || !in_array($connection->getDriverName(), ['mysql', 'mariadb'], true)) {
+            return false;
+        }
+        $table = $query->getModel()->getTable();
+        if (!isset($this->dash_columns[$table])) {
+            $this->dash_columns[$table] = \Illuminate\Support\Facades\Schema::connection($connection->getName())->getColumnListing($table);
+        }
+        return in_array('value', $this->dash_columns[$table], true) && !PlainColumns::has($this->dash_columns[$table]);
     }
 }

@@ -209,14 +209,62 @@ class PortalDefinition
     }
 
     /**
-     * Where one issue opens: its project's page with #issue-<issue key>.
+     * Where one issue opens: its project's page with ?issue=<issue key>#issue-<issue key>
+     * (issueLinkUrl()).
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @param \Exceedone\Exment\Model\CustomValue $issue
      */
     public static function issuePageUrl($project, $issue): string
     {
-        return static::projectUrl($project) . '#issue-' . rawurlencode(static::issueAnchor($issue));
+        return static::issueLinkUrl(static::projectUrl($project), static::issueAnchor($issue));
+    }
+
+    /**
+     * An issue's address on its project's page: <project>?issue=<key>#issue-<key>.
+     *
+     * The browser never sends the part after the # to the server. A reader who is not
+     * signed in is sent to the sign-in page, and Laravel then returns them to the address
+     * it was asked for - without the #, so the project opened and the issue did not. The
+     * same key in the query outlives the sign-in; the page's script (core.js,
+     * ppIssueQueryMove) turns it back into the # form the portal routes by. With a comment:
+     * ?issue=<key>&c=<id>#issue-<key>?c=<id> (the # form as commentUrl() always wrote it).
+     *
+     * @param string $projectUrl the project's page (projectUrl(), projectUrlById())
+     * @param string $anchor the issue as issueAnchor() writes it
+     * @param mixed $commentId a comment of the issue, or null
+     */
+    public static function issueLinkUrl(string $projectUrl, string $anchor, $commentId = null): string
+    {
+        $at = strpos($projectUrl, '#');
+        if ($at !== false) {
+            $projectUrl = substr($projectUrl, 0, $at);
+        }
+        $url = $projectUrl . (strpos($projectUrl, '?') === false ? '?' : '&') . 'issue=' . rawurlencode($anchor)
+            . '#issue-' . rawurlencode($anchor);
+
+        return $commentId === null ? $url : static::commentLinkUrl($url, $commentId);
+    }
+
+    /**
+     * One comment's address from its issue's (issueLinkUrl()): ?c=<id> both in the query,
+     * which outlives a sign-in, and on the # (#issue-KEY?c=12), which the portal routes by.
+     *
+     * @param string $issueUrl
+     * @param mixed $commentId
+     */
+    public static function commentLinkUrl(string $issueUrl, $commentId): string
+    {
+        $c = 'c=' . rawurlencode(is_scalar($commentId) ? strval($commentId) : '');
+        $at = strpos($issueUrl, '#');
+        if ($at === false) {
+            return $issueUrl . (strpos($issueUrl, '?') === false ? '?' : '&') . $c;
+        }
+        $page = substr($issueUrl, 0, $at);
+        $hash = substr($issueUrl, $at);
+
+        return $page . (strpos($page, '?') === false ? '?' : '&') . $c
+            . $hash . (strpos($hash, '?') === false ? '?' : '&') . $c;
     }
 
     /**
@@ -231,6 +279,11 @@ class PortalDefinition
     const ASSETS = [
         'script' => ['file' => 'resources/js/script.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
         'style' => ['file' => 'resources/views/style.blade.php', 'tag' => 'style', 'type' => 'text/css; charset=utf-8'],
+        // the top bar of every page (was inline in _topbar.blade.php: ~100KB sent with each page, never cached)
+        'topbar_script' => ['file' => 'resources/js/topbar.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
+        'topbar_style' => ['file' => 'resources/css/topbar.css', 'tag' => 'style', 'type' => 'text/css; charset=utf-8'],
+        // an issue opened over the page it was clicked on (a panel from the right), on every page with the top bar
+        'panel_script' => ['file' => 'resources/js/issue-panel.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
         // the attachments seen in place, loaded only when an Excel or Word file is opened:
         // SheetJS CE 0.20.3 (Apache-2.0, cdn.sheetjs.com) and mammoth 1.8.0 (BSD-2-Clause), as released
         'xlsx' => ['file' => 'resources/js/vendor/xlsx.full.min.js', 'tag' => 'script', 'type' => 'application/javascript; charset=utf-8'],
@@ -265,12 +318,13 @@ class PortalDefinition
 
     /**
      * Address of an asset, carrying a hash of its content: a new version of
-     * the file is a new address, so a year-long browser cache is safe.
+     * the file is a new address, so a year-long browser cache is safe. Only the
+     * content counts (AssetVersion): not the version in config.json, which does
+     * not change with each update, nor the file's time, which differs per copy.
      */
     public static function assetUrl(string $name): string
     {
-        $file = __DIR__ . '/' . (static::ASSETS[$name]['file'] ?? '');
-        $version = is_file($file) ? substr(md5((string) filemtime($file) . ':' . filesize($file) . ':' . md5_file($file)), 0, 12) : '0';
+        $version = isset(static::ASSETS[$name]) ? AssetVersion::of(__DIR__ . '/' . static::ASSETS[$name]['file']) : '0';
 
         return static::publishedAsset($name, $version) ?? (static::url('asset', $name) . '?v=' . $version);
     }
@@ -315,9 +369,61 @@ class PortalDefinition
                 }
             }
 
+            // the year of cache: also on a site whose files were written before the rules came (two is_file)
+            static::writeCacheRules($dir);
+
             return asset(static::PUBLIC_ASSET_DIR . '/' . $base);
         } catch (\Throwable $e) {
             return null;
+        }
+    }
+
+    /**
+     * The rules that let the web server say the files may be kept a year (the name carries the hash of
+     * the content, so a new version is a new address): .htaccess for Apache, web.config for IIS. Without
+     * them Apache and IIS send no Cache-Control, and the browser asks again on every page (207, #357).
+     * Written once; a file that is there is left as it is (the site may have its own). nginx reads
+     * neither: its own config (location /exment-pm/ { expires 1y; }) does it.
+     * Apache needs mod_headers or mod_expires (Ubuntu has both off at first: a2enmod headers; 207).
+     */
+    protected static function writeCacheRules(string $dir): void
+    {
+        $files = [
+            '.htaccess' => implode("\n", [
+                '# ExmentPM: the assets carry the hash of their content in their name; kept a year.',
+                '# Needs mod_headers or mod_expires of Apache (for example: a2enmod headers).',
+                '<IfModule mod_headers.c>',
+                '    <FilesMatch "\.(js|css)$">',
+                '        Header set Cache-Control "public, max-age=31536000, immutable"',
+                '    </FilesMatch>',
+                '</IfModule>',
+                '<IfModule !mod_headers.c>',
+                '    <IfModule mod_expires.c>',
+                '        ExpiresActive On',
+                '        ExpiresByType application/javascript "access plus 1 year"',
+                '        ExpiresByType text/javascript "access plus 1 year"',
+                '        ExpiresByType text/css "access plus 1 year"',
+                '    </IfModule>',
+                '</IfModule>',
+                '',
+            ]),
+            'web.config' => implode("\n", [
+                '<?xml version="1.0" encoding="UTF-8"?>',
+                '<!-- ExmentPM: the assets carry the hash of their content in their name; kept a year -->',
+                '<configuration>',
+                '  <system.webServer>',
+                '    <staticContent>',
+                '      <clientCache cacheControlMode="UseMaxAge" cacheControlMaxAge="365.00:00:00" cacheControlCustom="public, immutable" />',
+                '    </staticContent>',
+                '  </system.webServer>',
+                '</configuration>',
+                '',
+            ]),
+        ];
+        foreach ($files as $name => $body) {
+            if (!is_file($dir . '/' . $name)) {
+                @file_put_contents($dir . '/' . $name, $body);
+            }
         }
     }
 
@@ -444,7 +550,9 @@ class PortalDefinition
                 // runtime, so read the map first and put the rest back.
                 try {
                     $property = new \ReflectionProperty($translator, 'loaded');
-                    $property->setAccessible(true);
+                    if (PHP_VERSION_ID < 80100) {
+                        $property->setAccessible(true);
+                    }
                     $loaded = $property->getValue($translator);
 
                     if (is_array($loaded) && array_key_exists($namespace, $loaded)) {
@@ -529,6 +637,99 @@ class PortalDefinition
         }
 
         return $text;
+    }
+
+    /** The names and the explanations of the features in Feature management (featureWord). */
+    const FEATURE_WORDS = [
+        'fileserver.feature',
+        'fileserver.feature_help',
+        'channels.feature',
+        'channels.feature_help',
+        'attach.feature',
+        'attach.feature_help',
+        'sched.feature',
+        'sched.feature_help',
+        'gitlink.feature',
+        'gitlink.feature_help',
+        'pwa.feature',
+        'pwa.feature_help',
+        'push.feature',
+        'push.feature_help',
+        'remind.feature',
+        'remind.feature_help',
+        'deal_project.feature',
+        'deal_project.feature_help',
+        'digest.feature',
+        'digest.feature_help',
+        'quick.feature',
+        'quick.feature_help',
+    ];
+
+    /** @var array<string, mixed>|null the words of the features, read in this request */
+    protected static $featureWords = null;
+
+    /**
+     * The name or the explanation of a feature, for its registration. The features are
+     * registered while Exment builds the plugin - on every request, whatever page is asked for -
+     * and each word was looked up in up to three languages there: twenty-two lookups for a list
+     * only the Feature management screen shows. They are read together and kept (transMany: by
+     * language and by the time the lang files were written), one read of the cache a request.
+     */
+    public static function featureWord(string $key): string
+    {
+        if (static::$featureWords === null) {
+            try {
+                static::$featureWords = static::transMany(static::FEATURE_WORDS);
+            } catch (\Throwable $e) {
+                static::$featureWords = [];
+            }
+        }
+        $word = static::$featureWords[$key] ?? null;
+
+        return is_string($word) ? $word : strval(static::trans($key));
+    }
+
+    /**
+     * Many lines at once, by key: what a page hands its script. The same for every reader of a
+     * language, so it is read once and kept for a day - under a key that holds the language, its
+     * fallbacks, the size of each of their lang files and the plugin's config.json, so an update
+     * of the plugin is seen at once (not where the files are or when they were written: a site
+     * that copies its plugins in from elsewhere changes both on every copy). Without a working
+     * cache the lines are simply read, as before.
+     *
+     * @param array<int, string> $keys
+     * @return array<string, mixed>
+     */
+    public static function transMany(array $keys): array
+    {
+        $read = function () use ($keys) {
+            $out = [];
+            foreach ($keys as $key) {
+                $out[$key] = static::trans($key);
+            }
+
+            return $out;
+        };
+        try {
+            $stamp = [];
+            foreach (static::localesFor('') as $locale) {
+                $file = __DIR__ . '/resources/lang/' . $locale . '/' . static::LANG_FILE . '.php';
+                // (its size, not when it was written: a site that copies its plugins in from
+                // elsewhere writes them again and again)
+                $stamp[] = $locale . ':' . (is_file($file) ? intval(filesize($file)) : 0);
+            }
+            $cacheKey = 'pmportal_lang:' . md5(PortalPayloadCache::version() . '|' . implode(',', $stamp) . '|' . implode(',', $keys));
+            $kept = \Illuminate\Support\Facades\Cache::get($cacheKey);
+            if (is_array($kept) && count($kept) === count($keys)) {
+                return $kept;
+            }
+            $out = $read();
+            \Illuminate\Support\Facades\Cache::put($cacheKey, $out, now()->addDay());
+
+            return $out;
+        } catch (\Throwable $e) {
+            return $read();
+        }
     }
 
     /**
@@ -792,10 +993,10 @@ class PortalDefinition
         if ($custom_value->parent_type !== $def['project_table'] || is_nullorempty($custom_value->parent_id)) {
             return null;
         }
-        $anchor = $table_name === $def['issue_table']
-            ? '#issue-' . rawurlencode(static::issueAnchor($custom_value))
-            : '#wiki-' . $custom_value->id;
-        return static::projectUrlById($custom_value->parent_id) . $anchor;
+        if ($table_name === $def['issue_table']) {
+            return static::issueLinkUrl(static::projectUrlById($custom_value->parent_id), static::issueAnchor($custom_value));
+        }
+        return static::projectUrlById($custom_value->parent_id) . '#wiki-' . $custom_value->id;
     }
 
     /**

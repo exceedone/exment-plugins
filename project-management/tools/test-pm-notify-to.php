@@ -39,7 +39,9 @@ ok($r('both', true, false, true, false) === 'M-', 'no Teams where Exment cannot 
 $star = file_get_contents(__DIR__ . '/../ExmentPM/Star.php');
 ok(strpos($star, "const TYPE_NOTICE_MAIL = 'nt:mail';") !== false && strpos($star, "const TYPE_NOTICE_TEAMS = 'nt:teams';") !== false, 'the log under a comment: its own star types');
 $ctl = file_get_contents(__DIR__ . '/../ExmentPM/PmPortalController.php');
-ok(strpos($ctl, "Star::noticeLog('comment', \$comment_id, \$plan['mail'], \$plan['teams']);") !== false, 'kept when the comment is posted');
+// the work of a comment is in PmIssueService (the screen calls it)
+$service = file_get_contents(__DIR__ . '/../ExmentPM/PmIssueService.php');
+ok(strpos($service, "Star::noticeLog('comment', \$comment_id, \$plan['mail'], \$plan['teams']);") !== false, 'kept when the comment is posted');
 ok(strpos($ctl, "\$comment_notices = Star::notices('comment', \$comment_ids);") !== false, 'read with the comments, one query');
 
 $cfg = json_decode(file_get_contents(__DIR__ . '/../ExmentPM/config.json'), true);

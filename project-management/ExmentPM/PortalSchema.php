@@ -147,8 +147,24 @@ class PortalSchema
      *
      * 32: the project's switch cross_parent: its issues may have a parent issue in another
      * project the user may open. On at first (empty is on too).
+     *
+     * 33: issues get start_time, an optional time on the start date, like
+     * due_time on the due date. Empty means the start of the day, as before.
+     *
+     * 34: the priorities and the reasons to close get their names in other languages
+     * (PortalTranslations): the columns name_en and name_vi, empty at first. A reader
+     * whose language has one reads it; empty, the name as before. The issues keep the row as
+     * they do, so nothing else changes.
+     *
+     * 35: the names in other languages in any language Exment has: one column name_i18n (a
+     * JSON text {"en": "...", "de": "..."}) on the priorities and the reasons to close, so a
+     * language Exment adds needs no new column. The upgrade copies name_en / name_vi into it
+     * (they stay, read under it), gives the rows ExmentPM made (still with its name) the
+     * translations of the lang files where a language has none, and keeps the column out of
+     * Exment's own forms (edited on the settings screen only: PortalUpgrade::seedTranslations()).
+     * A new install makes name_i18n only.
      */
-    const VERSION = 32;
+    const VERSION = 35;
 
     /** Schema 30: the per project switches a new project starts without. */
     const QUIET_FEATURES = ['use_wiki', 'use_gantt'];
@@ -176,8 +192,11 @@ class PortalSchema
     const COLUMNS = [
         'status' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order', 'done' => 'is_done'],
         'issue_type' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order', 'template_subject' => 'template_subject', 'template_description' => 'template_description', 'ai_hint' => 'ai_hint'],
-        'priority' => ['name' => 'name', 'color' => 'color', 'order' => 'display_order'],
-        'resolution' => ['name' => 'name', 'order' => 'display_order'],
+        // Schema 35: name_i18n - the name in other languages, any language (PortalTranslations).
+        // Schema 34: name_en, name_vi - kept and read under it on a site that has them; a new
+        // install does not make them.
+        'priority' => ['name' => 'name', 'name_i18n' => 'name_i18n', 'name_en' => 'name_en', 'name_vi' => 'name_vi', 'color' => 'color', 'order' => 'display_order'],
+        'resolution' => ['name' => 'name', 'name_i18n' => 'name_i18n', 'name_en' => 'name_en', 'name_vi' => 'name_vi', 'order' => 'display_order'],
         'related' => ['from' => 'from_issue', 'to' => 'to_issue', 'type' => 'relation_type'],
     ];
 
@@ -192,6 +211,8 @@ class PortalSchema
         'recurrence' => 'recurrence',
         // Schema 22: the time on the due date, or empty for the whole day.
         'due_time' => 'due_time',
+        // Schema 33: the time on the start date, or empty for the whole day.
+        'start_time' => 'start_time',
         // Schema 26: where an imported issue came from (Backlog and the like).
         'source_key' => 'source_key',
         'source_url' => 'source_url',
@@ -309,8 +330,11 @@ class PortalSchema
      */
     const EVENT_TABLE_ROLES = ['project_table', 'issue_table', 'wiki_table', 'related_table'];
 
-    /** Event triggers the plugin row carries (options.event_triggers). */
-    const EVENT_TRIGGERS = [PluginEventTrigger::SAVING, PluginEventTrigger::SAVED];
+    /**
+     * Event triggers the plugin row carries (options.event_triggers). LOADING
+     * sends Exment's data page of a portal record to the portal (PortalDataPage).
+     */
+    const EVENT_TRIGGERS = [PluginEventTrigger::SAVING, PluginEventTrigger::SAVED, PluginEventTrigger::LOADING];
 
     /**
      * Triggers the portal does not handle and takes off its row if found.
@@ -362,12 +386,14 @@ class PortalSchema
             // list, so the fourth label was seeded as a not-done state on new
             // projects while the converted project kept it as a done one -
             // the same label meaning two different things by project.
+            // The colours: grey not started, blue in progress, purple in review, green done -
+            // red is kept for what is late and for the urgent priority.
             'status' => [
-                ['key' => 'todo', 'color' => '#ed8077', 'done' => false],
+                ['key' => 'todo', 'color' => '#8492a0', 'done' => false],
                 ['key' => 'doing', 'color' => '#4488c5', 'done' => false],
-                ['key' => 'review', 'color' => '#868cb7', 'done' => false],
+                ['key' => 'review', 'color' => '#8a6bc9', 'done' => false],
                 ['key' => 'resolved', 'color' => '#5eb5a6', 'done' => true],
-                ['key' => 'closed', 'color' => '#b0be3c', 'done' => true],
+                ['key' => 'closed', 'color' => '#3f9f52', 'done' => true],
             ],
             // Backlog ships Bug / Task / Request / Other on a new project and
             // "improve" is this portal's own addition, kept because installs
@@ -750,11 +776,11 @@ class PortalSchema
     {
         $c = self::COLUMNS['priority'];
 
-        return static::table($n['priority_table'], 'priority', 'fa-arrows-v', [
+        return static::table($n['priority_table'], 'priority', 'fa-arrows-v', array_merge([
             static::column($c['name'], 'priority.name', 'text', ['index_enabled' => '1', 'required' => '1', 'freeword_search' => '1']),
             static::column($c['color'], 'priority.color', 'text', ['help' => PortalDefinition::trans('schema.help.color')]),
             static::column($c['order'], 'priority.order', 'integer', ['number_min' => '0', 'default' => '0']),
-        ]);
+        ], static::translationColumn($c, 'name', 20)));
     }
 
     /**
@@ -765,10 +791,41 @@ class PortalSchema
     {
         $c = self::COLUMNS['resolution'];
 
-        return static::table($n['resolution_table'], 'resolution', 'fa-check-circle-o', [
+        return static::table($n['resolution_table'], 'resolution', 'fa-check-circle-o', array_merge([
             static::column($c['name'], 'resolution.name', 'text', ['index_enabled' => '1', 'required' => '1', 'freeword_search' => '1']),
             static::column($c['order'], 'resolution.order', 'integer', ['number_min' => '0', 'default' => '0']),
-        ]);
+        ], static::translationColumn($c, 'name', 20)));
+    }
+
+    /** Schema 35: the longest text of a column of translations (JSON of every language). */
+    const TRANSLATION_JSON_LENGTH = 8000;
+
+    /**
+     * Schema 35: the column that holds a name in other languages (PortalTranslations), one JSON
+     * text {"en": "...", "de": "..."} named by the role <base>_i18n of the map $c (name_i18n),
+     * empty at first. Edited on ExmentPM's settings screen; Exment's own forms do not show it
+     * (PortalUpgrade::hideTranslationFields()). A list that gets it later (the states, the kinds,
+     * the categories of a project) calls this with its own map.
+     *
+     * The columns of schema 34 (name_en, name_vi) are no longer made: a site that has them keeps
+     * them, and they are read under this one.
+     *
+     * @param array<string, string> $c the table's column map, with the role <base>_i18n
+     * @param string $base the role of the name they translate
+     * @param int $order where it goes
+     * @return array<int, array<string, mixed>>
+     */
+    public static function translationColumn(array $c, string $base, int $order): array
+    {
+        $role = PortalTranslations::jsonKey($base);
+        if (!isset($c[$role])) {
+            return [];
+        }
+
+        return [static::column($c[$role], 'translation.i18n', 'textarea', [
+            'string_length' => strval(static::TRANSLATION_JSON_LENGTH),
+            'help' => PortalDefinition::trans('schema.help.translation_i18n'),
+        ], $order)];
     }
 
     /**
@@ -845,6 +902,10 @@ class PortalSchema
             // API, and an issue without a time is exactly what it was.
             static::column($ic['due_time'], 'issue.due_time', 'time', [
                 'help' => PortalDefinition::trans('schema.help.due_time'),
+            ], 24),
+            // Schema 33: the same beside the start date.
+            static::column($ic['start_time'], 'issue.start_time', 'time', [
+                'help' => PortalDefinition::trans('schema.help.start_time'),
             ], 24),
         ];
 

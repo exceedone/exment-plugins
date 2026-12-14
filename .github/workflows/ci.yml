@@ -1,11 +1,13 @@
 name: ci
 
 # Checks for every plugin in this repository (any folder that has Plugin.php).
-# - check:        PHP syntax (php -l) on PHP 8.2 / 8.3, config.json of each plugin, and the version
+# - check:        PHP syntax (php -l) on PHP 8.2 to 8.5, config.json of each plugin, and the version
 #                 in the READMEs when a config.json changes its version (the release commit)
 # - php-cs-fixer: same coding style as exceedone/exment
-# - phpstan:      static analysis against Exment 7 (only NEW errors fail; see .github/ci/phpstan.neon)
-# - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it
+# - phpstan:      static analysis against Exment 7.3 and 8.0 (only NEW errors fail; see .github/ci/phpstan.neon
+#                 and .github/ci/phpstan-74.neon)
+# - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it;
+#                    tsc (checkJs) checks the types of ExmentPM's js
 on:
   pull_request:
   push:
@@ -30,7 +32,8 @@ jobs:
       fail-fast: false
       matrix:
         # Exment SaaS runs PHP 8.2 and the market encodes plugins with the ionCube encoder for 8.2.
-        php: ["8.2", "8.3"]
+        # 8.4 and 8.5: Exment 8.0 runs on PHP 8.3 to 8.5
+        php: ["8.2", "8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,6 +70,11 @@ jobs:
       - name: Plugin class on a one-type row (multi-type plugins)
         run: php groupware/tools/test-plugin-class.php
 
+      # The bars at the bottom of a page (a box to write, Send, Save) carry data-exment-fab-avoid,
+      # so a floating button at the bottom right moves up above them instead of covering them.
+      - name: Bottom bars marked for floating buttons
+        run: node .github/ci/check-fab-avoid.js
+
   php-cs-fixer:
     runs-on: ubuntu-24.04
     steps:
@@ -87,36 +95,64 @@ jobs:
         run: php php-cs-fixer.phar fix --dry-run -v --diff --config=.php-cs-fixer.dist.php
 
   phpstan:
+    # the 7.3 run keeps the name "phpstan" (a required check of main)
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the release of Exment 7.3 (composer.json: ^7.3.1, which the data sync and sales pack plugins need) on the PHP of Exment SaaS
+          - name: phpstan
+            exment: "7.3"
+            php: "8.2"
+            require: ""
+            config: phpstan.neon
+          # Exment 8.0 (formerly 7.4; Laravel 13, admin-core 3, PHP 8.3 or later) before its release: the branch
+          # develop/8.0.0. phpstan-74.neon adds the errors that only Exment 8.0 gives.
+          - name: phpstan (Exment 8.0)
+            exment: "8.0"
+            php: "8.3"
+            require: "exceedone/exment:dev-develop/8.0.0 exceedone/exment-admin-core:^3.0"
+            config: phpstan-74.neon
     steps:
       - uses: actions/checkout@v4
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
+          php-version: ${{ matrix.php }}
           tools: composer:v2
 
       - name: Cache Composer packages
         uses: actions/cache@v4
         with:
           path: .github/ci/vendor
-          key: phpstan-vendor-${{ hashFiles('.github/ci/composer.json') }}-${{ github.run_id }}
-          restore-keys: phpstan-vendor-${{ hashFiles('.github/ci/composer.json') }}-
+          key: phpstan-vendor-${{ matrix.exment }}-${{ hashFiles('.github/ci/composer.json') }}-${{ github.run_id }}
+          restore-keys: phpstan-vendor-${{ matrix.exment }}-${{ hashFiles('.github/ci/composer.json') }}-
 
       - name: Install Exment (for the analysis only)
         working-directory: .github/ci
-        run: composer update --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*'
+        env:
+          EXMENT_REQUIRE: ${{ matrix.require }}
+        run: |
+          if [ -n "$EXMENT_REQUIRE" ]; then
+            # shellcheck disable=SC2086
+            composer require --no-update --no-interaction $EXMENT_REQUIRE
+          fi
+          composer update --no-interaction --no-progress --prefer-dist --ignore-platform-req='ext-*'
 
       - name: Execute PHPStan
         working-directory: .github/ci
+        env:
+          PHPSTAN_CONFIG: ${{ matrix.config }}
         run: |
           composer show exceedone/exment | grep -E '^versions'
           if [ -z "$(find ../.. -name '*.php' -not -path '../../.git/*' -not -path '../../.github/*' -not -name '*.blade.php' -print -quit)" ]; then
             echo "No plugin PHP files yet. Skip."
             exit 0
           fi
-          php -d memory_limit=2G vendor/bin/phpstan analyse -c phpstan.neon --no-progress
+          php -d memory_limit=2G vendor/bin/phpstan analyse -c "$PHPSTAN_CONFIG" --no-progress
 
       # The same check against the installed Exment: its base classes and the class name it
       # builds on a row with one type (PluginType::getPluginClassShortName).
@@ -139,16 +175,51 @@ jobs:
       - name: Build check (ExmentPM script.js)
         run: node project-management/tools/build-pm-script.js --check
 
+      # ExmentPM stays JavaScript; TypeScript only reads it (checkJs, nothing is written).
+      # script.js is checked as built: fix an error in the file of resources/js/src/ that holds the line.
+      - name: Type check (ExmentPM js, tsc checkJs)
+        run: |
+          npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.json
+          npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.sw.json
+
       # The list after a refresh and after a save in the form (packed rows).
       - name: Refresh check (ExmentPM list rows)
         run: node project-management/tools/test-pm-refresh.js
+      # What a project page asks for when it opens (switching projects): extras after the paint, warm-ups after a stay.
+      - name: Project switch requests (ExmentPM)
+        run: node project-management/tools/test-pm-switch.js
       - name: ExmentPM web app service worker (offline page, assets, nothing else)
         run: node project-management/tools/test-pm-pwa.js
       - name: ExmentPM Web Push menu item (this device on and off, a shared browser)
         run: node project-management/tools/test-pm-push-menu.js
+      # An issue opened over its list (the panel from the right): which clicks, the order, the address, the frame.
+      - name: ExmentPM issue panel (an issue opened over the list)
+        run: node project-management/tools/test-pm-issue-panel.js
+      # A link to an issue through the sign-in page: ?issue=KEY (the # never reaches the server).
+      - name: ExmentPM issue links after a sign-in (?issue=KEY, the script)
+        run: node project-management/tools/test-pm-issue-query.js
+      - name: ExmentPM issues by assignee (the script of the page)
+        run: node project-management/tools/test-pm-assignee.js
+      - name: ExmentPM ranking over time (the script of the page)
+        run: node project-management/tools/test-pm-ranking-series.js
+      # The parent issue on the rows of the lists across the projects, and 「親ごと」.
+      - name: ExmentPM parent issues in the lists (the scripts of the pages)
+        run: node project-management/tools/test-pm-parents.js
 
       - name: Screens made easier to use (ExmentPM UX)
         run: node project-management/tools/test-pm-ux.js
+
+      - name: The issue list's bar - ＋条件, the conditions line, the chips, 表示 (ExmentPM)
+        run: node project-management/tools/test-pm-list-bar.js
+      # A project that holds its status list twice: each status once in the tabs and pickers, 完了 of both hidden.
+      - name: A status list held twice (ExmentPM list)
+        run: node project-management/tools/test-pm-status-sets.js
+      # A cell of the issue list edited in place: the choices by name, a choice saved; the 中 badge.
+      - name: The issue list's cells edited in place, the priority mark (ExmentPM)
+        run: node project-management/tools/test-pm-inline-edit.js
+
+      - name: Every text the issue screen prints is asked for in every language (ExmentPM)
+        run: node project-management/tools/test-pm-blade-lang-keys.js
 
       - name: Markdown help of the editors (ExmentPM)
         run: node project-management/tools/test-pm-md.js
@@ -180,6 +251,16 @@ jobs:
 
       - name: Recent updates pages (ExmentPM)
         run: php project-management/tools/test-pm-feed.php
+      - name: Dashboard unread tab (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-unread.php
+      - name: A status list held twice - copies, moves, repair plan (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-status-sets.php
+      - name: Issues by assignee across the projects (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-assignee.php
+      - name: ExmentPM ranking over time (periods, sums, file; no DB)
+        run: php project-management/tools/test-pm-ranking-series.php
+      - name: Parent issues in the lists across the projects (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-parents.php
       # Exment's messages for the next page (an expired form) drawn on the portal's screens.
       - name: Exment messages on the portal (ExmentPM)
         run: php project-management/tools/test-pm-flash.php
@@ -187,6 +268,9 @@ jobs:
       # The custom attributes of a project's issues (ExmentPM, plain PHP)
       - name: Custom attributes check (ExmentPM server)
         run: php project-management/tools/test-pm-attributes.php
+      # The names a site gives a priority, a reason, an attribute in other languages (plain PHP)
+      - name: Setting names in other languages (ExmentPM)
+        run: php project-management/tools/test-pm-translations.php
       - name: Every project in one gantt (ExmentPM)
         run: php project-management/tools/test-pm-all-gantt.php
 
@@ -197,15 +281,36 @@ jobs:
         run: php project-management/tools/test-pm-git.php
       - name: ExmentPM web app (manifest, worker settings, icons)
         run: php project-management/tools/test-pm-pwa.php
+      - name: ExmentPM asset addresses (v is the hash of the file's content)
+        run: php project-management/tools/test-asset-version.php
       # Web Push: RFC 8291 / 8292, the push services allowed, opt-in and out, removals (fake push service)
       - name: ExmentPM Web Push (encryption, VAPID, subscriptions)
         run: php project-management/tools/test-pm-push.php
       - name: ExmentPM Web Push upgrade (subscriptions encrypted at rest)
         run: php project-management/tools/test-pm-push-migrate.php
+      # the file rows of a migration bundle: uuids, folders and names, where the bytes are read and written
+      - name: ExmentPM migration bundle file paths
+        run: php project-management/tools/test-pm-migrate-paths.php
       - name: ExmentPM the bell's list (a notice, where a tap goes)
         run: php project-management/tools/test-pm-notices.php
+      - name: ExmentPM issue links (?issue=KEY#issue-KEY, no DB)
+        run: php project-management/tools/test-pm-issue-link.php
+      - name: ExmentPM Exment's data page of an issue opens the portal (no DB)
+        run: php project-management/tools/test-pm-data-page.php
       - name: Simple by default (ExmentPM schema 30)
         run: php project-management/tools/test-pm-features.php
+      # the time on the start date (schema 33): the column, the rule start <= due, the screens
+      - name: Start time (ExmentPM schema 33)
+        run: |
+          php project-management/tools/test-pm-start-time.php
+          node project-management/tools/test-pm-start-time.js
+      # an empty start or due time stays empty until a time is picked: opening the picker is no change
+      - name: Time picker check (ExmentPM)
+        run: node project-management/tools/test-pm-time-picker.js
+      # the data of a project's page kept for a person while nothing changed: what changes its word,
+      # a person's copy is never another's, nothing kept without a working cache
+      - name: Kept project data (ExmentPM)
+        run: php project-management/tools/test-pm-payload-cache.php
 
       # The morning digest of each person (ExmentPM, plain PHP)
       - name: Morning digest (ExmentPM)
@@ -283,17 +388,31 @@ jobs:
       # value with the old product name (IT サポート / サポート窓口 / Help desk).
       - name: Plugin names (Support Desk)
         run: php support-desk/tools/test-plugin-name.php
+      # the plugin's own notes (the batch's last run ...) are written without "the plugin was updated"
+      - name: State without an update of the plugin (Support Desk)
+        run: php support-desk/tools/test-state-write.php
       # the names it gives a site (tables, columns, choices, the board view, the boxes) in the other languages
       - name: Names in the languages (Support Desk)
         run: php support-desk/tools/test-names.php
       # the first data (SLA, boxes, templates, knowledge) in the language of the person who sets it up
       - name: First data in the languages (Support Desk)
         run: php support-desk/tools/test-seed-locale.php
+      # freee accounting: the API (OAuth, lists, the only calls that change freee) and the mapping, against a fake freee
+      - name: freee (API, mapping)
+        run: php freee/tools/test-freee.php
+
+      # The menu entry of the apps (Assets, CRM, GA, HR, Requests) is looked at once for an
+      # installation of the plugin, not by a query on every request; made after an install or update.
+      - name: Menu entry of the apps, once
+        run: php .github/ci/test-menu-once.php
 
       # The names of ExmentCRM (plugin_name, uri, uuid, feature keys, namespace, words), and the
       # columns it adds to the sales pack: the same as Exment's, only those a table lacks.
       - name: Plugin names (CRM)
         run: php crm/tools/test-plugin-name.php
+      # the row of the app in Feature management: on, the pages open (the row "sales" of Exment not required)
+      - name: Feature of the app (CRM)
+        run: php crm/tools/test-feature.php
       - name: Sales pack columns (CRM)
         run: php crm/tools/test-schema.php
       # the numbers of the home: won by won_date, the forecast, the target counted once (CRM)
@@ -308,6 +427,21 @@ jobs:
       # "New quote" and "New contract" of a deal: the copy settings and the address (CRM)
       - name: Quote and contract from a deal (CRM)
         run: php crm/tools/test-copies.php
+
+      # ExmentSales: the numbers of a document (the amount of a line, the tax once by rate, the due
+      # date), the same as Exment writes when it is saved; the kinds and what the form sends, cleaned
+      - name: Document numbers (Sales)
+        run: php sales/tools/test-calc.php
+      - name: Document editor (Sales)
+        run: php sales/tools/test-editor.php
+      - name: Document list and merge (Sales)
+        run: php sales/tools/test-list.php
+      # ExmentMisoca: the API of Misoca against a fake one (https://misoca.invalid: no real call),
+      # and Misoca's data as the values of the sales pack
+      - name: Misoca API (Misoca)
+        run: php misoca/tools/test-misoca-api.php
+      - name: Misoca data (Misoca)
+        run: php misoca/tools/test-mapper.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.
@@ -330,6 +464,9 @@ jobs:
       # whom a schedule's issues are made as, the batch first, a schedule that cannot run (ExmentPM)
       - name: Schedule owner and batch (ExmentPM)
         run: php project-management/tools/test-pm-schedule-owner.php
+      # a recurring issue's setting taken off and put back through the model, JSON and plain-column tables (ExmentPM)
+      - name: Recurrence on plain-column tables (ExmentPM)
+        run: php project-management/tools/test-pm-recurrence-plain.php
 
       # The holidays, the business days and the dates of the reminders (ExmentPM)
       - name: Business calendar and reminder dates (ExmentPM)
@@ -349,6 +486,33 @@ jobs:
       # it (ExmentPMBacklog with ExmentPM's PortalRunShares, plain PHP)
       - name: Shares of the imported issues (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-sync-shares.php
+
+      # The Backlog project's Wiki pages into the Wiki of the Exment project (ExmentPMBacklog,
+      # plain PHP with a fake Backlog)
+      - name: Wiki pages (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-wiki.php
+
+      # The limit of a download counted while reading (ExmentPMBacklog, plain PHP)
+      - name: Download limit (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-download.php
+
+      # The Backlog project's shared files into the files of the Exment project (ExmentPMBacklog,
+      # plain PHP with a fake Backlog and a fake workspace)
+      - name: Shared files (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-files.php
+
+      # The table of the old and new addresses, Backlog -> Exment (ExmentPMBacklog, plain PHP)
+      - name: Old and new addresses (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-urlmap.php
+
+      # The Git repositories of the Backlog project and how to move them (ExmentPMBacklog, plain PHP)
+      - name: Git repositories (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-git.php
+
+      # The pull requests of the Backlog Git repositories kept in the Wiki (ExmentPMBacklog, plain PHP
+      # with a fake Backlog)
+      - name: Pull requests into the Wiki (ExmentPMBacklog)
+        run: php project-management/tools/test-pmbl-prs.php
 
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
@@ -401,6 +565,26 @@ jobs:
       - name: Groupware mail client secrets (ExmentGroupware)
         run: php groupware/tools/test-gw-mail-secret.php
 
+      # the mail servers the web mail connects to, the IMAP reading limits, a saved password
+      # used again, the Office page's messages (plain PHP, a fake resolver: nothing connects)
+      - name: Groupware mail connections (ExmentGroupware)
+        run: php groupware/tools/test-gw-mail-guard.php
+
+      # the Office check outs left behind, the words of a mail as one JSON part, the ibisOffice
+      # install (plain PHP, stand-ins of DB: nothing is downloaded)
+      - name: Groupware Office check outs and mail parts (ExmentGroupware)
+        run: php groupware/tools/test-gw-office-lease.php
+
+      # the bytes of an attachment for the Office editor from the site itself (file/{uuid}, not a
+      # redirect to S3): who may read it, the headers, a large file read in pieces (plain PHP)
+      - name: Groupware Office attachment content (ExmentGroupware)
+        run: php groupware/tools/test-gw-office-file.php
+
+      # the 保存 button of the Office page: on while there are changes not saved, presses the
+      # editor's own Save (Ctrl+S / ⌘S), the page's script parses
+      - name: Groupware Office save button (ExmentGroupware)
+        run: node groupware/tools/test-gw-office-save.js
+
       # 「ExmentPM の課題にする」 and every route with its method
       - name: Support desk ExmentPM link (Support Desk)
         run: php support-desk/tools/test-pm-link.php
@@ -421,6 +605,15 @@ jobs:
       - name: Support desk calls with customers (Support Desk)
         run: php support-desk/tools/test-guest-call.php
 
+      # the draft of the reply by the AI (BYO AI of Exment 7.5): the note, the state, the instruction
+      - name: Support desk AI reply draft (ExmentSupportDesk)
+        run: php support-desk/tools/test-ai-reply.php
+
+      # the desk turned off in feature management: no menu entry, and the first page says why
+      # (not a 404): the link to feature management for a system administrator
+      - name: Support desk turned off (ExmentSupportDesk)
+        run: php support-desk/tools/test-feature-off.php
+
       # the language of the pages without login (the link, its cookie, the browser, the site's)
       # and the English words around values
       - name: Support desk language of the customer pages (Support Desk)
@@ -430,3 +623,19 @@ jobs:
       # plain PHP)
       - name: kintone API check (ExmentKintone)
         run: php kintone/tools/test-kintone-api.php
+
+      # ExmentSns (the SNS tool; LINE Official Account today), against a fake LINE (nothing is sent
+      # to LINE): the plugin (features off at first, the 7 languages, the tables, the providers -
+      # LINE available, Meta, X and Google coming soon -, the account list, no line_ table, no secret
+      # in a view or a log line), the webhook (the provider in the address, the signature of the raw
+      # body, each event once, follows and blocks out of order), the sends (retry key, 409, retries,
+      # the month's messages, 500 a multicast, a broadcast only after a test), step messages (once
+      # each, quiet hours, stops), and the script of its screens
+      - name: SNS (ExmentSns)
+        run: |
+          php sns/tools/test-sns-plugin.php
+          php sns/tools/test-sns-webhook.php
+          php sns/tools/test-sns-dbstore-scope.php
+          php sns/tools/test-sns-send.php
+          php sns/tools/test-sns-steps.php
+          node sns/tools/test-sns-ui.js

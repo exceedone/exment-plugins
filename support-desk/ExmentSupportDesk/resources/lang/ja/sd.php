@@ -124,6 +124,12 @@ return [
             'rejected' => '却下',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'サポートデスクの機能がオフです',
+        'turn_it_on_in_feature_management' => '［機能の管理］でオンにしてください。',
+        'desk_cannot_be_used' => 'サポートデスクは使えません',
+        'ask_an_administrator' => '管理者に連絡してください。',
+    ],
     'v_feature_note' => [
         'open_feature_management' => '機能の管理を開く',
         'customer_portal_is_off_in' => '「お客様の窓口」が、管理者設定の「機能の管理」でオフです。ここをオンにしても使われません。',
@@ -156,6 +162,8 @@ return [
         'reports' => 'レポート',
         'support_desk_menu' => 'サポートデスクのメニュー',
         'support_desk' => 'サポートデスク',
+        // the entry of the desk in the left menu, in the group 「サポートデスク」
+        'desk_menu' => 'チケット',
     ],
     'js_boxes' => [
         'copied' => 'コピーしました',
@@ -422,6 +430,17 @@ return [
         'internal_note' => '社内メモ',
         'reply_to_customer' => 'お客様への返信',
         'from_customer' => 'お客様から',
+        'ai_reply' => 'BYO AI：AI の返信案',
+        'ai_use_draft' => '案を返信に入れる',
+        'ai_memo' => 'AI メモ',
+        'ai_ask' => 'AI に返信案を頼む',
+        'ai_asked' => 'AI に頼みました。いつもの AI から作業を取ってください。',
+        'ai_summary' => '要約',
+        'ai_notes' => '確かめること',
+        'ai_state_pending' => 'AI の作業を待っています（:at）',
+        'ai_state_running' => 'AI が作業しています（:at）',
+        'ai_state_done' => 'AI が書きました（:at）',
+        'ai_state_failed' => '人に戻りました（:reason）',
     ],
     'v_desk' => [
         'close' => '閉じる',
@@ -942,6 +961,13 @@ return [
         'receive_mail_imap' => 'メールで受け付ける（IMAP）',
         'mail_intake_and_sending_business' => 'メールの受信・送信、営業時間、自動で進めること、お客様の窓口を決めます。',
         'settings' => '設定',
+        'ai_header' => 'BYO AI：AI の返信案',
+        'ai_lead' => 'チケットの返信案と AI メモを、Exment の AI 作業者（BYO AI）に書いてもらいます。担当者は、いつもの AI から作業を取ります。確かめて送るのは人です。',
+        'ai_agent' => 'AI 作業者',
+        'ai_agent_placeholder' => '「BYO AI：AI 作業者」の名前か ID（空：使わない）',
+        'ai_auto' => '自動で頼む',
+        'ai_auto_label' => 'お客様からの新しいチケットで、AI 作業者に返信案を頼む',
+        'ai_foot' => 'AI 作業者の「書いてよい列」に、チケットの「AI の返信案」（ai_reply_draft）と「AI メモ」（ai_memo）を入れてください。AI が書いた内容は、社内メモにも写します。',
     ],
     'v_setup' => [
         'settings' => '設定',
@@ -1028,6 +1054,15 @@ return [
         'problem_resolved' => 'つないだチケット :n 件を解決にしました。問題も「解決」にしました。',
         'bulk_changed' => ':n 件を変えました。',
         'imap_ok' => 'つながりました。メールが :exists 通、未読が :unseen 通あります。',
+        'ai_not_available' => 'BYO AI の AI 作業者が使えません。機能の管理と、この画面の「AI 作業者」を確かめてください。',
+        'ai_asked' => 'AI に返信案を頼みました。いつもの AI から作業を取ってください。',
+        'ai_failed' => 'AI に頼めませんでした。',
+        'ai_busy' => 'このチケットでは、AI の作業がもう待っています。',
+        'ai_no_ai_worker' => 'AI 作業者が見つかりません（名前か ID と、「使う」を確かめてください）。',
+        'ai_feature_off' => 'BYO AI：AI エージェントが「使わない」になっています。',
+        'ai_table_hidden' => 'このテーブルは「AI に見せない」になっています。',
+        'ai_note_head' => '★AI の返信案★（:who さんの AI が作成。送る前に確かめてください）',
+        'ai_instruction' => 'チケット :no の返信案を書いてください。返信案は列 :draft に、要約・根拠（参考にしたナレッジの題名など）・人が確かめることは列 :memo に書いてください。ナレッジ（:knowledge）と過去のチケットを調べてください。お客様へのメールは送りません。送るのは担当者です。',
     ],
     'p_publiccontroller' => [
         'registered_mail_address' => '登録のメールアドレス',
@@ -1235,6 +1270,8 @@ return [
                 'sales_quote' => '見積',
                 'trial_key' => '試用キー',
                 'trial_until' => '試用の期限',
+                'ai_reply_draft' => 'AI の返信案',
+                'ai_memo' => 'AI メモ',
             ],
             'sd_message' => [
                 'kind' => '種類',
@@ -1388,6 +1425,128 @@ return [
         ],
         'view' => [
             'its0kanban0status001' => 'ボード（状態別）',
+        ],
+    ],
+
+    // the first data in Japanese: the same text as Schema (SdSeeds uses Schema for ja; test-seed-locale checks they match)
+    'seed' => [
+        'sla' => [
+            'standard' => [
+                'name' => '標準',
+            ],
+            'premium' => [
+                'name' => 'プレミアム（24 時間）',
+            ],
+        ],
+        'box' => [
+            'pc' => [
+                'name' => 'PC・周辺機器',
+                'description' => 'パソコンのセットアップ・故障・プリンターなど',
+            ],
+            'account' => [
+                'name' => 'アカウント・パスワード',
+                'description' => 'ログインできない・ユーザーの追加や削除',
+            ],
+            'mail' => [
+                'name' => 'メール・Microsoft 365・Google',
+                'description' => 'メールが届かない・Teams・共有ドライブなど',
+            ],
+            'network' => [
+                'name' => 'ネットワーク・Wi-Fi',
+                'description' => 'インターネットにつながらない・VPN',
+            ],
+            'web' => [
+                'name' => 'Web サイト',
+                'description' => 'サイトの修正・表示されない・ドメイン',
+            ],
+            'system' => [
+                'name' => 'システム・Exment',
+                'description' => '業務システムの不具合・使い方',
+            ],
+            'other' => [
+                'name' => 'その他',
+                'description' => 'どれにも当てはまらないもの',
+            ],
+            'it_external' => [
+                'name' => 'IT サポート（社外）',
+                'description' => 'お客様の会社の IT の困りごと',
+            ],
+            'product' => [
+                'name' => '製品の問い合わせ',
+                'description' => '製品の機能・使い方・不具合のご質問',
+            ],
+            'quote' => [
+                'name' => '見積のご依頼',
+                'description' => '製品・サービスのお見積',
+            ],
+            'trial' => [
+                'name' => '試用キーのお申し込み',
+                'description' => '製品をお試しいただくためのキー',
+            ],
+            'general' => [
+                'name' => '一般的なご質問',
+                'description' => 'そのほかのお問い合わせ',
+            ],
+        ],
+        'template' => [
+            'received' => [
+                'name' => '受付しました',
+                'body' => '{name} 様
+
+お問い合わせありがとうございます。チケット {ticket_no} で受け付けました。
+担当者が確認し、あらためてご連絡いたします。
+
+進み具合はこちらからご覧いただけます。
+{link}',
+            ],
+            'details' => [
+                'name' => '詳しく教えてください',
+                'body' => '{name} 様
+
+確認のため、次のことを教えていただけますか。
+
+・いつから起きていますか
+・画面に出ているメッセージ（スクリーンショットがあれば添付してください）
+・お使いの PC・ブラウザ
+
+このメールにそのまま返信してください。',
+            ],
+            'resolved' => [
+                'name' => '対応しました（ご確認ください）',
+                'body' => '{name} 様
+
+{subject} の件、対応いたしました。
+お手数ですが、問題がなくなったかご確認ください。
+
+まだ問題があるときは、このメールに返信してください。チケットがもう一度開きます。',
+            ],
+        ],
+        'knowledge' => [
+            'password' => [
+                'title' => 'パスワードを忘れたとき',
+                'body' => '1. ログイン画面の「パスワードを忘れた方」を押します。
+2. 登録のメールアドレスを入れます。
+3. 届いたメールのリンクから、新しいパスワードを決めます。
+
+メールが届かないときは、迷惑メールのフォルダも見てください。',
+                'keywords' => 'パスワード,ログイン,忘れた,リセット',
+            ],
+            'network' => [
+                'title' => 'インターネットにつながらないとき',
+                'body' => '1. ほかの PC・スマホではつながるか確かめます。
+2. Wi-Fi を一度オフにして、オンに戻します。
+3. ルーターの電源を抜き、30 秒待ってから入れ直します。
+
+それでもつながらないときは、受付フォームからご連絡ください。',
+                'keywords' => 'ネット,Wi-Fi,つながらない,インターネット',
+            ],
+            'printer' => [
+                'title' => 'プリンターで印刷できないとき',
+                'body' => '1. プリンターの電源と用紙・トナーを確かめます。
+2. PC の「設定 → プリンター」で、使うプリンターが「既定」になっているか見ます。
+3. 印刷の待ちを一度すべて消して、もう一度印刷します。',
+                'keywords' => 'プリンター,印刷,複合機',
+            ],
         ],
     ],
 

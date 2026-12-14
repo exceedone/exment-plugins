@@ -73,8 +73,8 @@ class PortalChannels
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('channels.feature')),
-                'description' => strval(PortalDefinition::trans('channels.feature_help')),
+                'label' => PortalDefinition::featureWord('channels.feature'),
+                'description' => PortalDefinition::featureWord('channels.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
@@ -120,7 +120,7 @@ class PortalChannels
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \Schema::hasTable(static::TABLE);
+                static::$exists = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 return false;
             }
@@ -599,7 +599,7 @@ class PortalChannels
         $pkey = strtoupper(strval(array_get($project->value, array_get($def, 'project.key'), '')));
         $key = ($pkey !== '' ? $pkey : '#') . '-' . $issue->id;
         $subject = strval(array_get($issue->value, array_get($def, 'issue.subject'), ''));
-        $url = PortalDefinition::projectUrl($project) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue));
+        $url = PortalDefinition::issuePageUrl($project, $issue);
 
         return static::compose([
             'project' => ['id' => intval($project->id), 'name' => strval($project->getLabel()), 'key' => $pkey, 'url' => PortalDefinition::projectUrl($project)],

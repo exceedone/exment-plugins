@@ -1,0 +1,31 @@
+{
+    "plugin_name": "ExmentMisoca",
+    "app_key_secrets": "none",
+    "uuid": "1e79f19f-d47d-482f-8777-54bb93a8e64e",
+    "plugin_view_name": "Exment Plugin Misoca 取りこみ",
+    "plugin_view_name_en": "Exment Plugin Misoca import",
+    "plugin_view_name_de": "Exment Plugin Misoca-Import",
+    "plugin_view_name_es": "Exment Plugin importación de Misoca",
+    "plugin_view_name_ko": "Exment Plugin Misoca 가져오기",
+    "plugin_view_name_vi": "Exment Plugin nhập từ Misoca",
+    "plugin_view_name_zh_CN": "Exment Plugin Misoca 导入",
+    "description": "Misoca の取引先・品目・見積書・請求書・納品書を、Exment の営業パックの表に取りこみます（Exment 7.3.1 以降の「データ同期」のコネクタ）。Exment の取引先・品目・帳票を Misoca に送ることもできます（接続に write の権限が要ります）。",
+    "description_en": "Imports Misoca's contacts, items, estimates, invoices and delivery notes into the tables of the sales pack of Exment (a connector of the data sync of Exment 7.3.1 and later). It can also send Exment's contacts, items and documents to Misoca (the connection needs the write permission).",
+    "description_de": "Importiert Kontakte, Artikel, Angebote, Rechnungen und Lieferscheine von Misoca in die Tabellen des Vertriebspakets von Exment (ein Connector der Datensynchronisierung ab Exment 7.3.1). Kontakte, Artikel und Belege von Exment können auch an Misoca gesendet werden (die Verbindung braucht Schreibrechte).",
+    "description_es": "Importa los contactos, artículos, presupuestos, facturas y albaranes de Misoca a las tablas del paquete de ventas de Exment (un conector de la sincronización de datos de Exment 7.3.1 o posterior). También puede enviar a Misoca los contactos, artículos y documentos de Exment (la conexión necesita permiso de escritura).",
+    "description_ko": "Misoca 의 거래처·품목·견적서·청구서·납품서를 Exment 영업 팩의 표로 가져옵니다 (Exment 7.3.1 이후 「데이터 동기화」의 커넥터). Exment 의 거래처·품목·장표를 Misoca 로 보낼 수도 있습니다 (연결에 write 권한이 필요합니다).",
+    "description_vi": "Nhập khách hàng, mặt hàng, báo giá, hóa đơn và phiếu giao hàng của Misoca vào các bảng của gói bán hàng của Exment (connector của «Đồng bộ dữ liệu» từ Exment 7.3.1). Cũng có thể gửi khách hàng, mặt hàng và chứng từ của Exment sang Misoca (kết nối cần quyền write).",
+    "description_zh_CN": "把 Misoca 的客户、品目、报价单、请求书、送货单导入 Exment 营业包的表（Exment 7.3.1 及以后「数据同步」的连接器）。也可以把 Exment 的客户、品目、单据发送到 Misoca（连接需要 write 权限）。",
+    "author": "Exceedone",
+    "version": "0.1.0",
+    "plugin_type": "page",
+    "uri": "exment_misoca",
+    "icon": "fa-download",
+    "route": [
+        { "method": "get", "uri": "", "function": "index" },
+        { "method": "get", "uri": "oauth/start/{connection}", "function": "oauthStart" },
+        { "method": "get", "uri": "oauth/callback", "function": "oauthCallback" },
+        { "method": "post", "uri": "mappings/{connection}", "function": "makeMappings" },
+        { "method": "post", "uri": "pending/{connection}", "function": "decide" }
+    ]
+}

@@ -232,7 +232,7 @@
     // the URL, so a link that reopened those would quietly drop fields.
     function goCreate() {
         if (parseHash().path === 'new') { return; }
-        location.hash = 'new';
+        ppHashGo('new');
     }
 
     // The editor has an address too: #issue-<key>?edit. Going through it is
@@ -251,14 +251,14 @@
     function goEditOver(screen, id) {
         var want = screen + '?edit=' + id;
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     function goEdit(table, id) {
         if (table !== D.issue_table) { openNedit(table, id); return; }
         var want = issueHash(id) + '?edit';
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     // draftTag: which kind of start this is - '' for a plain new row,
@@ -759,7 +759,7 @@
         var keyBtn = NED.el.querySelector('.pp-ne-key');
         if (keyBtn) {
             keyBtn.addEventListener('click', nedCopyKey);
-            keyBtn.addEventListener('keydown', function (ev) {
+            keyBtn.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
                 if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nedCopyKey(); }
             });
         }
@@ -770,14 +770,14 @@
             form.addEventListener('paste', nedImagePaste);
             // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
-            form.addEventListener('dragover', function (ev) {
+            form.addEventListener('dragover', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (t && t.tagName === 'TEXTAREA' && t.classList.contains('pp-ne-in')
                     && ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) {
                     ev.preventDefault();
                 }
             });
-            form.addEventListener('drop', function (ev) {
+            form.addEventListener('drop', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (!t || t.tagName !== 'TEXTAREA' || !t.classList.contains('pp-ne-in') || !ev.dataTransfer
                     || !(ev.dataTransfer.files && ev.dataTransfer.files.length)) { return; }
@@ -810,7 +810,7 @@
         }
         document.addEventListener('keydown', function onNedKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onNedKey); return; }
-            if (ev.key === 'Escape' && !NED.el.hidden) { nedClose(); }
+            if (ppEscKey(ev) && !NED.el.hidden) { nedClose(); }
             if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter' && !NED.el.hidden) {
                 ev.preventDefault(); nedSave();
             }
@@ -828,6 +828,10 @@
     window.openNeditOverlay = function (table, id) {
         var scr = parseHash().path;
         if (table === D.issue_table && (scr === 'board' || scr === 'gantt')) {
+            // A card opens the issue over the board (the panel from the
+            // right; its 編集 is the editor). With no panel on the page, the
+            // editor over the board as before.
+            if (ppPanelOpenFromScreen(scr, id)) { return; }
             goEditOver(scr, id);
             return;
         }
@@ -867,10 +871,12 @@
                     // Only from the chart itself - a link inside an open panel
                     // still means the issue, which is what it says.
                     if (parseHash().path === 'gantt' && (!NED.el || NED.el.hidden)) {
+                        // the issue over the chart (the panel), else the editor
+                        if (ppPanelOpenFromScreen('gantt', id)) { return; }
                         goEditOver('gantt', id);
                         return;
                     }
-                    location.hash = 'issue-' + id;
+                    ppHashGo('issue-' + id);
                 });
             }
             if (act === 'edit') {
@@ -880,13 +886,13 @@
         }
         if (table === D.wiki_table) {
             if (id === 'create') { return handled(function () { openNcreate(D.wiki_table); }); }
-            if (/^\d+$/.test(id) && !act) { return handled(function () { location.hash = 'wiki-' + id; }); }
+            if (/^\d+$/.test(id) && !act) { return handled(function () { ppHashGo('wiki-' + id); }); }
             if (act === 'edit') { return handled(function () { openNedit(D.wiki_table, id); }); }
             if (act === 'compare') { return handled(function () { formModal(href, L.m_history, ''); }); }
         }
         if (table === D.project_table && String(id) === String(D.project.id)) {
             if (act === 'edit') { return handled(function () { openNedit(D.project_table, id); }); }
-            if (!act) { return handled(function () { location.hash = 'home'; }); }
+            if (!act) { return handled(function () { ppHashGo('home'); }); }
         }
         return false;
     }

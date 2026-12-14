@@ -1,7 +1,9 @@
 @php
-    $lang = collect([
+    // the words of the screen, in the reader's language: read once for a language and kept
+    // (PortalDefinition::transMany) - several hundred lines looked up on every page before
+    $lang = \App\Plugins\ExmentPM\PortalDefinition::transMany([
         'tab_home', 'tab_board', 'tab_issues', 'tab_gantt', 'tab_burndown', 'tab_wiki', 'tab_files',
-        'period', 'pm', 'add_issue', 'search_ph',
+        'period', 'pm', 'add_issue',
         'stat_all', 'stat_open', 'stat_overdue', 'stat_soon',
         'status_box', 'ms_box', 'members_box', 'feed_box',
         'role_pm', 'role_member', 'role_viewer', 'ms_left', 'unit_cnt', 'unit_day', 'sep_dot',
@@ -18,11 +20,11 @@
         'pg_size', 'pg_all', 'pg_range', 'pg_prev', 'pg_next', 'pg_page',
         'sf_menu', 'sf_name_ph', 'sf_add', 'sf_none', 'sf_del', 'sf_saved', 'sf_deleted',
         'sf_need_name', 'sf_full',
-        'bk_selected', 'bk_keep', 'bk_none', 'bk_apply', 'bk_again', 'bk_working', 'bk_clear',
+        'bk_selected', 'bk_pick_page', 'bk_keep', 'bk_none', 'bk_apply', 'bk_again', 'bk_working', 'bk_clear',
         'bk_nothing', 'bk_done', 'bk_denied', 'bk_missing', 'bk_fail', 'bk_failed', 'bk_failed_title',
         'rf_button', 'rf_working', 'rf_done', 'rf_fail', 'rf_stale', 'rf_at',
         'col_ty', 'col_key', 'col_subject', 'col_as', 'col_st', 'col_pr', 'col_ms', 'col_cat',
-        'col_sd', 'col_dd', 'col_dt', 'col_rc', 'rc_daily', 'rc_weekdays', 'rc_weekly', 'rc_monthly', 'rc_yearly', 'col_pg', 'col_up', 'cnt_line', 'overdue_d', 'left_d',
+        'col_sd', 'col_stm', 'col_dd', 'col_dt', 'col_rc', 'rc_daily', 'rc_weekdays', 'rc_weekly', 'rc_monthly', 'rc_yearly', 'col_pg', 'col_up', 'cnt_line', 'overdue_d', 'left_d',
         'back', 'box_props', 'box_children', 'box_timeline', 'added',
         'box_related', 'children_done', 'rel_add', 'rel_none', 'rel_add_open', 'to_comments', 'issue_more', 'dm_more', 'dm_less', 'dm_more_tip', 'dm_less_tip', 'dm_hint', 'act_edit_tip', 'act_more_tip', 'act_watch_tip',
         'rel_self', 'rel_dup', 'rel_fail', 'rel_del_fail',
@@ -46,7 +48,8 @@
         'rx_add', 'rx_fail', 'rx_like', 'rx_heart', 'rx_haha', 'rx_wow', 'rx_sad', 'rx_angry', 'rx_thanks', 'rx_clap', 'rx_party', 'rx_eyes', 'rx_ok',
         'cmt_edit', 'cmt_copy', 'cmt_copied', 'cmt_save', 'cmt_cancel', 'cmt_saved',
         'cmt_link', 'cmt_link_tip', 'cmt_not_found', 'proj_settings', 'qf_edit', 'qf_save', 'qf_stale',
-        'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu',
+        'lbl_notify', 'lbl_notified', 'f_rl', 'oc_menu', 'lv_menu', 'lv_wrap',
+        'f_more', 'f_more_tip', 'q_more', 'cond_label', 'cond_cnt', 'cond_rm', 'cond_clear', 'cond_kw', 'cond_me', 'cond_sort', 'parent_pfx',
         'cmt_del_ask', 'cmt_deleted', 'cmt_del_fail', 'xpj_other', 'xpj_exact', 'xrel_hidden', 'xkids_n',
         'chg_hide', 'chg_hide_ask', 'chg_hidden', 'chg_hide_fail',
         'wiki_pages', 'wiki_add', 'wiki_edit', 'wiki_hist', 'wiki_files', 'wiki_meta', 'wiki_none', 'wiki_empty',
@@ -80,7 +83,7 @@
         'issue_move', 'move_title', 'move_pick', 'move_note', 'move_do', 'move_cancel', 'move_loading',
         'move_none', 'move_fail', 'issue_delete', 'issue_del_ask', 'issue_del_fail',
         // UX-C
-        'back_list', 'back_board', 'back_gantt', 'back_home', 'back_wiki', 'back_tip', 'row_unread', 'bc_label', 'bc_root', 'bc_hidden', 'bc_more', 'qf_click', 'qf_unset', 'qf_undo', 'qf_undone', 'qf_today', 'qf_tomorrow', 'qf_next_week', 'qf_assign_me',
+        'back_btn', 'back_list', 'back_board', 'back_gantt', 'back_home', 'back_wiki', 'back_tip', 'row_unread', 'bc_label', 'bc_root', 'bc_hidden', 'bc_more', 'qf_click', 'qf_unset', 'qf_undo', 'qf_undone', 'qf_today', 'qf_tomorrow', 'qf_next_week', 'qf_assign_me',
         // UX-D
         'pj_switch', 'proj_info',
         // UX-E
@@ -91,9 +94,7 @@
         'first_steps', 'fs_add_issue', 'fs_invite', 'fs_statuses', 'f_clear_all',
         // UX-H
         'ned_more_find',
-    ])->mapWithKeys(function ($key) {
-        return [$key => \App\Plugins\ExmentPM\PortalDefinition::trans($key)];
-    })->toArray();
+    ]);
     // The issue form's AI button reads its strings as one block (L.ai.*).
     $lang['ai'] = \App\Plugins\ExmentPM\PortalDefinition::trans('ai');
     // The custom attributes of the project's issues: the form, the detail, the list
@@ -143,7 +144,14 @@
 
     {{-- The portal menu (ダッシュボード / プロジェクト / 最近見た課題) stays at
          the very top, the project's name right under it. --}}
+    {{-- A light page (one issue, in the frame of the panel an issue opens in) has no bar:
+         only Exment's messages and the bar of an expired page, which the bar brings otherwise.
+         The issue's own page reached from another page ('own') is light too, with the bar. --}}
+    @if(!empty($light) && $light !== 'own')
+    @include(\App\Plugins\ExmentPM\PortalDefinition::view('_flash'))
+    @else
     @include(\App\Plugins\ExmentPM\PortalDefinition::view('_topbar'))
+    @endif
 
     {{-- project header + tabs + screens; the header is filled by the script --}}
     <div class="bl-app">
@@ -162,7 +170,6 @@
             @if(array_get($feat, 'file', true))
             <a class="bl-tab" data-scr="files"><i class="fa fa-paperclip"></i>{{ $lang['tab_files'] }}</a>
             @endif
-            <span class="bl-tabsearch"><i class="fa fa-search"></i><input id="pp-jump" placeholder="{{ $lang['search_ph'] }}"></span>
             {{-- POS-1: the project's settings at the right end; the gear beside its name opens the same --}}
             @if($canManage)
             <a class="bl-tab pp-tab-set" data-scr="settings"><i class="fa fa-cog"></i>{{ $lang['tab_settings'] }}</a>
@@ -233,38 +240,60 @@
                     {{-- The dashboard's own cuts, on the project's list. --}}
                     <div class="bl-qchips" id="pp-qchips"></div>
                 </div>
-                <div class="bl-filters">
-                    <input id="pp-f-kw" placeholder="{{ $lang['f_kw'] }}" style="width:160px;">
+                <div class="bl-filters" id="pp-filters">
+                    <input id="pp-f-kw" placeholder="{{ $lang['f_kw'] }}" aria-label="{{ $lang['f_kw'] }}">
                     <select id="pp-f-as"><option value="">{{ $lang['f_as'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-ty"><option value="">{{ $lang['f_ty'] }}: {{ $lang['f_all'] }}</option></select>
                     <select id="pp-f-pr"><option value="">{{ $lang['f_pr'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-ms"><option value="">{{ $lang['f_ms'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-cat"><option value="">{{ $lang['f_cat'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-rd"><option value="">{{ $lang['f_rd'] }}: {{ $lang['f_all'] }}</option><option value="unread">{{ $lang['f_rd'] }}: {{ $lang['f_rd_unread'] }}</option><option value="read">{{ $lang['f_rd'] }}: {{ $lang['f_rd_read'] }}</option></select>
-                    {{-- the other people of an issue and its difficulty;
-                         shown by the script where the issue table has them. --}}
-                    <select id="pp-f-rl" hidden><option value="">{{ $lang['f_rl'] }}: {{ $lang['f_all'] }}</option></select>
-                    <select id="pp-f-df" hidden><option value="">{{ $lang['lbl_difficulty'] }}: {{ $lang['f_all'] }}</option></select>
+                    {{-- ＋条件: the other filters wait in here; one in use stands in the row, before this
+                         button (list-bar.js, fbarLayout). The number: how many of them are in use. --}}
+                    <span class="pp-fm-wrap" id="pp-fm-wrap">
+                        <button type="button" class="pp-fm-btn" id="pp-fm-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pp-fm-menu" title="{{ $lang['f_more_tip'] }}">
+                            <span class="t">{{ $lang['f_more'] }}</span><span class="n" id="pp-fm-n"></span> <i class="fa fa-caret-down"></i>
+                        </button>
+                        <div class="pp-fm-menu" id="pp-fm-menu" role="group" aria-label="{{ $lang['f_more_tip'] }}" hidden>
+                            <select id="pp-f-ms"><option value="">{{ $lang['f_ms'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-cat"><option value="">{{ $lang['f_cat'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-rd"><option value="">{{ $lang['f_rd'] }}: {{ $lang['f_all'] }}</option><option value="unread">{{ $lang['f_rd'] }}: {{ $lang['f_rd_unread'] }}</option><option value="read">{{ $lang['f_rd'] }}: {{ $lang['f_rd_read'] }}</option></select>
+                            {{-- the other people of an issue and its difficulty;
+                                 shown by the script where the issue table has them. --}}
+                            <select id="pp-f-rl" hidden><option value="">{{ $lang['f_rl'] }}: {{ $lang['f_all'] }}</option></select>
+                            <select id="pp-f-df" hidden><option value="">{{ $lang['lbl_difficulty'] }}: {{ $lang['f_all'] }}</option></select>
+                            {{-- a filter for each custom attribute (追加の項目) of the project;
+                                 drawn by the script, only while there are some. --}}
+                            <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
+                        </div>
+                    </span>
                     <span class="bl-fright">
-                        {{-- Tree view: off by default; the two
-                             fold links only show while it is on. --}}
-                        <span class="pp-oc-wrap" id="pp-oc-wrap" hidden>
-                            <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false">
-                                <i class="fa fa-columns"></i> {{ $lang['oc_menu'] }} <i class="fa fa-caret-down"></i>
+                        {{-- 表示: 親子で表示 (with すべて開く / すべて閉じる while it is on), 課題を横に開く,
+                             件名を折り返す and the columns to show (when the table has some to offer) --}}
+                        <span class="pp-oc-wrap" id="pp-oc-wrap">
+                            <button type="button" class="sv pp-oc-btn" id="pp-oc-btn" aria-haspopup="true" aria-expanded="false" aria-controls="pp-oc-menu">
+                                <i class="fa fa-sliders"></i> {{ $lang['lv_menu'] ?? '表示' }} <i class="fa fa-caret-down"></i>
                             </button>
-                            <div class="pp-oc-menu" id="pp-oc-menu" hidden></div>
+                            <div class="pp-oc-menu" id="pp-oc-menu" hidden>
+                                <label class="pp-lv-tree"><input type="checkbox" id="pp-tree-btn"> {{ $lang['tree_view'] ?? '親子で表示' }}</label>
+                                <div class="pp-lv-sub">
+                                    <a href="javascript:void(0);" role="button" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
+                                    <a href="javascript:void(0);" role="button" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
+                                </div>
+                                {{-- a click on an issue: over the list (the panel) or the issue's own screen; filled by the script (src/panel.js) --}}
+                                <span id="pp-open-switch"></span>
+                                <label class="pp-lv-wrap"><input type="checkbox" id="pp-lv-wrap"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}</label>
+                                <div class="pp-oc-h" id="pp-oc-colsh" hidden>{{ $lang['oc_menu'] }}</div>
+                                <div class="pp-oc-cols" id="pp-oc-cols"></div>
+                            </div>
                         </span>
-                        <button type="button" class="bl-treebtn" id="pp-tree-btn" aria-pressed="false"><i class="fa fa-sitemap"></i> {{ $lang['tree_view'] ?? 'ツリー表示' }}</button>
-                        <a class="sv" href="javascript:void(0);" id="pp-tree-open" hidden>{{ $lang['tree_open_all'] ?? 'すべて開く' }}</a>
-                        <a class="sv" href="javascript:void(0);" id="pp-tree-close" hidden>{{ $lang['tree_close_all'] ?? 'すべて閉じる' }}</a>
                         {{-- One named condition per row, plus the "open the
                              list like this next time" switch the single slot
-                             used to be on its own. --}}
+                             used to be on its own. The hint about it is in here too. --}}
                         <span class="pp-sf-wrap">
                             <button type="button" class="sv pp-sf-btn" id="pp-sf-btn" aria-haspopup="true" aria-expanded="false">
                                 <i class="fa fa-bookmark-o"></i> {{ $lang['sf_menu'] }} <i class="fa fa-caret-down"></i>
                             </button>
                             <div class="pp-sf-menu" id="pp-sf-menu" hidden>
+                                {{-- HINT-1: said once, when the list is long and nothing is saved yet --}}
+                                <div class="pp-ed-hint pp-hint" id="pp-hint-list" hidden></div>
                                 <div class="pp-sf-list" id="pp-sf-list"></div>
                                 <div class="pp-sf-add">
                                     <input id="pp-sf-name" type="text" maxlength="40" autocomplete="off"
@@ -274,7 +303,7 @@
                                 <label class="pp-sf-def"><input type="checkbox" id="pp-f-save"> {{ $lang['f_save'] }}</label>
                             </div>
                         </span>
-                        <a class="sv" href="javascript:void(0);" id="pp-f-clear" hidden><i class="fa fa-times-circle-o"></i> {{ $lang['f_clear'] }}</a>
+                        {{-- (条件をクリア is すべて外す of the conditions line above the table) --}}
                         {{-- Button map: the list's own actions in one ⋯ menu (the downloads,
                              choosing every issue on screen for a bulk change). The old
                              download link stays in the page for its handler, out of sight. --}}
@@ -282,13 +311,11 @@
                         <a class="sv pp-l-more" href="javascript:void(0);" id="pp-l-more" role="button" aria-haspopup="true" title="{{ $lang['l_more_tip'] }}"><i class="fa fa-ellipsis-h"></i> {{ $lang['l_more'] }}</a>
                     </span>
                 </div>
-                {{-- a filter for each custom attribute of the project;
-                     drawn by the script, only while there are some. --}}
-                <div class="bl-filters pp-f-at" id="pp-f-at" hidden></div>
+                {{-- (the filters of the custom attributes stand here while one is in use: fbarLayout) --}}
+                {{-- the keyword in the other projects too (xpjHint): under the filters --}}
+                <div class="pp-xpj" id="pp-xpj" hidden></div>
             </div>
 
-            {{-- HINT-1: above the list, under the filters, where it is seen --}}
-            <div class="pp-ed-hint pp-hint" id="pp-hint-list" hidden></div>
             {{-- Appears with the first tick; every control in it starts on
                  "leave as is", so an accidental apply changes nothing. --}}
             <div class="bl-bulk" id="pp-bulk" hidden>
@@ -308,15 +335,17 @@
                  Filled by the script; stays until closed, because a toast is
                  gone before a list of keys can be read. --}}
             <div class="bl-bulk-failed" id="pp-bk-failed" hidden></div>
+            {{-- The conditions in use, right above the table: the count, each condition with its ×,
+                 and すべて外す (list-bar.js, renderCond) --}}
+            <div class="pp-cond" id="pp-cond" role="group" aria-label="{{ $lang['cond_label'] }}"></div>
             <div class="bl-tablewrap">
                 <table class="bl-list">
                     <thead><tr id="pp-issue-head">
-                        <th class="chk" id="pp-chk-cell"><input type="checkbox" id="pp-chk-all" aria-label="{{ $lang['bk_selected'] }}"></th>
+                        <th class="chk" id="pp-chk-cell"><input type="checkbox" id="pp-chk-all" aria-label="{{ $lang['bk_pick_page'] }}" title="{{ $lang['bk_pick_page'] }}"></th>
                         <th style="width:26px;"></th>
                         <th data-sort="ty">{{ $lang['col_ty'] }}</th>
                         <th data-sort="key">{{ $lang['col_key'] }}</th>
                         <th data-sort="al" id="pp-al-head" hidden>{{ $lang['col_alias'] }}</th>
-                        <th class="pp-tcol" id="pp-tcol-head" hidden></th>
                         <th data-sort="subject">{{ $lang['col_subject'] }}</th>
                         <th data-sort="as">{{ $lang['col_as'] }}</th>
                         <th data-sort="sa" data-ocol="sa" hidden>{{ $lang['lbl_sub_assignees'] }}</th>
@@ -334,8 +363,6 @@
                     </tr></thead>
                     <tbody id="pp-issue-rows"></tbody>
                 </table>
-                {{-- the keyword in the other projects (xpjHint) --}}
-                <div class="pp-xpj" id="pp-xpj" style="margin:6px 2px;font-size:12px;" hidden></div>
                 {{-- S11: said once, to whoever may change the cells. --}}
                 <div class="pp-ed-hint" id="pp-ed-hint" hidden><i class="fa fa-pencil"></i> {{ $lang['ed_hint'] }} <button type="button" class="x" aria-label="{{ $lang['m_close'] }}">&times;</button></div>
                 <div class="bl-pager">
@@ -443,7 +470,7 @@
                  the issue is read, and unfolds into the comment box together
                  with the fields that are changed alongside a comment. --}}
             <div class="bl-cmtdock" id="pp-cmtdock" hidden>
-                <button type="button" class="bl-dockbar" id="pp-dockbar" aria-expanded="false" aria-controls="pp-docksheet">
+                <button type="button" class="bl-dockbar" id="pp-dockbar" data-exment-fab-avoid aria-expanded="false" aria-controls="pp-docksheet">
                     <span class="bl-dockav" id="pp-dockav"></span>
                     <span class="t">{{ $lang['dock_open'] }}</span>
                     <span class="sp"></span>
@@ -521,7 +548,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="bl-dockfoot">
+                    <div class="bl-dockfoot" data-exment-fab-avoid>
                         <span class="bl-dockmsg" id="pp-dockmsg"></span>
                         <button type="button" class="bl-btn-sub" id="pp-dockcancel">{{ $lang['dock_cancel'] }}</button>
                         <button type="button" class="bl-btn-main" id="pp-cmt-submit">{{ $lang['submit'] }}</button>
@@ -582,7 +609,8 @@
             </div>
         </section>
 
-        @if($canManage)
+        {{-- the settings pane (its markup and script) is not part of a light page --}}
+        @if($canManage && empty($light))
         @include(\App\Plugins\ExmentPM\PortalDefinition::view('_settings'))
         @endif
 
@@ -671,7 +699,7 @@
                     </form>
                 </div>
             </div>
-            <div class="pp-ne-foot" hidden>
+            <div class="pp-ne-foot" data-exment-fab-avoid hidden>
                 <div class="pp-ne-hint">
                     <kbd class="pp-ne-modkey" data-mac="{{ $lang['ned_key_mod_mac'] }}">{{ $lang['ned_key_mod'] }}</kbd><span class="plus">+</span><kbd>↵</kbd>&nbsp;{{ $lang['ned_shortcut_save'] }}
                     <span class="sep">·</span>
@@ -688,7 +716,9 @@
 
 {{-- Japanese as itself (not \uXXXX, which doubled its size) and / unescaped;
      the HEX flags still keep </script>, & and quotes from closing the tag. --}}
-<script type="application/json" id="pmportal-data">@json($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)</script>
+{{-- the whole project's data comes as the text already made (and kept) by the controller,
+     with the word that names it (data-etag); a light page's data is written here --}}
+<script type="application/json" id="pmportal-data" data-etag="{{ $payload_etag ?? '' }}">@if(isset($payload_json) && is_string($payload_json)){!! $payload_json !!}@else @json($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) @endif</script>
 <script type="application/json" id="pmportal-lang">@json($lang)</script>
 {{-- The script and the stylesheet are files of their own (PortalDefinition::
      ASSETS): the browser keeps them across pages and versions them by content,

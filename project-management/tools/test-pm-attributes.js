@@ -66,10 +66,12 @@ const STUBS = `
     function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
 `;
 const A = load(at + '\n' + list, [
-    'atDefs', 'atDef', 'atEmpty', 'atDecode', 'atNormalize', 'atJson', 'atNumber', 'atText', 'atUserName',
+    'atDefs', 'atDef', 'atEmpty', 'atDecode', 'atNormalize', 'atJson', 'atNumber', 'atChoice', 'atChoices', 'atText', 'atUserName',
     'atSortValue', 'atSortCol', 'atSortRegister', 'atFilterParse', 'atFilterString', 'atFilterKeep', 'atMatch',
-    'atRowMatch', 'atBulkValue', 'cmpText', 'sortBlank', 'sortCmp'
-], STUBS + 'function setSort(by, dir) { SORT.by = by; SORT.dir = dir; } function cols() { return SORT_COLS; }', ['setSort', 'cols']);
+    'atRowMatch', 'atBulkValue', 'cmpText', 'sortBlank', 'sortCmp', 'atProps', 'atUnsetHtml', 'atQfDef', 'atQfValue',
+    'atQfSize', 'atQfJson'
+], STUBS + 'var L = { attributes: { unset: "未設定", unset_required: "未設定（必須）" } }; function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }'
+    + ' function setSort(by, dir) { SORT.by = by; SORT.dir = dir; } function cols() { return SORT_COLS; }', ['setSort', 'cols']);
 const def = (id) => DEFS.filter((d) => d.id === id)[0];
 const name = (id) => ({ 7: '山田', 9: 'Ann' })[id] || '#' + id;
 
@@ -118,10 +120,53 @@ test('the choices of a multi-select and the users are joined with 、', () => {
     assert.strictEqual(A.atUserName(9), 'Ann');
     assert.strictEqual(A.atUserName(4), '#4');
 });
-test('an empty value reads as nothing (the detail hides the row)', () => {
+test('an empty value reads as nothing (the detail says 未設定 instead)', () => {
     assert.strictEqual(A.atText(def(12), undefined, name), '');
     assert.strictEqual(A.atText(def(15), [], name), '');
     assert.strictEqual(A.atText(def(17), 'メモ', name), 'メモ');
+});
+
+test('a choice reads in the language of the reader when the settings gave it one, the value stays as kept', () => {
+    // on: kept => shown, from PortalAttributes::payload() for the reader's language
+    const os = Object.assign({}, def(12), { on: { Windows: 'ウィンドウズ' } });
+    assert.strictEqual(A.atChoice(os, 'Windows'), 'ウィンドウズ');
+    assert.strictEqual(A.atChoice(os, 'Linux'), 'Linux');
+    assert.strictEqual(A.atChoice(def(12), 'Windows'), 'Windows');
+    assert.strictEqual(A.atChoice(Object.assign({}, def(12), { on: { Windows: '' } }), 'Windows'), 'Windows');
+    assert.deepStrictEqual(A.atChoices(os), [['Linux', 'Linux'], ['Windows', 'ウィンドウズ']]);
+    assert.strictEqual(A.atText(os, 'Windows', name), 'ウィンドウズ');
+    const env = Object.assign({}, def(15), { on: { a: 'A', c: 'C' } });
+    assert.strictEqual(A.atText(env, ['a', 'b', 'c'], name), 'A、b、C');
+    // what is saved and filtered is the kept choice
+    assert.strictEqual(A.atJson([os], {}, { 12: 'Windows' }), '{"12":"Windows"}');
+    assert.strictEqual(A.atMatch(os, 'Windows', 'Windows'), true);
+});
+
+/* ---------------------------------------------------- the detail --- */
+test('the info box has a row for every attribute: 未設定 when empty, a required one marked', () => {
+    const rows = A.atProps({ at: { 12: 'Linux', 15: ['a'] } });
+    assert.deepStrictEqual(rows.map((r) => r[0]), ['at12', 'at13', 'at14', 'at15', 'at16', 'at17'], 'all, in their order');
+    assert.strictEqual(rows[0][2], 'Linux');
+    assert.ok(/class="pp-at-unset req"/.test(rows[1][2]) && rows[1][2].indexOf('未設定（必須）') > 0, 'the required one, empty');
+    assert.strictEqual(rows[2][2], '<span class="pp-at-unset">未設定</span>');
+    assert.ok(A.atProps({ at: [] }).every((r) => r[2] !== ''), 'a row with no values (packed as []) shows them all');
+});
+test('the editor in place: its definition by the row key, its value, its room', () => {
+    assert.strictEqual(A.atQfDef('at13').l, '工数');
+    assert.strictEqual(A.atQfDef('at88'), null);
+    assert.strictEqual(A.atQfDef('pr'), null);
+    assert.strictEqual(A.atQfDef('at0'), null);
+    assert.deepStrictEqual(A.atQfValue({ at: { 16: [7, 9] } }, def(16)), ['7', '9']);
+    assert.strictEqual(A.atQfValue({ at: { 13: 2.5 } }, def(13)), '2.5');
+    assert.strictEqual(A.atQfValue({}, def(12)), '');
+    assert.strictEqual(A.atQfSize(def(14)), 'w-date');
+    assert.strictEqual(A.atQfSize(def(16)), 'w-full');
+});
+test('a save in place writes the whole column, the other values (hidden ones too) kept', () => {
+    const i = { at: { 12: 'Linux', 99: 'hidden' } };
+    assert.strictEqual(A.atQfJson(i, def(13), '2'), '{"12":"Linux","13":2,"99":"hidden"}');
+    assert.strictEqual(A.atQfJson(i, def(12), ''), '{"99":"hidden"}', 'emptied');
+    assert.strictEqual(A.atQfJson({ at: [] }, def(16), ['9']), '{"16":[9]}');
 });
 
 /* ---------------------------------------------------- the filters --- */
@@ -222,9 +267,69 @@ test('the views and the build know the attributes', () => {
     assert.ok(/attributes: paneAttributes/.test(settings));
     assert.ok(settings.indexOf("'at' => PortalDefinition::trans('attributes')") > 0);
     assert.ok(settings.indexOf("['attributes', $st('tab_attributes'), 'fa-tags']") > 0);
+    assert.ok(settings.indexOf('AT.shared') > 0, "a project's pane names the shared ones");
+    // 「共通のカスタム属性」 on the portal's settings (system administrators)
+    const portal = view('settings.blade.php');
+    assert.ok(portal.indexOf('id="pp-shared-at"') > 0 && portal.indexOf("@if(!empty($shared_attributes))") > 0);
+    assert.ok(portal.indexOf("api('POST', urls.shared_attributes, body)") > 0);
+    const config = JSON.parse(fs.readFileSync(path.join(PM, 'config.json'), 'utf8'));
+    const routes = JSON.stringify(config);
+    assert.ok(routes.indexOf('"uri":"settings/shared-attributes","function":"postSharedAttributes"') > 0);
+    assert.ok(routes.indexOf('settings/shared-attributes') < routes.indexOf('{id}/attributes'), 'before the project routes that would take "settings" for an id');
+    // the info box's editor writes the column through QE_COLS
+    assert.ok(/at: 'attributes'/.test(functionSource(read('issue-detail.js'), 'qfOpen') + read('issue-detail.js')));
+    assert.ok(functionSource(read('writes.js'), 'qeRowValue').indexOf("key === 'at'") > 0);
     const build = fs.readFileSync(path.join(__dirname, 'build-pm-script.js'), 'utf8');
     assert.ok(build.indexOf("'attributes.js'") > build.indexOf("'errors.js'") && build.indexOf("'attributes.js'") < build.indexOf("'list.js'"));
     assert.ok(/FILTER_FIELDS = \[[^\]]*'at'/.test(list), 'the filter rides with the others');
+});
+
+/* ------------------- the names in other languages on the settings (schema 35) -------- */
+// The list of priorities / reasons on settings.blade.php: a field per language of
+// 「このサイトで使う言葉」, saved back into the one JSON column (name_i18n) whole.
+function settingsTr() {
+    const src = view('settings.blade.php');
+    const from = src.indexOf('function trParse(');
+    const to = src.indexOf('// row: the row the cell is of');
+    assert.ok(from > 0 && to > from, 'the helpers of the JSON column are in settings.blade.php');
+    return new Function('function Section(spec) { this.spec = spec; }\n' + src.slice(from, to) +
+        '\nreturn { trParse: trParse, trOfRow: trOfRow, trText: trText, Section: Section };')();
+}
+test('settings: a field per language reads the JSON column, under it the column of schema 34', () => {
+    const t = settingsTr();
+    const row = { name: '高', name_i18n: '{"de":"Hoch","en":"High (35)"}', name_en: 'High (34)', name_vi: 'Cao' };
+    const field = { json: 'name_i18n', locale: 'de', legacies: { en: 'name_en', vi: 'name_vi' } };
+    assert.deepStrictEqual(t.trOfRow(row, field), { de: 'Hoch', en: 'High (35)', vi: 'Cao' });
+    assert.deepStrictEqual(t.trParse('not json'), {});
+    assert.deepStrictEqual(t.trParse(''), {});
+    assert.strictEqual(t.trText({ vi: 'Cao', en: 'High' }), '{"en":"High","vi":"Cao"}');
+    assert.strictEqual(t.trText({}), '');
+});
+test('settings: a save writes the JSON column whole, the languages not shown kept', () => {
+    const t = settingsTr();
+    const fields = [
+        { name: 'name', role: 'name' },
+        { name: 'name_i18n:de', json: 'name_i18n', locale: 'de', legacy: null, legacies: { en: 'name_en' } },
+        { name: 'name_i18n:en', json: 'name_i18n', locale: 'en', legacy: 'name_en', legacies: { en: 'name_en' } },
+    ];
+    const s = new t.Section({ fields: fields });
+    const row = { name: '高', name_i18n: '{"de":"Hoch","fr":"Haute","ko":"높음"}', name_en: '' };
+    // de emptied (taken off), en typed (and its column of 34 too); fr and ko are not on screen: kept
+    const out = s.pack({ name: '高!', 'name_i18n:de': '  ', 'name_i18n:en': ' Very  high ' }, row);
+    assert.deepStrictEqual(out, { name: '高!', name_en: 'Very high', name_i18n: '{"en":"Very high","fr":"Haute","ko":"높음"}' });
+    // a new row: only what was typed
+    assert.deepStrictEqual(s.pack({ name: 'すぐ', 'name_i18n:de': 'Sofort', 'name_i18n:en': '' }, null), { name: 'すぐ', name_en: '', name_i18n: '{"de":"Sofort"}' });
+    // the shared attributes' fields keep the languages not shown too
+    assert.ok(/Object\.keys\(values \|\| \{\}\)\.forEach\(function \(k\) \{\s*if \(!inputs\[k\]/.test(functionSource(view('settings.blade.php'), 'trInputs')));
+});
+test('settings: 「このサイトで使う言葉」 is saved through its own route', () => {
+    const portal = view('settings.blade.php');
+    assert.ok(portal.indexOf("api('POST', urls.languages, { locales: locales })") > 0);
+    assert.ok(portal.indexOf('data-pp-lang') > 0);
+    const routes = JSON.stringify(JSON.parse(fs.readFileSync(path.join(PM, 'config.json'), 'utf8')));
+    assert.ok(routes.indexOf('"uri":"settings/languages","function":"postLanguages"') > 0);
+    assert.ok(routes.indexOf('settings/languages') < routes.indexOf('"{id}"'), 'before the project routes that would take "settings" for an id');
+    assert.ok(fs.readFileSync(path.join(PM, 'PluginPage.php'), 'utf8').indexOf('public function postLanguages()') > 0);
 });
 
 if (failed) {

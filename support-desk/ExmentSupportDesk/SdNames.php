@@ -112,8 +112,13 @@ class SdNames
     }
 
     /**
-     * The menu "サポートデスク" of the plugin (and the group, when it has that name) in the other
-     * languages, when its title is still the one the support desk gave.
+     * The menu of the plugin in the other languages, when its title is still the one the support
+     * desk gave: the group "サポートデスク" (and the entry of the desk at the top of the menu), and
+     * the entry of the desk in the group, 「チケット」 (Schema::DESK_TITLE).
+     *
+     * The entry of the desk in the group it_support had the name of the group before (schema 17):
+     * while it still has it, it gets DESK_TITLE, and its names in the other languages that are
+     * still the ones of the group get the ones of the tickets (a name the site gave stays).
      */
     public static function menu(): int
     {
@@ -121,15 +126,40 @@ class SdNames
             return 0;
         }
         $count = 0;
-        $rows = \DB::table('admin_menu')->where('title', Schema::MENU_TITLE)
+        $group = \DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'it_support')->value('id');
+        if (isset($group)) {
+            $desk = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', 'sd_desk')
+                ->where('parent_id', $group)->where('title', Schema::MENU_TITLE)->first();
+            if (isset($desk)) {
+                $options = static::decode($desk->options);
+                foreach (static::LOCALES as $locale) {
+                    $key = 'name_locale_' . $locale;
+                    $old = Lang::in($locale, 'v_nav.support_desk');
+                    if (isset($options[$key]) && isset($old) && strval($options[$key]) === $old) {
+                        unset($options[$key]);
+                    }
+                }
+                \DB::table('admin_menu')->where('id', $desk->id)->update([
+                    'title' => Schema::DESK_TITLE,
+                    'options' => json_encode(static::names($options, 'name_locale_', 'v_nav.desk_menu'), JSON_UNESCAPED_UNICODE),
+                    'updated_at' => now(),
+                ]);
+                $count++;
+            }
+        }
+        $rows = \DB::table('admin_menu')->whereIn('title', [Schema::MENU_TITLE, Schema::DESK_TITLE])
             ->where(function ($q) {
                 $q->where(function ($q) {
                     $q->where('menu_type', 'plugin')->where('menu_name', 'sd_desk');
                 })->orWhere('menu_type', 'parent_node');
             })->get();
         foreach ($rows as $row) {
+            // a group named チケット is not one of the support desk
+            if ($row->menu_type !== 'plugin' && $row->title !== Schema::MENU_TITLE) {
+                continue;
+            }
             $options = static::decode($row->options);
-            $new = static::names($options, 'name_locale_', 'v_nav.support_desk');
+            $new = static::names($options, 'name_locale_', $row->title === Schema::DESK_TITLE ? 'v_nav.desk_menu' : 'v_nav.support_desk');
             if ($new !== $options) {
                 \DB::table('admin_menu')->where('id', $row->id)->update(['options' => json_encode($new, JSON_UNESCAPED_UNICODE)]);
                 $count++;

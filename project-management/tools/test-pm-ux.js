@@ -16,6 +16,12 @@ const PM = path.join(__dirname, '..', 'ExmentPM');
 const SRC = path.join(PM, 'resources', 'js', 'src');
 const read = (name) => fs.readFileSync(path.join(SRC, name), 'utf8');
 const view = (name) => fs.readFileSync(path.join(PM, 'resources', 'views', name), 'utf8');
+// the top bar: its view, and its script and style (cached assets since they left the view)
+const topbarAll = () => [
+    view('_topbar.blade.php'),
+    fs.readFileSync(path.join(PM, 'resources', 'js', 'topbar.js'), 'utf8'),
+    fs.readFileSync(path.join(PM, 'resources', 'css', 'topbar.css'), 'utf8'),
+].join('\n');
 const langJa = fs.readFileSync(path.join(PM, 'resources', 'lang', 'ja', 'pmportal.php'), 'utf8');
 
 // The body of a function declared in a source file, by counting braces.
@@ -59,8 +65,11 @@ const index = view('index.blade.php');
 /* ---------------------------------------------- UX-C: the issue screen -- */
 const STUBS = `
     var D = { issue_cols: { assignees: 'as_col', priority: 'pr_col', milestone: 'ms_col', category: 'cat_col', start: 'sd_col',
-        due: 'dd_col', due_time: 'dt_col', progress: 'pg_col', estimate: 'eh_col' }, issue_extra_on: { reviewers: 1 },
-        issue_extra_cols: { reviewers: 'rv_col' }, project: { name: 'Web <b>', manager: 1 }, urls: { projects: '/admin/plugins/exment_pm' },
+        due: 'dd_col', due_time: 'dt_col', progress: 'pg_col', estimate: 'eh_col' }, issue_extra_on: { reviewers: 1, attributes: 1 },
+        issue_extra_cols: { reviewers: 'rv_col', attributes: 'pm_attributes' }, urls: { projects: '/admin/plugins/exment_pm' },
+        project: { name: 'Web <b>', manager: 1, attributes: [
+            { id: 12, l: '工程', t: 'select', o: ['設計', 'テスト'], r: true, u: '', d: 0, mx: 0, s: true },
+            { id: 31, l: '確認者', t: 'user', o: [], r: false, u: '', d: 0, mx: 0, s: false }] },
         today: '2026-11-30' };
     var L = { tab_issues: '課題', bc_root: 'プロジェクト管理', bc_label: 'here', lbl_reviewers: 'レビュアー', lbl_difficulty: '難易度' };
     var QF_ROLES = [['sa', 'sub_assignees', 'lbl_sub_assignees'], ['mg', 'managers', 'lbl_managers'], ['rv', 'reviewers', 'lbl_reviewers']];
@@ -71,7 +80,10 @@ const STUBS = `
     function qfPeople(ids) { return (ids || []).join(',') || '—'; }
     function crumbParents() { return ''; }
     function crumbAncestors() { return []; }
-`;
+    function atEmpty(v) { return v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length); }
+    function atDefs() { return D.project.attributes; }
+    function atDef(id) { return atDefs().filter(function (d) { return String(d.id) === String(id); })[0] || null; }
+` + ['atQfDef', 'atQfValue'].map((n) => functionSource(read('attributes.js'), n)).join('\n');
 const ux = load(detail, ['qfField', 'qfKeys', 'qfValue', 'qfDayFrom', 'propsShown', 'crumbs', 'qfRoleProps'], STUBS);
 
 test('S19: the trail names the portal, the project and its issues, each a link', () => {
@@ -98,6 +110,17 @@ test('M1: only an editable issue and a column the table has get an editor', () =
     assert.deepStrictEqual(ux.qfKeys('dd'), ['dd', 'dt'], 'the due time with its date');
     assert.deepStrictEqual(ux.qfKeys('time'), ['eh', 'ah']);
     assert.deepStrictEqual(ux.qfKeys('pr'), ['pr']);
+    // a custom attribute, the empty ones too, while the issue table has their column
+    assert.strictEqual(ux.qfField('at12', res), 'at12');
+    assert.strictEqual(ux.qfField('at31', res), 'at31');
+    assert.strictEqual(ux.qfField('at99', res), '', 'an attribute the project does not show');
+    assert.strictEqual(ux.qfField('at12', { editable: false }), '', 'not for somebody who may not edit');
+    assert.deepStrictEqual(ux.qfKeys('at12'), ['at12']);
+});
+
+test('M1: a custom attribute without its column gets no editor', () => {
+    const off = load(detail, ['qfField'], STUBS.replace("attributes: 1 }", "attributes: 0 }"));
+    assert.strictEqual(off.qfField('at12', { editable: true }), '');
 });
 
 test('M1: the values as the widgets read them back', () => {
@@ -105,6 +128,10 @@ test('M1: the values as the widgets read them back', () => {
     assert.deepStrictEqual(ux.qfValue({}, 'cat'), []);
     assert.strictEqual(ux.qfValue({ pr: 2 }, 'pr'), '2');
     assert.strictEqual(ux.qfValue({ dd: null }, 'dd'), '');
+    assert.strictEqual(ux.qfValue({ at: { 12: '設計' } }, 'at12'), '設計');
+    assert.strictEqual(ux.qfValue({ at: {} }, 'at12'), '', 'empty');
+    assert.deepStrictEqual(ux.qfValue({ at: { 31: [4, 5] } }, 'at31'), ['4', '5']);
+    assert.deepStrictEqual(ux.qfValue({}, 'at31'), []);
 });
 
 test('M1: today, tomorrow and next week count from the server\'s today', () => {
@@ -120,14 +147,17 @@ test('S1: the info box keeps the top rows, drops the unset ones, lists what may 
         ['ms', 'M', '—'], ['cat', 'C', 'Design'], ['sd', 'SD', '—'], ['rc', 'RC', '—'],
         ['time', 'T', '— h / — h'], ['pg', 'PG', '—'], ['by', 'BY', ''], ['notify', 'N', 'x'],
     ];
-    const out = ux.propsShown(props, { pg: 0 }, { editable: true });
+    const out = ux.propsShown(props, { pg: null }, { editable: true });
     const keys = out.rows.map((p) => p[0]);
     assert.deepStrictEqual(keys, ['st', 'as', 'dd', 'pr', 'rv', 'cat', 'time', 'notify']);
     assert.deepStrictEqual(out.unset.map((p) => p[0]), ['ms', 'sd', 'pg'], 'unset but editable: offered to set');
     assert.strictEqual(out.rest, 4, 'cat, time, notify and the list of unset ones');
     assert.strictEqual(out.phone, 2, 'the priority and the role');
-    const ro = ux.propsShown(props, { pg: 0 }, { editable: false });
+    const ro = ux.propsShown(props, { pg: null }, { editable: false });
     assert.deepStrictEqual(ro.unset, [], 'nothing to set for a reader');
+    // a progress of 0 is a value (the list says 0%): a row, not one of the fields to set
+    const zero = ux.propsShown(props, { pg: 0 }, { editable: true });
+    assert.ok(zero.rows.some((p) => p[0] === 'pg') && !zero.unset.some((p) => p[0] === 'pg'));
     assert.deepStrictEqual(ux.qfRoleProps({ rv: [4] }).map((p) => p[0] + ':' + p[3]), ['rv:role']);
 });
 
@@ -206,7 +236,7 @@ test('UX-C: every new ja key is defined', () => {
 });
 
 /* ---------------------------------------------- UX-D: navigation ------- */
-const topbar = view('_topbar.blade.php');
+const topbar = topbarAll();
 const settingsView = view('_settings.blade.php');
 
 test('S3: the active tab is scrolled into the middle of a sideways row', () => {
@@ -350,6 +380,11 @@ test('S16: ? lists the keys; j k o move and open in the list; [ ] e c on an issu
     assert.ok(/ev\.key !== '\?'/.test(boot) && /function keyHelp\(show\)/.test(boot));
     const f = load(boot, ['kbdRow'], `
         var hashes = []; var location = { set hash(v) { hashes.push(v); } };
+        // the panel an issue opens in (src/panel.js): none on this page at first
+        var PP_FRAME = false; var opened = [];
+        function ppPanelOpenFromList(id) { if (!globalThis.__panel) { return false; } opened.push(id); return true; }
+        ${functionSource(read('panel.js'), 'ppHashGo')}
+        globalThis.__opened = opened;
         function issueHash(id) { return 'issue-' + id; }
         function row(id) { return { id: id, cls: {}, classList: { contains: function (c) { return !!this.o[c]; }, add: function (c) { this.o[c] = 1; }, remove: function (c) { delete this.o[c]; }, o: {} },
             getAttribute: function () { return id; }, scrollIntoView: function () {} }; }
@@ -365,6 +400,12 @@ test('S16: ? lists the keys; j k o move and open in the list; [ ] e c on an issu
     assert.ok(globalThis.__rows[0].classList.contains('pp-kbd-cur'), 'stays on the first');
     f.kbdRow(0);
     assert.deepStrictEqual(globalThis.__hashes, ['issue-1']);
+    // with the panel on the page, o opens the issue over the list: the address is the panel's
+    globalThis.__panel = true;
+    f.kbdRow(0);
+    assert.deepStrictEqual(globalThis.__opened, ['1']);
+    assert.deepStrictEqual(globalThis.__hashes, ['issue-1'], 'no move to the issue screen');
+    delete globalThis.__panel; delete globalThis.__opened;
     assert.ok(/'\[': '\.bl-inav a:first-child:not\(\.off\)'/.test(boot) && /k === 'c'/.test(boot));
     ['kh_title', 'kh_move', 'kh_updown', 'kh_open', 'kh_comment', 'kh_status', 'kh_prevnext'].forEach((k) => assert.ok(ja(k), k));
     delete globalThis.__rows; delete globalThis.__hashes;
@@ -376,7 +417,11 @@ test('S15, M5: 「最近の更新」 is read after the page, ten at a time', () 
     assert.ok(/"uri": "\{id\}\/feed", "function": "projectFeed"/.test(fs.readFileSync(path.join(PM, 'config.json'), 'utf8')));
     assert.ok(/public function projectFeed\(\$id\)/.test(fs.readFileSync(path.join(PM, 'PluginPage.php'), 'utf8')));
     const trait = fs.readFileSync(path.join(PM, 'PortalFeedTrait.php'), 'utf8');
-    assert.ok(trait.indexOf("whereIn('revisionable_id'") === trait.lastIndexOf("whereIn('revisionable_id'"), 'issues are not named one by one (only the wiki / project read does)');
+    // the issues are named only for a project of few of them (FEED_IN_MAX), and one page is read at
+    // a time (feedTake), never the ids of every match first (takeSorted: 9-33 s on ex1task, 1.13.1)
+    assert.ok(/\$only = count\(\$issue_ids\) <= static::FEED_IN_MAX \? array_keys\(\$issue_ids\) : null;/.test(trait), 'issues named only for a small project');
+    assert.ok(/if \(\$only !== null\) \{\s*\$q->whereIn\('revisionable_id', \$only\);/.test(trait), 'the issue history names the issues only behind the limit');
+    assert.ok(!/takeSorted/.test(trait.replace(/\/\*\*[\s\S]*?\*\//g, '')), 'the feed reads one page at a time (feedTake)');
     assert.ok(/pmCached\('feed'/.test(trait));
     assert.ok(/params\.before = FEED\.next/.test(functionSource(home, 'feedLoad')));
     assert.ok(/Array\.isArray\(D\.feed\)/.test(functionSource(home, 'renderFeed')), 'an old payload with the feed still shows');
@@ -525,7 +570,8 @@ test('POS-1: one 課題の追加 in a project (its header row), the project sett
     assert.ok(/pp-projadd" href="#new"/.test(homeSrc) && /CAN_ADD_ISSUE && !p\.archived/.test(homeSrc));
     assert.ok(/@if\(\(\$addable \|\| !\$open\) && \$topbarCur === null\)/.test(topbar), 'the top bar has none inside a project');
     assert.ok(/#pp-projhead \.pp-projadd/.test(read('boot.js')) && /#pp-projhead \.pp-projadd/.test(read('palette.js')), 'the a key and Ctrl+K');
-    assert.ok(index.indexOf('class="bl-tabsearch"') < index.indexOf('pp-tab-set'), 'settings after the search, at the right end');
+    assert.ok(index.indexOf('pp-tab-set') > index.indexOf('data-scr="files"'), 'settings after the tabs, at the right end');
+    assert.ok(index.indexOf('pp-jump') < 0 && index.indexOf('bl-tabsearch') < 0, 'no second search box in the tabs row (the keyword filter, and the bar search)');
     assert.strictEqual(ja('top_gear'), '全体の設定');
     assert.ok(ja('pos_add_tip') && langJa.indexOf('// POS-1') > 0);
     assert.ok(/プロジェクト名の行の右/.test(ja('sh_home_1')));
@@ -562,8 +608,59 @@ test('ROW-1: child rows are white, unread is ● + bold + edge, hover and ticked
     assert.ok(/tr\.pp-unread > td:first-child\{box-shadow:inset 3px 0 0 var\(--bl-unread\);\}/.test(style), 'the unread edge');
     assert.ok(/tbody tr:hover\{background:var\(--bl-row-hover\);\}/.test(style) && /--bl-row-hover:color-mix\(in srgb, var\(--bl-ink\) 5%, var\(--bl-box\)\)/.test(style), 'hover: a neutral grey from the PM colours');
     assert.ok(/tbody tr\.sel\{background:var\(--bl-row-sel\);\}/.test(style), 'a ticked row: its own colour');
-    assert.ok(/i\.unread \? '<span class="pp-sr">' \+ esc\(L\.row_unread\)/.test(listSrc), 'said in words for a screen reader');
+    // round 3: the dot itself says it (a tooltip, and read out)
+    assert.ok(/i\.unread \? '<span class="pp-udot" role="img" title="' \+ esc\(L\.row_unread\) \+ '" aria-label="' \+ esc\(L\.row_unread\)/.test(listSrc), 'said in words: its tooltip, and read out');
     assert.ok(ja('row_unread') && index.indexOf("'row_unread'") > 0);
+});
+
+test('the issue screen says "Back": one step of the history when that is where it was opened from, else the list', () => {
+    const routing = read('routing.js');
+    const make = (o) => new Function('o', `
+        var PP_FRAME = !!o.frame; var D = { urls: { projects: 'https://pm.example.invalid/admin/plugins/exment_pm' } };
+        var window = { history: { length: o.length }, ppPrevPm: o.prev };
+        var history = window.history; var location = { host: 'pm.example.invalid' };
+        var document = { referrer: o.referrer || '', createElement: function () { var a = { set href(v) { var u = v ? new URL(v) : null; a.host = u ? u.host : ''; a.pathname = u ? u.pathname : ''; } }; return a; } };
+        var L = { back_btn: 'Back', back_list: 'Issues', back_tip: 'Back to %s' };
+        function esc(s) { return String(s); } function backListQuery() { return ''; }
+        ${functionSource(routing, 'ppCameFromPortal')}
+        var BACK = { from: 'issues', flash: null, step: false, came: ppCameFromPortal() };
+        ${functionSource(routing, 'backFrom')}
+        ${functionSource(routing, 'backTarget')}
+        ${functionSource(routing, 'backByHistory')}
+        ${functionSource(routing, 'backButton')}
+        return { BACK: BACK, by: backByHistory, button: backButton, left: window };`)(o);
+    const P = 'https://pm.example.invalid/admin/plugins/exment_pm';
+    // read whole: where it came from decides
+    assert.strictEqual(make({ length: 3, referrer: P }).BACK.came, true, 'from the dashboard');
+    assert.strictEqual(make({ length: 3, referrer: P + '/issues/assignees?as=3' }).BACK.came, true, 'from a list of the portal');
+    assert.strictEqual(make({ length: 3, referrer: 'https://pm.example.invalid/admin/data/user' }).BACK.came, false, 'from the admin outside the portal');
+    assert.strictEqual(make({ length: 3, referrer: 'https://pm.example.invalid/admin/plugins/exment_pmx' }).BACK.came, false, 'a path that only starts alike');
+    assert.strictEqual(make({ length: 3, referrer: 'https://other.example.invalid/admin/plugins/exment_pm' }).BACK.came, false, 'another site');
+    assert.strictEqual(make({ length: 3, referrer: '' }).BACK.came, false, 'an address typed, a bookmark');
+    assert.strictEqual(make({ length: 1, referrer: P }).BACK.came, false, 'a new tab: nothing to go back to');
+    assert.strictEqual(make({ length: 3, referrer: P, frame: true }).BACK.came, false, 'the frame of the panel');
+    // through the admin's page loading: the page left says whether it was the portal's
+    const viaPjax = make({ length: 3, prev: true });
+    assert.strictEqual(viaPjax.BACK.came, true);
+    assert.strictEqual(viaPjax.left.ppPrevPm, null, 'said once');
+    assert.strictEqual(make({ length: 3, prev: false, referrer: P }).BACK.came, false, 'the page left was not of the portal');
+    // the button
+    const direct = make({ length: 3, referrer: '' });
+    assert.ok(!direct.by() && /href="#issues" title="Back to Issues"/.test(direct.button('')) && /<span class="tx"> Back<\/span>/.test(direct.button('')), 'to the list, its tip says so');
+    direct.BACK.step = true;
+    assert.ok(direct.by() && /title="Back to Issues"/.test(direct.button('')), 'opened from the list of this page: a step back, to the list');
+    const came = make({ length: 3, referrer: P });
+    assert.ok(came.by() && /title="Back" aria-label="Back"/.test(came.button('')), 'from another page of the portal: just "Back"');
+    // which state the screens leave
+    const show = functionSource(routing, 'show');
+    assert.ok(/if \(currentScreen !== null && currentScreen !== 'issue'\) \{ BACK\.step = true; BACK\.came = false; \}/.test(show), 'from a screen of this page');
+    assert.ok(/else if \(currentScreen === 'issue'\) \{ BACK\.step = false; BACK\.came = false; \}/.test(show), 'on from the issue: the list again');
+    assert.ok(/if \(!backByHistory\(\)\) \{ return; \}\s*ev\.preventDefault\(\);\s*history\.back\(\);/.test(routing));
+    assert.ok(/back\.classList\.contains\('pp-wback'\) \|\| ev\.defaultPrevented \|\| ev\.button \|\| ev\.ctrlKey/.test(routing), 'a plain click only; the wiki has its own');
+    ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'].forEach((lang) => {
+        assert.ok(fs.readFileSync(path.join(PM, 'resources', 'lang', lang, 'pmportal.php'), 'utf8').indexOf("    'back_btn' => '") > 0, lang);
+    });
+    assert.ok(index.indexOf("'back_btn'") > 0);
 });
 
 test('BACK-1: an issue goes back where it was opened from', () => {
@@ -705,7 +802,7 @@ test('PHONE-2: the taps left under 44px on a phone, less height above the conten
     assert.ok(!/\.pp-back[,{]/.test(s) && !/\.pp-dbar/.test(s), 'the ← and the bar are left alone');
     assert.ok(/\.bl-btn-sub\.pp-back\{width:44px;height:44px;min-height:44px;/.test(style));
     // the top bar, the dashboard and all issues
-    const top = view('_topbar.blade.php');
+    const top = topbarAll();
     const m2 = block(top, '/* M2: a phone keeps one line');
     assert.ok(/\/\* phone polish 2: [^*]*\*\/\s*\.pp-top\{margin-bottom:6px;\}/.test(m2), 'a smaller gap under the top bar, on a phone');
     assert.ok(/\.pp-top \.pp-top-search input\{font-size:16px;\}/.test(m2), 'no iOS zoom on the search box');
@@ -723,7 +820,7 @@ test('PHONE-2: the taps left under 44px on a phone, less height above the conten
 });
 
 test('A11Y: white text on the accent: a darker fill when the accent is too light (4.5:1)', () => {
-    const topbarSrc = view('_topbar.blade.php');
+    const topbarSrc = topbarAll();
     const f = new Function(['ppRgb', 'ppLum', 'ppContrast', 'ppAccentFill'].map((n) => functionSource(topbarSrc, n)).join('\n') +
         'return { rgb: ppRgb, contrast: ppContrast, fill: ppAccentFill };')();
     const white = [255, 255, 255];
@@ -755,6 +852,213 @@ test('A11Y: white text on the accent: a darker fill when the accent is too light
     assert.ok(/--bl-accent-fill/.test(style) && !/--bl-accent-fill:/.test(style), 'set by the script only, so the fallback is the accent');
     assert.ok(/html\.setProperty\('--bl-accent-fill'/.test(functionSource(topbarSrc, 'ppAccentFit')), 'on the page');
     assert.ok(/\.pmportal \.bl-btn-sub:hover\{border-color:var\(--bl-accent\);/.test(style), 'other hovers and borders as they were');
+});
+
+test('PJAX: the top bar of a page swapped in by pjax is started (1.13.0-1.13.1 left it dead)', () => {
+    // pjax does not run a script file it has read already: the file defines a boot the page runs
+    const file = fs.readFileSync(path.join(PM, 'resources', 'js', 'topbar.js'), 'utf8');
+    assert.ok(/^\(window\.PmTopbarBoot = function \(\) \{/m.test(file), 'the file runs as a named boot');
+    assert.ok(/if \(!bar \|\| bar\.getAttribute\('data-pp-booted'\) === '1'\) \{ return; \}\s*bar\.setAttribute\('data-pp-booted', '1'\);/.test(file), 'once per bar');
+    const view = fs.readFileSync(path.join(PM, 'resources', 'views', '_topbar.blade.php'), 'utf8');
+    const src = view.indexOf("assetUrl('topbar_script')");
+    const boot = view.indexOf('<script>if (window.PmTopbarBoot) { window.PmTopbarBoot(); }</script>');
+    assert.ok(src > 0 && boot > src, 'the page starts its bar after the file');
+    // and the portal itself, as before
+    assert.ok(/window\.PmPortalBoot\(\)/.test(fs.readFileSync(path.join(PM, 'resources', 'views', 'index.blade.php'), 'utf8')));
+});
+
+test('BLADE: no "," inside @json( ... ) (Laravel cuts its argument at the commas)', () => {
+    // Laravel's @json splits its argument at every ",": the 2nd part becomes the flags, the 3rd the
+    // depth, the rest is dropped. #357 (an array of five items) broke every page with the top bar;
+    // an array of two items "worked" but lost JSON_HEX_TAG (its 2nd item became the flags).
+    // Make the value in @php and write @json($name), or json_encode(..., flags) in {!! !!}.
+    const dir = path.join(PM, 'resources', 'views');
+    const bad = [];
+    fs.readdirSync(dir).filter((f) => f.endsWith('.blade.php')).forEach((f) => {
+        const s = fs.readFileSync(path.join(dir, f), 'utf8');
+        let at = s.indexOf('@json(');
+        while (at >= 0) {
+            let depth = 0;
+            let j = at + 5;
+            for (; j < s.length; j++) {
+                if (s[j] === '(') { depth++; }
+                else if (s[j] === ')') { depth--; if (depth === 0) { break; } }
+            }
+            const arg = s.slice(at + 6, j);
+            // flags written on purpose (JSON_...) are the one use of a comma
+            if (arg.indexOf(',') >= 0 && arg.indexOf('JSON_') < 0) {
+                bad.push(f + ':' + s.slice(0, at).split('\n').length);
+            }
+            at = s.indexOf('@json(', j);
+        }
+    });
+    assert.deepStrictEqual(bad, [], 'make the value in @php, then @json($name)');
+    assert.ok(topbar.indexOf('@json($topbarData)') >= 0, 'the top bar sends its data made in @php');
+});
+
+test('LIST: the select-all box is named without a :count left in it; unread and late rows show both lines', () => {
+    const box = index.match(/<input[^>]*id="pp-chk-all"[^>]*>/);
+    assert.ok(box, 'the select-all box is in the list');
+    const key = (box[0].match(/aria-label="\{\{ \$lang\['(\w+)'\] \}\}"/) || [])[1];
+    assert.ok(key, 'the select-all box has a label from the words of the screen');
+    fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((l) => {
+        const words = fs.readFileSync(path.join(PM, 'resources', 'lang', l, 'pmportal.php'), 'utf8');
+        const line = words.match(new RegExp("'" + key + "' => '([^']*)'"));
+        assert.ok(line, l + ': ' + key + ' is there');
+        assert.ok(line[1].indexOf(':') < 0, l + ': ' + key + ' has no placeholder (nothing fills it in a label)');
+    });
+    // a row both unread and late: the red edge alone hid the blue unread line
+    ['.pmportal .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child',
+        '.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over) > td:first-child'].forEach((sel) => {
+        const at = style.lastIndexOf(sel + '{');
+        assert.ok(at >= 0, sel + ' is styled');
+        const rule = style.slice(at, style.indexOf('}', at));
+        assert.ok(rule.indexOf('var(--bl-red)') >= 0 && rule.indexOf('var(--bl-unread)') >= 0, sel + ' draws both lines');
+    });
+    assert.ok(style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr.pp-unread:has(.bl-due.over)') >
+        style.lastIndexOf('.pmportal #pp-issues .bl-list tbody tr:has(.bl-due.over) > td:first-child{'), 'the rule for both comes after the late one');
+});
+
+/* ---- the issue list, less space wasted (round 2) ---- */
+const errorsSrc = read('errors.js');
+test('round 2: dates without the year of this year, with any other', () => {
+    const { dateShort } = load(errorsSrc, ['dateShort']);
+    assert.strictEqual(dateShort('2026-12-11', '2026-12-11'), '12/11');
+    assert.strictEqual(dateShort('2026-01-05', '2026-12-11'), '01/05');
+    assert.strictEqual(dateShort('2027-01-05', '2026-12-11'), '2027/01/05', 'next year keeps its year');
+    assert.strictEqual(dateShort('2025-12-31', '2026-01-01'), '2025/12/31', 'last year keeps its year');
+    assert.strictEqual(dateShort('2026/12/11 09:30', '2026-12-11'), '12/11 09:30', 'the update time');
+    assert.strictEqual(dateShort('2025/03/02 18:05', '2026-12-11'), '2025/03/02 18:05');
+    assert.strictEqual(dateShort('', '2026-12-11'), '');
+    assert.strictEqual(dateShort(null, '2026-12-11'), '');
+    assert.strictEqual(dateShort('tomorrow', '2026-12-11'), 'tomorrow', 'not a date: as it came');
+    const { dueText } = load(errorsSrc, ['dateShort', 'dueText'], 'var D = { today: "2026-12-11" };');
+    assert.strictEqual(dueText({ dd: '2026-12-20', dt: '15:00' }), '12/20 15:00');
+    assert.strictEqual(dueText({ dd: '2027-02-01', dt: '' }), '2027/02/01');
+});
+
+test('round 2: the progress on one line; the whole for a parent; 0% the bar alone; none empty', () => {
+    const { pgLine } = load(errorsSrc, ['pgLine'],
+        'var L = { rollup: "全体", rollup_tip: "子 %s 件の平均" };' +
+        'function esc(s) { return String(s).replace(/[&<>"\']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\\"": "&quot;", "\'": "&#39;" }[c]; }); }' +
+        'function fmt(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return String(t).replace(/%s/g, function () { return a[i++]; }); }');
+    assert.strictEqual(pgLine(null), '');
+    assert.strictEqual(pgLine(''), '');
+    assert.strictEqual(pgLine('x'), '');
+    const half = pgLine(50);
+    assert.ok(/class="pp-pg"/.test(half) && half.indexOf('width:50%') > 0 && half.indexOf('<small>50%</small>') > 0, half);
+    assert.ok(half.indexOf('<div') < 0, 'one line: no block inside');
+    const zero = pgLine(0);
+    assert.ok(/class="pp-pg zero"/.test(zero) && zero.indexOf('<small>') < 0 && zero.indexOf('class="pp-sr">0%') > 0, '0%: the faint bar, the number for a reader only');
+    const whole = pgLine(10, { pg: 75, n: 4 });
+    assert.ok(whole.indexOf('width:75%') > 0 && whole.indexOf('<small>75%</small>') > 0 && whole.indexOf('10%') < 0, 'a parent: only the whole');
+    assert.ok(whole.indexOf('title="全体 75% - 子 4 件の平均"') > 0, 'the tip says it is the whole');
+    assert.ok(pgLine(150).indexOf('width:100%') > 0, 'clamped');
+});
+
+test('round 2: the list markup - no tree column, the subject on one line, no dashes', () => {
+    assert.ok(index.indexOf('pp-tcol-head') < 0 && listSrc.indexOf('pp-tcol') < 0, 'the tree column is gone');
+    assert.ok(listSrc.indexOf("'<td class=\"sub\"><div class=\"pp-sline\" title=\"' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '\">' + ind +") > 0,
+        'the indent and ▼/▶ at the start of the subject cell, the whole subject on hover');
+    assert.ok(listSrc.indexOf("(i.sub ? '<span class=\"pp-subsub\">' + esc(i.sub) + '</span>' : '')") > 0, '件名サブ on the same line');
+    assert.ok(listSrc.indexOf("'<span class=\"pp-tsp\"></span>'") > 0, 'a leaf at the top keeps the slot, so a level starts at one place');
+    assert.ok(listSrc.indexOf("(i.dd ? dueCell(i) : '')") > 0, 'no due date: an empty cell');
+    assert.ok(listSrc.indexOf("pgLine(i.pg, ru['i' + i.id]) + xkidsBadge(i.id)") > 0, 'the progress on one line');
+    assert.ok(listSrc.indexOf('esc(dateShort(i.up, D.today))') > 0, 'the update time without this year');
+    assert.ok(listSrc.indexOf('rollupBadge(ru, i.id)') < 0, 'the own progress and the whole no longer on two lines');
+    // the unread ● moved into the line (after the indent)
+    assert.ok(style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub::before{content:none;}') > 0 &&
+        style.indexOf('.pmportal .bl-list tbody tr.pp-unread td.sub .pp-sline::before{content:none;}') > 0 &&
+        style.indexOf('.pmportal .bl-list .pp-udot::before{content:"\\25CF";}') > 0, 'the ● in the line, an element of its own (round 3)');
+});
+
+test('round 2: 件名を折り返す in 表示, kept in this browser', () => {
+    const ev = read('events.js');
+    assert.ok(index.indexOf("<input type=\"checkbox\" id=\"pp-lv-wrap\"> {{ $lang['lv_wrap'] ?? '件名を折り返す' }}") > 0, 'the switch in the menu');
+    assert.ok(index.indexOf("{{ $lang['lv_menu'] ?? '表示' }}") > 0, 'the menu is 表示');
+    assert.ok(/<span class="pp-oc-wrap" id="pp-oc-wrap">/.test(index), 'the menu is always there');
+    assert.strictEqual(ja('lv_wrap'), '件名を折り返す');
+    assert.strictEqual(ja('lv_menu'), '表示');
+    fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((l) => {
+        const words = fs.readFileSync(path.join(PM, 'resources', 'lang', l, 'pmportal.php'), 'utf8');
+        ['lv_menu', 'lv_wrap'].forEach((k) => assert.ok(new RegExp("'" + k + "' => '[^']+'").test(words), l + ': ' + k));
+    });
+    // the state: read, saved and put on the section
+    const store = {};
+    const ls = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+    const cls = new Set();
+    const box = { checked: false };
+    const sec = { classList: { toggle: (c, on) => { if (on) { cls.add(c); } else { cls.delete(c); } } } };
+    const doc = { getElementById: (id) => (id === 'pp-issues' ? sec : id === 'pp-lv-wrap' ? box : null) };
+    const at = listSrc.indexOf("var WRAP_KEY = 'pmportal.listwrap';");
+    assert.ok(at > 0, 'kept under its own key');
+    const decl = listSrc.slice(at, listSrc.indexOf('function listWrapSave', at));
+    // eslint-disable-next-line no-new-func
+    const run = new Function('localStorage', 'document', decl + functionSource(listSrc, 'listWrapSave') + functionSource(listSrc, 'listWrapApply') +
+        '; return { save: listWrapSave, apply: listWrapApply, on: function () { return LIST_WRAP; } };');
+    let w = run(ls, doc);
+    assert.strictEqual(w.on(), false, 'off at first: one line');
+    w.save(true); w.apply();
+    assert.ok(cls.has('pp-wrapsub') && box.checked === true && store['pmportal.listwrap'] === '1');
+    w = run(ls, doc);
+    assert.strictEqual(w.on(), true, 'remembered for the next visit');
+    w.save(false); w.apply();
+    assert.ok(!cls.has('pp-wrapsub') && box.checked === false && !('pmportal.listwrap' in store));
+    assert.ok(ev.indexOf("if (ev.target && ev.target.id === 'pp-lv-wrap') {") > 0 && ev.indexOf('listWrapSave(!!ev.target.checked);') > 0, 'the tick');
+});
+
+test('round 2: the sizes - desktop only, the phone keeps its 44px', () => {
+    const at = style.indexOf('/* ==== the issue list, less space wasted (round 2) ====');
+    assert.ok(at > 0);
+    const r2 = style.slice(at);
+    const desk = r2.slice(r2.indexOf('@media (min-width:761px){'));
+    [
+        '.pmportal .bl-tabs .bl-tab{padding-top:5px;padding-bottom:5px;}',
+        'height:24px;padding:0 10px;font-size:12px;line-height:22px;',
+        '.pmportal #pp-issues .bl-pillrow{flex-wrap:nowrap;',
+        '.pp-f-at input:not([type=checkbox]):not([type=radio]){height:28px;',
+        '.pmportal #pp-issues .bl-fright .pp-open-switch{min-height:28px;height:28px;',
+        '.pmportal #pp-issues .bl-list th{padding-top:4px;padding-bottom:4px;line-height:18px;}',
+        '.pmportal #pp-issues .bl-list td{padding-top:4px;padding-bottom:4px;line-height:20px;}',
+        '.pmportal #pp-issues .bl-list td.sub{width:100%;max-width:0;font-size:13px;}',
+        'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;',
+        '.pmportal #pp-issues.pp-wrapsub .bl-list td.sub{width:auto;max-width:none;}',
+        '.pmportal #pp-issues .bl-list .bl-tag{box-shadow:none;font-weight:600;',
+        '.pmportal #pp-issues .bl-list td .bl-av{width:22px;height:22px;',
+        '.pmportal #pp-issues .bl-list td .bl-av + .bl-av{margin-left:-6px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="ty"]{width:56px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="st"]{width:80px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="pr"]{width:56px;}',
+        '.pmportal #pp-issues .bl-list th[data-sort="pg"]{width:90px;}',
+        '.pmportal #pp-issues .bl-tablewrap > .bl-pager{box-sizing:border-box;min-height:30px;',
+        '.pmportal #pp-issues .bl-list th[data-sort]:not(.sorted),.pmportal #pp-issues .bl-list th[data-sort]:not(.sorted):hover{color:var(--bl-faint);}',
+    ].forEach((rule) => assert.ok(desk.indexOf(rule) >= 0, 'desktop: ' + rule));
+    assert.ok(r2.indexOf('font-size:9px;') > 0, 'the ▶ is 9px');
+    // the earlier phone rules stay as they were: the 44px of the buttons at the right of the filters
+    assert.ok(style.indexOf('.pmportal #pp-issues .bl-fright .pp-open-switch{min-height:44px;}') > 0, 'the phone keeps 44px');
+    const bar = fs.readFileSync(path.join(PM, 'resources', 'css', 'topbar.css'), 'utf8');
+    const tb = bar.indexOf('@media (min-width:761px){\n    #app > .content:has(.pp-top){padding-top:8px;}');
+    assert.ok(tb > 0 && bar.indexOf('.pp-top .pp-top-home,.pp-top .pp-top-dd>button{height:34px;}', tb) > 0, 'the bar: 34px + its border = 36px, 8px under Exment\'s');
+    assert.ok(bar.indexOf('flex:none;width:44px;height:44px;') > 0, 'the phone bar keeps 44px');
+});
+
+test('round 2: all-issues - the same parts the same way', () => {
+    const all = view('all-issues.blade.php');
+    const desk = all.slice(all.indexOf('@media (min-width: 768px){'));
+    ['.pp-all th{padding-top:4px;padding-bottom:4px;line-height:18px;}', '.pp-all td{padding-top:4px;padding-bottom:4px;line-height:20px;',
+        '.pp-all th.sorted{', '.pp-all th.c-ty{width:56px;}', '.pp-all th.c-st{width:80px;}', '.pp-all th.c-pr{width:56px;}',
+        '.pp-all .chip.lt{box-shadow:none;font-weight:600;', '.pp-all td.sub{width:100%;max-width:0;min-width:200px;font-size:13px;}']
+        .forEach((rule) => assert.ok(desk.indexOf(rule) >= 0, rule));
+    assert.ok(all.indexOf('esc(dateShort(r.due, D.today))') > 0 && all.indexOf('esc(dateShort(r.up, D.today))') > 0, 'the dates');
+    assert.ok(all.indexOf("title=\"' + esc(r.subject) + '\"") > 0, 'the whole subject on hover');
+    const trait = fs.readFileSync(path.join(PM, 'PortalAllIssuesTrait.php'), 'utf8');
+    assert.ok(trait.indexOf("'today' => PortalTime::today(),") > 0, 'the page knows today');
+    // its own copy of dateShort answers as the portal's
+    const s = all.slice(all.indexOf('function dateShort('));
+    // eslint-disable-next-line no-new-func
+    const mine = new Function(functionSource(s, 'dateShort') + '; return dateShort;')();
+    const { dateShort } = load(errorsSrc, ['dateShort']);
+    ['2026-12-11', '2027-01-05', '2026/03/02 18:05', '2025/03/02 18:05', ''].forEach((v) => assert.strictEqual(mine(v, '2026-12-11'), dateShort(v, '2026-12-11'), v));
 });
 
 if (failed) {

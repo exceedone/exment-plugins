@@ -153,7 +153,7 @@
             // Left open by a page pjax has since replaced: it would go on
             // eating Enter and the arrow keys on the page that replaced it.
             if (!alive()) { close(); return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(active + 1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(active - 1); return; }
             if (ev.key === 'Enter') { ev.preventDefault(); choose(active); }
@@ -487,7 +487,7 @@
         input.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter') { ev.preventDefault(); submit(); return; }
             // Stopped here, or the form itself would read it as "close me".
-            if (ev.key === 'Escape') { ev.stopPropagation(); box.hidden = true; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); box.hidden = true; }
         });
 
         return { btn: btn, box: box };
@@ -811,7 +811,18 @@
             return out;
         }
         if (el.tagName === 'SELECT') { return el.value || null; }
+        if (col.type === 'time') { return nedTimeNorm(el.value); }
         return el.value;
+    }
+    // A time as the form compares and sends it: HH:MM, blank as empty. The
+    // form opens with what the server stored (14:30:00, 9:05) and the picker
+    // writes 14:30 and 09:05, so the two are put in one shape before they
+    // are compared - an emptied or untouched time is not a change.
+    function nedTimeNorm(v) {
+        var s = String(v == null ? '' : v).trim();
+        var m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+        if (!m) { return s; }
+        return ('0' + m[1]).slice(-2) + ':' + m[2];
     }
     function nedSerialize() {
         if (!NED.columns) { return ''; }
@@ -831,7 +842,7 @@
         NED.columns.forEach(function (c) {
             if (c.readonly) { return; }
             var now = nedCollect(c);
-            var was = baseline[c.name];
+            var was = c.type === 'time' ? nedTimeNorm(baseline[c.name]) : baseline[c.name];
             var eq = false;
             if (Array.isArray(now) && Array.isArray(was)) {
                 eq = now.length === was.length && now.every(function (v, i) { return String(v) === String(was[i]); });
@@ -1212,7 +1223,7 @@
                 document.removeEventListener('click', onTpopOutside);
                 return;
             }
-            if (!bar.contains(ev.target)) { closePop(); }
+            if (!bar.contains(/** @type {Node} */ (ev.target))) { closePop(); }
         });
         descRow.appendChild(bar);
     }

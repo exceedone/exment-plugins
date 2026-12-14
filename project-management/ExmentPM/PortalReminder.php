@@ -53,8 +53,8 @@ class PortalReminder
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('remind.feature')),
-                'description' => strval(PortalDefinition::trans('remind.feature_help')),
+                'label' => PortalDefinition::featureWord('remind.feature'),
+                'description' => PortalDefinition::featureWord('remind.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
@@ -207,7 +207,7 @@ class PortalReminder
     public static function run(bool $dry = false, ?string $today = null, ?string $nowHM = null): array
     {
         $result = ['issues' => 0, 'sent' => 0, 'skipped' => 0];
-        if (!static::enabled() || !\Schema::hasTable(static::LOG_TABLE)) {
+        if (!static::enabled() || !PortalTables::hasTable(static::LOG_TABLE)) {
             return $result;
         }
         $def = PortalDefinition::config();
@@ -421,7 +421,7 @@ class PortalReminder
         $pkey = strtoupper(strval(array_get($project->value, array_get($def, 'project.key'), '')));
         $key = ($pkey !== '' ? $pkey : '#') . '-' . $issue->id;
         $subject = strval(array_get($issue->value, array_get($def, 'issue.subject'), ''));
-        $url = PortalDefinition::projectUrl($project) . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue));
+        $url = PortalDefinition::issuePageUrl($project, $issue);
         $dueText = (new \DateTimeImmutable($due))->format('n/j');
         $line = strval(PortalDefinition::trans('remind.line_' . $kind, ['n' => $n, 'due' => $dueText]));
         $title = strval(PortalDefinition::trans('remind.title', ['key' => $key]));
