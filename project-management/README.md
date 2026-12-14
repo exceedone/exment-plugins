@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.1 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.2 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,13 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.15.2 / 1.15.2 で変わったこと**
+
+- Works with Exment 8.0 too: the range of supported Exment versions is widened (7.2 or later, before 9.0).
+  8.0 でも動くよう、対応する版の範囲を広げました（7.2 以上・9.0 未満）。
+- The comment bar, its Send row and the editor's Save row are marked so a floating button at the bottom right (such as a site's help chat) moves above them.
+  コメントの欄とその送信の行、エディターの保存の行に印を付けました。右下に浮かぶボタン（サイトのヘルプのチャットなど）が、その上に動きます。
 
 **Changed in 1.15.1 / 1.15.1 で変わったこと**
 
