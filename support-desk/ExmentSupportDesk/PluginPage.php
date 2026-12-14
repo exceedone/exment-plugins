@@ -28,6 +28,8 @@ class PluginPage extends PluginPageBase
         ManualLink::register($plugin);
         try {
             Feature::register($plugin);
+            // while the desk is off (or not for this user), no entry in the left menu
+            Feature::hideMenuWhenClosed($plugin);
         } catch (\Throwable $e) {
             \Log::error('ExmentSupportDesk could not register its features: ' . $e->getMessage());
         }
@@ -108,7 +110,46 @@ class PluginPage extends PluginPageBase
 
     public function index()
     {
+        if ($closed = $this->deskClosed()) {
+            return $closed;
+        }
+
         return $this->respond($this->desk()->index(request()));
+    }
+
+    /**
+     * The first page while the desk is off in Exment's feature management, or
+     * the user may not use it: Exment does not stop this page (Feature::register),
+     * so it says why here, instead of a 404. A system administrator gets the
+     * link to feature management; anyone else is asked to tell an administrator.
+     * 403, as the plugin's other "you cannot use this screen". A request that
+     * wants JSON (not a page) gets Exment's own answer (404 or 403, JSON).
+     *
+     * @return mixed null: the desk is open for this user
+     */
+    protected function deskClosed()
+    {
+        if (Feature::allowed(Feature::DESK)) {
+            return null;
+        }
+        $request = request();
+        $core = Feature::CORE;
+        if (!$request->headers->has('X-PJAX') && ($request->ajax() || $request->expectsJson()) && method_exists($core, 'deny')) {
+            return $core::deny(Feature::DESK, $request);
+        }
+        $off = !Feature::on(Feature::DESK);
+        $admin = Desk::isAdmin();
+        $response = $this->respond(view(Its::view('feature_off'), [
+            'admin' => $admin,
+            'featureUrl' => $off && $admin ? Feature::manageUrl() : null,
+        ]));
+        if ($response instanceof \Symfony\Component\HttpFoundation\Response) {
+            $response->setStatusCode(403);
+
+            return $response;
+        }
+
+        return response($response, 403);
     }
 
     public function setup()

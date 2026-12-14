@@ -124,6 +124,12 @@ return [
             'rejected' => '已驳回',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => '支持服务台功能已关闭',
+        'turn_it_on_in_feature_management' => '请在［功能管理］中开启。',
+        'desk_cannot_be_used' => '无法使用支持服务台',
+        'ask_an_administrator' => '请联系管理员。',
+    ],
     'v_feature_note' => [
         'open_feature_management' => '打开功能管理',
         'customer_portal_is_off_in' => '管理员设置的“功能管理”中已关闭“客户门户”。在此开启不会生效。',

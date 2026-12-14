@@ -609,6 +609,11 @@ jobs:
       - name: Support desk AI reply draft (ExmentSupportDesk)
         run: php support-desk/tools/test-ai-reply.php
 
+      # the desk turned off in feature management: no menu entry, and the first page says why
+      # (not a 404): the link to feature management for a system administrator
+      - name: Support desk turned off (ExmentSupportDesk)
+        run: php support-desk/tools/test-feature-off.php
+
       # the language of the pages without login (the link, its cookie, the browser, the site's)
       # and the English words around values
       - name: Support desk language of the customer pages (Support Desk)

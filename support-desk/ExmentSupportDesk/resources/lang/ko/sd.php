@@ -124,6 +124,12 @@ return [
             'rejected' => '반려',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => '서포트 데스크 기능이 꺼져 있습니다',
+        'turn_it_on_in_feature_management' => '[기능 관리]에서 켜 주세요.',
+        'desk_cannot_be_used' => '서포트 데스크를 사용할 수 없습니다',
+        'ask_an_administrator' => '관리자에게 문의해 주세요.',
+    ],
     'v_feature_note' => [
         'open_feature_management' => '기능 관리 열기',
         'customer_portal_is_off_in' => '관리자 설정의 "기능 관리"에서 "고객 포털"이 꺼져 있습니다. 여기서 켜도 사용되지 않습니다.',
