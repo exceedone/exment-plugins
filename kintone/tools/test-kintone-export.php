@@ -137,7 +137,12 @@ $fakeRecord = function (array $values): CustomValue {
         /** @var array<string, mixed> */
         public array $fake = [];
 
-        public function __construct()
+        /**
+         * Without a table: Exment's constructor is not called.
+         *
+         * @param array<string, mixed> $attributes
+         */
+        public function __construct(array $attributes = [])
         {
         }
 
