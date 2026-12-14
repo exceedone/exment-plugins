@@ -1810,6 +1810,8 @@ return [
         'schedule_shares_dry' => 'Probelauf: :issues Tickets, die von wiederkehrenden Terminen und wiederkehrenden Tickets erstellt oder aus Backlog importiert wurden, haben :count Freigaben des Erstellers an Personen und Organisationen außerhalb des Projekts (Liste oben). Es wird nichts geändert. Zum Entfernen mit --param2=apply ausführen.',
         'schedule_keys' => 'Von :issues Tickets wurden :fixed von :count korrigiert, die denselben Schlüssel wie ein älteres Ticket hatten (nicht korrigierbar: :failed).',
         'schedule_keys_dry' => 'Probelauf: Von :issues Tickets haben :count denselben Schlüssel wie ein älteres Ticket (Liste oben). Es wird nichts geändert. Zum Korrigieren mit --param2=apply ausführen.',
+        'dup_lists' => 'Es wurden :count doppelte Status und Typen zusammengeführt (:issues Tickets auf die behaltene Zeile verschoben, :removed Kopien in den Papierkorb, :failed Tickets nicht verschiebbar). :conflicts Namen mit unterschiedlichem Erledigt-Kennzeichen bleiben unverändert.',
+        'dup_lists_dry' => 'Probelauf: :count Status und Typen sind eine zweite Kopie eines gleichnamigen Eintrags ihres Projekts (Liste oben: Kopie -> behaltene Zeile (Tickets)). :conflicts Namen mit unterschiedlichem Erledigt-Kennzeichen bleiben unverändert (mit ! markiert). Es wird nichts geändert. Zum Zusammenführen mit --param2=apply ausführen.',
     ],
     'cmt_link' => 'Link',
     'cmt_link_tip' => 'URL dieses Kommentars kopieren',

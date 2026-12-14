@@ -1810,6 +1810,8 @@ return [
         'schedule_shares_dry' => '试运行：由循环计划和重复任务创建的任务以及从 Backlog 导入的任务共 :issues 个中，有 :count 个创建者对项目外人员和组织的共享（见上方列表）。不做任何更改。要移除，请加上 --param2=apply 运行。',
         'schedule_keys' => '在 :issues 个任务中，与旧任务键相同的任务有 :count 个，已修正 :fixed 个（无法修正：:failed）。',
         'schedule_keys_dry' => '试运行：在 :issues 个任务中，有 :count 个任务与旧任务的键相同（见上方列表）。不做任何更改。要修正，请加上 --param2=apply 运行。',
+        'dup_lists' => '已合并 :count 个重复的状态和类型（移到保留行的任务 :issues 个，移入回收站的重复 :removed 个，无法移动的任务 :failed 个）。完成标志不同的同名项 :conflicts 个保持不变。',
+        'dup_lists_dry' => '试运行：有 :count 个状态和类型与其项目中同名的另一项重复（见上方列表：重复 -> 保留行（任务数））。完成标志不同的同名项 :conflicts 个（标有 !）保持不变。不做任何更改。要合并，请加上 --param2=apply 运行。',
     ],
     'cmt_link' => '链接',
     'cmt_link_tip' => '复制此评论的 URL',

@@ -201,9 +201,9 @@
             ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
         }
         var next = /** @type {any} */ (null), seen = false;
-        (D.statuses || []).forEach(function (s) {
+        stOwn().forEach(function (s) {
             if (seen && !next) { next = s; }
-            if (s.k === i.st) { seen = true; }
+            if (String(s.k) === stSame(i.st)) { seen = true; }
         });
         // The way back is the trail above the issue (S19): where it sits, each
         // step a link, with no big button of its own.
@@ -381,7 +381,7 @@
         var sel = document.getElementById('pp-cmt-status');
         var stNow = own(ST, i.st);
         sel.innerHTML = '<option value="">' + esc(fmt(L.st_keep, stNow ? stNow.l : i.st)) + '</option>' +
-            (D.statuses || []).filter(function (s) { return s.k !== i.st; }).map(function (s) {
+            stOwn().filter(function (s) { return String(s.k) !== stSame(i.st); }).map(function (s) {
                 return '<option value="' + esc(s.k) + '">→ ' + esc(s.l) + '</option>';
             }).join('');
         sel.disabled = !res.editable;
@@ -1462,8 +1462,8 @@
         var menu = document.createElement('div');
         menu.className = 'pp-st-menu';
         menu.setAttribute('role', 'menu');
-        menu.innerHTML = (D.statuses || []).map(function (st) {
-            var cur = String(st.k) === String(i.st);
+        menu.innerHTML = stOwn().map(function (st) {
+            var cur = String(st.k) === stSame(i.st);
             return '<button type="button" role="menuitem" data-st="' + esc(st.k) + '"' + (cur ? ' disabled aria-current="true"' : '') + '>' +
                 '<span class="dot" style="background:' + ppColor(st.c) + '"></span>' + esc(st.l) + (cur ? ' <i class="fa fa-check"></i>' : '') + '</button>';
         }).join('');

@@ -1810,6 +1810,8 @@ return [
         'schedule_shares_dry' => 'Prueba: hay :count usos compartidos del creador con personas y organizaciones fuera del proyecto en :issues incidencias creadas por las programaciones periódicas y las incidencias repetitivas o importadas de Backlog (lista de arriba). No se cambia nada. Para quitarlos, ejecute con --param2=apply.',
         'schedule_keys' => 'De :issues incidencias, se corrigieron :fixed de :count que tenían la misma clave que una incidencia más antigua (no se pudieron corregir: :failed).',
         'schedule_keys_dry' => 'Prueba: de :issues incidencias, :count tienen la misma clave que una incidencia más antigua (lista de arriba). No se cambia nada. Para corregirlas, ejecute con --param2=apply.',
+        'dup_lists' => 'Se unieron :count copias de estados y tipos (:issues incidencias pasadas a la fila que se conserva, :removed copias enviadas a la papelera, :failed incidencias no se pudieron mover). :conflicts nombres con distinto indicador de terminado se dejaron como estaban.',
+        'dup_lists_dry' => 'Prueba: :count estados y tipos son una segunda copia de otro con el mismo nombre en su proyecto (lista de arriba: copia -> fila que se conserva (incidencias)). :conflicts nombres con distinto indicador de terminado se dejan como están (marcados con !). No se cambia nada. Para unirlos, ejecute con --param2=apply.',
     ],
     'cmt_link' => 'Enlace',
     'cmt_link_tip' => 'Copiar la URL de este comentario',

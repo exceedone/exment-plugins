@@ -206,6 +206,9 @@ jobs:
 
       - name: The issue list's bar - ＋条件, the conditions line, the chips, 表示 (ExmentPM)
         run: node project-management/tools/test-pm-list-bar.js
+      # A project that holds its status list twice: each status once in the tabs and pickers, 完了 of both hidden.
+      - name: A status list held twice (ExmentPM list)
+        run: node project-management/tools/test-pm-status-sets.js
       # A cell of the issue list edited in place: the choices by name, a choice saved; the 中 badge.
       - name: The issue list's cells edited in place, the priority mark (ExmentPM)
         run: node project-management/tools/test-pm-inline-edit.js
@@ -245,6 +248,8 @@ jobs:
         run: php project-management/tools/test-pm-feed.php
       - name: Dashboard unread tab (ExmentPM, no DB)
         run: php project-management/tools/test-pm-unread.php
+      - name: A status list held twice - copies, moves, repair plan (ExmentPM, no DB)
+        run: php project-management/tools/test-pm-status-sets.php
       - name: Issues by assignee across the projects (ExmentPM, no DB)
         run: php project-management/tools/test-pm-assignee.php
       - name: ExmentPM ranking over time (periods, sums, file; no DB)

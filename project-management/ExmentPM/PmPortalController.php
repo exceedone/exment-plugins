@@ -1454,7 +1454,8 @@ class PmPortalController extends AdminControllerBase
      *
      * The issue keeps its id, key, comments, files and history. The lists it
      * picks from belong to a project, so its status and type become the new
-     * project's ones of the same name (or the new project's first one); its
+     * project's ones of the same name (else, for the status, one of the same
+     * kind: done or not; else the new project's first one); its
      * category, milestone, versions and parent issue are the old project's
      * and are taken off; assignees and people to notify who are not on the
      * new project are taken off. PortalRules checks the result when it is
@@ -1501,21 +1502,12 @@ class PmPortalController extends AdminControllerBase
             list($old_meta) = $this->selectMeta($this->issue_table, $column, $project->id);
             list($new_meta, $new_order) = $this->selectMeta($this->issue_table, $column, $target->id);
             $label = strval(array_get($old_meta, $now . '.l', ''));
-            $pick = null;
-            foreach ($new_order as $key) {
-                if ($label !== '' && strval(array_get($new_meta, $key . '.l')) === $label) {
-                    $pick = $key;
-                    break;
-                }
-            }
-            if ($pick === null && $now !== '' && array_key_exists($now, $new_meta)) {
-                // a list the whole space shares
-                $pick = $now;
-            }
-            if ($pick === null) {
-                $pick = $new_order[0] ?? null;
-            }
-            $changes[$column] = $pick;
+            // the same name; else a status of the same kind - a finished issue stays finished
+            // (PortalStatusSets::pickOnMove); a type, the first of the list
+            $done = $column === array_get($is, 'status') && array_key_exists('done', (array) array_get($old_meta, $now, []))
+                ? boolval(array_get($old_meta, $now . '.done'))
+                : null;
+            $changes[$column] = PortalStatusSets::pickOnMove($now, $label, $done, $new_meta, $new_order);
         }
 
         // The old project's own lists, and the parent issue, do not travel.
@@ -3682,6 +3674,9 @@ class PmPortalController extends AdminControllerBase
                     : in_array($key, $this->def['done_statuses']),
             ];
         }
+        // a project that holds its list twice (two 完了): the copies point at the first of their
+        // name, and the screen shows and counts them as one (PortalStatusSets)
+        $statuses = PortalStatusSets::same($statuses);
         list($type_meta) = $this->selectMeta($this->issue_table, array_get($is, 'type'), $project);
         list($priority_meta, $priority_order) = $this->selectMeta($this->issue_table, array_get($is, 'priority'), $project);
         $this->assignPriorityArrows($priority_meta, $priority_order);

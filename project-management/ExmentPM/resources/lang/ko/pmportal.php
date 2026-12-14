@@ -1810,6 +1810,8 @@ return [
         'schedule_shares_dry' => '드라이 런: 반복 일정과 반복 이슈가 만든 이슈 및 Backlog에서 가져온 이슈 :issues건에 프로젝트 밖의 사람과 조직에 대한 작성자 공유가 :count건 있습니다 (위 목록). 아무것도 바꾸지 않습니다. 제거하려면 --param2=apply를 붙여 실행하십시오.',
         'schedule_keys' => '이슈 :issues건 중 오래된 이슈와 같은 키를 가진 이슈 :count건 중 :fixed건을 고쳤습니다 (고치지 못한 것 :failed).',
         'schedule_keys_dry' => '드라이 런: 이슈 :issues건 중 오래된 이슈와 같은 키를 가진 이슈가 :count건 있습니다 (위 목록). 아무것도 바꾸지 않습니다. 고치려면 --param2=apply를 붙여 실행하십시오.',
+        'dup_lists' => '상태와 종류의 중복 :count건을 합쳤습니다 (남기는 행으로 옮긴 이슈 :issues건, 휴지통으로 옮긴 중복 :removed건, 옮기지 못한 이슈 :failed건). 완료 여부가 다른 같은 이름 :conflicts건은 그대로 두었습니다.',
+        'dup_lists_dry' => '드라이 런: 같은 프로젝트에 같은 이름의 상태·종류가 하나 더 있는 중복이 :count건 있습니다 (위 목록: 중복 -> 남기는 행 (이슈 수)). 완료 여부가 다른 같은 이름 :conflicts건 (! 표시)은 그대로 둡니다. 아무것도 바꾸지 않습니다. 합치려면 --param2=apply를 붙여 실행하십시오.',
     ],
     'cmt_link' => '링크',
     'cmt_link_tip' => '이 댓글의 URL 복사',

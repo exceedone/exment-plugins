@@ -108,8 +108,9 @@
             '<div class="bl-stat"><div class="n">' + soon.length + '</div><div class="l"><i class="fa fa-clock-o"></i>' + L.stat_soon + '</div></div>';
 
         var stack = '', leg = '';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             if (n) { stack += '<i style="flex:' + n + ';background:' + ppColor(s.c) + '" title="' + esc(s.l) + ' ' + n + '"></i>'; }
             leg += '<span><span class="sw" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + ' <b>' + n + '</b>' + L.unit_cnt + '</span>';
         });
