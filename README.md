@@ -156,14 +156,14 @@ GitHub Actions (`.github/workflows/ci.yml`) checks every plugin folder (a folder
 |---|---|
 | `check` | PHP syntax with `php -l` on PHP 8.2 and 8.3, and `config.json` (`plugin_name`, `uuid`, `version`, `plugin_type`; unique `uuid` and `plugin_name`) |
 | `php-cs-fixer` | Same coding style as Exment (`.php-cs-fixer.dist.php`) |
-| `phpstan` | Static analysis against Exment 7 (`.github/ci/phpstan.neon`). Errors listed in `.github/ci/phpstan-baseline.neon` are known; only new errors fail |
+| `phpstan` | Static analysis against Exment 7.3 (`.github/ci/phpstan-73.neon`: `phpstan.neon` without the plugins that need Exment 8.0) and 8.0 (`phpstan-74.neon`). Errors listed in `.github/ci/phpstan-baseline.neon` are known; only new errors fail |
 
 ### Run the checks on your PC
 
 ```
 php .github/ci/check-config.php
 php php-cs-fixer.phar fix --dry-run --diff --config=.php-cs-fixer.dist.php
-cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/phpstan analyse -c phpstan.neon
+cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/phpstan analyse -c phpstan-73.neon
 ```
 
 - Fix the style automatically: `php php-cs-fixer.phar fix --config=.php-cs-fixer.dist.php`
@@ -330,7 +330,7 @@ GitHub Actions（`.github/workflows/ci.yml`）が、プルリクエストのた�
 ```
 php .github/ci/check-config.php
 php php-cs-fixer.phar fix --dry-run --diff --config=.php-cs-fixer.dist.php
-cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/phpstan analyse -c phpstan.neon
+cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/phpstan analyse -c phpstan-73.neon
 ```
 
 - 書き方を自動で直す: `php php-cs-fixer.phar fix --config=.php-cs-fixer.dist.php`
