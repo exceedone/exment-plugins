@@ -1810,6 +1810,8 @@ return [
         'schedule_shares_dry' => 'Chạy thử: :issues vấn đề được tạo bởi lịch lặp lại và vấn đề lặp lại hoặc nhập từ Backlog có :count chia sẻ của người tạo với người và tổ chức ngoài dự án (danh sách ở trên). Không thay đổi gì. Để gỡ, hãy chạy với --param2=apply.',
         'schedule_keys' => 'Trong :issues vấn đề, đã sửa :fixed trong số :count vấn đề có cùng mã với một vấn đề cũ hơn (không sửa được: :failed).',
         'schedule_keys_dry' => 'Chạy thử: trong :issues vấn đề, có :count vấn đề có cùng mã với một vấn đề cũ hơn (danh sách ở trên). Không thay đổi gì. Để sửa, hãy chạy với --param2=apply.',
+        'dup_lists' => 'Đã gộp :count bản trùng của trạng thái và loại (:issues vấn đề được chuyển sang dòng giữ lại, :removed bản trùng được chuyển vào thùng rác, :failed vấn đề không chuyển được). :conflicts tên có cờ hoàn thành khác nhau được giữ nguyên.',
+        'dup_lists_dry' => 'Chạy thử: có :count trạng thái và loại là bản thứ hai của một mục cùng tên trong dự án (danh sách ở trên: bản trùng -> dòng giữ lại (số vấn đề)). :conflicts tên có cờ hoàn thành khác nhau được giữ nguyên (đánh dấu !). Không thay đổi gì. Để gộp, hãy chạy với --param2=apply.',
     ],
     'cmt_link' => 'Liên kết',
     'cmt_link_tip' => 'Sao chép URL của bình luận này',

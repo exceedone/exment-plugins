@@ -302,7 +302,7 @@ function loadPage(lang, opts) {
         window: {}
     };
     const parts = [
-        functionSource(core, 'own'), functionSource(core, 'esc'), functionSource(core, 'ppColor'), functionSource(core, 'ppEscKey'),
+        functionSource(core, 'own'), functionSource(core, 'stOwn'), functionSource(core, 'esc'), functionSource(core, 'ppColor'), functionSource(core, 'ppEscKey'),
         statementSource(core, 'var ARROWS ='),
         functionSource(errors, 'prio'),
         functionSource(list, 'cmpText'), functionSource(list, 'metaRank'), functionSource(list, 'metaKeys'), functionSource(list, 'msSortKey'),

@@ -346,6 +346,20 @@ window.PmPortalBoot = function () {
 
     var ST = {};
     (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+    // A project can hold its status list twice (two 完了, PortalStatusSets): a copy carries
+    // "same", the key of the first status of its name. The screens show and offer each status
+    // once (stOwn), and an issue in a copy is counted and filtered with the first (stSame).
+    function stSame(k) {
+        var s = own(ST, k);
+        return s && s.same ? String(s.same) : (k === undefined || k === null ? '' : String(k));
+    }
+    function stOwn() {
+        return (D.statuses || []).filter(function (s) { return !s.same; });
+    }
+    // the keys of a status and of its copies
+    function stKeys(k) {
+        return (D.statuses || []).filter(function (s) { return stSame(s.k) === String(k); }).map(function (s) { return String(s.k); });
+    }
     var ARROWS = {
         dd: 'M6 0l4 5H8v2H4V5H2zM6 6l4 5H8v3H4v-3H2z',
         up: 'M6 1l5 6H8v6H4V7H1z',
@@ -2107,8 +2121,9 @@ window.PmPortalBoot = function () {
             '<div class="bl-stat"><div class="n">' + soon.length + '</div><div class="l"><i class="fa fa-clock-o"></i>' + L.stat_soon + '</div></div>';
 
         var stack = '', leg = '';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             if (n) { stack += '<i style="flex:' + n + ';background:' + ppColor(s.c) + '" title="' + esc(s.l) + ' ' + n + '"></i>'; }
             leg += '<span><span class="sw" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + ' <b>' + n + '</b>' + L.unit_cnt + '</span>';
         });
@@ -2671,7 +2686,14 @@ window.PmPortalBoot = function () {
         });
     }
     var ST_RANK = {};
-    (D.statuses || []).forEach(function (s, n) { ST_RANK[s.k] = n; });
+    // a copy of a status sorts with the first of its name (stSame)
+    function stRanks() {
+        var rank = {};
+        (D.statuses || []).forEach(function (s, n) { rank[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { if (s.same && own(rank, s.same) !== undefined) { rank[s.k] = rank[s.same]; } });
+        return rank;
+    }
+    ST_RANK = stRanks();
 
     // A milestone has no ordinal of its own; it is due on a date, and the ones
     // with no date belong after the ones that have one. \uffff sorts above any
@@ -3016,20 +3038,21 @@ window.PmPortalBoot = function () {
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
-    // status ids are, since each project has its own.
+    // status ids are, since each project has its own. A project that holds
+    // its list twice hides the 完了 of both copies (stSame).
     var ST_NOT_DONE = '!done';
     function finalDoneStatus() {
         var last = '';
-        (D.statuses || []).forEach(function (s) { if (s.done) { last = s.k; } });
+        stOwn().forEach(function (s) { if (s.done) { last = String(s.k); } });
         return last;
     }
     function stMatch(st, want) {
         if (!want) { return true; }
         if (want === ST_NOT_DONE) {
             var fin = finalDoneStatus();
-            return fin ? st !== fin : !isDone(st);
+            return fin ? stSame(st) !== fin : !isDone(st);
         }
-        return st === want;
+        return stSame(st) === stSame(want);
     }
 
     // S18: 自分が担当 counts this project only; the dashboard has them all.
@@ -3087,9 +3110,10 @@ window.PmPortalBoot = function () {
             esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
-            tabs += '<button class="bl-sttab' + (FILTER.st === s.k ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
+            tabs += '<button class="bl-sttab' + (FILTER.st !== '' && FILTER.st !== ST_NOT_DONE && stSame(FILTER.st) === String(s.k) ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
                 '<span class="dot" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + '<span class="ct">' + n + '</span></button>';
         });
         document.getElementById('pp-sttabs').innerHTML = tabs;
@@ -3517,7 +3541,7 @@ window.PmPortalBoot = function () {
             return sel;
         };
         var st = start('pp-bk-st', L.col_st, false);
-        (D.statuses || []).forEach(function (s) { st.add(new Option(s.l, s.k)); });
+        stOwn().forEach(function (s) { st.add(new Option(s.l, s.k)); });
 
         var as = start('pp-bk-as', L.f_as, true);
         Object.keys(D.users || {}).sort(function (a, b) {
@@ -3942,8 +3966,8 @@ window.PmPortalBoot = function () {
         AR.busy = null;
         if (AR.show) { loadArchived().then(function () { if (alive()) { renderIssues(); } }); }
         ST = {};
-        ST_RANK = {};
-        (D.statuses || []).forEach(function (s, n) { ST[s.k] = s; ST_RANK[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+        ST_RANK = stRanks();
         LIVE.stamp = String(D.stamp || '');
         // Something in this project moved, which is the whole reason this
         // payload was fetched. Every form built from the old one would open
@@ -4671,9 +4695,9 @@ window.PmPortalBoot = function () {
             ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
         }
         var next = /** @type {any} */ (null), seen = false;
-        (D.statuses || []).forEach(function (s) {
+        stOwn().forEach(function (s) {
             if (seen && !next) { next = s; }
-            if (s.k === i.st) { seen = true; }
+            if (String(s.k) === stSame(i.st)) { seen = true; }
         });
         // The way back is the trail above the issue (S19): where it sits, each
         // step a link, with no big button of its own.
@@ -4851,7 +4875,7 @@ window.PmPortalBoot = function () {
         var sel = document.getElementById('pp-cmt-status');
         var stNow = own(ST, i.st);
         sel.innerHTML = '<option value="">' + esc(fmt(L.st_keep, stNow ? stNow.l : i.st)) + '</option>' +
-            (D.statuses || []).filter(function (s) { return s.k !== i.st; }).map(function (s) {
+            stOwn().filter(function (s) { return String(s.k) !== stSame(i.st); }).map(function (s) {
                 return '<option value="' + esc(s.k) + '">→ ' + esc(s.l) + '</option>';
             }).join('');
         sel.disabled = !res.editable;
@@ -5932,8 +5956,8 @@ window.PmPortalBoot = function () {
         var menu = document.createElement('div');
         menu.className = 'pp-st-menu';
         menu.setAttribute('role', 'menu');
-        menu.innerHTML = (D.statuses || []).map(function (st) {
-            var cur = String(st.k) === String(i.st);
+        menu.innerHTML = stOwn().map(function (st) {
+            var cur = String(st.k) === stSame(i.st);
             return '<button type="button" role="menuitem" data-st="' + esc(st.k) + '"' + (cur ? ' disabled aria-current="true"' : '') + '>' +
                 '<span class="dot" style="background:' + ppColor(st.c) + '"></span>' + esc(st.l) + (cur ? ' <i class="fa fa-check"></i>' : '') + '</button>';
         }).join('');
@@ -16083,7 +16107,7 @@ window.PmPortalBoot = function () {
     function edOptions(field) {
         var out = [];
         if (field === 'st') {
-            (D.statuses || []).forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+            stOwn().forEach(function (s) { out.push([String(s.k), String(s.l)]); });
         } else if (field === 'ty' || field === 'pr') {
             var map = field === 'ty' ? D.types : D.priorities;
             metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });

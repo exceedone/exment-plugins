@@ -302,7 +302,14 @@
         });
     }
     var ST_RANK = {};
-    (D.statuses || []).forEach(function (s, n) { ST_RANK[s.k] = n; });
+    // a copy of a status sorts with the first of its name (stSame)
+    function stRanks() {
+        var rank = {};
+        (D.statuses || []).forEach(function (s, n) { rank[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { if (s.same && own(rank, s.same) !== undefined) { rank[s.k] = rank[s.same]; } });
+        return rank;
+    }
+    ST_RANK = stRanks();
 
     // A milestone has no ordinal of its own; it is due on a date, and the ones
     // with no date belong after the ones that have one. \uffff sorts above any
@@ -647,20 +654,21 @@
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
-    // status ids are, since each project has its own.
+    // status ids are, since each project has its own. A project that holds
+    // its list twice hides the 完了 of both copies (stSame).
     var ST_NOT_DONE = '!done';
     function finalDoneStatus() {
         var last = '';
-        (D.statuses || []).forEach(function (s) { if (s.done) { last = s.k; } });
+        stOwn().forEach(function (s) { if (s.done) { last = String(s.k); } });
         return last;
     }
     function stMatch(st, want) {
         if (!want) { return true; }
         if (want === ST_NOT_DONE) {
             var fin = finalDoneStatus();
-            return fin ? st !== fin : !isDone(st);
+            return fin ? stSame(st) !== fin : !isDone(st);
         }
-        return st === want;
+        return stSame(st) === stSame(want);
     }
 
     // S18: 自分が担当 counts this project only; the dashboard has them all.
@@ -718,9 +726,10 @@
             esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
-            tabs += '<button class="bl-sttab' + (FILTER.st === s.k ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
+            tabs += '<button class="bl-sttab' + (FILTER.st !== '' && FILTER.st !== ST_NOT_DONE && stSame(FILTER.st) === String(s.k) ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
                 '<span class="dot" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + '<span class="ct">' + n + '</span></button>';
         });
         document.getElementById('pp-sttabs').innerHTML = tabs;
@@ -1148,7 +1157,7 @@
             return sel;
         };
         var st = start('pp-bk-st', L.col_st, false);
-        (D.statuses || []).forEach(function (s) { st.add(new Option(s.l, s.k)); });
+        stOwn().forEach(function (s) { st.add(new Option(s.l, s.k)); });
 
         var as = start('pp-bk-as', L.f_as, true);
         Object.keys(D.users || {}).sort(function (a, b) {
@@ -1573,8 +1582,8 @@
         AR.busy = null;
         if (AR.show) { loadArchived().then(function () { if (alive()) { renderIssues(); } }); }
         ST = {};
-        ST_RANK = {};
-        (D.statuses || []).forEach(function (s, n) { ST[s.k] = s; ST_RANK[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+        ST_RANK = stRanks();
         LIVE.stamp = String(D.stamp || '');
         // Something in this project moved, which is the whole reason this
         // payload was fetched. Every form built from the old one would open

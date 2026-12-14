@@ -45,6 +45,9 @@ use Illuminate\Support\Facades\Log;
  *           (PortalRunShares::repair)
  *   --param1=schedule_keys lists the issues that show the key of an older issue (a dry
  *           run); --param2=apply gives each a key of its own (PortalRecurrence::repairKeys)
+ *   --param1=dup_lists lists the projects that hold a status or a type twice by name (a dry
+ *           run); --param2=apply puts the issues of each copy on one row of the name and moves
+ *           the copies to the trash (PortalStatusSets::repair)
  *
  * Meant for the issues that were there before the switch was turned on,
  * and for a day on which the switch was off while a CSV was imported. One
@@ -230,6 +233,26 @@ class PluginBatch extends PluginBatchBase
                     . ($f['key'] ? 'key ' : '') . ($f['source'] ? 'source_key=' . $f['source_key'] . ' ' : '') . '(#' . $f['dup_of'] . ")\n";
             }
             $this->say($apply ? 'schedule_keys' : 'schedule_keys_dry', ['issues' => $r['issues'], 'count' => count($r['found']), 'fixed' => $r['fixed'], 'failed' => count($r['failed'])]);
+
+            return empty($r['failed']) ? 0 : 1;
+        }
+
+        // --param1=dup_lists: list the projects that hold a status or a type twice by name. A dry
+        // run unless --param2=apply, which puts the issues of each copy onto one row of the name
+        // and moves the copies to the trash (PortalStatusSets::repair); a second run finds nothing.
+        if ($target === 'dup_lists') {
+            \Exceedone\Exment\Middleware\Morph::defineMorphMap();
+            $apply = strtolower(strval(array_get($options, 'param2') ?? '')) === 'apply';
+            $r = PortalStatusSets::repair($apply);
+            foreach ($r['found'] as $f) {
+                echo static::pad($f['kind'], 11) . ' ' . static::pad('project ' . $f['project'], 12) . ' '
+                    . static::pad($f['name'], 14) . ' #' . $f['copy'] . ' -> #' . $f['keep'] . ' (' . $f['issues'] . ")\n";
+            }
+            foreach ($r['conflicts'] as $c) {
+                echo static::pad($c['kind'], 11) . ' ' . static::pad('project ' . $c['project'], 12) . ' '
+                    . static::pad($c['name'], 14) . ' ! #' . implode(', #', $c['rows']) . "\n";
+            }
+            $this->say($apply ? 'dup_lists' : 'dup_lists_dry', ['count' => count($r['found']), 'conflicts' => count($r['conflicts']), 'issues' => $r['issues'], 'removed' => $r['removed'], 'failed' => count($r['failed'])]);
 
             return empty($r['failed']) ? 0 : 1;
         }

@@ -332,6 +332,20 @@
 
     var ST = {};
     (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+    // A project can hold its status list twice (two 完了, PortalStatusSets): a copy carries
+    // "same", the key of the first status of its name. The screens show and offer each status
+    // once (stOwn), and an issue in a copy is counted and filtered with the first (stSame).
+    function stSame(k) {
+        var s = own(ST, k);
+        return s && s.same ? String(s.same) : (k === undefined || k === null ? '' : String(k));
+    }
+    function stOwn() {
+        return (D.statuses || []).filter(function (s) { return !s.same; });
+    }
+    // the keys of a status and of its copies
+    function stKeys(k) {
+        return (D.statuses || []).filter(function (s) { return stSame(s.k) === String(k); }).map(function (s) { return String(s.k); });
+    }
     var ARROWS = {
         dd: 'M6 0l4 5H8v2H4V5H2zM6 6l4 5H8v3H4v-3H2z',
         up: 'M6 1l5 6H8v6H4V7H1z',

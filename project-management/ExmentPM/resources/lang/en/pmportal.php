@@ -1790,6 +1790,8 @@ return [
         'schedule_shares_dry' => 'Dry run: :count creator shares to people and organizations outside the project on :issues issues made by the recurring schedules and the recurring issues or imported from Backlog (listed above). Changes nothing. Run with --param2=apply to remove them.',
         'schedule_keys' => 'Of :issues issues, fixed :fixed of :count that showed the key of an older issue (:failed could not be fixed).',
         'schedule_keys_dry' => 'Dry run: of :issues issues, :count show the key of an older issue (listed above). Changes nothing. Run with --param2=apply to give each a key of its own.',
+        'dup_lists' => 'Put together :count copies of statuses and types (:issues issues moved to the row kept, :removed copies moved to the trash, :failed issues could not be moved). :conflicts names have different done flags and were left as they are.',
+        'dup_lists_dry' => 'Dry run: :count statuses and types are a second copy of one of the same name in their project (listed above: copy -> row kept (issues)). :conflicts names have different done flags and are left as they are (marked !). Changes nothing. Run with --param2=apply to put them together.',
         'remind' => 'Reminders: :count sent for :issues issues (:skipped already sent, left out).',
         'remind_dry' => 'Dry run: would send :count for :issues issues (:skipped already sent, left out). Sends nothing.',
         'remind_off' => 'Reminders are turned off (Feature management, or the plugin settings).',

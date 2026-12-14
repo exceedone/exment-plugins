@@ -307,7 +307,7 @@
     function edOptions(field) {
         var out = [];
         if (field === 'st') {
-            (D.statuses || []).forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+            stOwn().forEach(function (s) { out.push([String(s.k), String(s.l)]); });
         } else if (field === 'ty' || field === 'pr') {
             var map = field === 'ty' ? D.types : D.priorities;
             metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });

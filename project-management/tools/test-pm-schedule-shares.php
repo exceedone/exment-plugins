@@ -254,7 +254,7 @@ $copyFn = substr($copyFn, strpos($copyFn, 'protected static function copy('), 40
 ok(strpos($copyFn, 'PortalRunOwner::saveAs($row, $owner);') !== false && strpos($copyFn, '$row->save()') === false, 'a recurring issue\'s copy saves with saveAs (saveNew)');
 ok(strpos($src('PortalRecurrence.php'), '$value = static::withoutOwn(') !== false, 'copyValues drops the issue\'s own values');
 $batchSrc = $src('PluginBatch.php');
-ok(strpos($batchSrc, "\$target === 'schedule_shares'") !== false && strpos($batchSrc, "\$target === 'schedule_keys'") !== false && substr_count($batchSrc, "=== 'apply'") === 2, 'the batch: schedule_shares and schedule_keys, dry runs unless apply');
+ok(strpos($batchSrc, "\$target === 'schedule_shares'") !== false && strpos($batchSrc, "\$target === 'schedule_keys'") !== false && substr_count($batchSrc, "=== 'apply'") === 3, 'the batch: schedule_shares and schedule_keys (and dup_lists), dry runs unless apply');
 $run = $src('PortalRunShares.php');
 ok(strpos($run, 'DB::table(PortalSchedule::ITEMS)') !== false && strpos($run, "->whereColumn('a.created_user_id', 'a.authoritable_target_id')") !== false, 'the repair looks at the schedules\' issues and the recurring copies');
 ok(strpos($run, 'CustomValueAuthoritable::creating(') !== false && strpos($run, 'return false;') !== false, 'the creator\'s share is vetoed before it is written');
