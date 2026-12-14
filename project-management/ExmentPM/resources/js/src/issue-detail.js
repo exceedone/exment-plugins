@@ -19,6 +19,26 @@
         return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
             ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
     }
+    // The children of an issue in other projects: from the detail when it carries them
+    // (res.xrel), else from the page (D.xkids, by the parent's id) - a prefetched detail does
+    // not. shown: the ones the user may open; hidden: how many of the others.
+    function crossChildren(id, res) {
+        var list = (res && res.xrel && res.xrel.children) || (D.xkids || {})[String(id)] || [];
+        var shown = list.filter(function (x) { return x && !x.hidden; });
+        return { all: list.length, shown: shown, hidden: list.length - shown.length };
+    }
+    // Their rows in the box of the children: the key, the title and a badge of the project,
+    // both opening the child in its project; the hidden ones only counted.
+    function crossChildRows(xc) {
+        return xc.shown.map(function (k) {
+            return '<div class="row pp-xchild"><div class="k"><span class="bl-key">' + esc(k.k) + '</span></div>' +
+                '<div class="v"><a class="bl-issuelink" href="' + esc(k.u) + '">' + esc(k.s) + '</a>' +
+                ' <a class="pp-xpj" href="' + esc(k.u) + '">' + esc(k.p) + '</a></div></div>';
+        }).join('') + (xc.hidden
+            ? '<div class="row pp-xchild-hidden"><div class="k"></div><div class="v"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+                esc(String(L.xkids_n || '').replace(':n', String(xc.hidden))) + '</small></div></div>'
+            : '');
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -333,29 +353,29 @@
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
-        var xkids = (res.xrel && res.xrel.children) || [];
+        var xc = crossChildren(i.id, res);
+        var xkids = xc.shown;
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = (kids.length || xkids.length) ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xc.all) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
-        }).join('') + xkids.map(function (k) {
-            // a child in another project: its key says which (or only that one is there)
-            return '<div class="row"><div class="k">' + (k.hidden ? '' : '<span class="bl-key">' + esc(k.k) + '</span>') + '</div>' +
-                '<div class="v">' + xrelHtml(k, true) + '</div></div>';
-        }).join('') + (canAddChild
+        }).join('') + crossChildRows(xc) + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
                 + '<i class="fa fa-plus"></i> ' + esc(L.child_add) + '</a></div></div>'
             : '');
         // Backlog's childIssueSummary, from what the list already knows.
+        // (the children in other projects the user may open count too, done as the server said)
         var kidsAr = arIn('kids', i.id);
-        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr;
+        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr +
+            xkids.filter(function (k) { return !!k.done; }).length;
+        var kidsAll = kids.length + kidsAr + xkids.length;
         document.getElementById('pp-d-childsum').textContent =
-            (kids.length + kidsAr) ? fmt(L.children_done, kidsDone, kids.length + kidsAr) : '';
+            kidsAll ? fmt(L.children_done, kidsDone, kidsAll) : '';
 
         // What the reader had picked in the dock for this same issue outlives
         // the redraw - the status to move it to and who to tell - the way the

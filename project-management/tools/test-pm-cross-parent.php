@@ -36,8 +36,9 @@ ok(strpos($ctl, "\$detail['xrel'] = \$this->crossProjectRelatives(\$project, \$i
 $rel = substr($ctl, strpos($ctl, 'protected function crossProjectRelatives('));
 ok(strpos($rel, "return ['hidden' => true];") !== false, 'one the user may not open: hidden, nothing else');
 ok(strpos($rel, '$cards = $this->topbarCards();') !== false, 'by the projects the user may open');
+ok(strpos($rel, "'done' => in_array(") !== false && strpos($rel, '$done = PortalReminder::doneStatusIds($this->def);') !== false, 'a child of another project says whether it is done');
 $det = file_get_contents($dir . 'resources/js/src/issue-detail.js');
-ok(strpos($det, ": xrelHtml(res.xrel && res.xrel.parent)],") !== false && strpos($det, 'xkids.map(function (k)') !== false, 'the screen shows the parent and the children of other projects');
+ok(strpos($det, ": xrelHtml(res.xrel && res.xrel.parent)],") !== false && strpos($det, 'crossChildRows(xc)') !== false, 'the screen shows the parent and the children of other projects');
 foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {
     $l = file_get_contents($dir . "resources/lang/$lang/pmportal.php");
     ok(strpos($l, "'cross_parent' =>") !== false && strpos($l, "'feat_cross_parent' =>") !== false && strpos($l, "'parent_no_access' =>") !== false && strpos($l, "'xrel_hidden' =>") !== false, "the words in $lang");
