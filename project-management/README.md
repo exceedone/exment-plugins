@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.0 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.1 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,11 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.15.1 / 1.15.1 で変わったこと**
+
+- Opening Exment's data page of an issue, a project or a wiki page (from Exment's search, a pasted link or a bookmark) now opens it in the portal, as a notification does. Add `?raw=1` to the address for Exment's data page; the table's own data pages (its list, the edit form after a save) keep it too. The plugin now also listens to Exment's `loading` event (`event_triggers` in config.json): when the plugin's files are replaced by hand instead of uploading the zip, add `loading` to `options.event_triggers` of the plugin's row in the `plugins` table as well and clear Exment's cache (uploading the zip does this).
+  Exment の検索の結果・貼ったリンク・ブックマークから、課題・プロジェクト・Wiki のデータの画面を開くと、通知と同じように、PM の画面で開きます。データの画面を見るときは、アドレスに `?raw=1` を付けます。同じテーブルのデータの画面（一覧・編集の保存のあと）から開いたときは、データの画面のままです。プラグインは Exment の `loading` のイベントも受けるようになりました（config.json の `event_triggers`）。zip をアップロードせずにファイルを置きかえて入れるときは、`plugins` テーブルのプラグインの行の `options.event_triggers` にも `loading` を足し、Exment のキャッシュを消してください（zip をアップロードすれば、そうなります）。
 
 **Changed in 1.15.0 / 1.15.0 で変わったこと**
 
