@@ -119,7 +119,8 @@ class KintoneExportConnector extends KintoneConnector implements SyncExporter
     protected static function plain($value)
     {
         if ($value instanceof \DateTimeInterface) {
-            return $value->format('Y-m-d\TH:i:s\Z');
+            // with its offset: a time of Exment is in the time zone of the site, not in UTC
+            return $value->format('Y-m-d\TH:i:sP');
         }
         if ($value instanceof \Illuminate\Support\Collection) {
             $value = $value->all();
