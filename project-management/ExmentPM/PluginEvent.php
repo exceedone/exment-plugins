@@ -54,6 +54,12 @@ class PluginEvent extends PluginEventBase
         }
 
         $event = optional($this->pluginOptions)->event_type;
+        if ($event === PluginEventTrigger::LOADING) {
+            // Exment's data page of an issue, a project or a wiki page opens the portal
+            PortalDataPage::redirectShow($model, optional($this->pluginOptions)->page_type, optional($this->pluginOptions)->is_modal);
+
+            return;
+        }
         if ($event === PluginEventTrigger::SAVED) {
             $this->afterSave($model);
 

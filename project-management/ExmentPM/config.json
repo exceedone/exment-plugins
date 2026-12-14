@@ -19,7 +19,7 @@
     "version": "1.15.0",
     "plugin_type": "page,validator,event,batch,script",
     "uri": "exment_pm",
-    "event_triggers": ["saving", "saved"],
+    "event_triggers": ["saving", "saved", "loading"],
     "batch_hour": -1,
     "batch_cron": "*/5 * * * *",
     "templates": false,

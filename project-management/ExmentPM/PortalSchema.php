@@ -330,8 +330,11 @@ class PortalSchema
      */
     const EVENT_TABLE_ROLES = ['project_table', 'issue_table', 'wiki_table', 'related_table'];
 
-    /** Event triggers the plugin row carries (options.event_triggers). */
-    const EVENT_TRIGGERS = [PluginEventTrigger::SAVING, PluginEventTrigger::SAVED];
+    /**
+     * Event triggers the plugin row carries (options.event_triggers). LOADING
+     * sends Exment's data page of a portal record to the portal (PortalDataPage).
+     */
+    const EVENT_TRIGGERS = [PluginEventTrigger::SAVING, PluginEventTrigger::SAVED, PluginEventTrigger::LOADING];
 
     /**
      * Triggers the portal does not handle and takes off its row if found.

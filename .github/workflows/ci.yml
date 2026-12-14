@@ -290,6 +290,8 @@ jobs:
         run: php project-management/tools/test-pm-notices.php
       - name: ExmentPM issue links (?issue=KEY#issue-KEY, no DB)
         run: php project-management/tools/test-pm-issue-link.php
+      - name: ExmentPM Exment's data page of an issue opens the portal (no DB)
+        run: php project-management/tools/test-pm-data-page.php
       - name: Simple by default (ExmentPM schema 30)
         run: php project-management/tools/test-pm-features.php
       # the time on the start date (schema 33): the column, the rule start <= due, the screens
