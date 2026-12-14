@@ -58,12 +58,101 @@ class KintoneApi
     /** @var array<string, array<string, array<string, mixed>>> app id => the fields, once a run */
     protected array $fields = [];
 
+    /** @var (callable(string, string, array<string, mixed>): array{0: int, 1: string})|null */
+    protected $write;
+
+    /**
+     * The types of fields a record can be given (the export): the others are made by kintone
+     * (record number, creator, times, calculated) or need more than a value (files, tables).
+     */
+    public const WRITABLE = [
+        'SINGLE_LINE_TEXT', 'MULTI_LINE_TEXT', 'RICH_TEXT', 'NUMBER', 'DATE', 'TIME', 'DATETIME', 'LINK',
+        'DROP_DOWN', 'RADIO_BUTTON', 'CHECK_BOX', 'MULTI_SELECT', 'USER_SELECT', 'ORGANIZATION_SELECT', 'GROUP_SELECT',
+    ];
+
     /**
      * @param callable(string, array<string, mixed>): array{0: int, 1: string, 2: string} $send
+     * @param (callable(string, string, array<string, mixed>): array{0: int, 1: string})|null $write method, path, JSON body
      */
-    public function __construct(callable $send)
+    public function __construct(callable $send, ?callable $write = null)
     {
         $this->send = $send;
+        $this->write = $write;
+    }
+
+    /**
+     * POST or PUT a JSON body (the export).
+     *
+     * @param array<string, mixed> $body
+     * @return array<string, mixed>
+     */
+    public function write(string $method, string $path, array $body): array
+    {
+        if (!isset($this->write)) {
+            throw new \RuntimeException('kintone cannot be written with this connection.');
+        }
+        [$status, $answer] = ($this->write)($method, $path, $body);
+        $json = json_decode($answer, true);
+        if ($status < 200 || $status >= 300) {
+            $message = is_array($json) ? strval($json['message'] ?? '') : '';
+            $code = is_array($json) ? strval($json['code'] ?? '') : '';
+            throw new \RuntimeException('kintone answered HTTP ' . $status . ($code !== '' ? ' (' . $code . ')' : '') . ($message !== '' ? ': ' . mb_strimwidth($message, 0, 200, '…') : ''), $status);
+        }
+        if (!is_array($json)) {
+            throw new \RuntimeException('kintone did not answer JSON.');
+        }
+        return $json;
+    }
+
+    /**
+     * A record of kintone (code => ['value' => ...]) from values by code, as the types of the fields
+     * of the app want them. Fields that cannot be given, or that the app does not have, are left out
+     * and named in $left.
+     *
+     * @param array<string, mixed> $values code => value (a string, a number, a list)
+     * @param array<string, array<string, mixed>> $fields the fields of the app (fields())
+     * @param array<int, string> $left the codes left out
+     * @return array<string, array{value: mixed}>
+     */
+    public static function recordFor(array $values, array $fields, array &$left = []): array
+    {
+        $record = [];
+        foreach ($values as $code => $value) {
+            $code = strval($code);
+            $type = strval($fields[$code]['type'] ?? '');
+            if (!in_array($type, static::WRITABLE, true)) {
+                $left[] = $code;
+                continue;
+            }
+            $list = is_array($value) ? array_values($value) : (is_null($value) || $value === '' ? [] : [$value]);
+            switch ($type) {
+                case 'CHECK_BOX':
+                case 'MULTI_SELECT':
+                    $value = array_map('strval', $list);
+                    break;
+                case 'USER_SELECT':
+                case 'ORGANIZATION_SELECT':
+                case 'GROUP_SELECT':
+                    $value = array_map(fn ($one) => ['code' => strval($one)], $list);
+                    break;
+                case 'NUMBER':
+                    $value = is_null($value) || $value === '' ? '' : strval(is_array($value) ? reset($value) : $value);
+                    break;
+                case 'DATE':
+                    // "2026-12-02" (a date and time of Exment: its date)
+                    $value = count($list) === 0 ? '' : substr(strval($list[0]), 0, 10);
+                    break;
+                case 'DATETIME':
+                    // with its offset ("2026-12-02T10:00:00+09:00"): kintone keeps it in UTC
+                    $time = count($list) === 0 ? false : date_create(strval($list[0]));
+                    $value = $time === false ? '' : $time->format('Y-m-d\TH:i:sP');
+                    break;
+                default:
+                    $value = is_array($value) ? implode("\n", array_map('strval', $value)) : (is_null($value) ? '' : strval($value));
+            }
+            $record[$code] = ['value' => $value];
+        }
+        return $record;
     }
 
     /**
