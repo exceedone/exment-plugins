@@ -30,7 +30,7 @@ foreach (['/admin', ''] as $prefix) {
     $check($p . 'opened directly (no referer)', $go(['referer' => '', 'dest' => '']));
     $check($p . 'a browser that sends no Sec-Fetch-Dest', $go(['dest' => '']));
     $check($p . 'Exment\'s page loading (pjax) is sent too', $go(['ajax' => false]));
-    $check($p . 'from the portal itself (an issue of another project)', $go(['referer' => $site . $prefix . '/plugins/exment_pm/EXMENT_AI#issue-ISS03004']));
+    $check($p . 'from the portal itself (an issue of another project)', $go(['referer' => $site . $prefix . '/plugins/exment_pm/DEMO#issue-DEMO-12']));
     $check($p . 'from the data page of another table', $go(['referer' => $site . $prefix . '/data/pm_issue_x/1']));
     $check($p . 'from a page of the same path on another site', $go(['referer' => 'https://other.example.invalid' . $prefix . '/data/pm_issue/3004/edit']));
     $check($p . '?raw=0 is not raw', $go(['raw' => '0']));
