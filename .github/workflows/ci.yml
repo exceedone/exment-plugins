@@ -70,6 +70,11 @@ jobs:
       - name: Plugin class on a one-type row (multi-type plugins)
         run: php groupware/tools/test-plugin-class.php
 
+      # The bars at the bottom of a page (a box to write, Send, Save) carry data-exment-fab-avoid,
+      # so a floating button at the bottom right moves up above them instead of covering them.
+      - name: Bottom bars marked for floating buttons
+        run: node .github/ci/check-fab-avoid.js
+
   php-cs-fixer:
     runs-on: ubuntu-24.04
     steps:

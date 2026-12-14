@@ -141,7 +141,7 @@
         <div class="sd-sub sd-foot">{{ $T('v_settings.a_link_is_a_long') }}</div>
     </div>
 
-    <div class="sd-savebar">
+    <div class="sd-savebar" data-exment-fab-avoid>
         <button class="sd-btn primary big" type="submit"><i class="fa fa-save" aria-hidden="true"></i>{{ $T('v_settings.save_settings') }}</button>
         <span class="sd-sub">{{ $T('v_settings.saves_all_the_settings_of') }}</span>
     </div>
