@@ -34,6 +34,11 @@ class Lang
             'exists' => 'その名前のテーブルは、もうあります。',
             'bad_name' => 'テーブル名は、半角の英小文字で始まり、英小文字・数字・_ だけで 30 文字までにしてください。',
             'admin_only' => 'システム管理者だけが使えます。',
+            'allow_export' => 'kintone へ送る（送り出しを許すときは yes と書く）',
+            'export_off' => 'このつながりは送り出しを許していません。つながりの設定の「kintone へ送る」に yes と書くと、送れるようになります（API トークンには「レコード追加」「レコード編集」の権限がいります）。',
+            'export_left' => '送らない項目（kintone で決まる項目、ファイル、表、アプリにない項目）：:fields',
+            'export_gone' => 'kintone のレコード :id がありません（消されたかもしれません）。送りませんでした。',
+            'export_nothing' => '送る項目がありません。割り付けの項目の対応を確かめてください。',
         ],
         'en' => [
             'domain' => 'Subdomain (xxxx.cybozu.com)',
@@ -61,6 +66,11 @@ class Lang
             'exists' => 'A table of that name is already there.',
             'bad_name' => 'A table name starts with a lowercase letter and has only lowercase letters, digits and _, 30 characters at most.',
             'admin_only' => 'System administrators only.',
+            'allow_export' => 'Send to kintone (write yes to allow the export)',
+            'export_off' => 'This connection does not allow the export. Write yes in "Send to kintone" of the connection to send (an API token needs the permissions to add and edit records).',
+            'export_left' => 'Fields not sent (made by kintone, files, tables, or not in the app): :fields',
+            'export_gone' => 'The record :id is not in kintone (it may have been deleted). Nothing was sent.',
+            'export_nothing' => 'There is no field to send. Check the fields of the mapping.',
         ],
     ];
 

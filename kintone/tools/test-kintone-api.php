@@ -133,5 +133,71 @@ try {
 }
 check('an error', $error === 'kintone answered HTTP 401: ユーザーのパスワード認証に失敗しました。');
 
+// the export: a record of kintone from values, as the types of the fields want them
+$fields = [
+    'title' => ['type' => 'SINGLE_LINE_TEXT'],
+    'memo' => ['type' => 'MULTI_LINE_TEXT'],
+    'amount' => ['type' => 'NUMBER'],
+    'due' => ['type' => 'DATE'],
+    'at' => ['type' => 'DATETIME'],
+    'tags' => ['type' => 'CHECK_BOX'],
+    'owner' => ['type' => 'USER_SELECT'],
+    'status' => ['type' => 'DROP_DOWN'],
+    'no' => ['type' => 'RECORD_NUMBER'],
+    'files' => ['type' => 'FILE'],
+    'creator' => ['type' => 'CREATOR'],
+];
+$left = [];
+$record = KintoneApi::recordFor([
+    'title' => 'A title',
+    'memo' => ['line 1', 'line 2'],
+    'amount' => 1200,
+    'due' => '2026-12-02 10:00:00',
+    'at' => '2026-12-02T10:00:00+09:00',
+    'tags' => 'one',
+    'owner' => ['taro', 'hanako'],
+    'status' => 'Open',
+    'no' => '12',
+    'files' => ['a.pdf'],
+    'creator' => 'taro',
+    'not_in_the_app' => 'x',
+], $fields, $left);
+check('export: text', $record['title'] === ['value' => 'A title']);
+check('export: lines', $record['memo'] === ['value' => "line 1\nline 2"]);
+check('export: number as text', $record['amount'] === ['value' => '1200']);
+check('export: date', $record['due'] === ['value' => '2026-12-02']);
+check('export: date and time with its offset', $record['at'] === ['value' => '2026-12-02T10:00:00+09:00']);
+check('export: one value of a check box as a list', $record['tags'] === ['value' => ['one']]);
+check('export: users by code', $record['owner'] === ['value' => [['code' => 'taro'], ['code' => 'hanako']]]);
+check('export: a select', $record['status'] === ['value' => 'Open']);
+sort($left);
+check('export: made by kintone, files, not in the app: left out', $left === ['creator', 'files', 'no', 'not_in_the_app'] && !isset($record['no'], $record['files'], $record['creator']));
+$left = [];
+check('export: empty values', KintoneApi::recordFor(['title' => null, 'tags' => '', 'due' => null], $fields, $left) === ['title' => ['value' => ''], 'tags' => ['value' => []], 'due' => ['value' => '']]);
+
+// the export: written with POST/PUT and a JSON body; errors with kintone's code
+$written = [];
+$api = new KintoneApi(fn () => [200, '{}', 'application/json'], function (string $method, string $path, array $body) use (&$written) {
+    $written[] = [$method, $path, $body];
+    return $method === 'POST' ? [200, json_encode(['id' => '41', 'revision' => '1'])] : [200, json_encode(['revision' => '2'])];
+});
+check('export: add', $api->write('POST', '/k/v1/record.json', ['app' => '7', 'record' => ['title' => ['value' => 'x']]])['id'] === '41');
+check('export: change', $api->write('PUT', '/k/v1/record.json', ['app' => '7', 'id' => '41', 'record' => []])['revision'] === '2');
+check('export: what was written', $written[0][0] === 'POST' && $written[1][0] === 'PUT' && $written[1][2]['id'] === '41');
+$error = null;
+try {
+    (new KintoneApi(fn () => [200, '{}', 'application/json'], fn () => [404, json_encode(['code' => 'GAIA_RE01', 'message' => '指定したレコード（id: 41）が見つかりません。'])]))->write('PUT', '/k/v1/record.json', []);
+} catch (RuntimeException $e) {
+    $error = $e;
+}
+check('export: the code of the error', $error !== null && str_contains($error->getMessage(), 'GAIA_RE01') && $error->getCode() === 404);
+$error = null;
+try {
+    (new KintoneApi(fn () => [200, '{}', 'application/json']))->write('POST', '/k/v1/record.json', []);
+} catch (RuntimeException $e) {
+    $error = $e;
+}
+check('export: no way to write', $error !== null);
+
 echo $failed ? "\n$failed failed\n" : "\nall passed\n";
 exit($failed ? 1 : 0);

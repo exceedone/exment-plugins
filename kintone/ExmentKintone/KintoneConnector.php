@@ -41,6 +41,8 @@ class KintoneConnector implements SyncConnector
             'domain' => Lang::t('domain'),
             'apps' => Lang::t('apps'),
             'login' => Lang::t('login'),
+            // the export (Exment 7.3.2 or later): off unless "yes" is written
+            'allow_export' => Lang::t('allow_export'),
         ];
     }
 
@@ -208,9 +210,8 @@ class KintoneConnector implements SyncConnector
             }
             $headers['X-Cybozu-Authorization'] = base64_encode($login . ':' . $password);
         }
-        return new KintoneApi(function (string $path, array $query) use ($host, $headers) {
-            $url = 'https://' . $host . $path;
-            // checked as a webhook of Exment: https, not the server itself, the address checked
+        // checked as a webhook of Exment: https, not the server itself, the address checked
+        $options = function (string $url) use ($host): array {
             $ips = WebhookUrlGuard::allowedIps($url);
             if ($ips === null) {
                 throw new SyncException(Lang::t('not_allowed', ['host' => $host]));
@@ -220,8 +221,18 @@ class KintoneConnector implements SyncConnector
                 $ip = $ips[0];
                 $options['curl'] = [CURLOPT_RESOLVE => [$host . ':443:' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
             }
-            $response = Http::withHeaders($headers)->withOptions($options)->timeout(30)->connectTimeout(5)->get($url, $query);
+            return $options;
+        };
+        return new KintoneApi(function (string $path, array $query) use ($host, $headers, $options) {
+            $url = 'https://' . $host . $path;
+            $response = Http::withHeaders($headers)->withOptions($options($url))->timeout(30)->connectTimeout(5)->get($url, $query);
             return [$response->status(), $response->body(), strval($response->header('Content-Type'))];
+        }, function (string $method, string $path, array $body) use ($host, $headers, $options) {
+            // the export (KintoneExportConnector): a record added or changed
+            $url = 'https://' . $host . $path;
+            $request = Http::withHeaders($headers)->withOptions($options($url))->timeout(30)->connectTimeout(5)->asJson();
+            $response = strtoupper($method) === 'PUT' ? $request->put($url, $body) : $request->post($url, $body);
+            return [$response->status(), $response->body()];
         });
     }
 

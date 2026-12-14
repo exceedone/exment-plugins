@@ -160,6 +160,13 @@ jobs:
         working-directory: .github/ci
         run: php ../../groupware/tools/test-plugin-class.php --exment
 
+      # The export of the kintone connector against this Exment (7.3 and 8.0): the class implements
+      # the interfaces of the data sync, the plugin registers it, a record is tried and sent to a
+      # fake kintone (ExmentKintone)
+      - name: kintone export check (with Exment)
+        working-directory: .github/ci
+        run: php ../../kintone/tools/test-kintone-export.php
+
   exmentpm-script:
     runs-on: ubuntu-24.04
     steps:
