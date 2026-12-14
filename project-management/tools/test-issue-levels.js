@@ -131,20 +131,20 @@ test('the box of the children lists those in other projects the user may open, c
     const make = (D) => new Function('L', 'esc', 'D',
         functionSource(detail, 'crossChildren') + functionSource(detail, 'crossChildRows') + '; return { crossChildren, crossChildRows };')(
         { xkids_n: 'ほかのプロジェクトの子 :n' }, (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), D);
-    const shown = { id: 3127, k: 'EXMENT_IDEAS-3127', s: 'Edge <Agent>', p: 'Exment Ideas',
-        u: 'https://ex1task.exments.com/plugins/exment_pm/EXMENT_IDEAS#issue-ISS03127', done: 1 };
+    const shown = { id: 27, k: 'IDEAS-27', s: 'Edge <Agent>', p: 'Ideas',
+        u: 'https://example.com/plugins/exment_pm/IDEAS#issue-IDEAS-27', done: 1 };
     // a prefetched detail carries no xrel: the page's list of them is used
-    let f = make({ xkids: { 3072: [shown, { hidden: 1 }] } });
-    let xc = f.crossChildren(3072, {});
+    let f = make({ xkids: { 12: [shown, { hidden: 1 }] } });
+    let xc = f.crossChildren(12, {});
     assert.strictEqual(xc.all, 2);
     assert.strictEqual(xc.shown.length, 1);
     assert.strictEqual(xc.hidden, 1);
     const rows = f.crossChildRows(xc);
-    assert.ok(rows.indexOf('EXMENT_IDEAS-3127') >= 0 && rows.indexOf('Edge &lt;Agent>') >= 0);
-    assert.ok(rows.indexOf('<a class="pp-xpj" href="https://ex1task.exments.com/plugins/exment_pm/EXMENT_IDEAS#issue-ISS03127">Exment Ideas</a>') >= 0, 'the badge opens it in its project');
+    assert.ok(rows.indexOf('IDEAS-27') >= 0 && rows.indexOf('Edge &lt;Agent>') >= 0);
+    assert.ok(rows.indexOf('<a class="pp-xpj" href="https://example.com/plugins/exment_pm/IDEAS#issue-IDEAS-27">Ideas</a>') >= 0, 'the badge opens it in its project');
     assert.ok(rows.indexOf('ほかのプロジェクトの子 1') >= 0, 'the hidden one only counted');
     // the detail's own list, when it has one, is used
-    xc = f.crossChildren(3072, { xrel: { children: [{ hidden: true }] } });
+    xc = f.crossChildren(12, { xrel: { children: [{ hidden: true }] } });
     assert.deepStrictEqual([xc.all, xc.shown.length, xc.hidden], [1, 0, 1]);
     assert.strictEqual(f.crossChildRows(xc).indexOf('pp-xpj'), -1);
     // none
