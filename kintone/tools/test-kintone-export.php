@@ -138,12 +138,13 @@ $fakeRecord = function (array $values): CustomValue {
         public array $fake = [];
 
         /**
-         * Without a table: Exment's constructor is not called.
+         * Without a table: Exment's constructor is not called; the values are the attributes.
          *
          * @param array<string, mixed> $attributes
          */
         public function __construct(array $attributes = [])
         {
+            $this->fake = $attributes;
         }
 
         public function getValue($column, $label = false, $options = [])
