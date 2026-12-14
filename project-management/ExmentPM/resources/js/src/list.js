@@ -38,6 +38,8 @@
     var LAST_TAB_ANY_KEY = 'pmportal.tab.u' + String(D.me || 0);
     var LAST_TABS = { home: 1, board: 1, issues: 1, gantt: 1, burndown: 1, wiki: 1, files: 1 };
     function lastTabSave(scr) {
+        // an issue read in the panel is not a visit to this project's tabs
+        if (PP_FRAME) { return; }
         var tab = scr === 'issue' ? 'issues' : scr;
         if (!LAST_TABS[tab]) { return; }
         try {
@@ -135,11 +137,9 @@
         return vis;
     }
     function syncTreeControls(parents) {
-        var btn = document.getElementById('pp-tree-btn');
-        if (btn) {
-            btn.classList.toggle('active', TREE_ON);
-            btn.setAttribute('aria-pressed', TREE_ON ? 'true' : 'false');
-        }
+        // 親子で表示: a box in the 表示 menu
+        var btn = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-tree-btn'));
+        if (btn && btn.checked !== TREE_ON) { btn.checked = TREE_ON; }
         ['pp-tree-open', 'pp-tree-close'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) { el.hidden = !TREE_ON || !parents; }
@@ -302,7 +302,14 @@
         });
     }
     var ST_RANK = {};
-    (D.statuses || []).forEach(function (s, n) { ST_RANK[s.k] = n; });
+    // a copy of a status sorts with the first of its name (stSame)
+    function stRanks() {
+        var rank = {};
+        (D.statuses || []).forEach(function (s, n) { rank[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { if (s.same && own(rank, s.same) !== undefined) { rank[s.k] = rank[s.same]; } });
+        return rank;
+    }
+    ST_RANK = stRanks();
 
     // A milestone has no ordinal of its own; it is due on a date, and the ones
     // with no date belong after the ones that have one. \uffff sorts above any
@@ -328,7 +335,7 @@
         pr: { t: false, v: function (i) { return metaRank(D.priorities, i.pr); } },
         ms: { t: true, v: function (i) { return msSortKey(i.ms); } },
         cat: { t: true, v: function (i) { return (i.cat && i.cat.length) ? String(own(D.categories, i.cat[0]) || '') : ''; } },
-        sd: { t: false, v: function (i) { return i.sd || ''; } },
+        sd: { t: false, v: function (i) { return i.sd ? i.sd + ' ' + (i.stm || '00:00') : ''; } },
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
@@ -357,9 +364,25 @@
             if (typeof k === 'string') { OCOL_ON[k] = true; }
         });
     } catch (e) { /* ignore */ }
+    // The view of the list (the 表示 menu, with the columns above): long subjects on one
+    // line cut with … (the whole subject on hover), or wrapped. Kept in this browser, like
+    // the columns.
+    var WRAP_KEY = 'pmportal.listwrap';
+    var LIST_WRAP = false;
+    try { LIST_WRAP = localStorage.getItem(WRAP_KEY) === '1'; } catch (e) { /* ignore */ }
+    function listWrapSave(on) {
+        LIST_WRAP = !!on;
+        try { if (LIST_WRAP) { localStorage.setItem(WRAP_KEY, '1'); } else { localStorage.removeItem(WRAP_KEY); } } catch (e) { /* ignore */ }
+    }
+    function listWrapApply() {
+        var sec = document.getElementById('pp-issues');
+        if (sec) { sec.classList.toggle('pp-wrapsub', LIST_WRAP); }
+        var box = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-lv-wrap'));
+        if (box && box.checked !== LIST_WRAP) { box.checked = LIST_WRAP; }
+    }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
     // the custom attributes' columns after them
-    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
+    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(/** @type {any} */ (atOcols())); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
         try { localStorage.setItem(OCOL_KEY, JSON.stringify(Object.keys(OCOL_ON))); } catch (e) { /* ignore */ }
@@ -383,9 +406,12 @@
                 th.hidden = !offered.some(function (c) { return c.k === k && own(OCOL_ON, k); });
             });
         }
+        // the 表示 menu is always there (件名を折り返す); its columns part only with columns to offer
         var wrap = document.getElementById('pp-oc-wrap');
-        if (wrap) { wrap.hidden = !offered.length; }
-        var menu = document.getElementById('pp-oc-menu');
+        if (wrap) { wrap.hidden = false; }
+        var colsHead = document.getElementById('pp-oc-colsh');
+        if (colsHead) { colsHead.hidden = !offered.length; }
+        var menu = document.getElementById('pp-oc-cols') || document.getElementById('pp-oc-menu');
         if (menu && !menu._ppBuilt && offered.length) {
             menu._ppBuilt = true;
             menu.innerHTML = offered.map(function (c) {
@@ -529,6 +555,8 @@
         if (parseHash().path !== 'issues') { return; }
         var q = filterToQuery();
         listLastSave(q);
+        // under the panel of an issue the address is the panel's: the list's is kept for when it closes
+        if (PP_UNDER !== null) { PP_UNDER = '#issues' + (q ? '?' + q : ''); return; }
         if (!history.replaceState) { return; }
         history.replaceState(null, '', '#issues' + (q ? '?' + q : ''));
     }
@@ -626,20 +654,21 @@
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
-    // status ids are, since each project has its own.
+    // status ids are, since each project has its own. A project that holds
+    // its list twice hides the 完了 of both copies (stSame).
     var ST_NOT_DONE = '!done';
     function finalDoneStatus() {
         var last = '';
-        (D.statuses || []).forEach(function (s) { if (s.done) { last = s.k; } });
+        stOwn().forEach(function (s) { if (s.done) { last = String(s.k); } });
         return last;
     }
     function stMatch(st, want) {
         if (!want) { return true; }
         if (want === ST_NOT_DONE) {
             var fin = finalDoneStatus();
-            return fin ? st !== fin : !isDone(st);
+            return fin ? stSame(st) !== fin : !isDone(st);
         }
-        return st === want;
+        return stSame(st) === stSame(want);
     }
 
     // S18: 自分が担当 counts this project only; the dashboard has them all.
@@ -648,7 +677,7 @@
         return '<a class="pp-mine-all" href="' + esc(D.urls.projects) + '">' + esc(L.mine_all) + ' <i class="fa fa-angle-right"></i></a>';
     }
     // S11, M7: a pencil in each cell that can be changed in place; one press
-    // opens the same editor a double-click does (edCell), which stays.
+    // opens the same editor a click, a double-click or Enter on the cell does (edCell).
     function edPen() {
         return BULK_ON ? '<button type="button" class="pp-ed-pen" tabindex="-1" title="' + esc(L.ed_pen) + '" aria-label="' + esc(L.ed_pen) + '"><i class="fa fa-pencil"></i></button>' : '';
     }
@@ -660,8 +689,7 @@
             if (ev.target.closest && ev.target.closest('.pp-empty-clear')) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                var clear = document.getElementById('pp-f-clear');
-                if (clear) { clear.click(); }
+                filtersReset();
                 return;
             }
             var pen = ev.target.closest && ev.target.closest('.pp-ed-pen');
@@ -695,27 +723,36 @@
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
             esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
-            esc(L.f_not_done || '完了以外') + '<span class="ct">' +
+            esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
-            tabs += '<button class="bl-sttab' + (FILTER.st === s.k ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
+            tabs += '<button class="bl-sttab' + (FILTER.st !== '' && FILTER.st !== ST_NOT_DONE && stSame(FILTER.st) === String(s.k) ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
                 '<span class="dot" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + '<span class="ct">' + n + '</span></button>';
         });
         document.getElementById('pp-sttabs').innerHTML = tabs;
 
         var chips = '';
+        // Counted over the whole project, like the status tabs above -
+        // a count that moved with the other filters would make the row
+        // read as a running total rather than as a set of shortcuts.
+        QCHIP_COUNTS = {};
+        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
-            // Counted over the whole project, like the status tabs above -
-            // a count that moved with the other filters would make the row
-            // read as a running total rather than as a set of shortcuts.
-            var n = (D.issues || []).filter(c.t).length;
+            if (plan.row.indexOf(c.k) < 0) { return; }
             var on = FILTER.q === c.k;
             chips += '<button type="button" class="bl-qchip' + (c.warn ? ' warn' : '') + (on ? ' active' : '') +
                 '" data-q="' + c.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + n + '</span></button>';
+                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + QCHIP_COUNTS[c.k] + '</span></button>';
         });
+        if (plan.more.length) {
+            chips += '<button type="button" class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true">' + esc(L.q_more) +
+                ' <i class="fa fa-caret-down"></i></button>';
+        }
         document.getElementById('pp-qchips').innerHTML = chips + mineAllLink();
 
         var selAs = document.getElementById('pp-f-as');
@@ -794,12 +831,7 @@
         setVal('pp-f-rl', FILTER.rl);
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
-        setVal('pp-jump', FILTER.kw);
         setVal('pp-pg-size', String(PAGE.size));
-        // Offered only when there is something to clear, so the row does not
-        // carry a permanently dead link.
-        var clear = document.getElementById('pp-f-clear');
-        if (clear) { clear.hidden = !anyFilter(); }
     }
     function anyFilter() {
         if (sortActive()) { return true; }
@@ -843,10 +875,22 @@
             if (FILTER.rl && !rlMatch(i, FILTER.rl)) { return false; }
             if (FILTER.df && String(i.df || '') !== String(FILTER.df)) { return false; }
             if (atf && !atRowMatch(i, atDefList, atf)) { return false; }
-            if (kw && (i.key + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
+            if (kw && (i.key + ' ' + (i.ik || '') + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
 
             return true;
         }).sort(sortCmp());
+    }
+    // The priority in the list. The middle one (中, Backlog's arrow to the right) shows too,
+    // as a quiet grey badge (pp-prio-mid), so the ones that differ still stand out and an
+    // empty cell only ever means "no priority".
+    function prioListMark(p) {
+        var o = own(D.priorities, p);
+        if (o && o.arrow === 'right') {
+            return '<span class="bl-prio pp-prio-mid" title="' + esc(o.l) + '">' +
+                '<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="' + ARROWS.right + '"/></svg>' +
+                esc(o.l) + '</span>';
+        }
+        return prio(p);
     }
     function renderIssues() {
         dropCarriedFilterIfEmpty();
@@ -855,6 +899,8 @@
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
+        // the filters in use in the row, the others behind ＋条件 (list-bar.js)
+        fbarLayout();
         renderSortHead();
         var ocols = ocolsShown();
 
@@ -880,12 +926,10 @@
 
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
-        // tree mode: the ▼/▶ toggles get a column of their own at the left
-        // (inside the subject they were hard to read)
-        // tree mode only: a narrow column left of 件名 holds the indent and
-        // the ▼/▶ or └, so the subject cell stays clean
-        var tHead = document.getElementById('pp-tcol-head');
-        if (tHead) { tHead.hidden = !TREE_ON; tHead.textContent = L.col_tree; }
+        // tree mode: the indent and the ▼/▶ (or └) at the start of the subject cell, in a slot of
+        // one width, so the subjects of one level start at one place (no column of their own:
+        // it took a column's width and a gap for a 9px mark)
+        listWrapApply();
 
         var onPage = {};
         if (TREE_ON) { page.forEach(function (e) { onPage['i' + e.i.id] = true; }); }
@@ -895,8 +939,11 @@
         page.forEach(function (item) {
             shown++;
             var i = TREE_ON ? item.i : item;
-            var parent = i.parent && issueById(i.parent)
-                ? '<span class="parent">' + esc(issueById(i.parent).key) + ' &gt;</span>' : '';
+            // the parent: 「親 425 ›」, a link to it (its whole key and subject on hover)
+            var par = i.parent ? issueById(i.parent) : null;
+            var parent = par
+                ? '<a class="parent" href="#issue-' + esc(keyRef(par)) + '" title="' + esc(L.lbl_parent + ': ' + par.key + ' ' + par.subject) + '">' +
+                    esc(String(L.parent_pfx || ':n').replace(':n', keyNum(par))) + ' ›</a>' : '';
             var tgl = '', ind = '';
             if (TREE_ON) {
                 // The "KEY >" prefix is only needed where the parent is not the
@@ -907,39 +954,44 @@
                     ? '<a href="javascript:void(0);" role="button" class="pp-tgl" data-tgl="' + esc(i.id) +
                         '" aria-expanded="' + (folded ? 'false' : 'true') + '" title="' +
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
-                        (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
+                        '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
-                // ▼/▶ (with the child count) there, a leaf child shows "└"
+                // ▼/▶ (with the child count) there, a leaf child shows "└", a leaf at the top an empty slot
                 ind = '<span class="pp-tind" style="padding-left:' + (Math.min(item.depth, 10) * 16) + 'px;" data-depth="' + item.depth + '">' +
-                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '')) + '</span>';
+                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '<span class="pp-tsp"></span>')) + '</span>';
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
-                (TREE_ON && item.n > 0 ? ' pp-tpar' : '');
+                (TREE_ON && item.n > 0 ? ' pp-tpar' : '') +
+                // an issue with children (in the tree or not): its subject in bold
+                (ru['i' + i.id] ? ' pp-haskid' : '');
             var ms = own(D.milestones, i.ms);
             rows += '<tr data-issue="' + esc(i.id) + '"' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>' +
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
                     (own(SEL, i.id) ? ' checked' : '') + '></td>' : '') +
                 '<td>' + starBtn('star', D.issue_table, i.id, i.star, i.my_star) + '</td>' +
-                '<td' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
+                '<td class="c-ty"' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
                 '<td><a class="bl-key" href="#issue-' + esc(keyRef(i)) + '" title="' + esc(i.key) + '">' + esc(keyNum(i)) + '</a>' + ikCopyButton(i) + '</td>' +
                 (aliasOn() ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
-                // indent/toggle in a fixed slot on the left, subject and 件名サブ
-                // stacked to its right so both lines start at the same place
-                (TREE_ON ? '<td class="pp-tcol">' + ind + '</td>' : '') +
-                '<td class="sub">' + (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) + esc(i.subject) +
-                    (i.sub ? '<div class="pp-subsub">' + esc(i.sub) + '</div>' : '') + '</td>' +
-                '<td>' + avlist(i.as) + '</td>' +
+                // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
+                // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
+                '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
+                    // the unread dot says what it is (a tooltip, and read out)
+                    (i.unread ? '<span class="pp-udot" role="img" title="' + esc(L.row_unread) + '" aria-label="' + esc(L.row_unread) + '"></span>' : '') + parent + rcMark(i) +
+                    '<span class="pp-stx">' + esc(i.subject) + '</span>' +
+                    (i.sub ? '<span class="pp-subsub">' + esc(i.sub) + '</span>' : '') + '</div></td>' +
+                '<td class="c-as">' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
-                '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
+                '<td class="c-st"' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
+                '<td class="c-pr"' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
-                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(d2(i.sd)) + edPen() + '</td>' +
-                '<td' + edAttr('dd') + '>' + dueCell(i) + edPen() + '</td>' +
-                '<td>' + pbar(i.pg) + rollupBadge(ru, i.id) + '</td>' +
-                '<td class="up">' + esc(i.up) + '</td></tr>';
+                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
+                // an empty cell is empty (no —)
+                '<td' + edAttr('dd') + '>' + (i.dd ? dueCell(i) : '') + edPen() + '</td>' +
+                '<td class="pg">' + pgLine(i.pg, ru['i' + i.id]) + xkidsBadge(i.id) + '</td>' +
+                '<td class="up">' + esc(dateShort(i.up, D.today)) + '</td></tr>';
         });
         // M10: a list emptied by its filters says so, with the way out.
         if (!rows && D.issues.length && anyFilter()) {
@@ -947,10 +999,70 @@
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the count and the conditions in use, right above the table
+        renderCond(matched.length);
+        // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
+        ppListWarm();
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);
+        xpjHint(FILTER.kw, matched.length);
         ppListFit();
+    }
+    // The keyword in the other projects too: the issue asked for by its key when it is another
+    // project's, else how many of the other projects' issues match. Only the projects this user
+    // may open (the bar's search answers for them alone). A press opens the bar's search.
+    var XPJ_TIMER = null, XPJ_SEQ = 0, XPJ_LAST = '';
+    function xpjHint(kw, matched) {
+        var box = document.getElementById('pp-xpj');
+        var bar = document.getElementById('pp-top');
+        var url = bar && bar.getAttribute('data-search-url');
+        kw = String(kw || '').trim();
+        if (!box || !url || !D.project || !D.project.id || kw.length < 2) {
+            if (box) { box.hidden = true; box.textContent = ''; }
+            XPJ_LAST = '';
+            return;
+        }
+        if (kw === XPJ_LAST) { return; }
+        clearTimeout(XPJ_TIMER);
+        var mine = ++XPJ_SEQ;
+        XPJ_TIMER = setTimeout(function () {
+            fetch(url + '?q=' + encodeURIComponent(kw) + '&exclude=' + encodeURIComponent(D.project.id), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (json) {
+                if (mine !== XPJ_SEQ) { return; }
+                XPJ_LAST = kw;
+                var items = (json && Array.isArray(json.items)) ? json.items : [];
+                box.textContent = '';
+                if (!items.length) { box.hidden = true; return; }
+                var exact = items[0] && items[0].x ? items[0] : null;
+                if (exact) {
+                    var a = document.createElement('a');
+                    a.href = String(exact.u || '#');
+                    a.className = 'pp-xpj-exact';
+                    a.style.marginRight = '14px';
+                    a.textContent = L.xpj_exact + ' ' + exact.k + ' ' + (exact.s || '') + ' (' + (exact.p || '') + ')';
+                    box.appendChild(a);
+                }
+                var rest = items.length - (exact ? 1 : 0);
+                if (rest > 0 || json.more) {
+                    var b = document.createElement('a');
+                    b.href = 'javascript:void(0);';
+                    b.className = 'pp-xpj-more';
+                    b.textContent = String(L.xpj_other).replace(':n', String(rest) + (json.more ? '+' : ''));
+                    b.addEventListener('click', function () {
+                        var q = document.getElementById('pp-top-q');
+                        if (!q) { return; }
+                        q.value = kw;
+                        q.focus();
+                        q.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    box.appendChild(b);
+                }
+                box.hidden = false;
+            }).catch(function () {});
+        }, matched ? 600 : 250);
     }
 
     // `matched` is how many issues pass the filters; in tree mode `total` is
@@ -973,7 +1085,7 @@
         pageNumbers(PAGE.no, pages).forEach(function (n) {
             if (n === 0) { html += '<span class="gap">…</span>'; return; }
             html += '<button type="button" data-pg="' + n + '"' + (n === PAGE.no ? ' aria-current="true"' : '') +
-                ' title="' + esc(String(L.pg_page).replace(':no', n)) + '">' + n + '</button>';
+                ' title="' + esc(String(L.pg_page).replace(':no', /** @type {any} */ (n))) + '">' + n + '</button>';
         });
         html += '<button type="button" data-pg="' + (PAGE.no + 1) + '"' +
             (PAGE.no >= pages ? ' disabled' : '') + '>' + esc(L.pg_next) + '</button>';
@@ -1018,7 +1130,7 @@
         bar.hidden = !BULK_ON || n === 0;
         if (n) {
             fillBulkSelects();
-            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', n);
+            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', /** @type {any} */ (n));
         }
         var all = document.getElementById('pp-chk-all');
         if (all) {
@@ -1045,7 +1157,7 @@
             return sel;
         };
         var st = start('pp-bk-st', L.col_st, false);
-        (D.statuses || []).forEach(function (s) { st.add(new Option(s.l, s.k)); });
+        stOwn().forEach(function (s) { st.add(new Option(s.l, s.k)); });
 
         var as = start('pp-bk-as', L.f_as, true);
         Object.keys(D.users || {}).sort(function (a, b) {
@@ -1101,7 +1213,7 @@
         var head = document.createElement('div');
         head.className = 'hd';
         var title = document.createElement('span');
-        title.textContent = String(L.bk_failed_title).replace(':count', list.length);
+        title.textContent = String(L.bk_failed_title).replace(':count', /** @type {any} */ (list.length));
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'x';
@@ -1242,7 +1354,7 @@
         var at = -1;
         list.forEach(function (item, n) { if (item.n === name) { at = n; } });
         if (at < 0 && list.length >= SAVED_MAX) {
-            toast(String(L.sf_full).replace(':max', SAVED_MAX), true);
+            toast(String(L.sf_full).replace(':max', /** @type {any} */ (SAVED_MAX)), true);
             return;
         }
         var entry = { n: name, f: {}, s: { by: SORT.by, dir: SORT.dir } };
@@ -1281,7 +1393,17 @@
     // reader was standing on, so the filter rewriting the address bar is not
     // mistaken for a move between tabs. When the data on screen was fetched is
     // D.now, which the server stamps into the payload it builds.
-    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: 0, path: parseHash().path };
+    // The page brought its data and its stamp just now, so the first
+    // question waits its floor like any other (it used to count from 0: the
+    // first tab click or alt-tab after a switch asked at once).
+    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path, etag: ppDataEtag() };
+    // The word the page's data came with (the ETag of the project's data). Sent back when the
+    // page asks for the data because the stamp moved: while the word still names the data the
+    // server answers "not modified" and builds nothing.
+    function ppDataEtag() {
+        var el = document.getElementById('pmportal-data');
+        return el ? String(el.getAttribute('data-etag') || '') : '';
+    }
     // How old the last answer has to be before asking again. Returning to the
     // window fires on every alt-tab and gets the long floor; clicking a tab
     // inside the page is a deliberate "show me this" and gets the short one.
@@ -1336,6 +1458,9 @@
         if (FM.el && !FM.el.hidden) { return false; }
         if (NED.el && !NED.el.hidden) { return false; }
         if (!detailOnly && selIds().length) { return false; }
+        // A cell of the list open for editing (edCell): a redraw (the tab or the window
+        // coming back, a change seen elsewhere) took the picker away mid-choice.
+        if (!detailOnly && document.querySelector('#pp-issue-rows .pp-ed-in')) { return false; }
         // A comment being rewritten in place is half-written work too, and a
         // redraw of the timeline is exactly what takes its box away.
         if (document.querySelector('#pp-d-timeline .cedit')) { return false; }
@@ -1358,19 +1483,22 @@
                 if (flash) {
                     try { sessionStorage.setItem('pp-ne-saved-flash', flash); } catch (e) { /* private mode */ }
                 }
-                if (hash) { location.hash = hash; }
+                if (hash) { ppHashGo(hash); }
                 location.reload();
                 return;
             }
             if (flash) { toast(flash); }
-            if (hash && location.hash.slice(1) !== hash) { location.hash = hash; }
+            if (hash && location.hash.slice(1) !== hash) { ppHashGo(hash); }
         });
     }
     // quiet: the caller has already said something about why the data moved,
     // so a second toast would only talk over it.
     // done: called with whether the screen really was rebuilt, for a caller
     // that has a fallback to fall back to.
-    function refreshData(quiet, done) {
+    // ifChanged: asked because the stamp moved (checkStamp) - the server may answer "not
+    // modified". Every other reading (the "refresh" button, after the reader's own change)
+    // asks for the data built afresh.
+    function refreshData(quiet, done, ifChanged) {
         if (!(D.urls && D.urls.data)) {
             if (done) { done(false); }
             return;
@@ -1380,6 +1508,7 @@
             // this caller has just changed - a bulk edit, a card saved on the
             // board - so it would land showing the state before. It goes
             // round once more when it lands instead.
+            // (built afresh when it goes round: this caller has just changed something)
             LIVE.again = LIVE.again || { quiet: true, dones: [] };
             if (!quiet) { LIVE.again.quiet = false; }
             if (done) { LIVE.again.dones.push(done); }
@@ -1390,9 +1519,14 @@
         var seq = ++DET_SEQ;
         var btn = root.querySelector('.pp-refresh');
         if (btn) { btn.classList.add('busy'); }
-        $.ajax({ url: D.urls.data, dataType: 'json', cache: false })
-            .done(function (res) {
+        var conditional = !!ifChanged && !!LIVE.etag && !D.light;
+        var dataUrl = String(D.urls.data);
+        if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }
+        $.ajax({ url: dataUrl, dataType: 'json', cache: false, headers: conditional ? { 'If-None-Match': '"' + LIVE.etag + '"' } : {} })
+            .done(function (res, textStatus, xhr) {
                 if (!alive()) { return; }
+                // not modified: the data this page holds is the project's data
+                if (xhr && xhr.status === 304) { ok = true; return; }
                 if (!res || !res.ok || !res.payload) { toast(errText(null, res, L.rf_fail), true); return; }
                 if (!safeToRefresh()) { markStale(true); return; }
                 // A redraw that stops half way leaves the screens drawn from
@@ -1402,6 +1536,7 @@
                 // back to loading the page, and the next change is still seen.
                 try {
                     adoptPayload(res.payload, seq);
+                    LIVE.etag = String((xhr && xhr.getResponseHeader && xhr.getResponseHeader('ETag')) || '').replace(/^W\//, '').replace(/"/g, '');
                 } catch (e) {
                     if (window.console && console.error) { console.error(e); }
                     markStale(true);
@@ -1436,6 +1571,8 @@
         // has no assignees, no key and no links, and the first screen that
         // reads one stops the whole redraw.
         unpackRows(next);
+        // in the panel: the list of the page above is from the older data too
+        if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }
         // an issue just opened (or marked by hand) stays as the reader left it
         applyLocalReads(next);
         D = next;
@@ -1445,8 +1582,8 @@
         AR.busy = null;
         if (AR.show) { loadArchived().then(function () { if (alive()) { renderIssues(); } }); }
         ST = {};
-        ST_RANK = {};
-        (D.statuses || []).forEach(function (s, n) { ST[s.k] = s; ST_RANK[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+        ST_RANK = stRanks();
         LIVE.stamp = String(D.stamp || '');
         // Something in this project moved, which is the whole reason this
         // payload was fetched. Every form built from the old one would open
@@ -1470,7 +1607,7 @@
         // arrived; leaving them would keep offering a milestone that has been
         // deleted and hide the member who joined this morning.
         ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat', 'pp-f-rl', 'pp-f-df'].forEach(function (id) {
-            var sel = document.getElementById(id);
+            var sel = /** @type {HTMLSelectElement} */ (document.getElementById(id));
             while (sel && sel.options.length > 1) { sel.remove(1); }
             // the people of the role filter come in groups
             if (sel) { sel.querySelectorAll('optgroup').forEach(function (g) { g.remove(); }); }
@@ -1499,14 +1636,25 @@
     // floor underneath it so a burst of navigation asks it once.
     function checkStamp(gap) {
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
+        // behind a closed panel nobody is looking at this page
+        if (ppPanelFrameIdle()) { return; }
+        // under an open panel the issue in it asks for itself and tells this page of a change
+        if (ppPanelOver()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;
-        $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false }).done(function (res) {
+        // In the background line, one at a time and never beside a request the reader is
+        // waiting for: opening an issue from the list used to send this beside the issue's
+        // screen and its read mark - three requests at once, each slower for the others on
+        // a small server.
+        ppQueue(function () {
+            if (!alive() || ppPanelFrameIdle()) { return null; }
+            return $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false });
+        }, true).then(function (res) {
             if (!alive()) { return; }
             if (!res || !res.ok || String(res.stamp) === LIVE.stamp) { return; }
-            if (safeToRefresh()) { refreshData(false); } else { markStale(true); }
-        });
+            if (safeToRefresh()) { refreshData(false, undefined, true); } else { markStale(true); }
+        }, function () { /* dropped with its page, or not answered: the next look asks again */ });
     }
     /* ------------------------------------------------ the list's ⋯ ------ */
     // Button map: what the list does as a whole, in one menu - the downloads

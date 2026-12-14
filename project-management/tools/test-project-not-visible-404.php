@@ -6,8 +6,9 @@
 //
 // Run inside a test Exment that has ExmentPM set up and Exment's test users (docker-exment):
 //   cd /path/to/exment && php /path/to/project-management/tools/test-project-not-visible-404.php
-// It needs the users 3 (the manager) and 10 (not on the project, with the member role). The
-// project it makes is made inside a transaction and rolled back.
+// It needs the users 3 (the manager) and 10 (not on the project); it gives both the member role
+// (pm_member_group) when they do not have it. The project it makes and the role are made inside
+// a transaction and rolled back.
 require getcwd() . '/vendor/autoload.php';
 $app = require getcwd() . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -50,6 +51,13 @@ function statusOf(callable $call): int
 $MANAGER = 3; $OUTSIDER = 10;
 \DB::beginTransaction();
 try {
+    // the member role, as the setup gives it (a site may have nobody in the group)
+    $memberGroup = \Exceedone\Exment\Model\RoleGroup::where('role_group_name', 'like', '%pm_member_group')->first();
+    foreach ([$MANAGER, $OUTSIDER] as $u) {
+        if ($memberGroup && !\DB::table('role_group_user_organizations')->where('role_group_id', $memberGroup->id)->where('role_group_user_org_type', 'user')->where('role_group_target_id', $u)->exists()) {
+            \DB::table('role_group_user_organizations')->insert(['role_group_id' => $memberGroup->id, 'role_group_user_org_type' => 'user', 'role_group_target_id' => $u, 'created_at' => now(), 'updated_at' => now()]);
+        }
+    }
     actAs(1);
     $code = 'NOTV' . substr(strval(time()), -4);
     $project = CustomTable::getEloquent('project')->getValueModel();

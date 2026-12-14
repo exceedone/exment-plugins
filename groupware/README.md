@@ -6,6 +6,27 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.5**
+
+- Works with Exment 8.0 too: the range of supported Exment versions is widened (7.2 or later, before 9.0).
+- Mail: the mail server settings are checked more strictly. A connection without encryption is allowed only to the internal network allowed in the plugin settings; an account that used no encryption with a mail server on the internet must be switched to SSL/TLS or STARTTLS. Changing the mail server asks for the password again.
+- Office: Word, Excel and PowerPoint files attached to data (issues, comments, wiki pages, ...) open on a site whose files are on Amazon S3. The editor stopped with "Failed to fetch" before; it now reads the file from the plugin's own address, with the same permissions as the download.
+- Office: a 保存 (Save) button in the top bar, enabled while there are unsaved changes.
+- Office: on Apache without `mod_headers` the editor loads (it showed 「読み込めませんでした」): the `.gz` copies are served only when `mod_headers` is there, otherwise the plain files. The `.htaccess` of a site installed before is written again when the plugin page is opened.
+- Office: a file left checked out by the editor (for example after the browser stopped) is released after 30 minutes. Installing ibisOffice keeps an installed copy of the same version and removes only older versions. The plugin writes ibisOffice's `loader-manifest.json`, so opening the editor no longer logs a 404.
+- The Office row of Feature management (its description and the install / update buttons) and the menu group 「グループウェア」 are shown in each user's language (Vietnamese "Phần mềm nhóm"); a menu name the site gave stays.
+- The chat's box to write and the new mail's Send row are marked so a floating button at the bottom right (such as a site's help chat) moves above them.
+- The batch is started only when there is a reminder, an outside calendar or a chat retention to handle (Exment 7.3.3 or later).
+- Tells `php artisan exment:app-key` (Exment 7.3.1 or later) the secrets kept in the plugin's own tables, so that APP_KEY can be changed without losing them.
+
+**Changed in 0.6.4**
+
+- Calls: when the setting 「通話のサーバー（STUN / TURN）」 names a server outside the site (such as `stun.l.google.com`), a notice under the field says what the browsers tell it and what a firewall must let through, and a call shows a short note once per browser. Nothing is shown when the setting is empty (the default).
+
+**Changed in 0.6.3**
+
+- The Japanese of the screens in ordinary business words; the description of the plugin in English, German, Spanish, Korean, Vietnamese and Chinese.
+
 **Changed in 0.6.2**
 
 - German, Spanish, Korean, Vietnamese and Chinese: every screen and message (mail, calendar, chat, calls, settings) is in the language; before, most of them showed in English.
@@ -231,6 +252,27 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.5 で変わったこと**
+
+- 8.0 でも動くよう、対応する版の範囲を広げました（7.2 以上・9.0 未満）。
+- メール：メールサーバーの設定を、もっときびしく確かめます。暗号化しない接続は、プラグインの設定で許した社内のネットワークだけです。インターネットのメールサーバーに暗号化なしでつないでいたアカウントは、SSL/TLS か STARTTLS に変えてください。メールサーバーを変えるときは、パスワードをもう一度入れます。
+- Office：データに添付した Word・Excel・PowerPoint（課題・コメント・Wiki のページなど）が、ファイルを Amazon S3 に置いているサイトでも開きます。前は「Failed to fetch」で止まっていました。エディターは、ダウンロードと同じ権限で、プラグインのアドレスからファイルを読みます。
+- Office：上のバーに「保存」のボタンを足しました（保存していない変更があるときに押せます）。
+- Office：`mod_headers` のない Apache でも、エディターが開きます（「読み込めませんでした」と出ていました）。`.gz` の複製は `mod_headers` があるときだけ送り、ないときはそのままのファイルを送ります。前に入れたサイトの `.htaccess` は、プラグインの画面を開いたときに書き直します。
+- Office：エディターが取り出したままのファイル（ブラウザーが止まったときなど）は、30 分たつと戻します。ibisOffice を入れるとき、同じ版の入っているものは残し、古い版だけを消します。ibisOffice の `loader-manifest.json` を書くので、エディターを開いたときに 404 が記録されなくなりました。
+- 機能の管理の Office の行（説明と、入れる・更新するのボタン）と、メニューのグループ「グループウェア」を、使う人の言語で出します（ベトナム語は「Phần mềm nhóm」）。サイトが付けたメニューの名前はそのままです。
+- チャットの書く欄と、新しいメールの送信の行に印を付け、右下に浮かぶボタン（サイトのヘルプのチャットなど）がその上に動くようにしました。
+- バッチは、リマインダー・外のカレンダー・チャットの保存期間の仕事があるときだけ動きます（Exment 7.3.3 以降）。
+- プラグインのテーブルにある秘密を `php artisan exment:app-key`（Exment 7.3.1 以降）に伝えるので、APP_KEY を変えても消えません。
+
+**0.6.4 で変わったこと**
+
+- 通話：設定の「通話のサーバー（STUN / TURN）」にサイトの外のサーバー（`stun.l.google.com` など）があるとき、欄の下に、ブラウザーがそのサーバーに知らせることと、ファイアウォールで通すものを出します。通話の最初にも、ブラウザーごとに 1 回だけ短く知らせます。欄が空（初期値）のときは何も出ません。
+
+**0.6.3 で変わったこと**
+
+- 画面の日本語を、ふつうの業務の言葉にそろえました。プラグインの説明を、英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語でも表示します。
 
 **0.6.2 で変わったこと**
 

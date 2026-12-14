@@ -170,6 +170,7 @@ class WebMail
             'user_name' => isset($user) && isset($user->base_user) ? strval($user->base_user->getLabel()) : '',
             'is_admin' => isset($user) && $user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM),
             'settings_url' => admin_urls('plugin', $this->plugin->id, 'edit'),
+            'allow_plain' => HostGuard::privateAllowed(),
             'cfg' => [
                 'providers' => $providers,
                 'accounts' => $accounts,
@@ -286,6 +287,10 @@ class WebMail
             $values['username'] = $username;
             $password = strval($request->input('password'));
             if ($password === '' && $existing !== null && $existing->auth_type === 'password') {
+                // The password saved goes only to the servers it was typed for.
+                if (!static::keepsServers($existing, $values)) {
+                    throw new MailException(GwText::get('mail_err.password_again'));
+                }
                 $secret = Accounts::secret($existing);
                 $password = strval($secret['password'] ?? '');
             }
@@ -310,6 +315,34 @@ class WebMail
 
             return ['id' => $id, 'message' => GwText::get('mail_err.connected'), 'redirect' => $this->url() . '?account=' . $id];
         });
+    }
+
+    /**
+     * Whether an account keeps its servers and user name (and does not turn encryption off), so its saved password
+     * may be used again without typing it.
+     *
+     * @param array<string, mixed> $values
+     */
+    public static function keepsServers(object $existing, array $values): bool
+    {
+        foreach (['imap_host', 'smtp_host', 'username'] as $k) {
+            if (mb_strtolower(trim(strval($existing->$k ?? ''))) !== mb_strtolower(trim(strval($values[$k] ?? '')))) {
+                return false;
+            }
+        }
+        foreach (['imap_port', 'smtp_port'] as $k) {
+            if (intval($existing->$k ?? 0) !== intval($values[$k] ?? 0)) {
+                return false;
+            }
+        }
+        foreach (['imap_security', 'smtp_security'] as $k) {
+            // a change to no encryption also asks for the password
+            if (strval($values[$k] ?? '') === 'none' && strval($existing->$k ?? '') !== 'none') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** IMAP sign-in and folder list, then SMTP sign-in. */
@@ -571,16 +604,53 @@ class WebMail
             throw new MailException(GwText::get('mail_err.attach_total', ['mb' => intval(static::MAX_ATTACH_BYTES / 1024 / 1024)]));
         }
 
+        $f = static::messageFields($request);
+
         return [
-            'to' => strval($request->input('to', '')),
-            'cc' => strval($request->input('cc', '')),
-            'bcc' => strval($request->input('bcc', '')),
-            'subject' => strval($request->input('subject', '')),
-            'html' => strval($request->input('html', '')),
-            'in_reply_to' => strval($request->input('in_reply_to', '')),
-            'references' => array_filter(preg_split('/\s+/', strval($request->input('references', ''))) ?: []),
+            'to' => $f['to'],
+            'cc' => $f['cc'],
+            'bcc' => $f['bcc'],
+            'subject' => $f['subject'],
+            'html' => $f['html'],
+            'in_reply_to' => $f['in_reply_to'],
+            'references' => array_filter(preg_split('/\s+/', $f['references']) ?: []),
             'attachments' => $attachments,
         ];
+    }
+
+    /** The largest JSON part of the words of a mail. */
+    const MAX_MESSAGE_PART_BYTES = 16 * 1024 * 1024;
+
+    /** The words of a mail the composer sends. */
+    const MESSAGE_FIELDS = ['to', 'cc', 'bcc', 'subject', 'html', 'in_reply_to', 'references'];
+
+    /**
+     * The words of the mail being written: from the JSON part "message" (a file part, so they
+     * are not among the form fields), or from form fields (a page loaded before this version).
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return array<string, string>
+     */
+    public static function messageFields($request): array
+    {
+        $part = $request->file('message');
+        $data = null;
+        if ($part !== null) {
+            if (!$part instanceof \Illuminate\Http\UploadedFile || !$part->isValid() || intval($part->getSize()) > static::MAX_MESSAGE_PART_BYTES) {
+                throw new MailException(GwText::get('mail_err.compose_failed'));
+            }
+            $data = json_decode(strval(file_get_contents($part->getRealPath())), true, 8);
+            if (!is_array($data)) {
+                throw new MailException(GwText::get('mail_err.compose_failed'));
+            }
+        }
+        $out = [];
+        foreach (static::MESSAGE_FIELDS as $k) {
+            $v = $data !== null ? ($data[$k] ?? '') : $request->input($k, '');
+            $out[$k] = is_scalar($v) ? strval($v) : '';
+        }
+
+        return $out;
     }
 
     public function apiSend(Request $request, $id)

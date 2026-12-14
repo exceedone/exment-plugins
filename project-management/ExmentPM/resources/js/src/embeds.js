@@ -124,7 +124,7 @@
         nav.querySelector('.pp-kb-prev').disabled = x <= 2;
         nav.querySelector('.pp-kb-next').disabled = x >= max - 2;
         // the column whose left edge is nearest the view's
-        var best = null;
+        var best = /** @type {any} */ (null);
         nav.querySelectorAll('.pp-kb-chip').forEach(function (c) {
             var col = scroll.querySelector('.kb-col[data-col="' + c.getAttribute('data-col') + '"]');
             var d = col ? Math.abs(col.offsetLeft - x) : Infinity;

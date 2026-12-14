@@ -4,6 +4,15 @@ return [
     'feature_mail' => '邮件',
     'feature_mail_help' => '在浏览器中阅读、撰写和发送您正在使用的邮件（Xserver、KAGOYA、Microsoft 365、Gmail 或任何 IMAP / SMTP 服务器）（Exment Plugin Groupware）。',
     'feature_office' => 'Office（ibisOffice）',
+    // the row of Office in Feature management (FeatureGate::registerOffice)
+    'feature_office_help' => '在浏览器中打开和编辑 Word、Excel、PowerPoint（文件共享和附加到数据的文件；Exment Plugin Groupware 的 ibisOffice）。',
+    'feature_office_elsewhere' => '使用其他位置的 ibisOffice。',
+    'feature_office_installed' => '本站点已安装 ibisOffice :version。',
+    'feature_office_update' => '本站点已安装 ibisOffice :active。有新版本 :version（更新之前仍以当前版本打开）。',
+    'feature_office_missing' => '尚未安装 ibisOffice。安装需要 PHP 的 zip 扩展，以及站点 public/ 中约 125MB 的可用空间（不需要 LibreOffice）。',
+    'feature_office_problems' => '目前无法安装：:problems',
+    'feature_office_install' => '安装 ibisOffice',
+    'feature_office_update_to' => '将 ibisOffice 更新到 :version',
     'feature_calendar' => '日历',
     'feature_calendar_help' => '共享日历：按日、周、月和列表查看您的、其他人的和部门的日程，支持重复、参与者与回复，以及公开范围（Exment Plugin Groupware）。',
     // a secret of the plugin's settings (SecretField): never shown again
@@ -152,6 +161,8 @@ return [
         'pm_open_project' => '打开项目',
     ],
     'feature_chat' => '聊天',
+    // the group of the left menu the mail, calendar and chat are in (Exment's group "groupware")
+    'menu_group' => '协同办公',
     'feature_chat_help' => '在群组和一对一的聊天室中交谈，支持 @提及、已读人数和文件（Exment Plugin Groupware）。',
     'feature_call' => '通话',
     'feature_call_help' => '从聊天室发起最多 4 人的语音、摄像头和屏幕共享通话（浏览器之间直接连接，不录音）。',
@@ -442,6 +453,7 @@ return [
     ],
     'office' => [
         'download' => '下载',
+        'save' => '保存',
         'edit' => '编辑',
         'open_edit' => '在 Office 中打开（编辑）',
         'back' => '← 返回文件',
@@ -660,6 +672,10 @@ return [
         'need_email' => '请输入电子邮件地址。',
         'need_smtp' => '请输入发送（SMTP）服务器。',
         'need_password' => '请输入密码。',
+        'compose_failed' => '无法接收正在编写的邮件。请重新加载页面后再试。',
+        'password_again' => '连接设置已更改。请重新输入密码。',
+        'plain_refused' => '只有在系统管理员于插件设置中允许内部网络时，才能使用不加密的连接。请选择 SSL/TLS 或 STARTTLS。',
+        'imap_too_large' => 'IMAP 服务器发送的数据超出可读取的大小，已停止读取。',
         'connected' => '已连接并保存。',
         'removed' => '已移除帐户（服务器上的邮件将保留）。',
         'signin_cancelled' => '已取消登录。',
@@ -735,6 +751,7 @@ return [
         'changed' => '您打开此文件后，其他人保存了它。请关闭后重新打开。',
         'installed' => '已安装 ibisOffice :version。',
         'install_failed' => '无法安装：:error',
+        'install_running' => '其他管理员正在安装。请稍候再重新加载页面。',
         'no_zip' => '缺少 PHP zip 扩展（请安装 php-zip）。',
         'not_writable' => '无法写入站点的 public/（:dir）。请允许 Web 服务器用户写入该位置。',
         'no_space' => 'public/ 所在磁盘的可用空间不足（约需 180 MB；当前 :mb MB）。',
@@ -778,5 +795,18 @@ return [
     'office_comment' => [
         'edited' => '已在 Office（ibisOffice）中编辑“:name”。',
         'before' => '编辑前的文件：:url',
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browser tells these servers its IP address. The voice, the screen and the chat do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
     ],
 ];

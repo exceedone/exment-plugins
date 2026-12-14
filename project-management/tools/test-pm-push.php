@@ -206,7 +206,7 @@ namespace {
         if ($rs < 18 || strlen($rest) > $rs) {
             return null;
         }
-        $secret = openssl_pkey_derive(C::publicPem($asPublic), $uaPrivatePem, 32);
+        $secret = openssl_pkey_derive(C::publicPem($asPublic), $uaPrivatePem);
         $ikm = hash_hkdf('sha256', $secret, 32, "WebPush: info\0" . $uaPublic . $asPublic, $auth);
         $cek = hash_hkdf('sha256', $ikm, 16, "Content-Encoding: aes128gcm\0", $salt);
         $nonce = hash_hkdf('sha256', $ikm, 12, "Content-Encoding: nonce\0", $salt);
@@ -364,7 +364,7 @@ namespace {
     $check('another application key: the pair cannot be read (no send)', @P::siteKeys(false) === null);
     $GLOBALS['__test_app_key'] = $GLOBALS['__test_app_key_saved'];
     $renew = P::renewKeys();
-    $check('「鍵を作り直す」: a new pair, every subscription goes', $renew === 1 && count($store->subs) === 0 && P::siteKeys()['public'] !== $keys['public'], $renew);
+    $check('「鍵を再生成」: a new pair, every subscription goes', $renew === 1 && count($store->subs) === 0 && P::siteKeys()['public'] !== $keys['public'], $renew);
 
     // ---- sending -------------------------------------------------------------
     $sent = [];

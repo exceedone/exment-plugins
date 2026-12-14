@@ -517,7 +517,7 @@ namespace {
             $check("$locale form ($kind): says it is set", strpos($html, $locale === 'ja' ? '設定済み' : 'Set:') !== false);
             $check("$locale form ($kind): the remove box", strpos($html, 'name="custom_options[ms_client_secret_clear]"') !== false);
             $check("$locale form ($kind): the remove box is a check box after the input", preg_match('#<input type="checkbox" name="custom_options\[ms_client_secret_clear\]" value="1"[^>]*>#', $html) === 1
-                && strpos($html, 'input-group-addon') < strpos($html, 'custom_options[ms_client_secret_clear]') && strpos($html, $locale === 'ja' ? '値を消す' : 'Remove the value') !== false);
+                && strpos($html, 'input-group-addon') < strpos($html, 'custom_options[ms_client_secret_clear]') && strpos($html, $locale === 'ja' ? '値を削除' : 'Remove the value') !== false);
         }
         $html = $field('google_client_secret', ['ms_client_secret' => S::seal($ms)])->render();
         $check("$locale form (none): not set, no remove box", strpos($html, $locale === 'ja' ? '未設定' : 'Not set') !== false && strpos($html, '_clear') === false && strpos($html, $ms) === false);

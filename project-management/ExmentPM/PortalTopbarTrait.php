@@ -156,6 +156,8 @@ trait PortalTopbarTrait
             'projects_url' => PortalDefinition::url('projects'),
             // the ranking, beside the dashboard and the projects.
             'ranking_url' => PortalDefinition::url('ranking'),
+            // the open issues by assignee across the projects
+            'assignees_url' => isset($this->issue_table) ? PortalDefinition::url('issues', 'assignees') : '',
             'project_table' => isset($this->project_table) ? $this->project_table->table_name : '',
             // Backlog offers プロジェクトの追加 only to who may actually add;
             // the entry links to the dashboard, whose modal does the work.
@@ -169,6 +171,9 @@ trait PortalTopbarTrait
             // how the user gets the notices of the issues (mail, Teams)
             'notify_by' => PortalTeams::choiceOf(\Exment::user()),
             'notify_by_url' => PortalDefinition::url('notify-by'),
+            // a click on an issue of a list: in the panel or on its own page (the user's choice)
+            'issue_open' => static::issueOpenOf(\Exment::user()),
+            'issue_open_url' => PortalDefinition::url('issue-open'),
             // the installable web app; its scope also when off, to take an old worker off
             'pwa' => PortalPwa::enabled() ? PortalPwa::urls() : ['off' => true, 'scope' => PortalPwa::scope()],
             // the bell's own list
@@ -361,6 +366,22 @@ trait PortalTopbarTrait
         if (preg_match('/-(\d+)$/', $q, $m) || preg_match('/^(\d+)$/', $q, $m)) {
             $id_hit = intval($m[1]);
         }
+        // the issue key itself (e.g. "ABC01234"), either case: the key column, exactly
+        $key_column = strval(array_get($is, 'key', 'issue_key'));
+        $key_word = preg_match('/^[A-Za-z0-9_\-]{2,64}$/', $q) ? strtoupper($q) : null;
+        $key_query = ($key_word !== null && CustomColumn::getEloquent($key_column, $this->issue_table) !== null)
+            ? $this->dashboardQueryKey($key_column) : null;
+        // the search box of a project asks for the other projects only (?exclude=<project id>)
+        $exclude = $request->query('exclude');
+        if (is_scalar($exclude) && ctype_digit(strval($exclude))) {
+            $skip = intval($exclude);
+            $cards = array_filter($cards, function ($key) use ($skip) {
+                return intval($key) !== $skip;
+            }, ARRAY_FILTER_USE_KEY);
+            if (empty($cards)) {
+                return response()->json(['items' => [], 'more' => false]);
+            }
+        }
 
         $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
         $limit = intval(static::$topbar_search_limit);
@@ -376,8 +397,11 @@ trait PortalTopbarTrait
         $rows = $this->dashboardLean($this->issue_table->getValueModel()->query())
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('parent_id', array_map('intval', array_keys($cards)))
-            ->where(function ($query) use ($subject_key, $like, $id_hit, $q) {
+            ->where(function ($query) use ($subject_key, $like, $id_hit, $q, $key_query, $key_word) {
                 $query->where($subject_key, 'LIKE', $like);
+                if ($key_query !== null) {
+                    $query->orWhere($key_query, $key_word);
+                }
                 // schema 19: the second subject line is searched too
                 if (CustomColumn::getEloquent('subject_sub', $this->issue_table) !== null) {
                     $query->orWhere($this->dashboardQueryKey('subject_sub'), 'LIKE', $like);
@@ -408,16 +432,29 @@ trait PortalTopbarTrait
             // Same key and URL shape as the dashboard feed, which the SPA
             // router is already proven to answer.
             $key = ($card['key'] !== '' ? $card['key'] : '#') . '-' . $issue->id;
-            $items[] = [
+            $ik = array_get($issue->value, $key_column);
+            $ik = is_scalar($ik) ? strval($ik) : '';
+            $item = [
                 'k' => $key,
                 's' => strval(array_get($issue->value, array_get($is, 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
+                // the parent issue (pa), read below for all the items at once
+                'pa_id' => $this->dashboardParentId($issue->value, $is),
             ];
+            // the very issue that was asked for: by its issue key or PROJECTKEY-id, first
+            // the bare number is the issue's own id, which is one issue in the whole site
+            $bare = $id_hit !== null && ctype_digit($q) && intval($issue->id) === $id_hit;
+            if ($bare || ($key_word !== null && (strtoupper($ik) === $key_word || strtoupper($key) === $key_word))) {
+                $item['x'] = 1;
+                array_unshift($items, $item);
+            } else {
+                $items[] = $item;
+            }
         }
 
         return response()->json([
-            'items' => $items,
+            'items' => $this->dashboardParents($items, $cards),
             'more' => count($rows) > $limit,
         ]);
     }

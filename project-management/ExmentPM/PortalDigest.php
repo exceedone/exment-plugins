@@ -56,8 +56,8 @@ class PortalDigest
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('digest.feature')),
-                'description' => strval(PortalDefinition::trans('digest.feature_help')),
+                'label' => PortalDefinition::featureWord('digest.feature'),
+                'description' => PortalDefinition::featureWord('digest.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
@@ -113,7 +113,7 @@ class PortalDigest
     public static function run(bool $dry = false, ?string $today = null, ?string $nowHM = null): array
     {
         $result = ['people' => 0, 'sent' => 0, 'empty' => 0];
-        if (!static::enabled() || !\Schema::hasTable(static::LOG_TABLE)) {
+        if (!static::enabled() || !PortalTables::hasTable(static::LOG_TABLE)) {
             return $result;
         }
         $today = $today ?? now()->format('Y-m-d');
@@ -444,7 +444,7 @@ class PortalDigest
 
     /**
      * The AI's line: which of the person's issues to begin with. Only with the site's AI and the
-     * plugin's option 「朝のまとめに AI のおすすめを入れる」; the subjects go out masked. null when
+     * plugin's option 「朝のまとめに AI のおすすめを含める」; the subjects go out masked. null when
      * there is no AI, too little to choose from, or the AI is not sure.
      *
      * @param array<string, array<int, array<string, mixed>>> $mine

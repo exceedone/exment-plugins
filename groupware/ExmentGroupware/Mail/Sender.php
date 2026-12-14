@@ -6,6 +6,7 @@ use App\Plugins\ExmentGroupware\GwText;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\Smtp\Auth\XOAuth2Authenticator;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 
@@ -118,10 +119,18 @@ class Sender
     protected function transport(): EsmtpTransport
     {
         $a = $this->account;
-        HostGuard::check(strval($a->smtp_host), intval($a->smtp_port));
+        $host = strval($a->smtp_host);
         $security = strval($a->smtp_security);
+        $ip = HostGuard::check($host, intval($a->smtp_port), $security);
         // true: TLS from the first byte (465). false: STARTTLS when offered (587).
-        $t = new EsmtpTransport(strval($a->smtp_host), intval($a->smtp_port), $security === 'ssl');
+        // To the address checked, with the certificate checked against the name.
+        $t = new EsmtpTransport($ip !== null ? HostGuard::socketHost($ip) : $host, intval($a->smtp_port), $security === 'ssl');
+        if ($ip !== null) {
+            $stream = $t->getStream();
+            if ($stream instanceof SocketStream) {
+                $stream->setStreamOptions(['ssl' => HostGuard::tlsOptions($host)]);
+            }
+        }
         if ($security === 'tls') {
             $t->setRequireTls(true);
         } elseif ($security === 'none') {

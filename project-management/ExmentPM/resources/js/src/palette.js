@@ -41,12 +41,16 @@
         if (document.querySelector(addSel)) {
             out.push({ g: L.kh_list, l: L.add_issue, k: 'a', run: palPress(addSel) });
         }
-        if (document.getElementById('pp-jump')) {
+        if (document.getElementById('pp-f-kw')) {
             out.push({ g: L.kh_list, l: L.kh_search, k: '/', run: function () {
-                var jump = document.getElementById('pp-jump');
+                // the keyword filter of the issue list (the list first, when another screen is shown)
                 var tab = root.querySelector('.bl-tab[data-scr="issues"]');
-                if (tab && String(currentScreen) !== 'issues') { tab.click(); }
-                if (jump) { jump.focus(); }
+                var go = tab && String(currentScreen) !== 'issues';
+                if (go) { tab.click(); }
+                setTimeout(function () {
+                    var kw = document.getElementById('pp-f-kw');
+                    if (kw) { kw.focus(); }
+                }, go ? 60 : 0);
             } });
         }
         if (String(currentScreen) === 'issue' && currentIssue !== null) {
@@ -86,7 +90,7 @@
         if (!det || !det.editable || !D.me || typeof qfApply !== 'function') { return null; }
         var i = issueById(currentIssue) || det.issue;
         if (!i) { return null; }
-        var was = (qfValue(i, 'as') || []).map(String);
+        var was = (/** @type {any} */ (qfValue(i, 'as')) || []).map(String);
         if (was.indexOf(String(D.me)) >= 0) { return null; }
         var issueId = currentIssue;
         return function () {
@@ -110,7 +114,7 @@
         if (!q) { return []; }
         var rows = (D.issues || []).map(function (i) { return { label: i.subject, key: i.key, id: i.id }; });
         return taMatch(rows, q).slice(0, PAL_ISSUES).map(function (r) {
-            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { location.hash = issueHash(r.id); } };
+            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { ppHashGo(issueHash(r.id)); } };
         });
     }
     function palRender() {
@@ -182,7 +186,7 @@
             } else if (ev.key === 'Enter') {
                 ev.preventDefault();
                 palRun(PAL.at);
-            } else if (ev.key === 'Escape') {
+            } else if (ppEscKey(ev)) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 palOpen(false);

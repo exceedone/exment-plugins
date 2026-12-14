@@ -2362,6 +2362,10 @@
                 });
             };
             frag.appendChild(el('div', 'pp-set-note', T.note || ''));
+            // the shared ones (the portal's settings) show first on the issues of every project
+            if ((AT.shared || []).length) {
+                frag.appendChild(el('div', 'pp-set-note', (T.shared_note || '') + (AT.shared || []).join('、')));
+            }
             frag.appendChild(err);
             var defs = AT.defs || [];
             var live = defs.filter(function (d) { return !d.del; });

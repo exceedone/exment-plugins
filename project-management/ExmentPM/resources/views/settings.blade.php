@@ -124,6 +124,29 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         #pp-settings .pp-mig-counts { max-width: 420px; }
         #pp-settings .pp-mig-bad { color: var(--bl-red); }
 
+        /* 「共通のカスタム属性」: a card per attribute, as the project's own pane */
+        #pp-settings .pp-sat-card { border: 1px solid var(--bl-line); border-radius: 4px; padding: 10px 12px; margin: 0 0 10px; }
+        #pp-settings .pp-sat-head { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+        #pp-settings .pp-sat-type { font-size: 11.5px; color: var(--bl-sub); background: var(--bl-chip); border-radius: 3px; padding: 1px 6px; }
+        #pp-settings .pp-sat-f { margin: 0 0 10px; }
+        #pp-settings .pp-sat-f > label { display: block; font-weight: 700; font-size: 12.5px; margin: 0 0 4px; }
+        #pp-settings .pp-sat-f .pp-cfg-hint { margin: 4px 0 0; }
+        #pp-settings .pp-sat-ck { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; margin: 0; cursor: pointer; }
+        #pp-settings .pp-sat-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+        #pp-settings .pp-sat-sub { font-weight: 700; font-size: 12.5px; margin: 14px 0 8px; }
+        #pp-settings .pp-sat-gone { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--bl-line); }
+        #pp-settings .pp-sat-gone .nm { flex: 1 1 auto; min-width: 0; }
+        #pp-settings .pp-sat-err { color: var(--bl-red); font-size: 12.5px; margin: 0 0 10px; }
+        /* the names in other languages (PortalTranslations): a field per language, side by side */
+        #pp-settings .pp-tr-row { display: flex; flex-wrap: wrap; gap: 6px 10px; flex: 1 1 auto; min-width: 0; }
+        #pp-settings .pp-tr-cell { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; min-width: 0; margin: 0; font-weight: normal; }
+        #pp-settings .pp-tr-lang { flex: none; font-size: 11.5px; color: var(--bl-sub); min-width: 64px; }
+        #pp-settings .pp-tr-choice { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--bl-line); }
+        #pp-settings .pp-tr-stored { flex: 0 0 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #pp-settings .pp-cfg-tbl .c-tr .pp-cfg-in::placeholder, #pp-settings .pp-tr-row .pp-cfg-in::placeholder { color: var(--bl-faint); }
+        /* 「このサイトで使う言葉」: a check box per language of Exment */
+        #pp-settings .pp-lang-list { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 12px; }
+
         @media (max-width: 640px) {
             #pp-settings .pp-cfg-guide { flex-wrap: wrap; }
             #pp-settings .pp-cfg-guide .go { margin-left: 28px; }
@@ -146,6 +169,35 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         </a>
     </div>
 
+    {{-- 「このサイトで使う言葉」: the languages the lists and the shared attributes below give a
+         name a field in (PortalTranslations). Only the fields: a translation of a language left
+         out is kept, and still shown to its readers. --}}
+    @if(!empty($languages['available']) && (count($sections) > 0 || !empty($shared_attributes)))
+    <div class="pp-cfg-group">
+        <section class="pp-cfg-card" id="pp-languages">
+            <div class="pp-cfg-head">
+                <i class="fa fa-language"></i>
+                <h3>{{ PD::trans('settings.languages_title') }}</h3>
+            </div>
+            <div class="pp-cfg-body">
+                <p class="pp-cfg-hint">{{ PD::trans('settings.languages_lead') }}</p>
+                @if(empty($languages['saved']))
+                <p class="pp-cfg-hint">{{ PD::trans('settings.languages_default') }}</p>
+                @endif
+                <div class="pp-lang-list">
+                    @foreach($languages['available'] as $l)
+                    <label class="pp-sat-ck" lang="{{ str_replace('_', '-', $l['k']) }}">
+                        <input type="checkbox" value="{{ $l['k'] }}" data-pp-lang @if(in_array($l['k'], $languages['selected'], true)) checked @endif>
+                        {{ $l['n'] }}
+                    </label>
+                    @endforeach
+                </div>
+                <button type="button" class="pp-cfg-btn main" id="pp-languages-save"><i class="fa fa-save"></i> <span>{{ PD::trans('settings.save') }}</span></button>
+            </div>
+        </section>
+    </div>
+    @endif
+
     @if(count($sections) > 0)
     <div class="pp-cfg-group">
         <div class="pp-cfg-gh">
@@ -163,6 +215,10 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                 </div>
                 <div class="pp-cfg-body">
                     <p class="pp-cfg-hint">{{ $section['hint'] }}</p>
+                    @if(collect($section['fields'])->contains(function ($f) { return !empty($f['locale']); }))
+                    {{-- the name in other languages (PortalTranslations): empty reads the name as it is --}}
+                    <p class="pp-cfg-hint">{{ PD::trans('settings.translation_hint') }}</p>
+                    @endif
 
                     @if(!$section['editable'])
                     <div class="pp-cfg-info"><i class="fa fa-eye"></i> {{ PD::trans('settings.readonly') }}</div>
@@ -187,6 +243,28 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
     </div>
     @endif
 
+    {{-- 「共通のカスタム属性」: the items every project's issues show (the table comes with the upgrade) --}}
+    @if(!empty($shared_attributes))
+    <div class="pp-cfg-group">
+        <div class="pp-cfg-gh">
+            <h2>{{ PD::trans('settings.group_attributes') }}</h2>
+            <p>{{ PD::trans('settings.group_attributes_note') }}</p>
+        </div>
+        <section class="pp-cfg-card" id="pp-shared-at">
+            <div class="pp-cfg-head">
+                <i class="fa fa-tags"></i>
+                <h3>{{ PD::trans('attributes.shared_title') }}</h3>
+                <span class="sp"></span>
+                <span class="pp-cfg-count" id="pp-shared-at-count"></span>
+            </div>
+            <div class="pp-cfg-body">
+                <p class="pp-cfg-hint">{{ PD::trans('attributes.shared_lead') }}</p>
+                <div id="pp-shared-at-body"></div>
+            </div>
+        </section>
+    </div>
+    @endif
+
     <div class="pp-cfg-group">
         <div class="pp-cfg-gh">
             <h2>{{ PD::trans('settings.group_system') }}</h2>
@@ -208,6 +286,25 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     </div>
                 </div>
                 <p class="pp-cfg-hint" style="margin-top:12px;">{{ PD::trans('upgrade.lead') }}</p>
+                @if(!empty($schema['adds']))
+                {{-- what the upgrade adds (an Exment with SchemaUpdates): its tables and columns can be taken back --}}
+                <div class="pp-cfg-hint" id="pp-upgrade-adds" style="margin-top:8px;">
+                    <b>{{ PD::trans('upgrade.adds_title') }}</b>
+                    @if(count($schema['adds']['tables']) + count($schema['adds']['columns']) === 0)
+                    <div>{{ PD::trans('upgrade.adds_none') }}</div>
+                    @else
+                    <ul style="margin:4px 0 0 18px;padding:0;">
+                        @foreach($schema['adds']['tables'] as $label)
+                        <li>{{ PD::trans('upgrade.adds_table', ['table' => $label]) }}</li>
+                        @endforeach
+                        @foreach($schema['adds']['columns'] as $table => $columns)
+                        <li>{{ PD::trans('upgrade.adds_columns', ['table' => $table, 'columns' => implode(', ', $columns)]) }}</li>
+                        @endforeach
+                    </ul>
+                    @endif
+                    <div style="margin-top:4px;">{{ PD::trans('upgrade.adds_undo_note') }}</div>
+                </div>
+                @endif
                 <div class="pp-cfg-warn">
                     <i class="fa fa-exclamation-triangle"></i>{{ PD::trans('upgrade.backup_note') }}
                 </div>
@@ -223,6 +320,25 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                         <span>{{ PD::trans('upgrade.idle_note') }}</span>
                     </div>
                 </div>
+                @if(!empty($schema['last']))
+                {{-- the tables and columns the last upgrade added: taken back where no data is --}}
+                <div class="pp-cfg-hint" id="pp-upgrade-last" style="margin-top:12px;">
+                    <b>{{ PD::trans('upgrade.undo_title') }}</b>
+                    <ul style="margin:4px 0 0 18px;padding:0;">
+                        @foreach($schema['last']['tables'] as $label)
+                        <li>{{ PD::trans('upgrade.adds_table', ['table' => $label]) }}</li>
+                        @endforeach
+                        @foreach($schema['last']['columns'] as $table => $columns)
+                        <li>{{ PD::trans('upgrade.adds_columns', ['table' => $table, 'columns' => implode(', ', $columns)]) }}</li>
+                        @endforeach
+                    </ul>
+                    <div style="margin-top:4px;">{{ PD::trans('upgrade.undo_note') }}</div>
+                </div>
+                <button type="button" class="pp-cfg-btn" id="pp-upgrade-undo" style="margin-top:8px;">
+                    <i class="fa fa-undo"></i> {{ PD::trans('upgrade.undo_button') }}
+                </button>
+                <div class="pp-cfg-log" id="pp-upgrade-undo-log"></div>
+                @endif
                 @endif
             </div>
         </section>
@@ -438,13 +554,15 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         noChange: @json(PD::trans('settings.no_change')),
         count: @json(PD::trans('settings.count')),
         newName: @json(PD::trans('settings.new_name')),
+        trEmpty: @json(PD::trans('settings.translation_empty')),
         running: @json(PD::trans('upgrade.running')),
         upgradeConfirm: @json(PD::trans('upgrade.confirm')),
         upgraded: @json(PD::trans('upgrade.success')),
         reload: @json(PD::trans('upgrade.reload')),
         already: @json(PD::trans('upgrade.already')),
         idleNote: @json(PD::trans('upgrade.idle_note')),
-        versionNow: @json(PD::trans('upgrade.version_now', ['current' => $schema['target']]))
+        versionNow: {!! json_encode(PD::trans('upgrade.version_now', ['current' => $schema['target']]), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!},
+        undoConfirm: @json(PD::trans('upgrade.undo_confirm'))
     };
     // The sentences for a failure the portal did not word itself - an expired
     // session, a proxy's error page, no answer at all - picked by HTTP status.
@@ -627,10 +745,83 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         return el;
     };
 
-    Section.prototype.cell = function (field, value) {
+    // ---- the names in other languages in one JSON column (PortalTranslations, schema 35) ----
+    // A field {json: 'name_i18n', locale: 'de', legacy: 'name_en' | null, legacies: {en: 'name_en'}}
+    // shows one language of the column; the save writes the column whole, so the languages the
+    // screen does not show are kept (and a column of schema 34 of that language, while the site
+    // has it, gets the same text).
+    function trParse(raw) {
+        var out = {};
+        var v = raw;
+        if (typeof v === 'string') {
+            try { v = v.trim() === '' ? {} : JSON.parse(v); } catch (e) { v = {}; }
+        }
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+            Object.keys(v).forEach(function (k) {
+                if (typeof v[k] === 'string' && v[k].trim() !== '') { out[k] = v[k]; }
+            });
+        }
+        return out;
+    }
+    // what a row keeps, every language: the JSON column, and under it the columns of schema 34
+    function trOfRow(row, field) {
+        var out = trParse(row ? row[field.json] : null);
+        Object.keys(field.legacies || {}).forEach(function (l) {
+            var v = row ? row[field.legacies[l]] : null;
+            if (!Object.prototype.hasOwnProperty.call(out, l) && typeof v === 'string' && v.trim() !== '') { out[l] = v; }
+        });
+        return out;
+    }
+    function trText(t) {
+        var out = {};
+        Object.keys(t).sort().forEach(function (k) { out[k] = t[k]; });
+        return Object.keys(out).length ? JSON.stringify(out) : '';
+    }
+
+    Section.prototype.fieldNamed = function (name) {
+        for (var i = 0; i < this.spec.fields.length; i++) {
+            if (this.spec.fields[i].name === name) { return this.spec.fields[i]; }
+        }
+        return null;
+    };
+
+    // The values of a save as the row's columns: the fields of one language put back into their
+    // JSON column (row: the row as read; none for a new one).
+    Section.prototype.pack = function (values, row) {
+        var self = this;
+        var out = {};
+        var json = {};
+        Object.keys(values).forEach(function (name) {
+            var field = self.fieldNamed(name);
+            if (!field || !field.json) { out[name] = values[name]; return; }
+            if (!json[field.json]) { json[field.json] = trOfRow(row, field); }
+            var v = String(values[name] == null ? '' : values[name]).replace(/\s+/g, ' ').trim();
+            if (v === '') { delete json[field.json][field.locale]; } else { json[field.json][field.locale] = v; }
+            if (field.legacy) { out[field.legacy] = v; }
+        });
+        Object.keys(json).forEach(function (column) { out[column] = trText(json[column]); });
+        return out;
+    };
+
+    // row: the row the cell is of (none for the new one)
+    Section.prototype.cell = function (field, value, row) {
         var td = document.createElement('td');
         td.className = 'c-' + field.type;
-        td.appendChild(this.input(field, value));
+        if (field.json) {
+            var kept = trOfRow(row, field);
+            value = Object.prototype.hasOwnProperty.call(kept, field.locale) ? kept[field.locale] : '';
+        }
+        var el = this.input(field, value);
+        // The name in another language (field.locale): typed in that language, and while it is
+        // empty the name as it is stands in its place - what a reader of that language reads.
+        if (field.locale) {
+            td.className += ' c-tr';
+            el.lang = String(field.locale).replace('_', '-');
+            var name = this.field('name');
+            var stored = row && name ? String(row[name.name] == null ? '' : row[name.name]) : '';
+            el.placeholder = stored !== '' ? stored : text.trEmpty;
+        }
+        td.appendChild(el);
         return td;
     };
 
@@ -687,7 +878,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         var tr = document.createElement('tr');
 
         this.spec.fields.forEach(function (field) {
-            tr.appendChild(self.cell(field, row[field.name]));
+            tr.appendChild(self.cell(field, row[field.name], row));
         });
 
         var actions = document.createElement('td');
@@ -718,12 +909,14 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             if (!values) { notify(text.required, 'error'); return; }
             var changed = self.changes(tr, values);
             if (!Object.keys(changed).length) { notify(text.noChange, 'success'); return; }
+            // the fields of the languages back into their JSON column
+            var packed = self.pack(changed, row);
             busy = true;
             mark();
             // With the version the row was read at: a row someone else saved
             // in between is refused rather than overwritten.
             api('PATCH', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table) + '/' + row.id,
-                { value: changed, updated_at: row.updated_at })
+                { value: packed, updated_at: row.updated_at })
                 .then(function (result) {
                     busy = false;
                     if (result.status === 409 && result.json && result.json.error === 'stale') {
@@ -739,6 +932,8 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                         if (el) { el.setAttribute('data-pp-initial', String(changed[name])); }
                     });
                     if (result.json && result.json.updated_at) { row.updated_at = result.json.updated_at; }
+                    // the JSON column as written: the next save of this line starts from it
+                    Object.keys(packed).forEach(function (column) { row[column] = packed[column]; });
                     mark();
                     notify(text.saved, 'success');
                     // A new 並び順 moves the row; redraw so the list shows the
@@ -816,7 +1011,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
             }
 
             add.disabled = true;
-            api('POST', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table), { value: values })
+            api('POST', urls.lightapi + '/data/' + encodeURIComponent(self.spec.table), { value: self.pack(values, null) })
                 .then(function (result) {
                     add.disabled = false;
                     if (!result.ok) { notify(failure(result), 'error'); return; }
@@ -863,6 +1058,36 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
         box.querySelectorAll('.pp-cfg-body > .pp-cfg-hint, .pp-cfg-body > .pp-cfg-warn').forEach(function (el) { el.style.display = 'none'; });
         runner.style.display = 'none';
         log.style.marginTop = '12px';
+    }
+
+    // Take back the tables and columns of the last upgrade (where no data is).
+    var undoer = document.getElementById('pp-upgrade-undo');
+    if (undoer) {
+        undoer.addEventListener('click', function () {
+            if (undoer.disabled) { return; }
+            if (!window.confirm(text.undoConfirm)) { return; }
+            undoer.disabled = true;
+            var log = document.getElementById('pp-upgrade-undo-log');
+            log.textContent = text.running;
+            api('POST', urls.upgrade_undo, {}).then(function (result) {
+                var body = result.json || {};
+                var done = result.ok && body.ok === true;
+                log.innerHTML = '';
+                var message = document.createElement('div');
+                message.className = 'res' + (done ? '' : ' err');
+                message.textContent = typeof body.message === 'string' && body.message !== '' ? body.message : failure(result);
+                log.appendChild(message);
+                if (done) {
+                    // the version went back: the page shows the upgrade again
+                    var again = document.createElement('a');
+                    again.href = window.location.href;
+                    again.textContent = text.reload;
+                    log.appendChild(again);
+                } else {
+                    undoer.disabled = false;
+                }
+            });
+        });
     }
 
     var runner = document.getElementById('pp-upgrade-run');
@@ -916,6 +1141,328 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     again.addEventListener('click', function () { window.location.reload(); });
                     log.appendChild(again);
                 }
+            });
+        });
+    }
+
+    // ---- 「共通のカスタム属性」 ------------------------------------------
+    // The attributes every project's issues show. Each change is posted on its
+    // own and the answer is the whole list again, which is drawn anew.
+    var SA = @json($shared_attributes ?? null);
+    var SAT = @json(PD::trans('attributes'));
+    function saEl(tag, cls, txt) {
+        var n = document.createElement(tag);
+        if (cls) { n.className = cls; }
+        if (txt !== undefined && txt !== null) { n.textContent = String(txt); }
+        return n;
+    }
+    function saInput(type, value) {
+        var i = saEl('input', 'pp-cfg-in');
+        i.type = type;
+        i.value = value === undefined || value === null ? '' : String(value);
+        return i;
+    }
+    function saField(label, input, help) {
+        var f = saEl('div', 'pp-sat-f');
+        f.appendChild(saEl('label', null, label));
+        f.appendChild(input);
+        if (help) { f.appendChild(saEl('p', 'pp-cfg-hint', help)); }
+        return f;
+    }
+    function saButton(label, main) {
+        var b = saEl('button', 'pp-cfg-btn' + (main ? ' main' : ''), label);
+        b.type = 'button';
+        return b;
+    }
+    // ---- the names in other languages (PortalTranslations) ----
+    // TRL: the languages a name can be given in, [{k: 'en', n: 'English'}, ...]. One text input
+    // per language; while it is empty the stored name stands in it (placeholder), as a reader of
+    // that language reads it. trRead() gives {en: '...', vi: '...'} (empty ones left out).
+    var TRL = @json($translation_locales ?? []);
+    function trInputs(values, stored, maxLength) {
+        var row = saEl('div', 'pp-tr-row');
+        var inputs = {};
+        TRL.forEach(function (l) {
+            var cell = saEl('label', 'pp-tr-cell');
+            cell.appendChild(saEl('span', 'pp-tr-lang', l.n));
+            var i = saInput('text', (values || {})[l.k]);
+            i.lang = String(l.k).replace('_', '-');
+            i.maxLength = maxLength || 100;
+            i.placeholder = stored || text.trEmpty;
+            cell.appendChild(i);
+            row.appendChild(cell);
+            inputs[l.k] = i;
+        });
+        return {
+            el: row,
+            stored: function (s) { TRL.forEach(function (l) { inputs[l.k].placeholder = s || text.trEmpty; }); },
+            read: function () {
+                // the languages not shown (left out of 「このサイトで使う言葉」) are kept as they are
+                var out = {};
+                Object.keys(values || {}).forEach(function (k) {
+                    if (!inputs[k] && typeof values[k] === 'string' && values[k] !== '') { out[k] = values[k]; }
+                });
+                TRL.forEach(function (l) {
+                    var v = inputs[l.k].value.trim();
+                    if (v !== '') { out[l.k] = v; }
+                });
+                return out;
+            }
+        };
+    }
+    // The choices of a select in other languages: a line per choice of the list typed above it,
+    // drawn again as the list changes; what was typed for a choice stays with that choice.
+    function trChoices(saved, list) {
+        var box = saEl('div', 'pp-tr-choices');
+        var kept = {};
+        Object.keys(saved || {}).forEach(function (c) { kept[c] = saved[c]; });
+        var rows = [];
+        function draw() {
+            rows.forEach(function (r) { kept[r.choice] = r.inputs.read(); });
+            box.textContent = '';
+            rows = [];
+            list().forEach(function (c) {
+                var line = saEl('div', 'pp-tr-choice');
+                line.appendChild(saEl('span', 'pp-tr-stored', c));
+                var inputs = trInputs(kept[c], c, 100);
+                line.appendChild(inputs.el);
+                box.appendChild(line);
+                rows.push({ choice: c, inputs: inputs });
+            });
+            box.hidden = rows.length === 0;
+        }
+        draw();
+        return {
+            el: box,
+            draw: draw,
+            read: function () {
+                var out = {};
+                rows.forEach(function (r) {
+                    var t = r.inputs.read();
+                    if (Object.keys(t).length) { out[r.choice] = t; }
+                });
+                return out;
+            }
+        };
+    }
+
+    // The inputs of one definition (its type is fixed once made); read()
+    // gives the fields of its save.
+    function saForm(d) {
+        var box = saEl('div');
+        var label = saInput('text', d.l);
+        label.maxLength = 40;
+        box.appendChild(saField(SAT.label, label));
+        var i18n = d.i18n || {};
+        var trLabel = null, trOpts = null;
+        if (TRL.length) {
+            trLabel = trInputs(i18n.label, d.l, 40);
+            box.appendChild(saField(SAT.label_translations, trLabel.el, SAT.translations_help));
+            label.addEventListener('input', function () { trLabel.stored(label.value.trim()); });
+        }
+        var opts = null, unit = null, dec = null, mx = null;
+        var choiceList = function () {
+            var seen = [];
+            (opts ? opts.value.split(/\r\n|\r|\n/) : []).forEach(function (o) {
+                o = o.trim();
+                if (o !== '' && seen.indexOf(o) < 0) { seen.push(o); }
+            });
+            return seen;
+        };
+        if (d.t === 'select' || d.t === 'multi_select') {
+            opts = saEl('textarea', 'pp-cfg-in');
+            opts.rows = 4;
+            opts.value = (d.o || []).join('\n');
+            box.appendChild(saField(SAT.options, opts, SAT.options_help));
+            if (TRL.length) {
+                trOpts = trChoices(i18n.choices, choiceList);
+                box.appendChild(saField(SAT.options_translations, trOpts.el));
+                opts.addEventListener('input', function () { trOpts.draw(); });
+            }
+        }
+        if (d.t === 'number') {
+            unit = saInput('text', d.u);
+            unit.maxLength = 10;
+            box.appendChild(saField(SAT.unit, unit));
+            dec = saInput('number', d.d || 0);
+            dec.min = '0';
+            dec.max = '4';
+            box.appendChild(saField(SAT.decimals, dec));
+        }
+        if (d.t === 'text') {
+            mx = saInput('number', d.mx || 1000);
+            mx.min = '1';
+            mx.max = '1000';
+            box.appendChild(saField(SAT.max, mx));
+        }
+        var ck = saEl('label', 'pp-sat-ck');
+        var req = saEl('input');
+        req.type = 'checkbox';
+        req.checked = !!d.r;
+        ck.appendChild(req);
+        ck.appendChild(document.createTextNode(SAT.required || ''));
+        var reqRow = saEl('div', 'pp-sat-f');
+        reqRow.appendChild(ck);
+        box.appendChild(reqRow);
+        return {
+            el: box,
+            read: function () {
+                var body = {
+                    label: label.value,
+                    required: req.checked,
+                    options: opts ? opts.value.split(/\r\n|\r|\n/).map(function (o) { return o.trim(); }).filter(function (o) { return o !== ''; }) : [],
+                    unit: unit ? unit.value : '',
+                    decimals: dec ? (parseInt(dec.value, 10) || 0) : 0,
+                    max: mx ? (parseInt(mx.value, 10) || 1000) : 0
+                };
+                // the names in other languages: sent whole (an empty one takes it away)
+                if (trLabel) { body.i18n = { label: trLabel.read(), choices: trOpts ? trOpts.read() : {} }; }
+                return body;
+            }
+        };
+    }
+    function saPost(body, btn) {
+        var err = document.getElementById('pp-shared-at-err');
+        if (err) { err.hidden = true; }
+        if (btn) { btn.disabled = true; }
+        api('POST', urls.shared_attributes, body).then(function (result) {
+            if (result.ok && result.json && result.json.ok) {
+                SA = result.json.attributes || SA;
+                saDraw();
+                notify(SAT.saved || text.saved, 'success');
+                return;
+            }
+            if (btn) { btn.disabled = false; }
+            if (err) {
+                err.textContent = failure(result);
+                err.hidden = false;
+            } else {
+                notify(failure(result), 'error');
+            }
+        });
+    }
+    function saCard(d, i, live) {
+        var card = saEl('div', 'pp-sat-card');
+        var head = saEl('div', 'pp-sat-head');
+        head.appendChild(saEl('strong', null, d.l));
+        head.appendChild(saEl('span', 'pp-sat-type', SAT['type_' + d.t] || d.t));
+        card.appendChild(head);
+        var form = saForm(d);
+        card.appendChild(form.el);
+        var bar = saEl('div', 'pp-sat-bar');
+        var save = saButton(SAT.save, true);
+        save.addEventListener('click', function () {
+            var b = form.read();
+            b.action = 'save';
+            b.id = d.id;
+            b.type = d.t;
+            saPost(b, save);
+        });
+        var ids = live.map(function (x) { return x.id; });
+        var move = function (to, btn) {
+            var order = ids.slice();
+            order.splice(i, 1);
+            order.splice(to, 0, d.id);
+            saPost({ action: 'order', ids: order }, btn);
+        };
+        var up = saButton(SAT.up);
+        up.disabled = i === 0;
+        up.addEventListener('click', function () { move(i - 1, up); });
+        var down = saButton(SAT.down);
+        down.disabled = i === live.length - 1;
+        down.addEventListener('click', function () { move(i + 1, down); });
+        var del = saButton(SAT['delete']);
+        del.addEventListener('click', function () {
+            if (window.confirm(SAT.delete_confirm || '')) { saPost({ action: 'delete', id: d.id }, del); }
+        });
+        [save, up, down, del].forEach(function (b) { bar.appendChild(b); });
+        card.appendChild(bar);
+        return card;
+    }
+    function saAddForm(live) {
+        var card = saEl('div', 'pp-sat-card');
+        card.appendChild(saEl('div', 'pp-sat-sub', SAT.add_label));
+        if (live.length >= (SA.max || 30)) {
+            card.appendChild(saEl('div', 'pp-cfg-hint', SAT.max_reached));
+            return card;
+        }
+        var type = saEl('select', 'pp-cfg-in');
+        (SA.types || []).forEach(function (t) {
+            var o = document.createElement('option');
+            o.value = t;
+            o.textContent = SAT['type_' + t] || t;
+            type.appendChild(o);
+        });
+        card.appendChild(saField(SAT.type, type));
+        var slot = saEl('div');
+        card.appendChild(slot);
+        var form = null;
+        var draw = function () {
+            form = saForm({ id: 0, t: type.value, l: '', o: [], r: false, u: '', d: 0, mx: 1000 });
+            slot.textContent = '';
+            slot.appendChild(form.el);
+        };
+        type.addEventListener('change', draw);
+        draw();
+        var add = saButton(SAT.add, true);
+        add.addEventListener('click', function () {
+            var b = form.read();
+            b.action = 'save';
+            b.id = 0;
+            b.type = type.value;
+            saPost(b, add);
+        });
+        card.appendChild(add);
+        return card;
+    }
+    function saDraw() {
+        var box = document.getElementById('pp-shared-at-body');
+        if (!box || !SA) { return; }
+        var defs = SA.defs || [];
+        var live = defs.filter(function (d) { return !d.del; });
+        var gone = defs.filter(function (d) { return d.del; });
+        var count = document.getElementById('pp-shared-at-count');
+        if (count) { count.textContent = live.length ? String(text.count || ':count').replace(':count', String(live.length)) : ''; }
+        box.textContent = '';
+        var err = saEl('div', 'pp-sat-err');
+        err.id = 'pp-shared-at-err';
+        err.hidden = true;
+        box.appendChild(err);
+        live.forEach(function (d, i) { box.appendChild(saCard(d, i, live)); });
+        box.appendChild(saAddForm(live));
+        if (gone.length) {
+            box.appendChild(saEl('div', 'pp-sat-sub', SAT.deleted));
+            gone.forEach(function (d) {
+                var row = saEl('div', 'pp-sat-gone');
+                row.appendChild(saEl('span', 'nm', d.l));
+                row.appendChild(saEl('span', 'pp-sat-type', SAT['type_' + d.t] || d.t));
+                var back = saButton(SAT.restore);
+                back.addEventListener('click', function () { saPost({ action: 'restore', id: d.id }, back); });
+                row.appendChild(back);
+                box.appendChild(row);
+            });
+        }
+    }
+    saDraw();
+
+    // ---- 「このサイトで使う言葉」 ------------------------------------------
+    // The languages ticked are saved, and the page is drawn again with a field for each.
+    var langSave = document.getElementById('pp-languages-save');
+    if (langSave) {
+        langSave.addEventListener('click', function () {
+            var locales = [];
+            root.querySelectorAll('[data-pp-lang]').forEach(function (box) {
+                if (box.checked) { locales.push(box.value); }
+            });
+            langSave.disabled = true;
+            api('POST', urls.languages, { locales: locales }).then(function (result) {
+                if (result.ok && result.json && result.json.ok) {
+                    notify(result.json.message || text.saved, 'success');
+                    window.location.reload();
+                    return;
+                }
+                langSave.disabled = false;
+                notify(failure(result), 'error');
             });
         });
     }

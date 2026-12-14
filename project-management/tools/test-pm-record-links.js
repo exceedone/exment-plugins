@@ -52,7 +52,7 @@ const BASE = 'https://pm.example.com/admin/plugins/pm/7';
 const STUBS = `
     var D = { urls: { base: ${JSON.stringify(BASE)}, link_search: ${JSON.stringify(BASE + '/links/search')} },
         record_links: { tables: [{ name: 'customer', label: '顧客' }, { name: 'contract', label: '契約' }, null] } };
-    var L = { links: { hidden: '見られないデータ' } };
+    var L = { links: { hidden: '閲覧できないデータ' } };
     var location = { href: ${JSON.stringify(BASE + '#issue-5')} };
     var NOW = 0, TIMERS = [], NEXT = 1;
     function setTimeout(fn, ms) { var id = NEXT++; TIMERS.push({ id: id, at: NOW + ms, fn: fn }); return id; }
@@ -70,14 +70,14 @@ const D = R.getD();
 /* ---------------------------------------------------- the rows ------ */
 test('a readable record: its table, its title and its address', () => {
     const rows = R.rlRows([{ id: 3, table: 'customer', tl: '顧客', rid: 12, t: '株式会社A', u: 'https://pm.example.com/admin/data/customer/12', can: true }],
-        '見られないデータ', BASE);
+        '閲覧できないデータ', BASE);
     assert.deepStrictEqual(rows, [{ id: '3', label: '顧客', text: '株式会社A', href: 'https://pm.example.com/admin/data/customer/12', hidden: false }]);
 });
 test('a record the reader may not read: no title, no address, the hidden text', () => {
     const rows = R.rlRows([{ id: 4, table: 'contract', tl: '契約', rid: 9, t: null, u: null, can: false },
-        { id: 5, table: 'contract', tl: '契約', rid: 10, t: 'leak', u: 'https://x/', can: false }], '見られないデータ', BASE);
+        { id: 5, table: 'contract', tl: '契約', rid: 10, t: 'leak', u: 'https://x/', can: false }], '閲覧できないデータ', BASE);
     rows.forEach((r) => {
-        assert.strictEqual(r.text, '見られないデータ');
+        assert.strictEqual(r.text, '閲覧できないデータ');
         assert.strictEqual(r.href, '');
         assert.strictEqual(r.hidden, true);
         assert.strictEqual(r.label, '契約');

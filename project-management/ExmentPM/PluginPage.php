@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Log;
  */
 class PluginPage extends PluginPageBase
 {
+    /** @var bool the features, the guards and the routes were registered in this request */
+    protected static $registered = false;
+
     /**
      * Exment builds this class on every boot - ExmentServiceProvider::load()
      * asks each page plugin for its views - which makes the constructor the
@@ -34,6 +37,13 @@ class PluginPage extends PluginPageBase
     {
         parent::__construct($plugin);
 
+        // Exment builds this class on every request, and more than once in one on some
+        // versions. What follows registers the same things each time (the features, the guards,
+        // the route, the manual): once in a request is enough.
+        if (static::$registered) {
+            return;
+        }
+        static::$registered = true;
         PluginEvent::registerGuards();
         // the Files tab with the file server: a feature of Feature management
         PortalFiles::registerFeature();
@@ -56,6 +66,9 @@ class PluginPage extends PluginPageBase
         }
         // reminders before the due date: a feature of Feature management, off at first
         PortalReminder::registerFeature();
+        // a project made from a won deal of the sales pack: a feature, off at first (Exment 7.4)
+        PortalDealProject::registerFeature();
+        PortalDealProject::registerHooks();
         // the morning digest of each person: a feature of Feature management, off at first
         PortalDigest::registerFeature();
         // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first
@@ -85,12 +98,53 @@ class PluginPage extends PluginPageBase
 
     protected function portal(): PmPortalController
     {
+        $this->noteWrite();
+
         return app(PmPortalController::class);
     }
 
     protected function api(): LightApiController
     {
+        $this->noteWrite();
+
         return app(LightApiController::class);
+    }
+
+    /**
+     * A request that changes something (anything but a reading) under a project's address, or
+     * through the portal's own API for a record of a project: everybody's kept data of that
+     * project's page is not used again (PortalPayloadCache). What was changed may be something
+     * no save of a record tells of (a setting of the project, a file). Through the API with no
+     * project named: the person's own kept data; the portal's settings: every project's. A
+     * request of the portal as a whole (the bell, the web app's push, the choice of the panel)
+     * changes nothing a project's page shows and is not noted.
+     */
+    protected function noteWrite(): void
+    {
+        try {
+            $request = request();
+            if (in_array(strtoupper(strval($request->method())), ['GET', 'HEAD', 'OPTIONS'], true)) {
+                return;
+            }
+            $path = '/' . trim(strval($request->path()), '/') . '/';
+            $uri = '/' . trim(strval($this->plugin->getRouteUri()), '/') . '/';
+            $at = strpos($path, $uri);
+            $rest = $at === false ? '' : substr($path, $at + strlen($uri));
+            if (preg_match('~^(\d+)/(.*)$~', $rest, $m)) {
+                // a mark (read, star, watch, reaction) is told of where it is written (Star):
+                // only there is it known whether it changed anything for anybody else
+                if (preg_match('~^(issue/\d+/read|reads|read-all|star)/?$~', $m[2]) !== 1) {
+                    PortalPayloadCache::projectChanged(intval($m[1]));
+                }
+            } elseif (strpos($rest, 'lightapi/') === 0) {
+                // the project of the record the API was asked to write, when it names one
+                PortalPayloadCache::apiChanged($rest, (array) $request->all());
+            } elseif (strpos($rest, 'settings') === 0) {
+                PortalPayloadCache::portalChanged();
+            }
+        } catch (\Throwable $e) {
+            // not noted: the kept copy ends within its minute
+        }
     }
 
     /**
@@ -132,6 +186,8 @@ class PluginPage extends PluginPageBase
 
     protected function settingsController(): PortalSettingsController
     {
+        $this->noteWrite();
+
         return app(PortalSettingsController::class);
     }
 
@@ -227,6 +283,22 @@ class PluginPage extends PluginPageBase
         return $this->portal()->postComment(request(), $id, $issue_id);
     }
 
+    // the open issues of chosen assignees, across the projects
+    public function assigneeIssues()
+    {
+        return $this->respond($this->portal()->assigneeIssues(request(), new Content()));
+    }
+
+    public function assigneeIssuesData()
+    {
+        return $this->portal()->assigneeIssuesData(request());
+    }
+
+    public function assigneeIssuesExport()
+    {
+        return $this->portal()->assigneeIssuesExport(request());
+    }
+
     // the issue list across the projects
     public function allIssues()
     {
@@ -292,6 +364,12 @@ class PluginPage extends PluginPageBase
     public function setIssueAlias($id, $issue_id)
     {
         return $this->portal()->setIssueAlias(request(), $id, $issue_id);
+    }
+
+    // a click on an issue of a list: in the panel or on its own page (the user's choice)
+    public function postIssueOpen()
+    {
+        return $this->portal()->postIssueOpen(request());
     }
 
     // the notices menu (bell / mail / Teams): its route had no method here
@@ -481,7 +559,7 @@ class PluginPage extends PluginPageBase
         return response()->json(['ok' => false, 'error' => 'bad'], 422);
     }
 
-    // Web Push: 「鍵を作り直す」 (system administrators): a new key pair, every browser subscribes again
+    // Web Push: 「鍵を再生成」 (system administrators): a new key pair, every browser subscribes again
     public function postPushKeys()
     {
         $user = \Exment::user();
@@ -668,6 +746,12 @@ class PluginPage extends PluginPageBase
     public function ranking()
     {
         return $this->respond($this->portal()->ranking(request(), new Content()));
+    }
+
+    // the ranking over time as a CSV file
+    public function rankingExport()
+    {
+        return $this->portal()->rankingSeriesExport(request());
     }
 
     // 今日 / 近日 / 受信箱 of the user, and the quick add (PortalQuickAdd, off at first)
@@ -874,6 +958,35 @@ class PluginPage extends PluginPageBase
     public function postUpgrade()
     {
         return $this->settingsController()->upgrade(request());
+    }
+
+    public function postUpgradeUndo()
+    {
+        return $this->settingsController()->upgradeUndo(request());
+    }
+
+    // 「共通のカスタム属性」 of the settings: the attributes every project's issues show
+    public function postSharedAttributes()
+    {
+        return $this->settingsController()->sharedAttributes(request());
+    }
+
+    // 「このサイトで使う言葉」 of the settings: the languages the screens give a name a field in
+    public function postLanguages()
+    {
+        return $this->settingsController()->languages(request());
+    }
+
+    // 「プロジェクトを作る」 of a won deal (PortalDealProject): the project page, or the deal again
+    public function postDealProject($id)
+    {
+        $result = PortalDealProject::create(intval($id));
+        admin_toastr($result['message'], $result['ok'] ? 'success' : 'error');
+        if ($result['ok'] && isset($result['project'])) {
+            return redirect(PortalDefinition::url(PortalDefinition::projectSegment($result['project'])));
+        }
+
+        return redirect(admin_urls('data', PortalDealProject::DEAL_TABLE, intval($id)));
     }
 
     // Data migration: a ZIP download on success, otherwise the settings page

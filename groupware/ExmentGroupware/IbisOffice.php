@@ -208,7 +208,7 @@ class IbisOffice
     }
 
     /** The way round when it cannot be installed here. */
-    public const ELSEWHERE = '入れられないときは、展開した ibisOffice をほかの場所（https）に置き、プラグインの設定の「ibisOffice の場所（URL）」にその URL を入れても使えます。';
+    public const ELSEWHERE = 'インストールできないときは、展開した ibisOffice をほかの場所（https）に配置し、プラグインの設定の「ibisOffice の場所（URL）」にその URL を入力しても使えます。';
 
     /** The files a .gz copy is written for: what the browser fetches and compresses well. */
     public const GZIP_EXTENSIONS = ['wasm', 'js', 'mjs', 'css', 'json', 'html', 'svg', 'txt', 'map'];
@@ -260,15 +260,20 @@ class IbisOffice
     }
 
     /**
-     * An .htaccess for Apache (rental servers such as XServer): the .wasm type,
+     * The .htaccess for Apache (rental servers such as XServer): the .wasm type,
      * a year's cache (each version has its own folder), and the .gz copies
      * sent to browsers that take gzip - or mod_deflate when they are missing.
      * Every rule sits in an IfModule, so a server without that module simply
      * skips it. nginx does not read it; see the README for nginx.
+     *
+     * The .gz copies are only served with mod_headers: without it there is no
+     * Content-Encoding header, and the browser would get gzip bytes it takes
+     * for the file itself (the editor does not load). Then the plain files are
+     * served.
      */
-    public static function writeHtaccess(string $dir): void
+    public static function htaccess(): string
     {
-        $rules = <<<'HTACCESS'
+        return <<<'HTACCESS'
 # Written by Exment Plugin Groupware when it installed ibisOffice.
 # The editor is large (the .wasm is ~90MB): send it compressed and let the browser keep it.
 # Each version has its own folder, so a year's cache is safe.
@@ -283,21 +288,24 @@ class IbisOffice
 </IfModule>
 
 # The .gz copies written at install, to browsers that accept gzip.
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-    RewriteCond %{HTTP:Accept-Encoding} gzip
-    RewriteCond %{REQUEST_FILENAME}.gz -f
-    RewriteRule ^(.+\.(wasm|js|mjs|css|json|html|svg|txt|map))$ $1.gz [L]
-    # never compress a .gz again
-    RewriteRule \.gz$ - [E=no-gzip:1,E=dont-vary:1]
-</IfModule>
-<FilesMatch "\.gz$">
-    <IfModule mod_headers.c>
-        Header set Content-Encoding gzip
-        Header append Vary Accept-Encoding
+# Only with mod_headers (the Content-Encoding header): without it the plain files are served.
+<IfModule mod_headers.c>
+    <IfModule mod_rewrite.c>
+        RewriteEngine On
+        RewriteCond %{HTTP:Accept-Encoding} gzip
+        RewriteCond %{REQUEST_FILENAME}.gz -f
+        RewriteRule ^(.+\.(wasm|js|mjs|css|json|html|svg|txt|map))$ $1.gz [L]
+        # never compress a .gz again
+        RewriteRule \.gz$ - [E=no-gzip:1,E=dont-vary:1]
     </IfModule>
-</FilesMatch>
-<IfModule mod_mime.c>
+    <FilesMatch "\.gz$">
+        Header set Content-Encoding gzip
+    </FilesMatch>
+    # the answer depends on Accept-Encoding (the .gz copy or the plain file)
+    <FilesMatch "\.(wasm|m?js|css|json|html|svg|txt|map)(\.gz)?$">
+        Header append Vary Accept-Encoding
+    </FilesMatch>
+    # the type of the file itself, not of the .gz
     <FilesMatch "\.wasm\.gz$">
         ForceType application/wasm
     </FilesMatch>
@@ -321,16 +329,105 @@ class IbisOffice
     </FilesMatch>
 </IfModule>
 
-# Without the copies (or without mod_rewrite): compress on the fly.
+# Without the copies (or without mod_rewrite or mod_headers): compress on the fly.
 <IfModule mod_deflate.c>
     AddOutputFilterByType DEFLATE application/wasm text/javascript application/javascript text/css application/json text/html image/svg+xml text/plain
 </IfModule>
+
 HTACCESS;
-        @file_put_contents($dir . '/.htaccess', $rules);
+    }
+
+    /**
+     * Write the .htaccess into $dir when it is missing or differs (an older plugin wrote
+     * another one). Returns whether it was written.
+     */
+    public static function writeHtaccess(string $dir): bool
+    {
+        $path = $dir . '/.htaccess';
+        $rules = static::htaccess();
+        if (is_file($path) && @file_get_contents($path) === $rules) {
+            return false;
+        }
+        return @file_put_contents($path, $rules) !== false;
+    }
+
+    /** The file the loader of ibisOffice asks for beside index.html (docs/web-embedding.md). */
+    public const MANIFEST_NAME = 'loader-manifest.json';
+
+    /**
+     * The loader-manifest.json of a copy served as released: the .wasm as the one file it is
+     * (no parts) and no blocks of fonts. The loader of ibisOffice asks for this file every
+     * time the editor starts; without it the server answers 404, which the loader takes as
+     * "no parts" but the browser shows as an error in the console. With this manifest the
+     * loader does the same as without one (chunked-fetch.js: a manifest without the wasm and
+     * with "subsets" fetches the wasm as one file). "app" must be the version of the copy: a
+     * manifest of another version stops the start.
+     */
+    public static function loaderManifest(string $version): string
+    {
+        return json_encode([
+            'schema' => 1,
+            'app' => $version,
+            'files' => [],
+            'subsets' => ['schema' => 1, 'fonts' => []],
+        ], JSON_UNESCAPED_SLASHES) . "\n";
+    }
+
+    /**
+     * Write loader-manifest.json into the folder of a version when it has none. One that is
+     * there (shipped in the release, or one with parts made by web-loader-setup.mjs) is kept.
+     * Returns whether it was written.
+     */
+    public static function writeLoaderManifest(string $dir, string $version): bool
+    {
+        $path = $dir . '/' . static::MANIFEST_NAME;
+        if (!is_dir($dir) || file_exists($path)) {
+            return false;
+        }
+        return @file_put_contents($path, static::loaderManifest($version)) !== false;
+    }
+
+    /**
+     * The .htaccess and the loader-manifest.json of the installed copies brought up to date (a
+     * site installed by an older plugin keeps its .htaccess and has no manifest otherwise).
+     * Nothing when no version is installed here.
+     */
+    public function refreshHtaccess(): void
+    {
+        $versions = $this->installedVersions();
+        if (empty($versions)) {
+            return;
+        }
+        try {
+            static::writeHtaccess(public_path(static::PUBLIC_DIR));
+            foreach ($versions as $version) {
+                static::writeLoaderManifest(public_path(static::PUBLIC_DIR . '/' . $version), $version);
+            }
+        } catch (\Throwable $e) {
+            // the page works without them
+        }
+    }
+
+    /**
+     * The installed versions an install of $current removes: the older ones only. A newer one
+     * (put there by a newer plugin on a site that shares the folder) is kept.
+     *
+     * @param string[] $installed
+     * @return string[]
+     */
+    public static function versionsToRemove(array $installed, string $current): array
+    {
+        return array_values(array_filter($installed, function ($v) use ($current) {
+            return preg_match('/^\d+(\.\d+)*$/', $v) === 1 && version_compare($v, $current, '<');
+        }));
     }
 
     /**
      * Download the pinned version, check its SHA-256 and put it into the public folder.
+     *
+     * One install at a time (a lock file). A complete copy of the version already there is kept
+     * as it is (never removed and written again), and the new copy is moved into place in one
+     * step, so a page never reads a half-written folder.
      *
      * @throws \RuntimeException
      */
@@ -340,6 +437,42 @@ HTACCESS;
         if (!empty($problems)) {
             throw new \RuntimeException(implode(' ', $problems));
         }
+        $lockDir = storage_path('app/exment_groupware_tmp');
+        if (!is_dir($lockDir)) {
+            @mkdir($lockDir, 0777, true);
+        }
+        $lock = @fopen($lockDir . '/ibisoffice-install.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+            if ($lock !== false) {
+                fclose($lock);
+            }
+            throw new \RuntimeException(GwText::get('office_err.install_running'));
+        }
+        try {
+            if ($this->isInstalled()) {
+                static::writeHtaccess(dirname($this->installDir()));
+                static::writeLoaderManifest($this->installDir(), static::VERSION);
+                $this->removeOlder();
+                return;
+            }
+            $this->download();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** The older versions are not served any more: their space is freed (~125MB each). */
+    protected function removeOlder(): void
+    {
+        foreach (static::versionsToRemove($this->installedVersions(), static::VERSION) as $version) {
+            File::deleteDirectory(public_path(static::PUBLIC_DIR . '/' . $version));
+        }
+    }
+
+    /** @throws \RuntimeException */
+    protected function download(): void
+    {
         $work = storage_path('app/exment_groupware_tmp/' . Str::random(16));
         if (!@mkdir($work, 0777, true) && !is_dir($work)) {
             throw new \RuntimeException('Cannot make ' . $work);
@@ -376,29 +509,34 @@ HTACCESS;
             if (!is_file($out . '/ibisoffice-host.js')) {
                 throw new \RuntimeException('The zip has no ibisoffice-host.js.');
             }
+            // the manifest the loader asks for (no 404 in the browser's console)
+            static::writeLoaderManifest($out, static::VERSION);
 
             $dest = $this->installDir();
-            if (is_dir($dest)) {
-                File::deleteDirectory($dest);
-            }
             if (!@mkdir(dirname($dest), 0777, true) && !is_dir(dirname($dest))) {
                 throw new \RuntimeException('Cannot make ' . dirname($dest));
             }
             // compressed copies, for a web server that serves them as they are
             // (nginx gzip_static, the .htaccess below): the .wasm is ~90MB, ~24MB gzipped
             static::writeGzipCopies($out);
-            if (!@rename($out, $dest)) {
-                if (!File::copyDirectory($out, $dest)) {
-                    throw new \RuntimeException('Cannot write ' . $dest);
-                }
+            // into the public folder beside the version's folder, then moved into place in one step
+            $stage = dirname($dest) . '/.install-' . Str::random(12);
+            if (!@rename($out, $stage) && !File::copyDirectory($out, $stage)) {
+                File::deleteDirectory($stage);
+                throw new \RuntimeException('Cannot write ' . $stage);
+            }
+            if (is_dir($dest)) {
+                // an incomplete folder of this version (a complete one is kept: see install())
+                $old = dirname($dest) . '/.old-' . Str::random(12);
+                @rename($dest, $old);
+                File::deleteDirectory($old);
+            }
+            if (!@rename($stage, $dest)) {
+                File::deleteDirectory($stage);
+                throw new \RuntimeException('Cannot write ' . $dest);
             }
             static::writeHtaccess(dirname($dest));
-            // the older versions are not served any more: their space is freed (~125MB each)
-            foreach ($this->installedVersions() as $version) {
-                if ($version !== static::VERSION) {
-                    File::deleteDirectory(public_path(static::PUBLIC_DIR . '/' . $version));
-                }
-            }
+            $this->removeOlder();
         } finally {
             File::deleteDirectory($work);
         }

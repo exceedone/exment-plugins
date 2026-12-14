@@ -58,6 +58,11 @@ class PortalFlash
             } elseif (is_object($value) && method_exists($value, 'get')) {
                 $title = static::first($value->get('title'));
                 $message = static::first($value->get('message'));
+            } elseif (is_array($value)) {
+                // a session kept as JSON (Laravel 13's default session.serialization): the
+                // MessageBag comes back as its array, {"title": [...], "message": [...]}
+                $title = static::first($value['title'] ?? null);
+                $message = static::first($value['message'] ?? null);
             } else {
                 continue;
             }
@@ -79,6 +84,10 @@ class PortalFlash
     {
         if (is_array($value)) {
             $value = reset($value);
+        }
+        // a message marked as HTML kept in a JSON session (exment-admin-core 3: {"__html": ...})
+        if (is_array($value) && isset($value['__html'])) {
+            $value = $value['__html'];
         }
         // a message marked as HTML (an Htmlable, such as Illuminate\Support\HtmlString)
         if (is_object($value) && method_exists($value, 'toHtml')) {

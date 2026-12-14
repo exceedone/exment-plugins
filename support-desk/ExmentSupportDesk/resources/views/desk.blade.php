@@ -568,6 +568,14 @@ function renderTicket(draft) {
             SDL['due_input_type_date_id'] + esc(t.trial_until) + '"></div>' +
             SDL['used_for_and_in_replies'];
     }
+    if (t.ai_on) {
+        h += '<div class="d-sec" id="d-ai"><h4><i class="fa fa-android" aria-hidden="true"></i>' + esc(SDL['ai_reply']) + '</h4>' +
+            (t.ai_state ? '<div class="sd-sub">' + esc(t.ai_state.text) + '</div>' : '') +
+            (t.ai_draft ? '<div style="white-space:pre-wrap;max-height:160px;overflow:auto;margin:6px 0">' + esc(t.ai_draft) + '</div><button type="button" class="sd-btn small" id="d-ai-use"><i class="fa fa-level-down" aria-hidden="true"></i>' + esc(SDL['ai_use_draft']) + '</button>' : '') +
+            (t.ai_memo ? '<div class="sd-sub" style="white-space:pre-wrap;margin-top:6px"><b>' + esc(SDL['ai_memo']) + '</b><br>' + esc(t.ai_memo) + '</div>' : '') +
+            (t.ai_can ? '<div style="margin-top:6px"><button type="button" class="sd-btn small" id="d-ai-ask"><i class="fa fa-magic" aria-hidden="true"></i>' + esc(SDL['ai_ask']) + '</button></div>' : '') +
+            '</div>';
+    }
     if (t.pm_on) {
         h += '<div class="d-sec"><h4><i class="fa fa-tasks" aria-hidden="true"></i>ExmentPM</h4>' + (t.pm
             ? (t.pm.url ? '<a href="' + esc(t.pm.url) + '" target="_blank" rel="noopener"><b>' + esc(t.pm.subject) + '</b></a>' : '<b>' + esc(t.pm.subject) + '</b>') + (t.pm.status ? ' ' + soft(t.pm.status, '#3b82f6', 'fa-flag-o', SDL['issue_status']) : '')
@@ -599,6 +607,8 @@ function renderTicket(draft) {
     var th = $('d-thread'); th.scrollTop = th.scrollHeight;
     setKind(draft ? draft.kind : 'reply');
     var saved = draft ? draft.body : loadDraft(t.id); if (saved) { $('d-body').value = saved; }
+    // the draft of the AI (BYO AI) in an empty reply: the person checks it and sends it
+    else if (t.ai_on && t.ai_draft && !draft) { $('d-body').value = t.ai_draft; }
     bindTicket();
 }
 function knHtml(list) { if (!list || !list.length) { return SDL['nothing_found']; } return list.map(function (k) { return '<a href="#" data-k="' + k.id + '">' + esc(k.title) + (k.public ? SDL['public'] : '') + '<small>' + esc(k.snippet) + '</small></a>'; }).join(''); }
@@ -624,7 +634,45 @@ function callSend(type, payload) {
     // one JSON text, past the server's trimming of input strings (an SDP ends with CRLF)
     return api(u('call_signal', CALL.id), { type: type, payload_json: payload == null ? '' : JSON.stringify(payload) });
 }
-function callOpen(id, ice, t) {
+// once in this browser for a set of servers: the call uses a server outside this site
+// (the setting of the call's STUN / TURN names one); the text and the manual come from the server
+function callOutsideNote(box, o, before, light) {
+    if (!box || !o || !o.hosts || !o.hosts.length) { return; }
+    var key = 'exment-call-outside:' + o.hosts.join(',');
+    try {
+        if (window.localStorage.getItem(key)) { return; }
+        window.localStorage.setItem(key, '1');
+    } catch (e) { /* no storage (a private window): said on each call */ }
+    var n = document.createElement('div');
+    n.className = 'call-outside';
+    n.setAttribute('role', 'note');
+    n.style.cssText = 'display:flex;gap:8px;align-items:flex-start;padding:8px 10px;font-size:12px;line-height:1.5;border-radius:8px;margin:4px;' +
+        (light ? 'background:#fff7e6;color:#5c3d00;border:1px solid #f0d199' : 'background:#2b2b2b;color:#eee');
+    var tx = document.createElement('span');
+    tx.style.flex = '1';
+    tx.textContent = o.text + ' ';
+    if (o.manual) {
+        var a = document.createElement('a');
+        a.href = o.manual;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.style.color = light ? 'inherit' : '#9cc3ff';
+        a.style.textDecoration = 'underline';
+        a.textContent = o.more;
+        tx.appendChild(a);
+    }
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '\u00d7';
+    x.title = o.close;
+    x.setAttribute('aria-label', o.close);
+    x.style.cssText = 'border:0;background:none;color:inherit;cursor:pointer;font-size:16px;line-height:1;padding:0 4px;min-width:auto';
+    x.onclick = function () { if (n.parentNode) { n.parentNode.removeChild(n); } };
+    n.appendChild(tx);
+    n.appendChild(x);
+    box.insertBefore(n, before || box.firstChild);
+}
+function callOpen(id, ice, t, outside) {
     var w = document.createElement('div');
     w.className = 'd-call';
     w.style.cssText = 'position:fixed;right:16px;bottom:16px;width:min(520px,calc(100% - 32px));background:#111;color:#fff;border-radius:12px;z-index:1090;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden';
@@ -633,6 +681,7 @@ function callOpen(id, ice, t) {
         SDL['x'] +
         SDL['mic_screen_hang_up'];
     document.body.appendChild(w);
+    callOutsideNote(w, outside, null, false);
     var pc = new RTCPeerConnection({ iceServers: ice });
     CALL = { id: id, pc: pc, box: w, after: 0, mic: null, screen: null, timer: null, making: false, ready: false, ticket: t.id };
     var stx = function (s) { if (CALL) { w.querySelector('.st').textContent = s; } };
@@ -727,8 +776,17 @@ function bindTicket() {
                 cl.disabled = false;
                 if (!r || r.ok === false) { toast((r && r.message) || SDL['could_not_do_it'], true); return; }
                 toast(r.mailed ? SDL['the_call_link_was_sent'] : SDL['the_link_was_made_but'], !r.mailed);
-                callOpen(r.call, r.ice || [], t);
+                callOpen(r.call, r.ice || [], t, r.ice_outside);
             });
+        };
+    }
+    var aiUse = $('d-ai-use');
+    if (aiUse) { aiUse.onclick = function () { setKind('reply'); $('d-body').value = t.ai_draft; $('d-body').focus(); hold(); }; }
+    var aiAsk = $('d-ai-ask');
+    if (aiAsk) {
+        aiAsk.onclick = function () {
+            aiAsk.disabled = true;
+            api(u('ai_reply', t.id), new FormData()).then(function (r) { toast(r.message || (r.ok === false ? SDL['could_not_do_it'] : SDL['ai_asked']), r.ok === false); openTicket(t.id, true); });
         };
     }
     var qm = $('d-quote-make');

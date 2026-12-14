@@ -7,7 +7,7 @@
         // Read as "show me this again" it is the same request as arriving, and
         // gets the same answer.
         if (scr === parseHash().path) { checkStamp(CHECK_GAP_NAV); }
-        location.hash = scr;
+        ppHashGo(scr);
     });
     // Pointing at the board tab is about as clear a statement of intent as
     // there is, and the widget behind it takes the best part of a second to
@@ -15,11 +15,26 @@
     // the cursor arriving and the click - and if the warm-up is already in
     // the background queue, waiting its turn behind a pause, this is what
     // takes it out and runs it now.
+    //
+    // Pointing, not passing: the pointer has to rest on the tab a moment, and
+    // the page has to be drawn first. On a switch of the project the pointer
+    // crosses the tab row on its way from the project menu, and that alone
+    // asked for the gantt (half a second on the server) on every switch.
+    var TAB_WARM = { timer: null, scr: '' };
     document.getElementById('pp-tabs').addEventListener('mouseover', function (ev) {
         var t = ev.target.closest('.bl-tab');
-        if (!t) { return; }
-        var scr = t.getAttribute('data-scr');
-        if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        var scr = t ? t.getAttribute('data-scr') : '';
+        if (scr !== 'board' && scr !== 'gantt') { clearTimeout(TAB_WARM.timer); TAB_WARM.scr = ''; return; }
+        if (TAB_WARM.scr === scr) { return; }
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = scr;
+        TAB_WARM.timer = setTimeout(function () {
+            ppAfterPaint(function () { if (TAB_WARM.scr === scr) { ensureEmbed(scr); } });
+        }, 250);
+    });
+    document.getElementById('pp-tabs').addEventListener('mouseleave', function () {
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = '';
     });
     /* ---- hovercard: who that @ is, what that #123 is -------------------
        Two kinds, one panel. An issue card is drawn straight out of the rows
@@ -158,7 +173,7 @@
         return label ? '<span class="bl-pill" style="background:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function plainTag(label) {
-        return label ? '<span class="bl-tag" style="background:#95a5a6">' + esc(label) + '</span>' : '';
+        return label ? '<span class="bl-tag" style="--bl-tag-c:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function hcIssueHtml(i) {
         var parent = i.parent ? issueById(i.parent) : null;
@@ -203,7 +218,16 @@
         if (own(HC_CACHE, key)) { HC_CACHE[key].then(done); return; }
         var url = D.urls.lightapi_base + '/card/' + kind + '/' + encodeURIComponent(id) +
             '?project=' + encodeURIComponent(D.project.id);
-        HC_CACHE[key] = fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        // A pointer resting where the previous page had a link hovers over
+        // this one as soon as it is drawn: the card is asked for once the
+        // page's own drawing is done (ppAfterPaint), not in the middle of it.
+        HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
+            .then(function () {
+                // in the line of the reader's own requests: one at a time
+                return ppQueue(function () {
+                    return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                });
+            })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res || !res.ok) { delete HC_CACHE[key]; }   // a failure may be asked again
@@ -237,18 +261,33 @@
             hcOpen(anchor, hcUserHtml(uid, res));
         });
     }
+    // The card opens for a pointer that was moved onto the link and stayed there. A link
+    // drawn under a pointer that is standing still - the row that was clicked, where the
+    // issue then appears - gets a mouseover too, with no hand behind it: that one arms
+    // nothing (it used to ask the server for a card nobody was looking for). The wait is
+    // long enough that a sweep across a paragraph of mentions opens nothing; leaving the
+    // link before it is over cancels it.
+    var HC_WAIT = 350;
     root.addEventListener('mouseover', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
+        HC.over = card;
+        HC.armed = null;
+    });
+    root.addEventListener('mousemove', function (ev) {
+        var card = HC.over && ev.target.closest ? ev.target.closest('.pp-card') : null;
+        if (!card || card !== HC.over || HC.armed === card) { return; }
+        HC.armed = card;
         clearTimeout(HC.timer);
-        // Long enough that a sweep across a paragraph of mentions opens
-        // nothing, short enough that stopping on one feels immediate.
-        HC.timer = setTimeout(function () { hcShow(card); }, 120);
+        HC.timer = setTimeout(function () { if (HC.over === card) { hcShow(card); } }, HC_WAIT);
     });
     root.addEventListener('mouseout', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
+        if (to && card.contains(/** @type {Node} */ (to))) { return; }
+        HC.over = null;
+        HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }
         clearTimeout(HC.timer);
         HC.timer = setTimeout(hcHide, 180);
@@ -261,7 +300,7 @@
     }, true);
     document.addEventListener('keydown', function onHcKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onHcKey); hcHide(); return; }
-        if (ev.key === 'Escape' && HC.el && !HC.el.hidden) { hcHide(); }
+        if (ppEscKey(ev) && HC.el && !HC.el.hidden) { hcHide(); }
     });
 
     // Hover on any form-modal link warms the standby iframe for that URL
@@ -285,7 +324,17 @@
         if (!editHit && !createTable) { return null; }
         return { edit: editHit, create: createTable, url: url };
     }
+    // The form for a new issue is read when its button (an address, #new) is pointed at
+    // or pressed - not when the project opens, as it used to be for every reader.
+    var newFormWarmed = false;
+    function nedWarmNewOn(ev) {
+        var add = ev.target && ev.target.closest ? ev.target.closest('a[href="#new"]') : null;
+        if (!add) { return false; }
+        if (!newFormWarmed || ev.type === 'mousedown') { newFormWarmed = true; nedPrewarmCreateForm(D.issue_table); }
+        return true;
+    }
     root.addEventListener('mouseover', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         // First: native-modal prefetch (edit rows / create rows). This
@@ -320,6 +369,7 @@
     // the gap for users who hovered too briefly to trip the 150ms timer
     // (or clicked with keyboard focus after tabbing over).
     root.addEventListener('mousedown', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         var nedHit = nedHoverDispatch(link);
@@ -373,6 +423,10 @@
         // without a second listener watching the whole document.
         var cmenuBtn = ev.target.closest('.pp-cmenu');
         var wanted = cmenuBtn ? cmenuBtn.parentNode.querySelector('.m') : null;
+        // The delete entry asks a second time in place ("click again"): its first click must leave
+        // its menu open for the question to be read and clicked, as the issue's menu does.
+        var cdelInMenu = ev.target.closest('#pp-d-timeline .cmenu .pp-cdel');
+        if (cdelInMenu) { wanted = cdelInMenu.closest('.m'); }
         document.querySelectorAll('#pp-d-timeline .cmenu .m').forEach(function (m) {
             if (m !== wanted) { m.hidden = true; }
         });
@@ -543,7 +597,7 @@
             ev.preventDefault();
             var wid = wikiNode.getAttribute('data-wiki');
             if (location.hash === '#wiki-' + wid) { renderWiki(wid); }
-            else { location.hash = 'wiki-' + wid; }
+            else { ppHashGo('wiki-' + wid); }
             return;
         }
         var row = ev.target.closest('tr[data-issue]');
@@ -553,14 +607,15 @@
             // an open inline editor is clicked into, not navigated away from
             if (ev.target.closest('.pp-ed-in')) { return; }
             var hash = issueHash(row.getAttribute('data-issue'));
-            // On an editable cell the click waits a moment: a double-click
-            // there edits the cell instead of opening the issue (edCell).
-            if (BULK_ON && ev.target.closest('td[data-ed]')) {
-                clearTimeout(ED_NAV_TIMER);
-                ED_NAV_TIMER = setTimeout(function () { location.hash = hash; }, 280);
-                return;
-            }
-            location.hash = hash;
+            // A plain click opens the issue over the list (the panel from
+            // the right); with no panel on the page, the issue's own screen.
+            // An editable cell never gets here: one click there opens its
+            // picker (list-events.js), so the subject, the key and the cells
+            // that cannot be changed in place are the ways into the issue.
+            var rowId = row.getAttribute('data-issue');
+            // With Ctrl / Cmd / Shift held, as it was: the issue's own screen.
+            var held = ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey;
+            if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); }
         }
     });
     document.getElementById('pp-cmt-submit').addEventListener('click', function () { postComment(); });
@@ -654,6 +709,14 @@
     document.getElementById('pp-qchips').addEventListener('click', function (ev) {
         var b = ev.target.closest('.bl-qchip');
         if (!b) { return; }
+        // ほか▾: the chips that wait there, as a menu under it
+        if (b.hasAttribute('data-qmore')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var r = b.getBoundingClientRect();
+            ctxOpen(r.left, r.bottom + 2, qchipMoreItems());
+            return;
+        }
         // Clicking the chip that is already on turns it off - a chip row with
         // no way back to "everything" is a trap.
         var key = b.getAttribute('data-q');
@@ -674,19 +737,29 @@
             afterFilterChange();
         });
     });
-    // The optional columns: the menu opens under its button, a tick shows or
-    // hides one column and is remembered for the next visit.
+    // 表示 (the optional columns and 件名を折り返す): the menu opens under its button, a tick
+    // shows or hides one column, or wraps the subjects, and is remembered for the next visit.
     (function () {
         var btn = document.getElementById('pp-oc-btn');
         var menu = document.getElementById('pp-oc-menu');
         if (!btn || !menu) { return; }
+        listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
+            // one menu of the bar open at a time
+            fbarMenu(false);
+            sfMenu(false);
             menu.hidden = !menu.hidden;
             btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
         });
         menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
         menu.addEventListener('change', function (ev) {
+            // 件名を折り返す: only the look of the rows changes, nothing is drawn again
+            if (ev.target && ev.target.id === 'pp-lv-wrap') {
+                listWrapSave(!!ev.target.checked);
+                listWrapApply();
+                return;
+            }
             var k = ev.target && ev.target.getAttribute('data-ocol');
             if (!k) { return; }
             if (ev.target.checked) { OCOL_ON[k] = true; } else { delete OCOL_ON[k]; }
@@ -695,9 +768,14 @@
         });
         document.addEventListener('click', function onPpOc() {
             if (!alive()) { document.removeEventListener('click', onPpOc); return; }
-            if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+            ocMenuClose();
         });
     })();
+    function ocMenuClose() {
+        var menu = document.getElementById('pp-oc-menu');
+        var btn = document.getElementById('pp-oc-btn');
+        if (menu && !menu.hidden) { menu.hidden = true; if (btn) { btn.setAttribute('aria-expanded', 'false'); } }
+    }
     // Clicking the column already in charge turns it around; clicking any
     // other one takes over, ascending, which is the direction a reader means
     // by "sort by this".
@@ -723,7 +801,8 @@
             if (th) { ev.preventDefault(); applySort(th.getAttribute('data-sort')); }
         });
     }
-    document.getElementById('pp-f-clear').addEventListener('click', function () {
+    // すべて外す (the conditions line), and the way out of a list emptied by its filters
+    function filtersReset() {
         FILTER_FIELDS.forEach(function (k) { FILTER[k] = ''; });
         SORT.by = SORT_DEF.by;
         SORT.dir = SORT_DEF.dir;
@@ -734,7 +813,7 @@
         try { localStorage.removeItem(FILTER_KEY); localStorage.removeItem(SORT_KEY); } catch (e) { /* ignore */ }
         afterFilterChange();
         toast(L.f_cleared);
-    });
+    }
     // The old single slot, now a switch inside the saved-conditions menu:
     // "open this list like this next time".
     document.getElementById('pp-f-save').addEventListener('change', function () {
@@ -751,6 +830,8 @@
     });
     document.getElementById('pp-sf-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
+        fbarMenu(false);
+        ocMenuClose();
         sfMenu(document.getElementById('pp-sf-menu').hidden);
     });
     document.getElementById('pp-sf-menu').addEventListener('click', function (ev) {

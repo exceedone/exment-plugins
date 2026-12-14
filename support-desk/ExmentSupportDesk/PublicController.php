@@ -334,7 +334,7 @@ class PublicController extends Controller
             $ticket = Tickets::query()->where('value->requester_email', $email)->where('value->customer_visible', '1')->orderByDesc('id')->first();
             if (isset($ticket)) {
                 $link = Its::publicUrl('mine', Tokens::forMine($email));
-                $text = "ご依頼の一覧は、次のリンクから見られます（" . Tokens::MINE_DAYS . " 日間有効・ログインは要りません）。\n\n{$link}\n\nこのメールに心当たりがないときは、何もしないでください。";
+                $text = "ご依頼の一覧は、次のリンクから確認できます（" . Tokens::MINE_DAYS . " 日間有効・ログインは不要です）。\n\n{$link}\n\nこのメールに心当たりがないときは、何もしないでください。";
                 try {
                     \Illuminate\Support\Facades\Mail::raw($text, function ($m) use ($email) {
                         $from = Mailer::fromAddress();

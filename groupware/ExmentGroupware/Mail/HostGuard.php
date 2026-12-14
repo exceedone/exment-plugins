@@ -16,8 +16,11 @@ if (!class_exists('App\\Plugins\\ExmentGroupware\\GwText', false)) {
  * system administrator allows the internal network in the plugin settings
  * (an on-premises Exment with the company's own mail server).
  *
- * The name is resolved again at every connection, so a name that later
- * points inside is still refused.
+ * The name is resolved once per connection, every address it has is
+ * checked, and the connection then goes to a checked address (the name is
+ * kept for the certificate), so the name is not looked up a second time.
+ * A connection without encryption is only for the internal network the
+ * administrator allowed.
  */
 class HostGuard
 {
@@ -26,36 +29,84 @@ class HostGuard
     /** @var bool */
     protected static $allowPrivate = false;
 
+    /** @var callable|null host => list of IP addresses (the tests give a fake) */
+    protected static $resolver = null;
+
     public static function allowPrivate(bool $allow): void
     {
         static::$allowPrivate = $allow;
     }
 
-    public static function check(string $host, int $port): void
+    /** Whether the internal network (and a connection without encryption) is allowed. */
+    public static function privateAllowed(): bool
+    {
+        return static::$allowPrivate;
+    }
+
+    /** For the tests: how a name is resolved (null: DNS). */
+    public static function setResolver(?callable $resolve): void
+    {
+        static::$resolver = $resolve;
+    }
+
+    /**
+     * Check a mail server before connecting to it.
+     *
+     * @param string $security ssl | tls | none
+     * @return string|null the address to connect to (keep $host for TLS), or null to connect
+     *   by name (the internal network is allowed in the settings)
+     */
+    public static function check(string $host, int $port, string $security = 'ssl'): ?string
     {
         if (static::$allowPrivate) {
-            return;
+            return null;
+        }
+        if ($security !== 'ssl' && $security !== 'tls') {
+            throw new MailException(GwText::get('mail_err.plain_refused'));
         }
         if (!in_array($port, static::PORTS, true)) {
             throw new MailException(GwText::get('mail_err.port', ['port' => $port, 'ports' => implode(GwText::get('mail_err.list_sep'), static::PORTS)]));
         }
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
-        $v6 = @dns_get_record($host, DNS_AAAA);
-        if (is_array($v6)) {
-            foreach ($v6 as $r) {
-                if (!empty($r['ipv6'])) {
-                    $ips[] = $r['ipv6'];
-                }
+        $name = strtolower(trim($host, '[] '));
+        if (filter_var($name, FILTER_VALIDATE_IP)) {
+            $ips = [$name];
+        } else {
+            if ($name === 'localhost' || substr($name, -10) === '.localhost') {
+                throw new MailException(GwText::get('mail_err.host_private', ['host' => $host]));
             }
+            $ips = static::$resolver !== null ? (array) (static::$resolver)($name) : static::resolve($name);
         }
+        $ips = array_values(array_unique(array_filter(array_map('strval', $ips), function ($ip) {
+            return filter_var($ip, FILTER_VALIDATE_IP) !== false;
+        })));
         if (empty($ips)) {
             throw new MailException(GwText::get('mail_err.host_unknown', ['host' => $host]));
         }
         foreach ($ips as $ip) {
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (!static::webAddressAllowed($ip, false)) {
                 throw new MailException(GwText::get('mail_err.host_private', ['host' => $host]));
             }
         }
+
+        return $ips[0];
+    }
+
+    /**
+     * TLS checks the name typed, also when the connection goes to an address.
+     *
+     * @return array<string, mixed>
+     */
+    public static function tlsOptions(string $host): array
+    {
+        $name = trim($host, '[]');
+
+        return ['verify_peer' => true, 'verify_peer_name' => true, 'SNI_enabled' => true, 'peer_name' => $name, 'SNI_server_name' => $name];
+    }
+
+    /** An address for a socket URL: IPv6 in brackets. */
+    public static function socketHost(string $ip): string
+    {
+        return strpos($ip, ':') !== false ? '[' . $ip . ']' : $ip;
     }
 
     // ---- web addresses (the calendar's ICS links) -------------------------

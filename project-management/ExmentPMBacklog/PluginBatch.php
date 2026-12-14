@@ -18,6 +18,38 @@ use Exceedone\Exment\Services\Plugin\PluginBatchBase;
 class PluginBatch extends PluginBatchBase
 {
     /**
+     * Whether the batch has something to do now. Exment's scheduler asks it before it starts the
+     * batch (each run is a PHP process of its own), and does not start it when it says false: no
+     * connection whose time has come (or only ones moved to the data sync of Exment). Its tables
+     * not made yet, or anything it cannot tell: true. An older Exment does not ask, and starts it
+     * every time.
+     *
+     * @param mixed $plugin
+     */
+    public static function scheduleDue($plugin = null): bool
+    {
+        try {
+            if (!PluginPage::tablesCurrent()) {
+                return true;
+            }
+            foreach (Connections::all() as $conn) {
+                if (!Connections::due($conn)) {
+                    continue;
+                }
+                if (!empty($conn->sync_mapping_id) && PluginPage::hasSync()) {
+                    continue;
+                }
+
+                return true;
+            }
+
+            return false;
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
+    /**
      * 0 (success), also when no connection is due; 1 when a connection failed. Not true:
      * exment:batch turns true into the exit code 1.
      *

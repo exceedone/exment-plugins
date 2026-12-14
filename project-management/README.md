@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.12.3 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.2 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,166 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.15.2 / 1.15.2 で変わったこと**
+
+- Works with Exment 8.0 too: the range of supported Exment versions is widened (7.2 or later, before 9.0).
+  8.0 でも動くよう、対応する版の範囲を広げました（7.2 以上・9.0 未満）。
+- The comment bar, its Send row and the editor's Save row are marked so a floating button at the bottom right (such as a site's help chat) moves above them.
+  コメントの欄とその送信の行、エディターの保存の行に印を付けました。右下に浮かぶボタン（サイトのヘルプのチャットなど）が、その上に動きます。
+
+**Changed in 1.15.1 / 1.15.1 で変わったこと**
+
+- Opening Exment's data page of an issue, a project or a wiki page (from Exment's search, a pasted link or a bookmark) now opens it in the portal, as a notification does. Add `?raw=1` to the address for Exment's data page; the table's own data pages (its list, the edit form after a save) keep it too. The plugin now also listens to Exment's `loading` event (`event_triggers` in config.json): when the plugin's files are replaced by hand instead of uploading the zip, add `loading` to `options.event_triggers` of the plugin's row in the `plugins` table as well and clear Exment's cache (uploading the zip does this).
+  Exment の検索の結果・貼ったリンク・ブックマークから、課題・プロジェクト・Wiki のデータの画面を開くと、通知と同じように、PM の画面で開きます。データの画面を見るときは、アドレスに `?raw=1` を付けます。同じテーブルのデータの画面（一覧・編集の保存のあと）から開いたときは、データの画面のままです。プラグインは Exment の `loading` のイベントも受けるようになりました（config.json の `event_triggers`）。zip をアップロードせずにファイルを置きかえて入れるときは、`plugins` テーブルのプラグインの行の `options.event_triggers` にも `loading` を足し、Exment のキャッシュを消してください（zip をアップロードすれば、そうなります）。
+
+**Changed in 1.15.0 / 1.15.0 で変わったこと**
+
+- **After updating, press データ構造の更新 once** (schema 32 to 35): it adds the start time of issues (schema 33) and the names of priorities and resolutions in other languages (schemas 34 and 35). Until then the portal works as before.
+  **更新したあと、データ構造の更新を 1 回押してください**（スキーマ 32 から 35）。課題の開始の時刻（スキーマ 33）と、優先度・完了理由のほかの言語の名前（スキーマ 34・35）を足します。押すまでは、今までどおりに動きます。
+- Shared custom attributes: a system administrator defines them in the plugin's settings (⚙), and they show on the issues of every project (also where the project's own custom attributes are off), before the project's own ones; in the list's columns, filters, batch change and the Excel / CSV export too. Their values stay when an issue is moved to another project. They are rows of `pm_portal_attributes` with `project_id = 0`, so no update of the data structure is needed. New route `POST settings/shared-attributes` (system administrators only).
+  共通のカスタム属性：システム管理者がプラグインの設定（⚙）で決めると、すべてのプロジェクトの課題に出ます（プロジェクトのカスタム属性がオフでも出ます）。プロジェクトごとのカスタム属性は、その後ろに並びます。一覧の列・絞り込み・一括変更・Excel / CSV の出力にも入ります。課題をほかのプロジェクトへ移しても、値はそのまま残ります。`pm_portal_attributes` の `project_id = 0` の行なので、データ構造の更新は要りません。新しいルートは `POST settings/shared-attributes`（システム管理者だけ）です。
+- The issue's info box also shows the custom attributes that have no value, as 「未設定」 (a required one in red), and people who may edit the issue fill them in there. Changing an existing issue saves even when a required attribute was already empty (one made required later); a new issue, and emptying a value, are refused as before.
+  課題の「課題の情報」に、値のないカスタム属性も「未設定」と出します（必須のものは赤）。課題を編集できる人は、その場で入力できます。今ある課題を変えるときは、もとから空の必須の項目（あとから必須にしたものなど）は空のままでも保存できます。新しい課題と、入っている値を空にする変更は、今までどおり保存できません。
+- The names a site gives to priorities, resolutions and shared custom attributes (and their choices) can be given in every language Exment has. The plugin's settings choose the languages used on the site (「このサイトで使う言葉」); only those get a name field. The priorities and resolutions the plugin adds come with names in seven languages; on a site already running, only the empty names of rows that still have the plugin's Japanese name are filled. A name not given shows the Japanese one, as before. The values stored in issues, filters, addresses, saved conditions and exports do not change. Some Vietnamese, Chinese, Korean, Spanish and English names of the plugin's priorities and resolutions are worded anew.
+  優先度・完了理由・共通のカスタム属性（とその選択肢）の名前を、Exment にある言語ならどれでも付けられます。プラグインの設定の「このサイトで使う言葉」で選んだ言語だけ、名前の欄が出ます。プラグインが入れる優先度・完了理由には、7 つの言語の名前が入ります。今あるサイトでは、プラグインの日本語の名前のままの行の、空の名前にだけ入れます。名前がない言語では、今までどおり日本語の名前が出ます。課題に入る値・絞り込み・アドレス・保存した条件・出力は変わりません。プラグインの優先度・完了理由の、ベトナム語・中国語・韓国語・スペイン語・英語の名前の一部を言いなおしました。
+- An issue's start date can have a time (hours and minutes), like the due date: in the issue info, the list and the export; set in the form, the quick edit and in place. On the same day the due time cannot be before the start time. An empty time field stays empty until a time is picked (a click no longer fills in 12:00).
+  課題の開始日にも、期日と同じように時刻（時・分）を付けられます。課題の情報・一覧・出力に出て、フォーム・クイック編集・その場の編集で入れます。同じ日なら、期日の時刻を開始の時刻より前にはできません。空の時刻の欄は、時刻を選ぶまで空のままです（クリックで 12:00 が入らなくなりました）。
+- The issue lists (by assignee, today, the dashboard, all projects' issues, the search, recently viewed) show the parent issue (its key and a short subject), and 「親ごと」 groups the issues by their parent (「親なし」 for the others; kept in the browser).
+  課題の一覧（担当者別・今日・ダッシュボード・すべてのプロジェクトの課題・検索・最近見た課題）に、親の課題（キーと短い件名）を出します。「親ごと」で、親の課題ごとにまとめて出せます（親のない課題は「親なし」。ブラウザーが覚えます）。
+- The 子課題 box of an issue also lists its children in other projects that you may open, with a badge of their project (opening the child there); they count in `x / y 完了`. Children in projects you may not open are only counted (「ほかのプロジェクトの子 n」). Opening the parent from a child shows all of the parent's children (some were missing).
+  課題の「子課題」に、ほかのプロジェクトの子課題も出ます（見られるものだけ。プロジェクト名のバッジから、そのプロジェクトで開きます）。「x / y 完了」にも数えます。見られないものは「ほかのプロジェクトの子 n」で数だけ出します。子課題から親課題を開いたとき、親の子課題が一部しか出ないことがありましたが、全部出るようにしました。
+- Ranking: a 「推移」 view beside the ranking shows the trend by day, week or month (a line chart of the top people or projects, a bar chart of the totals, and a table with the total, the previous period and the difference), with a CSV export. It counts, filters and checks permissions the same way as the ranking.
+  ランキング：ランキングの横の「推移」で、日・週・月ごとの移り変わりを出します（上位の人・プロジェクトの線グラフ、期間ごとの合計の棒グラフ、合計・前の期間・差の表）。CSV にも出せます。数え方・絞り込み・権限はランキングと同じです。
+- The issue list is easier to read: clearer words (for example 「終わっていないもの」, 「この一覧をしぼる」, 「親子で表示」), the search box that overlapped the list's keyword filter is gone, calmer colors (red only for overdue and urgent), less space on the desktop (a row is about 29px; the subject on one line, with 「件名を折り返す」 in 「表示」). The less used filters fold into 「＋条件」, the view options into 「表示▾」, and a line above the table shows the conditions in use, each with ×, and 「すべて外す」. The project's period, manager and description open from ⓘ. Addresses, saved conditions, shortcuts and exports work as before.
+  課題一覧を読みやすくしました。言葉をわかりやすくし（「終わっていないもの」「この一覧をしぼる」「親子で表示」など）、一覧のキーワードと重なっていた検索の箱をなくし、色をおだやかに（赤は期限切れと至急だけ）、デスクトップの余白を減らしました（1 行は約 29px。件名は 1 行で、「表示」の「件名を折り返す」で折り返せます）。あまり使わない絞り込みは「＋条件」に、表示の切りかえは「表示▾」にまとめ、表の上の行に今の条件を出します（1 つずつ × で外せて、「すべて外す」もあります）。プロジェクトの期間・責任者・説明は ⓘ から開きます。アドレス・保存した条件・ショートカット・出力は今までどおりです。
+- The issue list: one click (a tap) on a status, type, priority, milestone, category, start or due cell opens its picker in the cell; the issue opens from its subject, its key or the other cells. Enter / F2 on a focused cell opens the picker, Esc closes it. The choices are offered by name (a number such as 「3」 was shown before) and saved at once. The priority 中 shows as a grey badge. People who may not edit: a click opens the issue, as before.
+  課題一覧：状態・種別・優先度・マイルストーン・カテゴリー・開始日・期日のセルを 1 回クリック（タップ）すると、そのセルで選べます。課題は、件名・キー・ほかのセルから開きます。セルにフォーカスがあるときは Enter / F2 で開き、Esc で閉じます。選ぶものは名前で出し（前は「3」のような数が出ていました）、選ぶとすぐ保存します。優先度の「中」は灰色のバッジで出ます。編集できない人は、今までどおりクリックで課題が開きます。
+- A project that holds its status list twice shows each status once, and 「終わっていないもの」 hides the 完了 of both copies. An issue moved to a project without a status of the same name keeps its kind (finished or not). To find the projects that hold a status or a type twice by name, run `php artisan exment:batch --name=ExmentPM --param1=dup_lists` (a dry run: it only lists them), then `php artisan exment:batch --name=ExmentPM --param1=dup_lists --param2=apply` to put them together.
+  状態の一覧を 2 つ持っているプロジェクトでも、状態を 1 つずつ出し、「終わっていないもの」で両方の「完了」を隠します。同じ名前の状態がないプロジェクトへ課題を移しても、終わった・終わっていないは変わりません。名前の同じ状態・種別を 2 つ持っているプロジェクトは、`php artisan exment:batch --name=ExmentPM --param1=dup_lists` で調べられます（一覧を出すだけで、何も変えません）。そのあと `php artisan exment:batch --name=ExmentPM --param1=dup_lists --param2=apply` で 1 つにまとめます。
+- A link to an issue (mail, notice, chat, a copied link) opens the issue also when the reader has to sign in first. Links are `<project>?issue=KEY#issue-KEY`.
+  課題へのリンク（メール・お知らせ・チャット・コピーしたリンク）が、先にログインしたときも、その課題を開くようにしました。リンクの形は `<project>?issue=KEY#issue-KEY` です。
+- Esc with a date or time picker open closes only the picker, not the edit screen or the issue panel; the Esc that cancels a Japanese conversion closes nothing. On Exment 7.2 / 7.3, after the picker is closed (by Esc or by picking a day) the cursor is back in the field, and the next Esc closes the quick edit.
+  日付・時刻を選ぶ窓が開いているときの Esc は、その窓だけを閉じます（編集の画面や課題のパネルは閉じません）。日本語の変換を取り消す Esc では、何も閉じません。Exment 7.2 / 7.3 では、窓を閉じたあと（Esc でも、日を選んでも）カーソルが欄に戻り、次の Esc でクイック編集を閉じます。
+- Issues by assignee: 「全員を外す」 leaves nobody, and the page asks to choose the assignees (the choice stays in the address, as before).
+  担当者別：「全員を外す」で 0 人にできます（「担当者を選んでください」と出します。選んだ人は今までどおりアドレスに残ります）。
+- Recurring issues: on tables with plain columns (Exment 7.4 / 8.0), the recurrence setting is updated together with its typed column.
+  繰り返しの課題：普通の列のテーブル（Exment 7.4 / 8.0）でも、繰り返しの設定を、その型の列と一緒に変えます。
+- The kept data of a project's page (ten minutes) is built again at once also when custom attribute rows (shared ones too) are added or deleted by SQL, and after a plugin update that keeps the version in config.json. The cache is Laravel's (`CACHE_STORE`): after writing rows by SQL, run `php artisan cache:clear` (as the user that runs PHP), save the portal's settings or use the refresh button, and change `updated_at` with an UPDATE.
+  プロジェクトのページのデータの取りおき（10 分）を、カスタム属性（共通のものも）の行を SQL で足した・消したときと、config.json の版を変えないプラグインの更新のときにも、すぐに作りなおします。取りおきは Laravel のキャッシュ（`CACHE_STORE`）にあります。SQL で行を書いたあとは、`php artisan cache:clear`（PHP を動かしているユーザーで）か、ポータルの設定の保存か、ページの更新のボタンを使ってください。SQL で行を変える（UPDATE）ときは `updated_at` も一緒に変えてください。
+- Faster on large sites (measured with 3,000 to 5,000 issues on MySQL): the first opening of a project's page about 1.7 s to under 0.5 s; the dashboard about 0.34 s to 0.2 s, its 「未読」 tab about 0.49 s to 0.3 s; the wiki with 150 pages 0.32 s to 0.09 s; the data of the issue lists about 20% faster. The lists of the dashboard break ties by id, so the same issues show each time. The dashboard also sends `Server-Timing` (`exment.pmportal.server_timing = false` to switch off), and the times are counted with a clock that does not go back.
+  大きなサイトで速くしました（MySQL・課題 3,000〜5,000 件で測りました）。プロジェクトのページの最初の表示は約 1.7 秒から 0.5 秒未満に、ダッシュボードは約 0.34 秒から 0.2 秒に、その「未読」のタブは約 0.49 秒から 0.3 秒に、150 ページの Wiki は 0.32 秒から 0.09 秒に、課題の一覧のデータは約 20% 速くなりました。ダッシュボードの一覧は、同じ値のときは id の順にしたので、いつも同じ課題が出ます。ダッシュボードにも `Server-Timing` を付けました（`exment.pmportal.server_timing = false` で止めます）。時間は、戻らない時計で数えます。
+- The addresses of the portal's script and styles change with their content only (not the file's time), the same on every server, and the files are read once after a change instead of on each page. The web app manifest, its icon and the service worker are asked a few seconds after the page has loaded.
+  ポータルのスクリプトとスタイルのアドレスは、中身が変わったときだけ変わります（ファイルの時刻では変わらず、どのサーバーでも同じです）。ファイルは、変わったあとに 1 回だけ読みます（ページごとには読みません）。Web アプリのマニフェスト・アイコン・サービスワーカーは、ページを読みこんだ数秒あとに読みます。
+- Data migration checks the file names and folders in a migration file more strictly.
+  データ移行で、移行のファイルの中のファイル名とフォルダーを、もっときびしく確かめます。
+- Development: CI checks the types of the portal's JavaScript (TypeScript `checkJs`).
+  開発：CI で、ポータルの JavaScript の型を確かめます（TypeScript の `checkJs`）。
+
+**Changed in 1.14.0 / 1.14.0 で変わったこと**
+
+- An issue clicked in a list opens over the list, in a panel from the right, without leaving the page: from the dashboard, the lists of all projects, a project's issue list, board, chart and home, the search and the bell (a card of the board and a bar of the chart too). Previous / next follow the order of the list and read one issue each. Esc, a click outside, Back or the "Back" button at the left of its head closes it; "Open in its own page" shows the issue as before; Ctrl / Cmd / Shift + click and the middle button open the issue's own page.
+  一覧でクリックした課題が、ページを離れずに、右から出るパネルで一覧の上に開きます。ダッシュボード、全プロジェクトの一覧、プロジェクトの課題一覧・ボード・チャート・ホーム、検索、ベルから開けます（ボードのカード、チャートのバーも）。前・次は一覧の順で、1 件ずつ読みます。Esc、外のクリック、ブラウザーの戻る、見出しの左の「戻る」で閉じます。「単独のページで開く」で今までどおりの画面です。Ctrl / Cmd / Shift + クリックと中ボタンは、課題のページを開きます。
+- The panel is wider; the issue's fields (status, assignees, due date, priority, ...) are beside the text and can be changed in place; the head always shows the subject; changing the status shows progress on the button; a site's help chat button no longer covers the comment box. After a change in the panel the list behind is up to date. A progress of 0 shows as 0%.
+  パネルを広くし、課題の項目（状態・担当者・期日・優先度など）を本文の横に出して、その場で変えられます。見出しにはいつも件名を出します。状態を変えている間はボタンに進み具合を出します。サイトのヘルプのチャットのボタンが、コメントの欄にかぶらなくなりました。パネルで変えたあと、後ろの一覧はすぐ新しくなります。進捗の 0 は 0% と出ます。
+- Each person chooses whether a click on an issue opens the panel or the issue's own page: a switch in the panel's head and in the bar's settings menu. While the panel is off, "Open in the panel" is on the issue's own screen and in the toolbar of the issue list, to switch it on again.
+  課題のクリックでパネルを開くか、課題のページを開くかを、人ごとに選べます（パネルの見出しと、上のバーの設定のメニューのスイッチ）。パネルを使わないときは、課題の画面と課題一覧のツールバーの「パネルで開く」で、また使うようにできます。
+- The issue's own page: the button at its top left is "Back" (to where the issue was opened from, the list as it was; to the issue list when it was opened by its address). Opened from a list or the dashboard, it is the issue alone under the portal's bar (one request); another screen of the project reads the whole page.
+  課題のページの左上のボタンは「戻る」です（開いた元の一覧に、そのままの形で戻ります。アドレスで開いたときは課題一覧へ）。一覧やダッシュボードから開いたときは、ポータルのバーの下に課題だけを出します（リクエスト 1 回）。プロジェクトのほかの画面に行くと、ページ全体を読みます。
+- Dashboard: a new **Unread** tab in "My issues" (the issues involving you that someone else changed or commented on since you last opened them, with what changed, who and when; mark one or all as read), and a new layout: one row of five numbers, My issues on the wide left with a short project list (favorites and recently opened), Recent updates and favorite projects on the right. Panels can be folded, moved and hidden (kept in the browser).
+  ダッシュボード：「自分の課題」に **未読** のタブを足しました（自分に関わる課題で、最後に開いたあとにほかの人が変えたりコメントしたりしたもの。何が・だれが・いつ変えたかを出し、1 件ずつ、または全部を既読にできます）。並びも新しくしました。上に数字 5 つを 1 行、左に広く自分の課題とその下に短いプロジェクトの一覧（お気に入りと最近開いたもの）、右に最近の更新とお気に入りのプロジェクトです。パネルは、たたむ・動かす・隠すができます（ブラウザーが覚えます）。
+- Issues by assignee: a new page (the dashboard and the bar, "By assignee") lists the open issues of the chosen people across every project you can open, by project or by assignee, with the overdue ones and their count, the days left under a due date, and a person with no open issue as 0. "Choose everyone" / "Clear the choice", filters for status and due date, a meeting view (full width, larger text), print and CSV. A row opens the issue over the list.
+  担当者別の課題：新しいページ（ダッシュボードと上のバーの「担当者別」）で、選んだ人の終わっていない課題を、開けるすべてのプロジェクトから、プロジェクト別か担当者別に出します。期日を過ぎたものとその数、期日の下に残りの日数を出し、終わっていない課題がない人は 0 件と出します。「全員を選ぶ」「選択を外す」、状態と期日の絞り込み、会議用の表示（全幅・大きな文字）、印刷、CSV があります。行をクリックすると一覧の上に課題が開きます。
+- Opening or switching projects sends fewer requests: nothing of other issues or forms is read ahead (a form is read when its button is pointed at); the feed, pictures and hover cards wait until the page is drawn, the feed until Home is shown; the project list is not asked again within a minute; the Gantt and the board are not loaded when the pointer only passes over their tabs; the bell count is taken from Exment's bell when it is on the page; the Web Push state is not checked on every page; related issues of other projects come with the page; a hover card needs the pointer moved onto the link; the read mark is sent a moment after the issue is shown. Opening an issue in the panel, or on its own page from a list, is one request, which also marks it as read. The background requests run one at a time and not beside a request the reader waits for. A project's list reads the screens of the rows it shows in one request (`exment.pmportal.prefetch`); a project's whole page carries the ten issues changed last (`exment.pmportal.embed_details`, 30 before). The timed work of the portal (recurring issues, schedules, reminders, digests) runs after the page is sent.
+  プロジェクトを開く・切りかえるときのリクエストを減らしました。ほかの課題の画面やフォームを先に読みません（フォームはボタンにポインターを置いたときに読みます）。フィード・人の画像・ホバーのカードはページを描いたあと、フィードはホームを出したときに読みます。プロジェクトの一覧は 1 分の間はもう一度読みません。ガントチャートとボードは、タブの上をポインターが通っただけでは読みません。ベルの数は、ページに Exment のベルがあればそれを使います。Web Push の状態はページごとには確かめません。ほかのプロジェクトの関連する課題はページと一緒に届きます。ホバーのカードは、ポインターをリンクの上に動かしたときだけ出ます。既読は課題を出した少しあとに送ります。パネルで課題を開くとき、一覧から課題のページを開くときは、リクエスト 1 回です（そのリクエストで既読にします）。裏のリクエストは 1 つずつ、読む人が待っているリクエストと重ならないように送ります。プロジェクトの一覧は、出している行の画面を 1 回のリクエストで読みます（`exment.pmportal.prefetch`）。プロジェクトのページ全体には、最後に変わった 10 件の課題の画面を入れます（`exment.pmportal.embed_details`、前は 30 件）。ポータルの決まった時間の仕事（繰り返しの課題・予定・リマインダー・まとめのメール）は、ページを返したあとに動きます。
+- The data of a project's page is kept for each person for up to ten minutes (`exment.pmportal.payload_cache_seconds`, 0 to switch off) and built again at once when something of that project changes (its records, a star, watch, reaction or read mark by anybody, its settings) or a setting of the site, the plugins or the columns; a row another plugin keeps for itself does not end it. A page that already holds the data gets 304. `Server-Timing: pm-cache` says hit, or miss and why; `Server-Timing: pm-boot` shows what a request cost before the portal's own work. A row written past Exment's saving (SQL, a tool) shows within ten minutes or with the refresh button.
+  プロジェクトのページのデータを、人ごとに 10 分まで取っておきます（`exment.pmportal.payload_cache_seconds`、0 で止めます）。そのプロジェクトのもの（データ、だれかのスター・ウォッチ・リアクション・既読、設定）や、サイトの設定・プラグイン・列が変わると、すぐに作りなおします。ほかのプラグインが自分の行を書いただけでは作りなおしません。データを持っているページには 304 を返します。`Server-Timing: pm-cache` で、使えたか、使えなかったときはその理由がわかります。`Server-Timing: pm-boot` で、ポータルの仕事の前にかかった時間がわかります。Exment の保存を通らずに書いた行（SQL・ツール）は、10 分のうちか、更新のボタンで出ます。
+- The issue panel and the issue's page find an issue by its key through the column's index (seconds on a large site on MariaDB before).
+  課題のパネルとページが、課題をキーの列の索引で探します（MariaDB の大きなサイトで数秒かかっていました）。
+- Nothing is asked of the database while Exment builds the plugin on each request.
+  Exment がリクエストごとにプラグインを作るとき、データベースに問い合わせなくなりました。
+- The batch tells Exment's scheduler when it has nothing to do (no schedule changed and no nightly fill due; at least once an hour), so it is not started every five minutes for nothing. This takes effect with Exment 7.3.6 or later on 7.3, or 7.4.0 or later; an older Exment starts the batch as before.
+  することがないとき（予定が変わらず、夜の自動入力の時間でもないとき。1 時間に 1 回は動きます）、バッチがそれを Exment のスケジューラーに伝えるので、5 分ごとにむだに動きません。Exment 7.3.6 以降（7.3）または 7.4.0 以降で効きます。それより前の Exment では、今までどおりバッチが動きます。
+- With Exment's dark mode, the portal keeps its light colors inside the dark frame, so its text is readable (the project's name, the top bar, the users on the board cards, the issue panel). On a phone, the project's name in the header has a line of its own instead of being cut to its first letter.
+  Exment のダークモードでも、ポータルは明るい色のままにして、文字を読めるようにしました（プロジェクト名・上のバー・ボードのカードの人・課題のパネル）。スマートフォンで、見出しのプロジェクト名が 1 文字目で切れず、1 行に出ます。
+
+**Changed in 1.13.3 / 1.13.3 で変わったこと**
+
+- Switching projects is about 1.7 s faster on a site with many issues: the children in other projects of a project's issues were looked for with one query that could not use the index of the parent column (a string compared with numbers), so the whole issue table was read on every switch.
+  課題の多いサイトで、プロジェクトの切りかえが約 1.7 秒速くなりました。ほかのプロジェクトにある子の課題を探す問い合わせが、上位の課題の列の索引を使えず（文字と数を比べていた）、切りかえのたびに課題の表を全部読んでいました。
+
+**Changed in 1.13.2 / 1.13.2 で変わったこと**
+
+- Fixed: after moving to another page of the portal without reloading (pjax), the top bar (the menu of the projects, recent items, search) did nothing, so another project could not be opened from it (since 1.13.0).
+  不具合修正：ポータルの中でページを切りかえたあと（pjax）、上のバー（プロジェクトのメニュー・最近・検索）が動かず、そこから別のプロジェクトを開けませんでした（1.13.0 から）。
+- While a project is being switched to, the warm-ups of the page being left are no longer sent (the server works on the new page instead).
+  プロジェクトを切りかえている間、前のページの先読みを出さないようにしました（サーバーの手を、新しいページに回します）。
+
+**Changed in 1.13.1 / 1.13.1 で変わったこと**
+
+- 「Recent updates」 of the home is read one page at a time, and only the rows of the project when it has few issues: on a site with much history it took tens of seconds (3.5 s to 0.7 s for a project of 1,600 issues, 3.4 s to 0.05 s for one of 100, in a test). Recent updates no longer go missing on a site with more than 20,000 history lines.
+  ホームの「最近の更新」を、1 ページずつ、課題の少ないプロジェクトは自分の行だけ読むようにしました。履歴の多いサイトで数十秒かかることがありました（試しの環境で、課題 1,600 件のプロジェクトが 3.5 秒から 0.7 秒、100 件が 3.4 秒から 0.05 秒）。履歴が 2 万行を超えるサイトで、新しい更新が抜けることがあったのも直りました。
+
+**Changed in 1.13.0 / 1.13.0 で変わったこと**
+
+- Switching projects is lighter: the style and script of the top bar are files the browser keeps (~92 KB less with every page), and the rows of a project's issues are kept until an issue changes (about 0.2 s less for a project of 1,600 issues).
+  プロジェクトの切りかえを軽くしました。上のバーのスタイルとスクリプトを、ブラウザーが取っておけるファイルにし（毎回のページが約 92 KB 小さくなります）、プロジェクトの課題の行を、課題が変わるまで取っておきます（課題 1,600 件のプロジェクトで約 0.2 秒）。
+- The assets of the portal (script, style, top bar) are files under public/exment-pm/ with the hash of their content in their name; the plugin writes a .htaccess (Apache) and a web.config (IIS) there so browsers keep them a year. Apache needs mod_headers or mod_expires (Ubuntu: `sudo a2enmod headers && sudo systemctl reload apache2`); nginx needs `location /exment-pm/ { expires 1y; }` in its own config.
+  ポータルの asset（スクリプト・スタイル・上のバー）は、中身の hash を名前に付けた public/exment-pm/ のファイルです。プラグインがそこに .htaccess（Apache）と web.config（IIS）を書き、ブラウザーが 1 年取っておけるようにします。Apache は mod_headers か mod_expires が要ります（Ubuntu：`sudo a2enmod headers && sudo systemctl reload apache2`）。nginx は、サーバーの設定に `location /exment-pm/ { expires 1y; }` を足してください。
+- The project page tells the time of each part and its queries in a Server-Timing header (the browser's developer tools → Network → the page → Timing), to find what makes a site slow. Off with `exment.pmportal.server_timing = false`.
+  プロジェクトのページが、部分ごとの時間とクエリの数を Server-Timing の見出しで返します（ブラウザーの開発ツール → ネットワーク → そのページ → タイミング）。遅いサイトの原因を探すためです。`exment.pmportal.server_timing = false` で止められます。
+- A value with a comma is no longer written with Blade's `@json` in the views (its options were lost, `</script>` in a value was not escaped).
+  値をページのスクリプトに書くところで、「,」を含むものに Blade の `@json` を使わないようにしました（オプションが外れ、値の中の `</script>` がエスケープされていませんでした）。
+- The data structure update lists the tables and columns it adds, and on Exment 7.4 and later the tables and columns of the last update can be taken back where no data is (stored values changed by the update are not undone).
+  データ構造の更新が、足すテーブルと列を一覧で出します。Exment 7.4 以降では、最後の更新で足したテーブルと列を、データがないものに限って元に戻せます（更新で変えた値は元に戻りません）。
+- A won deal of the sales pack (Exment 7.4 and later) can create a project of the portal with 「プロジェクトを作る」 on its page (the name, the customer, the expected amount in the note); a feature of Feature management, off at first.
+  営業パックの受注した商談（Exment 7.4 以降）の画面の「プロジェクトを作る」で、ポータルのプロジェクトを作れます（名前・顧客、予定の金額は備考に）。機能の管理の機能で、初めは使いません。
+- The page of a won deal shows the actual and estimated hours of its project, and with an hourly rate in the settings, its cost and margin.
+  受注した商談の画面に、そのプロジェクトの実績と予定の工数を出します。設定で時間単価を入れると、原価と利益も出します。
+
+**Changed in 1.12.9 / 1.12.9 で変わったこと**
+
+- Exment's messages (e.g. "the page has expired") are shown in the portal with Exment 7.4 (a session kept as JSON) too; nothing changes on Exment 7.3.
+  Exment のメッセージ（「ページの有効期限が切れました」など）が、Exment 7.4（セッションを JSON で保存）でもポータルに出ます。Exment 7.3 では変わりません。
+
+**Changed in 1.12.8 / 1.12.8 で変わったこと**
+
+- The Japanese of the screens in ordinary IT and business words (確認・バージョン・削除・インポート…); 役割グループ as Exment and its manual name it.
+  画面の日本語を、ふつうの IT・業務の言葉にそろえました。「役割グループ」は Exment とマニュアルの呼び方のとおりです。
+- The Excel export works with PhpSpreadsheet 2 as well as 1.x.
+  Excel の書き出しが、PhpSpreadsheet 2 でも 1.x でも動きます。
+- The cache of the portal keeps only plain values (ready for Exment 7.4 / Laravel 13); nothing changes on Exment 7.3.
+  ポータルのキャッシュには、ふつうの値だけを入れます（Exment 7.4・Laravel 13 への準備。Exment 7.3 では変わりません）。
+
+**Changed in 1.12.7 / 1.12.7 で変わったこと**
+
+- After an update, a page opened from another page without a reload (Exment moves between pages without reloading) runs the new version; before, a tab kept open could run the older script until a hard reload.
+  更新のあと、再読み込みをせずにほかの画面から開いた画面でも、新しい版が動くようにしました（前は、開いたままのタブで強い再読み込みをするまで古いまま動くことがありました）。
+- The bare number of an issue finds it first in the search, as its issue key does.
+  課題の番号だけで検索しても、課題キーと同じように、その課題がいちばん上に出ます。
+
+**Changed in 1.12.6 / 1.12.6 で変わったこと**
+
+- A parent issue may be an issue of another project you may open, where the project allows it (project setting "Parent issues of other projects", on by default; the data structure is updated to schema 32 the first time a page of the plugin is opened). The parent picker offers them; the issue screen shows a parent and children of other projects as `PROJECTKEY-id`; one of a project you may not open is only said to be there.
+  ほかのプロジェクトの課題を親にできるようにしました（見る権限のあるプロジェクトの課題だけ。プロジェクトの設定「ほかのプロジェクトの課題を親にする」、初めはオン。プラグインの画面を最初に開いたときにデータ構造をスキーマ 32 に更新します）。親課題を選ぶ欄に出て、課題の画面には「プロジェクトキー-番号」で出ます。見る権限のないプロジェクトの課題は、件名を出しません。
+- The progress of a parent counts its children in other projects, and the list marks "N children in other projects" under it.
+  親の進捗のまとめに、ほかのプロジェクトの子も数えます。一覧の進捗の下に「ほかのプロジェクトの子 N」を出します。
+
+**Changed in 1.12.5 / 1.12.5 で変わったこと**
+
+- An issue is found by its issue key, in the keyword box of a project's list and in the bar's search; the issue asked for by its key comes first, so Enter opens it.
+  課題キーでも課題が見つかるようにしました（プロジェクトの一覧のキーワードと、上の「課題を検索」）。キーがぴったり合う課題がいちばん上に出るので、Enter で開けます。
+- The search box of a project also tells of the matches in the other projects you may open ("N in other projects"; a press shows them in the bar's search).
+  プロジェクトの検索欄に、見る権限のあるほかのプロジェクトで合う課題の数を出します（「ほかのプロジェクトで N 件」。押すと上の検索に出ます）。
+
+**Changed in 1.12.4 / 1.12.4 で変わったこと**
+
+- A comment is not posted twice: when a post got no answer (a slow notice, a lost connection) and was sent again, or the button was pressed twice, the same text by the same person on the same issue within 120 seconds makes no second comment.
+  コメントが 2 件にならないようにしました。送ったのに返事が来なかった（通知が遅い・通信が切れた）ときにもう一度送ったり、ボタンを 2 回押したりしても、同じ人の同じ課題への同じ本文は 120 秒以内なら 2 件目を作りません。
+- "…" → "Delete" on your own comment works again: the menu stays open for the second click ("Click again to delete").
+  自分のコメントの「…」→「削除」で消せるようにしました。2 回目のクリック（「もう一度で削除」）のあいだ、メニューが開いたままになります。
+- The preview of an attachment works for files kept in S3 (with an Exment that supports `?stream=1`).
+  S3 に置いた添付ファイルも、プレビューで見られるようにしました（`?stream=1` に対応した Exment で）。
 
 **Changed in 1.12.3 / 1.12.3 で変わったこと**
 
@@ -626,6 +786,8 @@ It looks in the issue table, the wiki table and Exment's `comment` table (`--tab
   テーブルや列を足したら、`PortalSchema::VERSION` を上げ、`PortalUpgrade` に手順を足します。
 - UI text is in `ExmentPM/resources/lang/ja/pmportal.php`. A key used by the screen's script must also be listed in `resources/views/index.blade.php`.
   画面の文言は `ExmentPM/resources/lang/ja/pmportal.php` にあります。画面のスクリプトで使う文言は、`resources/views/index.blade.php` の一覧にも足します。
+- Names a site gives in its settings can be given in any language Exment has (`PortalTranslations`, schema 35; the list is Exment's own, `UserLocale::installed()`, so a language Exment adds is offered with no schema change). The priorities and the close reasons keep them as one JSON text `{"en": "...", "de": "..."}` in the column `name_i18n` beside `name` (the columns `name_en` / `name_vi` of schema 34 are copied into it by the upgrade, kept, and still read under it); a custom attribute keeps them in `options.i18n` of its row. Japanese is the stored name, never a translation. The settings screen shows a field for each language of 「このサイトで使う言葉」 (never saved: the site's language, the languages users chose, and those a translation was typed in); a translation of a language left out is kept and still shown. `name_i18n` is edited on that screen only: the upgrade sets its place in Exment's own forms to 「内部パラメータ」. The priorities and close reasons ExmentPM makes get the translations of `schema.values.*` in the lang files (only on rows that still have ExmentPM's name, only for empty languages). The issue keeps what it kept before (the row id, the choice as typed), so filters, addresses, saved conditions and the Excel / CSV export do not change; only the label shown follows the reader's language, and an empty translation shows the name as before. To give the same to another list (statuses, types, categories), add its column with `PortalSchema::translationColumn()` and the role `name_i18n` to its map in `PortalSchema::COLUMNS` (with a new schema version); the screens that read its rows through `PortalI18n::rowLabel()` / `labelOf()` then show them.
+  設定で付ける名前（優先度・完了理由・共通のカスタム属性とその選択肢）には、Exment にある言語ならどれでも名前を付けられます（`PortalTranslations`、スキーマ 35。言語の一覧は Exment の `UserLocale::installed()` なので、Exment に言語が増えればスキーマを変えずに出ます）。優先度と完了理由は `name` の横の列 `name_i18n` に JSON の文字 `{"en": "...", "de": "..."}` で持ちます（スキーマ 34 の列 `name_en` / `name_vi` は更新でこの列に写し、列は残して、その下で読みます）。カスタム属性は行の `options.i18n` に持ちます。日本語は保存されている名前で、翻訳の欄にはなりません。設定の画面には「このサイトで使う言葉」の言語ごとに欄が出ます（保存する前は、サイトの言語・利用者が選んだ言語・名前が入力済みの言語）。外した言語の名前は消えず、表示にも使います。`name_i18n` はこの画面だけで編集し、更新で Exment の標準のフォームでは「内部パラメータ」にします。ExmentPM が作る優先度・完了理由には、lang ファイルの `schema.values.*` の訳が入ります（ExmentPM の名前のままの行の、空の言語だけ）。課題に保存する値（行の id、選択肢の文字）は変えないので、絞り込み・アドレス・保存した条件・Excel / CSV は変わりません。表示だけが読む人の言語になり、空欄なら今までの名前が出ます。状態・種別・カテゴリーにも付けるときは、`PortalSchema::translationColumn()` で列を足し、`PortalSchema::COLUMNS` のその表の対応に `name_i18n` を足します（スキーマの版を上げる）。行の名前を `PortalI18n::rowLabel()` / `labelOf()` で読む画面にはそれで出ます。
 - After changing a blade file on a server, run `php artisan view:clear`.
   サーバーで blade を変えたら `php artisan view:clear` をします。
 

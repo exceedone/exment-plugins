@@ -15,7 +15,12 @@ $plugins = [
     ['support-desk/ExmentSupportDesk/resources/lang', 'sd.php', 'en'],
     ['groupware/ExmentGroupware/resources/lang', 'groupware.php', 'en'],
     ['crm/ExmentCRM/resources/lang', 'crm.php', 'en'],
+    ['sns/ExmentSns/resources/lang', 'sns.php', 'en'],
 ];
+// the keys a locale does not have by design: [plugin folder => [locale => [prefix, ...]]]. None
+// now: the ja file of the support desk has its "seed.*" lines too (the same text as Schema).
+/** @var array<string, array<string, array<int, string>>> $notInLocale */
+$notInLocale = [];
 
 $flat = function (array $a, string $p = '') use (&$flat) {
     $o = [];
@@ -34,10 +39,13 @@ $marks = function ($s) {
     return implode(' ', $r);
 };
 
+// the arguments of the command line (set by PHP on the command line; said so for PHPStan)
+$argv = $_SERVER['argv'] ?? [];
 $jaEn = in_array('--ja-en', $argv, true);
 $bad = 0;
 $checked = 0;
 foreach ($plugins as [$dir, $file, $baseLocale]) {
+    $skips = $notInLocale[$dir] ?? [];
     $dir = $root . '/' . $dir;
     if (!is_dir($dir)) {
         continue;
@@ -61,7 +69,14 @@ foreach ($plugins as [$dir, $file, $baseLocale]) {
             continue;
         }
         $lines = $flat(require $path);
-        $missing = array_keys(array_diff_key($base, $lines));
+        $missing = array_values(array_filter(array_keys(array_diff_key($base, $lines)), function ($key) use ($skips, $locale) {
+            foreach ($skips[$locale] ?? [] as $prefix) {
+                if (str_starts_with($key, $prefix)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
         $extra = array_keys(array_diff_key($lines, $base));
         $marksDiffer = [];
         foreach (array_intersect_key($base, $lines) as $key => $text) {

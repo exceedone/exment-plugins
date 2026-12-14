@@ -17,10 +17,23 @@ use Illuminate\Support\Facades\Log;
  *
  * A project uses them once its manager turns 「カスタム属性」 on (the switch use_attributes, off
  * at first). A deleted attribute is only marked: its values stay, hidden, and come back with it.
+ *
+ * The shared attributes (「共通のカスタム属性」) are rows of the same table with project_id 0
+ * (SHARED), edited by a system administrator on the portal's ⚙ settings. Every project's issues
+ * show them, before the project's own, whether its switch is on or off. Their ids come from the
+ * same sequence as the others, so one JSON holds both without a clash, and a move to another
+ * project keeps their values as they are.
+ *
+ * A definition may name itself and its choices in other languages (PortalTranslations: any language):
+ * options.i18n = {"label": {"en": "...", "vi": "..."}, "choices": {"<choice>": {"en": "..."}}}.
+ * Only what is shown changes (labelFor(), choiceFor(), payload()): an issue keeps the choice as it
+ * is typed in the list, and the Excel / CSV export, the filters and a move read it as before.
  */
 class PortalAttributes
 {
     const TABLE = 'pm_portal_attributes';
+    /** The project_id of the shared attributes. */
+    const SHARED = 0;
     const TYPES = ['text', 'number', 'date', 'select', 'multi_select', 'user'];
 
     const MAX_PER_PROJECT = 30;
@@ -39,7 +52,7 @@ class PortalAttributes
     {
         if (static::$exists === null) {
             try {
-                static::$exists = \Schema::hasTable(static::TABLE);
+                static::$exists = PortalTables::hasTable(static::TABLE);
             } catch (\Throwable $e) {
                 return false;
             }
@@ -59,7 +72,7 @@ class PortalAttributes
     }
 
     /**
-     * The definitions of a project, in their order.
+     * The definitions of a project, in their order: its own only (SHARED: the shared ones).
      *
      * @return array<int, array{id: int, label: string, type: string, options: array<int, string>, required: bool, unit: string, decimals: int, max: int, sort: int, deleted: bool}>
      */
@@ -82,6 +95,49 @@ class PortalAttributes
         }));
     }
 
+    /**
+     * The shared attributes, in their order.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function shared(bool $withDeleted = false): array
+    {
+        return static::forProject(static::SHARED, $withDeleted);
+    }
+
+    /**
+     * Every definition an issue of the project may hold a value of: the shared ones, then the
+     * project's own - whether its switch is on or not (a move, the save of the values).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function all(int $projectId, bool $withDeleted = false): array
+    {
+        return array_merge(static::shared($withDeleted), $projectId === static::SHARED ? [] : static::forProject($projectId, $withDeleted));
+    }
+
+    /**
+     * The definitions the issues of a project show: the shared ones, then the project's own
+     * while its switch is on.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function forIssues($project, bool $withDeleted = false): array
+    {
+        if (!static::exists() || !isset($project)) {
+            return [];
+        }
+        $own = static::projectOn($project) ? static::forProject(intval($project->id), $withDeleted) : [];
+
+        return array_merge(static::shared($withDeleted), $own);
+    }
+
+    /** Whether the issues of a project show custom attributes (shared ones, or its own). */
+    public static function active($project): bool
+    {
+        return static::exists() && isset($project) && (static::projectOn($project) || !empty(static::shared()));
+    }
+
     /** @return array<string, mixed> */
     protected static function fromRow($row): array
     {
@@ -99,6 +155,8 @@ class PortalAttributes
             'max' => intval($o['max'] ?? static::TEXT_MAX),
             'sort' => intval($row->sort),
             'deleted' => $row->deleted_at !== null,
+            'shared' => intval($row->project_id) === static::SHARED,
+            'i18n' => $o['i18n'] ?? [],
         ]);
     }
 
@@ -121,6 +179,16 @@ class PortalAttributes
             }
             $options = array_slice($options, 0, static::MAX_OPTIONS);
         }
+        // the names in other languages: of the label, and of the choices the list has
+        $i18n = is_array($d['i18n'] ?? null) ? $d['i18n'] : [];
+        $choices = [];
+        foreach ((array) ($i18n['choices'] ?? []) as $choice => $t) {
+            $choice = mb_substr(trim(strval($choice)), 0, static::MAX_OPTION_LENGTH);
+            $t = PortalTranslations::clean($t, static::MAX_OPTION_LENGTH);
+            if (in_array($choice, $options, true) && !empty($t)) {
+                $choices[$choice] = $t;
+            }
+        }
 
         return [
             'id' => intval($d['id'] ?? 0),
@@ -133,7 +201,57 @@ class PortalAttributes
             'max' => $type === 'text' ? max(1, min(static::TEXT_MAX, intval($d['max'] ?? static::TEXT_MAX))) : 0,
             'sort' => intval($d['sort'] ?? 0),
             'deleted' => !empty($d['deleted']),
+            'shared' => !empty($d['shared']),
+            'i18n' => ['label' => PortalTranslations::clean($i18n['label'] ?? [], static::MAX_LABEL), 'choices' => $choices],
         ];
+    }
+
+    /**
+     * The name of a definition a reader of $locale reads: its translation, else as typed.
+     *
+     * @param array<string, mixed> $d
+     */
+    public static function labelFor(array $d, ?string $locale): string
+    {
+        return PortalTranslations::label(strval($d['label']), (array) ($d['i18n']['label'] ?? []), $locale);
+    }
+
+    /**
+     * A choice of a definition as a reader of $locale reads it: its translation, else as kept.
+     *
+     * @param array<string, mixed> $d
+     */
+    public static function choiceFor(array $d, string $choice, ?string $locale): string
+    {
+        return PortalTranslations::label($choice, (array) ($d['i18n']['choices'][$choice] ?? []), $locale);
+    }
+
+    /**
+     * The choices that read differently in $locale: kept => shown (empty: none).
+     *
+     * @param array<string, mixed> $d
+     * @return array<string, string>
+     */
+    public static function choicesFor(array $d, ?string $locale): array
+    {
+        $out = [];
+        foreach ($d['options'] as $o) {
+            $shown = static::choiceFor($d, $o, $locale);
+            if ($shown !== $o) {
+                $out[$o] = $shown;
+            }
+        }
+        return $out;
+    }
+
+    /** The reader's locale (the app's), without Laravel in the CI. */
+    protected static function readerLocale(): ?string
+    {
+        try {
+            return class_exists(PortalI18n::class) ? PortalI18n::locale() : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
@@ -141,11 +259,20 @@ class PortalAttributes
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function payload(int $projectId): array
+    public static function payload($project, ?string $locale = null): array
     {
-        return array_map(function ($d) {
-            return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max']];
-        }, static::forProject($projectId));
+        $locale = $locale ?? static::readerLocale();
+
+        return array_map(function ($d) use ($locale) {
+            // l: the name in the reader's language; o: the choices as kept (the values), on: those
+            // that read differently in that language, kept => shown
+            $p = ['id' => $d['id'], 'l' => static::labelFor($d, $locale), 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 's' => $d['shared']];
+            $on = static::choicesFor($d, $locale);
+            if (!empty($on)) {
+                $p['on'] = $on;
+            }
+            return $p;
+        }, static::forIssues($project));
     }
 
     // ---- values ------------------------------------------------------------
@@ -262,9 +389,12 @@ class PortalAttributes
      * @param mixed $asked the column's new value
      * @param mixed $stored the column's value before
      * @param array<int, int>|null $members the project's members (null: not checked)
+     * @param bool $updating a change of an issue there is: a required attribute it had no value of
+     *     before may stay empty (an attribute added, or made required, after the issue was made: the
+     *     screen marks it, and the other values can still be changed one by one)
      * @return array{0: string, 1: array<int, array{0: string, 1: string}>} the JSON to keep, and the errors [label, rule]
      */
-    public static function check(array $defs, $asked, $stored, ?array $members): array
+    public static function check(array $defs, $asked, $stored, ?array $members, bool $updating = false): array
     {
         $new = static::decode($asked);
         $old = static::decode($stored);
@@ -285,11 +415,11 @@ class PortalAttributes
                     $why = 'attr_user';
                 }
             }
-            if ($why === null && $value === null && $d['required']) {
+            if ($why === null && $value === null && $d['required'] && !($updating && !array_key_exists($id, $old))) {
                 $why = 'attr_required';
             }
             if ($why !== null) {
-                $errors[] = [$d['label'], $why];
+                $errors[] = [static::labelFor($d, static::readerLocale()), $why];
                 continue;
             }
             if ($value === null) {
@@ -308,18 +438,25 @@ class PortalAttributes
      * @param array<string, mixed> $d
      * @param mixed $value
      * @param array<int, string> $userNames
+     * @param string|null $locale the reader's, to show a choice in that language; null: as kept
+     *     (the Excel / CSV export)
      */
-    public static function text(array $d, $value, array $userNames = []): string
+    public static function text(array $d, $value, array $userNames = [], ?string $locale = null): string
     {
         if ($value === null || $value === '' || $value === []) {
             return '';
         }
+        $choice = function ($v) use ($d, $locale) {
+            return $locale === null ? strval($v) : static::choiceFor($d, strval($v), $locale);
+        };
         switch ($d['type']) {
             case 'number':
                 $s = number_format(floatval($value), $d['decimals']);
                 return $d['unit'] !== '' ? $s . ' ' . $d['unit'] : $s;
+            case 'select':
+                return is_scalar($value) ? $choice($value) : '';
             case 'multi_select':
-                return implode('、', array_map('strval', (array) $value));
+                return implode('、', array_map($choice, (array) $value));
             case 'user':
                 return implode('、', array_map(function ($id) use ($userNames) {
                     return $userNames[intval($id)] ?? ('#' . intval($id));
@@ -330,8 +467,9 @@ class PortalAttributes
     }
 
     /**
-     * The values of an issue moved to another project: kept where the other project has an
-     * attribute of the same name and kind (and, for a choice, the same choice), dropped else.
+     * The values of an issue moved to another project: those of the shared attributes kept as
+     * they are; the others kept where the other project has an attribute of the same name and
+     * kind (and, for a choice, the same choice), dropped else.
      *
      * @param array<int, array<string, mixed>> $from the definitions of the project it leaves (the deleted too)
      * @param array<int, array<string, mixed>> $to the definitions of the project it goes to
@@ -350,9 +488,17 @@ class PortalAttributes
         }
         $out = [];
         $dropped = [];
+        // the shared ones first: the same attribute in every project, kept as they are (a deleted
+        // one too, hidden as before)
         foreach ($from as $d) {
             $id = strval($d['id']);
-            if (!array_key_exists($id, $values)) {
+            if (!empty($d['shared']) && array_key_exists($id, $values)) {
+                $out[$id] = $values[$id];
+            }
+        }
+        foreach ($from as $d) {
+            $id = strval($d['id']);
+            if (!empty($d['shared']) || !array_key_exists($id, $values)) {
                 continue;
             }
             $t = $targets[mb_strtolower($d['label']) . "\0" . $d['type']] ?? null;
@@ -362,6 +508,11 @@ class PortalAttributes
                 $value = empty($value) ? null : $value;
             }
             if ($t === null || $why !== null || $value === null) {
+                $dropped[] = $d['label'];
+                continue;
+            }
+            // a shared attribute of the same name with a value already keeps its own
+            if (!empty($t['shared']) && array_key_exists(strval($t['id']), $out)) {
                 $dropped[] = $d['label'];
                 continue;
             }
@@ -414,12 +565,12 @@ class PortalAttributes
         if (!array_key_exists($column, $value) || $value[$column] === null || $value[$column] === '') {
             return;
         }
-        $defs = static::forProject(intval($issue->parent_id), true);
+        $defs = static::all(intval($issue->parent_id), true);
         if (empty($defs)) {
             return;
         }
         $stored = $issue->exists ? array_get((array) $issue->getOriginal('value'), $column) : '';
-        [$json, $errors] = static::check($defs, $value[$column], $stored, null);
+        [$json, $errors] = static::check($defs, $value[$column], $stored, null, (bool) $issue->exists);
         $now = is_array($value[$column]) ? strval(json_encode($value[$column], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : strval($value[$column]);
         if (empty($errors) && $json !== $now) {
             $issue->setValue([$column => $json]);
@@ -453,7 +604,9 @@ class PortalAttributes
         if ($d['label'] === '') {
             return [null, 'label'];
         }
-        foreach ($all as $other) {
+        // a project's own attribute does not take the name of a shared one either (both show on its issues)
+        $others = $projectId === static::SHARED ? $all : array_merge($all, static::shared());
+        foreach ($others as $other) {
             if (!$other['deleted'] && $other['id'] !== $id && mb_strtolower($other['label']) === mb_strtolower($d['label'])) {
                 return [null, 'label_taken'];
             }
@@ -464,9 +617,18 @@ class PortalAttributes
         if ($id === 0 && count(static::forProject($projectId)) >= static::MAX_PER_PROJECT) {
             return [null, 'too_many'];
         }
+        // the names in other languages: as sent, or (a pane that sends none) those it had, for the
+        // choices the list still has
+        if (!array_key_exists('i18n', $input) && $old !== null) {
+            $d = static::definition(['i18n' => $old['i18n']] + $d);
+        }
+        $kept = ['choices' => $d['options'], 'unit' => $d['unit'], 'decimals' => $d['decimals'], 'max' => $d['max']];
+        if (!empty($d['i18n']['label']) || !empty($d['i18n']['choices'])) {
+            $kept['i18n'] = $d['i18n'];
+        }
         $values = [
             'label' => $d['label'],
-            'options' => json_encode(['choices' => $d['options'], 'unit' => $d['unit'], 'decimals' => $d['decimals'], 'max' => $d['max']], JSON_UNESCAPED_UNICODE),
+            'options' => json_encode($kept, JSON_UNESCAPED_UNICODE),
             'required' => $d['required'] ? 1 : 0,
             'updated_user_id' => $userId,
             'updated_at' => now(),
@@ -481,7 +643,7 @@ class PortalAttributes
             DB::table(static::TABLE)->where('id', $id)->update($values);
         }
         static::forget();
-        Log::info('pm_portal: attribute ' . $id . ' of project ' . $projectId . ' saved by user ' . $userId);
+        Log::info('pm_portal: attribute ' . $id . ' of ' . static::owner($projectId) . ' saved by user ' . $userId);
 
         return [$id, null];
     }
@@ -493,7 +655,7 @@ class PortalAttributes
             ->update(['deleted_at' => $deleted ? now() : null, 'updated_user_id' => $userId, 'updated_at' => now()]);
         static::forget();
         if ($n > 0) {
-            Log::info('pm_portal: attribute ' . $id . ' of project ' . $projectId . ($deleted ? ' deleted' : ' restored') . ' by user ' . $userId);
+            Log::info('pm_portal: attribute ' . $id . ' of ' . static::owner($projectId) . ($deleted ? ' deleted' : ' restored') . ' by user ' . $userId);
         }
         return $n > 0;
     }
@@ -522,8 +684,66 @@ class PortalAttributes
             'types' => static::TYPES,
             'max' => static::MAX_PER_PROJECT,
             'defs' => array_map(function ($d) {
-                return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 'del' => $d['deleted']];
+                return ['id' => $d['id'], 'l' => $d['label'], 't' => $d['type'], 'o' => $d['options'], 'r' => $d['required'], 'u' => $d['unit'], 'd' => $d['decimals'], 'mx' => $d['max'], 'del' => $d['deleted'], 'i18n' => $d['i18n']];
             }, $defs),
+            // a project's pane names the shared ones (they show first on its issues)
+            'shared' => $projectId === static::SHARED ? [] : array_map(function ($d) {
+                return $d['label'];
+            }, static::shared()),
         ];
+    }
+
+    /**
+     * One change of the definitions, asked by a settings pane (a project's, or the shared ones'
+     * on the portal's settings): save, delete, restore or order.
+     *
+     * @param array<string, mixed> $input
+     * @return array{0: int, 1: string|null, 2: string|null} the HTTP status, the error, its message
+     */
+    public static function apply(int $projectId, string $action, array $input, int $userId): array
+    {
+        switch ($action) {
+            case 'save':
+                $options = $input['options'] ?? [];
+                if (is_string($options)) {
+                    $options = preg_split('/\r\n|\r|\n/', $options) ?: [];
+                }
+                $fields = [
+                    'id' => $input['id'] ?? 0,
+                    'type' => $input['type'] ?? '',
+                    'label' => $input['label'] ?? '',
+                    'options' => (array) $options,
+                    'required' => filter_var($input['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                    'unit' => $input['unit'] ?? '',
+                    'decimals' => $input['decimals'] ?? 0,
+                    'max' => $input['max'] ?? static::TEXT_MAX,
+                ];
+                // the names in other languages, when the pane sends them (the shared ones' does)
+                if (array_key_exists('i18n', $input)) {
+                    $fields['i18n'] = is_array($input['i18n']) ? $input['i18n'] : [];
+                }
+                [, $why] = static::save($projectId, $fields, $userId);
+                if ($why !== null) {
+                    return [422, 'attribute_' . $why, strval(PortalDefinition::trans('attributes.err_' . $why, ['max' => static::MAX_PER_PROJECT]))];
+                }
+                return [200, null, null];
+            case 'delete':
+            case 'restore':
+                if (!static::setDeleted($projectId, intval($input['id'] ?? 0), $action === 'delete', $userId)) {
+                    return [404, 'not_found', null];
+                }
+                return [200, null, null];
+            case 'order':
+                static::reorder($projectId, array_map('intval', (array) ($input['ids'] ?? [])));
+                return [200, null, null];
+            default:
+                return [422, 'invalid', null];
+        }
+    }
+
+    /** Who a definition belongs to, for the log. */
+    protected static function owner(int $projectId): string
+    {
+        return $projectId === static::SHARED ? 'the shared attributes' : 'project ' . $projectId;
     }
 }

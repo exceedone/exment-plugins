@@ -19,6 +19,17 @@ use Illuminate\Support\Facades\DB;
  */
 class Desk
 {
+    /**
+     * The key of the list the request asks for, or the default: a missing value (null), an array
+     * or any key the list does not have is not used as an array offset (PHP 8.5 deprecates null).
+     *
+     * @param array<string, mixed> $list
+     */
+    protected static function pick(array $list, mixed $value, string $default): string
+    {
+        return (is_string($value) || is_int($value)) && array_key_exists((string) $value, $list) ? (string) $value : $default;
+    }
+
     const PER_PAGE = 50;
 
     /** Queues down the left of the inbox, in order. */
@@ -122,7 +133,7 @@ class Desk
             'boot' => [
                 'me' => ['id' => strval($user->getUserId()), 'name' => strval($user->user_name)],
                 'open' => $openId !== null ? intval($openId) : null,
-                'queue' => isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo',
+                'queue' => static::pick(static::QUEUES, $request->get('queue'), 'todo'),
                 'queues' => Lang::labels('words.queue', static::QUEUES),
                 // a link of the report (?category= / ?customer=): the list opens filtered
                 'filter' => [
@@ -141,7 +152,7 @@ class Desk
                 // the 受付箱: kind, group and stages of each, and the groups
                 'boxes' => (object) Tickets::boxes(),
                 'groups' => Queue::groupNames(),
-                'group' => isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '',
+                'group' => static::pick(Queue::GROUPS, $request->get('group'), ''),
                 'customers' => (object) Tickets::options(Its::T_CUSTOMER),
                 'templates' => $this->templates(),
                 'state' => [
@@ -165,6 +176,7 @@ class Desk
                     'pm_issue' => Its::url('ticket', '__ID__', 'pm-issue'),
                     'quote' => Its::url('ticket', '__ID__', 'quote'),
                     'call_link' => Its::url('ticket', '__ID__', 'call-link'),
+                    'ai_reply' => Its::url('ticket', '__ID__', 'ai-reply'),
                     'call_signal' => Its::url('call', '__ID__', 'signal'),
                     'call_signals' => Its::url('call', '__ID__', 'signals'),
                     'call_end' => Its::url('call', '__ID__', 'end'),
@@ -190,9 +202,9 @@ class Desk
         }
         // an agent is on the desk: the website chat says someone will answer
         GuestChat::markAgentSeen();
-        $queue = isset(static::QUEUES[$request->get('queue')]) ? strval($request->get('queue')) : 'todo';
+        $queue = static::pick(static::QUEUES, $request->get('queue'), 'todo');
         // IT support or the inquiries: the list and the counts
-        $this->group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
+        $this->group = static::pick(Queue::GROUPS, $request->get('group'), '');
         $f = $this->filters($request);
         $query = $this->queueQuery($queue);
         $this->applyFilters($query, $f);
@@ -335,6 +347,12 @@ class Desk
             'quote_can' => SalesLink::quotesAvailable() && SalesLink::canCreateQuote(),
             'trial_key' => SalesLink::on() ? strval($v['trial_key'] ?? '') : '',
             'trial_until' => SalesLink::on() ? strval($v['trial_until'] ?? '') : '',
+            // the draft of the reply by the AI (BYO AI)
+            'ai_on' => AiReply::on(),
+            'ai_draft' => AiReply::on() ? strval($v[AiReply::DRAFT] ?? '') : '',
+            'ai_memo' => AiReply::on() ? strval($v[AiReply::MEMO] ?? '') : '',
+            'ai_state' => AiReply::on() ? AiReply::state($ticket) : null,
+            'ai_can' => AiReply::canAsk($ticket),
             'customer_visible' => boolval($v['customer_visible'] ?? '1'),
             'require_otp' => boolval($v['require_otp'] ?? '0'),
             'time_spent' => intval($v['time_spent'] ?? 0),
@@ -679,6 +697,23 @@ class Desk
         return $this->back(Its::url() . '?open=' . intval($ticket->id), $result['message'], !$result['ok']);
     }
 
+    /**
+     * Ask the AI worker for a draft of the reply (BYO AI).
+     */
+    public function postAiReply(Request $request, $id)
+    {
+        if ($r = $this->gate()) {
+            return $r;
+        }
+        $ticket = Tickets::find($id);
+        if (!isset($ticket)) {
+            return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
+        }
+        $result = AiReply::request($ticket, \Exment::user());
+
+        return $this->back(Its::url() . '?open=' . intval($ticket->id), $result['message'], !$result['ok']);
+    }
+
     // ---- calls with a customer by a link ----------------------------
 
     protected function callGate()
@@ -712,7 +747,7 @@ class Desk
         $sent = Mailer::send($ticket, [$to], Mailer::subjectFor($ticket), Mailer::customerBody($ticket, $body, null), []);
         Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '通話のリンクを送りました（' . ($sent !== null ? 'メール送信済み' : 'メールを送れませんでした') . '）。', 'via' => 'staff']);
 
-        return response()->json(['ok' => true, 'call' => $made['call'], 'mailed' => $sent !== null, 'ice' => GuestCall::iceServers(Its::setting('call_ice', ''))]);
+        return response()->json(['ok' => true, 'call' => $made['call'], 'mailed' => $sent !== null, 'ice' => GuestCall::iceServers(Its::setting('call_ice', '')), 'ice_outside' => GuestCall::outsideNote(Its::setting('call_ice', ''), ManualLink::url())]);
     }
 
     public function postCallSignal(Request $request, $id)
@@ -1307,7 +1342,7 @@ class Desk
         }
         $month = preg_match('/^\d{4}-\d{2}$/', strval($request->get('month'))) ? strval($request->get('month')) : Carbon::now()->format('Y-m');
 
-        $group = isset(Queue::GROUPS[$request->get('group')]) ? strval($request->get('group')) : '';
+        $group = static::pick(Queue::GROUPS, $request->get('group'), '');
 
         return $this->view('dashboard', array_merge(Report::build($month, $group), ['month' => $month, 'group' => $group, 'groups' => Queue::groupNames(), 'kinds' => Queue::kindNames()]));
     }
@@ -1345,6 +1380,7 @@ class Desk
 
         return $this->view('settings', [
             's' => Its::settings(),
+            'callOutside' => GuestCall::outsideNoticeHtml(GuestCall::outsideSummary(Its::setting('call_ice', '')), 'its-warn'),
             'state' => Its::state(),
             'publicHome' => Its::publicUrl(),
             'intakeAlert' => Its::publicUrl('intake', 'alert'),
@@ -1387,6 +1423,8 @@ class Desk
                 $values[$key] = '0';
             } elseif (in_array($key, ['chat_events', 'chat_boxes'], true) && $request->has('chat_form')) {
                 $values[$key] = '';
+            } elseif ($key === 'ai_auto' && $request->has('ai_form')) {
+                $values[$key] = '0';
             } elseif (in_array($key, ['esc_lead_users', 'esc_manager_users', 'esc_channels'], true) && $request->has('esc_form')) {
                 // lists left empty on the page
                 $values[$key] = '';

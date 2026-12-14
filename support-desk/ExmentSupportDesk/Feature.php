@@ -112,7 +112,11 @@ class Feature
         $core::register(static::DESK, [
             'label' => $lang . 'desk',
             'description' => $lang . 'desk_help',
-            'endpoints' => [$base],
+            // every page under the plugin ("*" is one part of the path, and what is under it), and
+            // not the first page itself: while the desk is off, the first page (the menu's link)
+            // says so and where to turn it on (PluginPage::index, deskClosed()) instead of the 404
+            // of Exment. The other pages, the API and the ajax answer as Exment does.
+            'endpoints' => [$base . '/*'],
             'plugin' => $plugin->plugin_name,
             'existing' => false,
         ]);
@@ -133,6 +137,65 @@ class Feature
         }
 
         return $core::enabled($key);
+    }
+
+    /**
+     * Whether the login user may use the door: it is open, and Exment's
+     * feature management lets the user (its "who"). Without feature
+     * management: true.
+     */
+    public static function allowed(string $key): bool
+    {
+        if (!static::on($key)) {
+            return false;
+        }
+        $core = static::CORE;
+        if (!static::available() || !method_exists($core, 'allowed')) {
+            return true;
+        }
+
+        return (bool) $core::allowed($key);
+    }
+
+    /** @var bool the rule of the menu is added once */
+    protected static $menuRuleAdded = false;
+
+    /**
+     * The left menu: the entries of this plugin are hidden while the user may
+     * not use the desk (Exment hides a menu by the pages of its feature; the
+     * first page of the plugin is not one of them, see register()).
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    public static function hideMenuWhenClosed($plugin): void
+    {
+        $visibility = '\\Exceedone\\Exment\\Services\\MenuVisibility';
+        if (static::$menuRuleAdded || !static::available() || !class_exists($visibility) || !method_exists($visibility, 'addHideRule')) {
+            return;
+        }
+        static::$menuRuleAdded = true;
+        $id = strval($plugin->id);
+        $name = strval($plugin->plugin_name);
+        $visibility::addHideRule(function ($item) use ($id, $name) {
+            return static::hidesMenu((array) $item, $id, $name);
+        });
+    }
+
+    /**
+     * Whether a menu entry is one of this plugin's that the login user may
+     * not open now.
+     *
+     * @param array<string, mixed> $item a row of the menu
+     */
+    public static function hidesMenu(array $item, string $pluginId, string $pluginName): bool
+    {
+        if (strval($item['menu_type'] ?? '') !== 'plugin') {
+            return false;
+        }
+        $mine = ($pluginId !== '' && strval($item['menu_target'] ?? '') === $pluginId)
+            || ($pluginName !== '' && strval($item['plugin_name'] ?? '') === $pluginName);
+
+        return $mine && !static::allowed(static::DESK);
     }
 
     /** The page of Exment's feature management (null: none). */

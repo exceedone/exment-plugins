@@ -94,7 +94,7 @@ test('a refreshed payload is unpacked before the screens are drawn from it', () 
 
 test('a redraw that fails does not leave the refresh busy for good', () => {
     const refresh = functionSource(list, 'refreshData');
-    assert.ok(/try\s*\{\s*adoptPayload\(res\.payload, seq\);\s*\}\s*catch/.test(refresh), 'adoptPayload is called inside try/catch');
+    assert.ok(/try\s*\{\s*adoptPayload\(res\.payload, seq\);[^}]*\}\s*catch/.test(refresh), 'adoptPayload is called inside try/catch');
 });
 
 test('a save in the form brings the list row up to the saved values', () => {
@@ -156,8 +156,8 @@ function readSandbox() {
         var navigator = { sendBeacon: function (url, body) { env.beacons.push({ url: url, v: body.v }); return true; } };
         var $ = { extend: Object.assign, ajax: function (o) { return o; } };
         // Answers when the test says so, and at once (no microtask to wait for).
-        function ppQueue(task, low) {
-            var job = { low: !!low, opts: null, cbs: [] };
+        function ppQueue(task, low, keep) {
+            var job = { low: !!low, keep: !!keep, opts: null, cbs: [] };
             var p = {
                 then: function (a, b) { job.cbs.push([a, b]); return p; },
                 catch: function (b) { job.cbs.push([null, b]); return p; }
@@ -174,14 +174,15 @@ function readSandbox() {
     return { env, api: make(env) };
 }
 
-test('a read mark goes in the normal lane, after the click', () => {
+test('a read mark goes in the background lane as a kept job, after the click', () => {
     const { env, api } = readSandbox();
     api.markRead(11, true);
     assert.strictEqual(env.jobs.length, 0, 'queued after the click\'s own requests');
     assert.strictEqual(api.D.issues[0].unread, false, 'shown read at once');
     env.timers.shift()();
     assert.strictEqual(env.jobs.length, 1);
-    assert.strictEqual(env.jobs[0].low, false, 'not the slow lane, which a reload or a page swap drops');
+    assert.strictEqual(env.jobs[0].low, true, 'the background lane: one at a time, never beside a request the reader waits for');
+    assert.strictEqual(env.jobs[0].keep, true, 'kept when a page swap drops the rest of that lane');
     env.jobs[0].run(true);
     assert.strictEqual(env.jobs[0].opts.url, '/p/5/issue/11/read');
     assert.deepStrictEqual(env.jobs[0].opts.data, { read: 1 });
@@ -252,6 +253,49 @@ test('the dock and the issue-side pencils save through one function', () => {
     assert.ok(/qfApply\(issueId, changed, /.test(functionSource(detail, 'qfOpen')), 'the pencils go through qfApply');
     assert.ok(/qeSaveFields\(issueId, changed, /.test(functionSource(detail, 'qfApply')), 'which calls qeSaveFields');
     assert.ok(/fetch\(fieldsUrl/.test(functionSource(writes, 'qeSaveFields')), 'through the row API');
+});
+
+// The queue of core.js, run on its own: a fake window, jQuery and timers.
+function makeQueue() {
+    const start = core.indexOf('if (!window.ppQueue) {');
+    const end = core.indexOf('})();', start);
+    assert.ok(start >= 0 && end > start, 'the queue is in core.js');
+    const handlers = {};
+    const $doc = {
+        on(names, fn) {
+            names.split(' ').forEach((n) => { handlers[n.split('.')[0]] = fn; });
+            return $doc;
+        },
+    };
+    const timers = [];
+    const win = { jQuery: () => $doc };
+    const fakeTimeout = (fn) => { timers.push(fn); return timers.length; };
+    const fakeClear = (id) => { if (id) { timers[id - 1] = null; } };
+    new Function('window', 'setTimeout', 'clearTimeout', 'document',
+        core.slice(start, end + '})();'.length) + '\n}')(win, fakeTimeout, fakeClear, {});
+    const runTimers = () => { const t = timers.splice(0); t.forEach((fn) => fn && fn()); };
+    return { q: win.ppQueue, fire: (n) => handlers[n](), runTimers };
+}
+
+test('a pjax switch drops the old page\'s warm-ups and starts none while the page loads', () => {
+    const { q, fire, runTimers } = makeQueue();
+    const started = [];
+    const old = q(() => { started.push('old'); return new Promise(() => {}); }, true);
+    old.catch(() => {});
+    fire('pjax:send');
+    runTimers();
+    assert.deepStrictEqual(started, [], 'the old page\'s warm-up did not go out');
+    const during = q(() => { started.push('during'); return new Promise(() => {}); }, true);
+    during.catch(() => {});
+    runTimers();
+    assert.deepStrictEqual(started, [], 'nothing speculative while the page is on its way');
+    fire('pjax:end');
+    runTimers();
+    assert.deepStrictEqual(started, ['during'], 'after the switch, the queue runs again');
+    // the user's own requests are never held
+    fire('pjax:send');
+    q(() => { started.push('click'); return new Promise(() => {}); });
+    assert.deepStrictEqual(started, ['during', 'click']);
 });
 
 test('each comment carries its own link, and #comment-<id> is a route', () => {

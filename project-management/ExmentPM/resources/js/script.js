@@ -5,6 +5,11 @@
 // project opened from another project's page would otherwise get no script
 // at all (empty issue list until F5). The ppBound check makes a second call
 // for the same page a no-op.
+//
+// The address this copy was read from: a page opened through pjax after an update asks for a
+// newer address, and its inline call then reads that one instead of running an older copy
+// still in the tab (index.blade.php).
+window.PmPortalScriptSrc = (document.currentScript && document.currentScript.src) || window.PmPortalScriptSrc || '';
 window.PmPortalBoot = function () {
     'use strict';
     // A link to a stored file never goes through the admin's page loading (pjax): pjax would read
@@ -32,6 +37,53 @@ window.PmPortalBoot = function () {
     // timer that outlives the root therefore opens with this check and
     // retires itself the moment its page is gone.
     function alive() { return document.getElementById('pmportal') === root; }
+    // A link to an issue is <project>?issue=KEY#issue-KEY (PortalDefinition::issueLinkUrl()).
+    // The # never reaches the server, so a reader sent to sign in first comes back with
+    // ?issue=KEY alone (and &c=<comment> for a comment). Before anything reads the address,
+    // the query is turned back into the # form the screens route by, and taken out of the
+    // address. A # that already names an issue is kept as it is.
+    // Returns { search, hash } for the address, or null when the query names no issue.
+    function ppIssueQueryMove(search, hash) {
+        var s = String(search || '').replace(/^\?/, '');
+        if (s === '') { return null; }
+        var key = null;
+        var cid = '';
+        var rest = [];
+        s.split('&').forEach(function (pair) {
+            var eq = pair.indexOf('=');
+            var name = eq < 0 ? pair : pair.slice(0, eq);
+            var value = eq < 0 ? '' : pair.slice(eq + 1);
+            try { value = decodeURIComponent(value.replace(/\+/g, ' ')); } catch (e) { value = ''; }
+            if (name === 'issue') { key = value; }
+            else if (name === 'c') { cid = value; }
+            else if (pair !== '') { rest.push(pair); }
+        });
+        if (key === null) { return null; }
+        // only what PortalDefinition::issueAnchor() writes: an issue key or an id
+        var okKey = /^[A-Za-z0-9_-]{1,64}$/.test(key);
+        var okCid = /^[0-9]{1,20}$/.test(cid);
+        var h = String(hash || '');
+        if (okKey && !/^#issue-./.test(h)) {
+            h = '#issue-' + key + (okCid ? '?c=' + cid : '');
+        } else if (okKey && okCid && h.indexOf('?') < 0) {
+            h += '?c=' + cid;
+        }
+        if (!okKey && cid !== '') { rest.push('c=' + encodeURIComponent(cid)); }
+
+        return { search: rest.length ? '?' + rest.join('&') : '', hash: h };
+    }
+    (function () {
+        var moved = ppIssueQueryMove(location.search, location.hash);
+        if (moved && history.replaceState) {
+            history.replaceState(history.state, '', location.pathname + moved.search + moved.hash);
+        }
+    })();
+    // Escape, and not the one that cancels a Japanese (IME) conversion: that
+    // keydown comes with isComposing (keyCode 229 on some browsers) and only
+    // ends the conversion - a box or dialog must not close on it.
+    function ppEscKey(ev) {
+        return !!ev && ev.key === 'Escape' && !ev.isComposing && ev.keyCode !== 229;
+    }
 
     var D = JSON.parse(document.getElementById('pmportal-data').textContent);
     // The page sends its list rows packed (PmPortalController::packRows):
@@ -71,6 +123,16 @@ window.PmPortalBoot = function () {
     // stands aside the moment real work appears. Published on window so the
     // settings pane and the top bar queue into the same line, and built once
     // per document so a pjax swap does not start a second queue beside it.
+    // The page in the panel's frame queues into the line of the page above it: a frame is a
+    // document of its own, and with a line of its own its requests ran beside that page's.
+    if (!window.ppQueue) {
+        try {
+            if (window.parent !== window && window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')
+                && typeof window.parent.ppQueue === 'function') {
+                window.ppQueue = window.parent.ppQueue;
+            }
+        } catch (e) { /* another origin above: a line of its own */ }
+    }
     if (!window.ppQueue) {
         window.ppQueue = (function () {
             var hi = [];
@@ -78,6 +140,7 @@ window.PmPortalBoot = function () {
             var runHi = 0;
             var runLo = 0;
             var gap = null;
+            var held = false;
             var GAP_MS = 700;
 
             function start(job) {
@@ -107,23 +170,25 @@ window.PmPortalBoot = function () {
                 }
                 // Speculative work waits for a clear line: nothing of the
                 // user's running or queued, plus a moment of quiet after it.
-                if (!lo.length || gap || runLo || runHi || hi.length) { return; }
+                if (held || !lo.length || gap || runLo || runHi || hi.length) { return; }
                 gap = setTimeout(function () {
                     gap = null;
-                    if (runLo || runHi || hi.length) { pump(); return; }
+                    if (held || runLo || runHi || hi.length) { pump(); return; }
                     var bg = lo.shift();
                     if (bg) { start(bg); }
                 }, GAP_MS);
             }
-            function queue(task, low) {
-                var job = { task: task, started: false, low: !!low };
+            // keep: a background job that is not dropped when the page is replaced (a read
+            // mark: the issue was read, whatever page comes next).
+            function queue(task, low, keep) {
+                var job = { task: task, started: false, low: !!low, keep: !!keep };
                 var p = new Promise(function (resolve, reject) {
                     job.resolve = resolve;
                     job.reject = reject;
                 });
                 // Carried on the promise so a click can promote the very job
                 // a prewarm queued a moment earlier instead of waiting it out.
-                p.ppJob = job;
+                /** @type {any} */ (p).ppJob = job;
                 (low ? lo : hi).push(job);
                 pump();
                 return p;
@@ -138,16 +203,93 @@ window.PmPortalBoot = function () {
             // A pjax swap replaced the page: nothing the old one wanted to
             // warm up is worth a request now.
             queue.dropLow = function () {
+                var kept = [];
                 lo.splice(0, lo.length).forEach(function (job) {
+                    if (job.keep) { kept.push(job); return; }
                     job.reject(new Error('pp-queue-dropped'));
                 });
+                kept.forEach(function (job) { lo.push(job); });
             };
             queue.waiting = function () { return hi.length + lo.length + runHi + runLo; };
+            // While the next page is on its way (a pjax click), nothing
+            // speculative starts, and what the old page queued is dropped
+            // at once: its warm-ups name the project being left (8107: an
+            // edit form of the old project went out 0.2 s into the switch,
+            // beside the page itself - on a server of six workers, one of
+            // them spent on a page nobody will open).
+            queue.hold = function (on) {
+                held = !!on;
+                if (held) {
+                    if (gap) { clearTimeout(gap); gap = null; }
+                    queue.dropLow();
+                } else {
+                    pump();
+                }
+            };
+            if (window.jQuery) {
+                window.jQuery(document)
+                    .on('pjax:send.ppqueue', function () { queue.hold(true); })
+                    .on('pjax:end.ppqueue pjax:error.ppqueue', function () { queue.hold(false); });
+            }
 
             return queue;
         })();
     }
     var ppQueue = window.ppQueue;
+
+    /* ------------------------------------------------ after the first paint */
+    // Opening a project (or switching to another one) is one page; what the
+    // screen shows first comes inside it (#pmportal-data). Every other request
+    // costs a whole framework boot on the server, and on a server of a few
+    // PHP workers the ones fired together wait for each other: switching used
+    // to fire about fifteen at once. So the extras come in two steps:
+    //   ppAfterPaint  - what is on the screen but below the fold or decoration
+    //                   (the feed of 最近の動き, the avatars): once the browser
+    //                   is idle after drawing the page;
+    //   ppAfterSettle - what only warms things up for a later click (edit and
+    //                   create forms, issue details): once the reader has
+    //                   stayed on the project a moment. Someone clicking
+    //                   through projects sends none of it.
+    // Both run once per page and not at all for a page that has been replaced.
+    var PP_SETTLE_MS = 2500;
+    var PP_PHASE = { painted: false, settled: false, paint: [], settle: [] };
+    function ppPhaseRun(list) {
+        list.splice(0, list.length).forEach(function (fn) {
+            if (!alive()) { return; }
+            try { fn(); } catch (e) { if (window.console) { window.console.warn('pmportal:', e && e.message); } }
+        });
+    }
+    function ppAfterPaint(fn) {
+        if (PP_PHASE.painted) { if (alive()) { fn(); } return; }
+        PP_PHASE.paint.push(fn);
+    }
+    function ppAfterSettle(fn) {
+        if (PP_PHASE.settled) { if (alive()) { fn(); } return; }
+        PP_PHASE.settle.push(fn);
+    }
+    // Called by boot.js once the first screen is drawn.
+    function ppPhaseStart() {
+        var idle = window.requestIdleCallback
+            ? function (fn, ms) { return window.requestIdleCallback(fn, { timeout: ms }); }
+            : function (fn) { return setTimeout(fn, 50); };
+        // a frame for the browser to paint what boot drew, then the first quiet moment
+        window.requestAnimationFrame(function () {
+            idle(function () {
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+            }, 800);
+        });
+        setTimeout(function () {
+            if (!alive()) { return; }
+            idle(function () {
+                // the paint step first, should the browser have been too busy for it
+                PP_PHASE.painted = true;
+                ppPhaseRun(PP_PHASE.paint);
+                PP_PHASE.settled = true;
+                ppPhaseRun(PP_PHASE.settle);
+            }, 1000);
+        }, PP_SETTLE_MS);
+    }
 
     /* ------------------------------------------------ page title -------- */
     // Every screen here shares one URL path and differs only by the hash, so
@@ -204,6 +346,20 @@ window.PmPortalBoot = function () {
 
     var ST = {};
     (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+    // A project can hold its status list twice (two 完了, PortalStatusSets): a copy carries
+    // "same", the key of the first status of its name. The screens show and offer each status
+    // once (stOwn), and an issue in a copy is counted and filtered with the first (stSame).
+    function stSame(k) {
+        var s = own(ST, k);
+        return s && s.same ? String(s.same) : (k === undefined || k === null ? '' : String(k));
+    }
+    function stOwn() {
+        return (D.statuses || []).filter(function (s) { return !s.same; });
+    }
+    // the keys of a status and of its copies
+    function stKeys(k) {
+        return (D.statuses || []).filter(function (s) { return stSame(s.k) === String(k); }).map(function (s) { return String(s.k); });
+    }
     var ARROWS = {
         dd: 'M6 0l4 5H8v2H4V5H2zM6 6l4 5H8v3H4v-3H2z',
         up: 'M6 1l5 6H8v6H4V7H1z',
@@ -359,9 +515,33 @@ window.PmPortalBoot = function () {
     }
     // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
+    //
+    // Each picture is a request to Exment (/files), a framework boot of its
+    // own, so the ones of a page just opened wait until it is drawn
+    // (ppAfterPaint): until then the initial shows, as it does while any
+    // picture loads. A picture this window has shown already (an earlier
+    // project, before a pjax switch) is in the browser and goes in at once.
+    var AV_SEEN = window.ppAvSeen || (window.ppAvSeen = {});
     function avImg(u) {
-        return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        if (!(u && u.a)) { return ''; }
+        if (PP_PHASE.painted || own(AV_SEEN, u.a)) {
+            AV_SEEN[u.a] = true;
+            return '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">';
+        }
+        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="this.remove()">';
     }
+    // also run by show(), for a piece of markup drawn early and put in later
+    function avRelease() {
+        if (!PP_PHASE.painted) { return; }
+        document.querySelectorAll('img.bl-avimg[data-pp-src]').forEach(function (img) {
+            var src = img.getAttribute('data-pp-src');
+            img.removeAttribute('data-pp-src');
+            AV_SEEN[src] = true;
+            img.src = src;
+            img.hidden = false;
+        });
+    }
+    ppAfterPaint(avRelease);
     function av(id, lg) {
         var u = user(id);
         return '<span class="bl-av' + (lg ? ' lg' : '') + '" style="background:' + ppColor(u.c) + '" title="' + esc(u.n) + '">' + esc(u.i) + avImg(u) + '</span>';
@@ -374,7 +554,8 @@ window.PmPortalBoot = function () {
     }
     function tag(ty) {
         var t = own(D.types, ty);
-        return t ? '<span class="bl-tag" style="background:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
+        // the type's colour as a tint behind dark text (style.blade.php, .bl-tag)
+        return t ? '<span class="bl-tag" style="--bl-tag-c:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
     }
     function prio(p, iconOnly) {
         var o = own(D.priorities, p);
@@ -390,7 +571,7 @@ window.PmPortalBoot = function () {
     function hours(v) { return (v == null || v === '' ? '—' : String(v)) + ' h'; }
     function daysTo(s) {
         if (!s) { return null; }
-        return Math.round((new Date(s + 'T00:00:00') - new Date(D.today + 'T00:00:00')) / 86400000);
+        return Math.round((/** @type {any} */ (new Date(s + 'T00:00:00')) - /** @type {any} */ (new Date(D.today + 'T00:00:00'))) / 86400000);
     }
     // Schema 25: where an imported issue came from - its old key (a link
     // when the server vouched for the URL), and who raised and last changed
@@ -407,8 +588,21 @@ window.PmPortalBoot = function () {
         if (src.asg) { out.push(esc(L.src_assignees) + ' ' + esc(src.asg)); }
         return out.join('<br>');
     }
-    // The due date with its time (schema 22), e.g. 11/20 15:00.
-    function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
+    // A date (2026-12-11) or a date and time (2026/12/11 09:30) the short way: without the
+    // year in the year of `today` (12/11, 12/11 09:30), with it otherwise (2027/01/05), so a
+    // date of another year never reads as this year's. '' for nothing.
+    function dateShort(s, today) {
+        var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(s || '').trim());
+        if (!m) { return String(s || ''); }
+        var md = ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + m[4];
+        return String(today || '').slice(0, 4) === m[1] ? md : m[1] + '/' + md;
+    }
+    // The due date with its time (schema 22), e.g. 11/20 15:00; the year only when it is
+    // not this year's (dateShort).
+    function dueText(iss) { return (iss.dd ? dateShort(iss.dd, D.today) : '—') + (iss.dd && iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00; '' for none (the list leaves
+    // the cell empty, the issue's own box says — itself).
+    function startText(iss) { return iss.sd ? dateShort(iss.sd, D.today) + (iss.stm ? ' ' + iss.stm : '') : ''; }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data
@@ -451,6 +645,20 @@ window.PmPortalBoot = function () {
         return '<span class="bl-pbar" style="display:inline-block;width:70px;vertical-align:middle;"><i style="width:' + Math.max(0, Math.min(100, n)) + '%"></i></span>' +
             ' <small style="color:var(--bl-sub);">' + n + '%</small>';
     }
+    // The progress in the issue list: the bar and the number on one line. An issue with
+    // children shows only the progress of the whole (`ru`, its entry of rollupMap), the tip
+    // saying so; 0% is the faint bar alone, and no progress at all an empty cell.
+    function pgLine(pg, ru) {
+        var whole = !!ru;
+        if (!whole && (pg === null || pg === undefined || pg === '')) { return ''; }
+        var n = Number(whole ? ru.pg : pg);
+        if (!isFinite(n)) { return ''; }
+        n = Math.max(0, Math.min(100, n));
+        var tip = whole ? String(L.rollup || '') + ' ' + n + '%' + (L.rollup_tip ? ' - ' + fmt(L.rollup_tip, ru.n) : '') : n + '%';
+        return '<span class="pp-pg' + (n === 0 ? ' zero' : '') + (whole ? ' whole' : '') + '" title="' + esc(tip) + '">' +
+            '<span class="bl-pbar"><i style="width:' + n + '%"></i></span>' +
+            (n === 0 ? '<span class="pp-sr">0%</span>' : '<small>' + n + '%</small>') + '</span>';
+    }
     // The progress of what hangs under each issue (issues nest up to five
     // levels): the average of its descendant leaves, a leaf of a done status
     // counting 100 and one without a progress 0. Shown beside the issue's own
@@ -463,7 +671,18 @@ window.PmPortalBoot = function () {
             var p = (i.parent === null || i.parent === undefined) ? '' : String(i.parent);
             if (p !== '' && p !== String(i.id) && has.call(byId, 'i' + p)) { (kids['i' + p] = kids['i' + p] || []).push(i); }
         });
+        // the children in other projects (D.xkids, by the parent's id): leaves of their own; one
+        // in a project the user may not open is left out
+        var xk = D.xkids || {};
+        Object.keys(xk).forEach(function (pid) {
+            if (!has.call(byId, 'i' + pid)) { return; }
+            (xk[pid] || []).forEach(function (x) {
+                if (x.hidden) { return; }
+                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });
+            });
+        });
         var leafPg = function (i) {
+            if (i.xdone) { return 100; }
             if (isDone(i.st)) { return 100; }
             var n = Number(i.pg);
             return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
@@ -506,9 +725,16 @@ window.PmPortalBoot = function () {
     }
     function rollupBadge(ru, id) {
         var r = ru && ru['i' + id];
-        if (!r) { return ''; }
-        return '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
-            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>';
+        return (r ? '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
+            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>' : '') + xkidsBadge(id);
+    }
+    // The children of an issue that are in other projects: how many, their keys on the mark.
+    function xkidsBadge(id) {
+        var list = (D.xkids || {})[String(id)];
+        if (!list || !list.length) { return ''; }
+        var tip = list.map(function (x) { return x.hidden ? L.xrel_hidden : x.k + ' ' + x.s + ' (' + x.p + ')'; }).join('\n');
+        return '<div class="pp-xkids" title="' + esc(tip) + '"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+            esc(String(L.xkids_n || '').replace(':n', String(list.length))) + '</small></div>';
     }
     function starBtn(type, targetType, targetId, count, on, extraCls) {
         return '<span class="bl-star pp-star' + (on ? ' on' : '') + (extraCls ? ' ' + extraCls : '') +
@@ -516,11 +742,434 @@ window.PmPortalBoot = function () {
             ' data-star-type="' + esc(type) + '" data-target-type="' + esc(targetType) + '" data-target-id="' + esc(targetId) + '">' +
             '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i><span class="ct">' + (count ? ' ' + esc(count) : '') + '</span></span>';
     }
+    /* ------------------------------------------------ issue panel ------- */
+    // An issue clicked in a list opens over the list, in the panel from the
+    // right (resources/js/issue-panel.js, loaded by the top bar on every
+    // page). The panel shows this same page in a frame, so this script runs
+    // on both sides of it:
+    //   - under the panel (the page that was clicked): hands the panel the
+    //     order of its list, and keeps its own screen while the address names
+    //     the issue in the panel;
+    //   - inside the frame (PP_FRAME): shows only the issue, and tells the
+    //     page above what it shows, when it leaves the issue, and Esc / [ ].
+    var PP_FRAME = false;
+    try { PP_FRAME = !!(window.frameElement && window.frameElement.hasAttribute('data-pp-issue-frame')); } catch (e) { PP_FRAME = false; }
+    // The hash of this page under the panel, while the panel is open over
+    // it: the address bar names the issue then, the screen is still this one.
+    var PP_UNDER = null;
+    // The issue whose row gets the focus once the list under the panel is
+    // drawn again (closing the panel routes back to the list).
+    var PP_REFOCUS = null;
+    // A save in the panel makes the page under it read its data again: the timer of that.
+    var PP_CHANGED_TIMER = null;
+    // In the frame: when a save was last told to the page above.
+    var PP_TOLD_AT = 0;
+
+    function ppPanelApi() {
+        var api = window.PmIssuePanel;
+        return (!PP_FRAME && api && !api.framed && typeof api.open === 'function') ? api : null;
+    }
+    // Said to the page that holds the panel (same origin: called directly).
+    function ppPanelTell(type, data) {
+        if (!PP_FRAME) { return false; }
+        try {
+            var top = window.parent && window.parent.PmIssuePanel;
+            if (!top || typeof top.fromFrame !== 'function') { return false; }
+            top.fromFrame(window, type, data || {});
+            return true;
+        } catch (e) { return false; }
+    }
+    // A change of the hash. In the frame it replaces the address instead of
+    // adding to the history: the history is the window's, and Back has to
+    // close the panel, not walk through what was clicked inside it.
+    function ppHashGo(hash) {
+        var h = String(hash);
+        if (PP_FRAME) { location.replace('#' + h.replace(/^#/, '')); return; }
+        location.hash = h;
+    }
+    function ppPanelItem(i) {
+        return { url: pageUrl() + '#issue-' + keyRef(i), key: String(i.key || ''), subject: String(i.subject || '') };
+    }
+    // The issues of the list as it is on the screen: filtered and sorted,
+    // every page of it (the order ‹ › of the issue's own page follows too).
+    function ppPanelListOrder() {
+        var list = filteredIssues();
+        if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
+        return list;
+    }
+    // The issues a screen shows by their ids, in the order of its markup
+    // (the cards of the board, the bars of the chart).
+    function ppPanelDomOrder(host) {
+        var ids = [];
+        var seen = {};
+        if (!host) { return ids; }
+        var base = D.urls && D.urls.data_base ? D.urls.data_base + '/' + D.issue_table + '/' : '';
+        Array.prototype.forEach.call(host.querySelectorAll('.kb-card[data-id], [data-issue], a[href]'), function (el) {
+            if (el.offsetParent === null && !(el.getClientRects && el.getClientRects().length)) { return; }
+            var id = el.getAttribute('data-id') || el.getAttribute('data-issue') || '';
+            if (!id && base && el.tagName === 'A') {
+                var href = String(el.href || '');
+                var m = href.indexOf(base) === 0 ? href.slice(base.length).match(/^(\d+)\/?(?:[?#].*)?$/) : null;
+                id = m ? m[1] : '';
+            }
+            if (!/^\d+$/.test(id) || seen[id] || !issueById(id)) { return; }
+            seen[id] = true;
+            ids.push(id);
+        });
+        return ids;
+    }
+    // Opens the issue in the panel. rows: the issues ‹ › walk through (rows
+    // of D.issues), from: what gets the focus back. False when there is no
+    // panel on this page (the caller then opens the issue's own screen).
+    function ppPanelOpen(id, rows, from) {
+        var api = ppPanelApi();
+        var issue = issueById(id);
+        if (!api || !issue) { return false; }
+        ppPanelHook();
+        var list = (rows || []).filter(function (r) { return !!r; });
+        var index = -1;
+        list.forEach(function (r, n) { if (String(r.id) === String(id)) { index = n; } });
+        if (index < 0) { list = [issue]; index = 0; }
+        return api.open({ items: list.map(ppPanelItem), index: index, from: from || null }) === true;
+    }
+    // After the list was drawn again: the focus back on the row the panel
+    // was opened from (drawing the rows again took it away).
+    function ppPanelRefocus() {
+        if (PP_REFOCUS === null) { return; }
+        var id = PP_REFOCUS;
+        PP_REFOCUS = null;
+        var tr = currentScreen === 'issues' ? ppPanelListRow(id) : null;
+        var a = tr ? tr.querySelector('a.bl-key') : null;
+        var at = document.activeElement;
+        if (!a || (at && at !== document.body && document.documentElement.contains(at) && at.tagName !== 'IFRAME')) { return; }
+        try { a.focus({ preventScroll: true }); } catch (e) { a.focus(); }
+    }
+    // The switch between the panel and the issue's own page, where it is seen when the panel is
+    // off: on the issue's own screen and in the toolbar of the list (the bar's settings menu has
+    // it too, but nobody looks there). The panel's script keeps every such box in step and
+    // saves the choice with the user's settings.
+    function ppPanelSwitch(kind) {
+        var api = ppPanelApi();
+        if (!api || typeof api.words !== 'function' || typeof api.mode !== 'function') { return ''; }
+        var words = api.words();
+        var text = kind === 'list' ? words.list : words.mode;
+        if (!text) { return ''; }
+        return '<label class="pp-open-switch"><input type="checkbox" class="pp-issue-open-check"' + (api.mode() === 'panel' ? ' checked' : '') + '> ' + esc(text) + '</label>';
+    }
+    function ppPanelListSwitch() {
+        var slot = document.getElementById('pp-open-switch');
+        if (slot && !slot.firstChild) { slot.innerHTML = ppPanelSwitch('list'); }
+    }
+    function ppPanelListRow(id) {
+        return document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9]/g, '') + '"]');
+    }
+    // From a row of the issue list. The focus comes back to the row's key
+    // (the list may have been drawn again meanwhile: found again by the id).
+    function ppPanelOpenFromList(id) {
+        return ppPanelOpen(id, ppPanelListOrder(), function (item) {
+            var hit = item ? resolveIssueRef(String(item.ref || '')) : null;
+            var tr = ppPanelListRow(hit === null ? id : hit);
+            return tr ? tr.querySelector('a.bl-key') : null;
+        });
+    }
+    // From the board or the chart (their cards and bars are not links).
+    function ppPanelOpenFromScreen(scr, id) {
+        var host = document.getElementById('pp-' + scr);
+        var ids = ppPanelDomOrder(host);
+        if (ids.indexOf(String(id)) < 0) { ids = [String(id)]; }
+        var card = host ? host.querySelector('.kb-card[data-id="' + String(id).replace(/[^0-9]/g, '') + '"]') : null;
+        return ppPanelOpen(id, ids.map(issueById), function () {
+            return card && document.documentElement.contains(card) ? card : null;
+        });
+    }
+
+    // This page answers for the links to its own issues. The panel's script
+    // may be read after this one (a page that came through pjax reads a new
+    // script file in its own time), so this is tried again until it is there.
+    var PP_HOOKED = false;
+    function ppPanelHook() {
+        if (PP_HOOKED || PP_FRAME || !ppPanelApi()) { return; }
+        PP_HOOKED = true;
+        // A link to an issue of this project, clicked on this page: the list
+        // gives its whole order; the issue's own screen and the editor keep
+        // their links as they were (they lead from one issue to the next).
+        ppPanelApi().addResolver(function (a, hit) {
+            if (!alive()) { return 'gone'; }
+            if (hit.page !== pageUrl().replace(/\/+$/, '')) { return undefined; }
+            var id = resolveIssueRef(String(hit.ref));
+            if (id === null || !issueById(id)) { return false; }
+            if (root.contains(a) && !a.closest('#pp-top')) {
+                if (currentScreen === 'issue' || a.closest('#pp-issue, .pp-nedit, .pp-fmodal')) { return false; }
+                if (a.closest('#pp-issue-rows')) {
+                    var rows = ppPanelListOrder();
+                    var at = -1;
+                    rows.forEach(function (r, n) { if (String(r.id) === String(id)) { at = n; } });
+                    if (at >= 0) {
+                        return {
+                            items: rows.map(ppPanelItem), index: at,
+                            from: function (item) {
+                                var now = item ? resolveIssueRef(String(item.ref || '')) : null;
+                                var tr = ppPanelListRow(now === null ? id : now);
+                                return tr ? tr.querySelector('a.bl-key') : null;
+                            }
+                        };
+                    }
+                }
+            } else if (currentScreen === 'issue') {
+                // the bar's search on an issue's own screen: on to that issue, as before
+                return false;
+            }
+            return undefined;
+        });
+    }
+    if (!PP_FRAME) {
+        ppPanelHook();
+        ppAfterPaint(ppPanelHook);
+        ppAfterSettle(ppPanelHook);
+        ppPanelListSwitch();
+        ppAfterPaint(ppPanelListSwitch);
+        ppAfterSettle(ppPanelListSwitch);
+        document.addEventListener('pp:issue-panel', function onPpPanel(ev) {
+            if (!alive()) { document.removeEventListener(ev.type, onPpPanel); return; }
+            var d = /** @type {any} */ (ev).detail || {};
+            if (d.type === 'open') { PP_UNDER = String(d.under || '#' + (currentScreen || 'home')); return; }
+            var mine = d.page === pageUrl().replace(/\/+$/, '') || (d.item && d.item.page === pageUrl().replace(/\/+$/, ''));
+            if (d.type === 'shown' && mine) {
+                // read in the frame: the row here is no longer bold
+                var id = resolveIssueRef(String(d.ref || ''));
+                var row = id === null ? null : issueById(id);
+                if (row) {
+                    READ_SENT[String(id)] = true;
+                    readLocal(id, true);
+                    row.unread = false;
+                    paintUnread(id);
+                }
+                return;
+            }
+            if (d.type === 'changed') {
+                // Saved in the panel, in this project: the data of this page is read again at
+                // once (not after asking whether anything moved), a moment after the last save
+                // of a run of them. The list is right when the panel closes.
+                if (d.page !== pageUrl().replace(/\/+$/, '')) { return; }
+                clearTimeout(PP_CHANGED_TIMER);
+                PP_CHANGED_TIMER = setTimeout(function () {
+                    PP_CHANGED_TIMER = null;
+                    if (!alive()) { return; }
+                    // In the background line: the whole project is built for this, and the reader is
+                    // in the panel - the next issue asked for there does not run beside it (on a
+                    // small server the two made each other several times slower).
+                    ppQueue(function () {
+                        if (!alive()) { return null; }
+                        return new Promise(function (resolve) { refreshData(true, function () { resolve(); }); });
+                    }, true).catch(function () { /* dropped with its page */ });
+                }, 250);
+                return;
+            }
+            if (d.type === 'close') {
+                PP_UNDER = null;
+                if (d.how === 'stay') { return; }
+                // the issue just left, lit up in the list; and what was changed in the
+                // panel is asked for (one small request, as after any move here)
+                var last = d.item && mine ? resolveIssueRef(String(d.item.ref || '')) : null;
+                if (last !== null && currentScreen === 'issues') { BACK.flash = String(last); backFlash(); PP_REFOCUS = String(last); }
+                // about to be read again after a save in the panel: nothing more to ask
+                if (PP_CHANGED_TIMER !== null) { return; }
+                LIVE.checked = 0;
+                checkStamp(1);
+            }
+        });
+    }
+
+    if (PP_FRAME) {
+        // The page above hides the admin's header, the bar and the tabs of
+        // this one (its style, put into this document).
+        ppPanelTell('boot');
+        // The page above asks this before it shows another issue of the
+        // project here without loading the page again.
+        window.ppPanelFrameReady = true;
+        // The same issue asked for again: it may have changed since.
+        window.ppPanelFrameWake = function () {
+            if (!alive()) { return; }
+            LIVE.checked = 0;
+            checkStamp(1);
+        };
+        // A save made here (anything sent that is not a read, but for the mark of having read
+        // the issue) is told to the page above once the server has answered: its list is
+        // drawn from data that is now old.
+        // (through window: a light page starts this script again for the next issue, and the
+        // fetch below is wrapped once for the document)
+        var ppFrameSaved = window.ppPanelFrameSaved = function (method, url) {
+            var type = String(method || 'GET').toUpperCase();
+            if (!alive() || type === 'GET' || type === 'HEAD' || /\/(read|reads|read-all|lock)(\?|$)/.test(String(url || ''))) { return; }
+            PP_TOLD_AT = Date.now();
+            ppPanelTell('changed', { page: pageUrl().replace(/\/+$/, '') });
+        };
+        if (window.jQuery) {
+            window.jQuery(document).on('ajaxSuccess.pppanel', function (ev, xhr, opts) {
+                ppFrameSaved(opts && (opts.type || opts.method), opts && opts.url);
+            });
+        }
+        // the fields changed in place and the editor save with fetch
+        if (window.fetch && !/** @type {any} */ (window.fetch).ppPanel) {
+            var ppFetch = window.fetch;
+            window.fetch = function (input, init) {
+                var sent = ppFetch.apply(this, arguments);
+                var method = (init && init.method) || (input && typeof input === 'object' && /** @type {any} */ (input).method) || 'GET';
+                var url = typeof input === 'string' ? input : (input && /** @type {any} */ (input).url) || '';
+                sent.then(function (res) { if (res && res.ok && window.ppPanelFrameSaved) { window.ppPanelFrameSaved(method, url); } }, function () { /* the caller's own */ });
+                return sent;
+            };
+            /** @type {any} */ (window.fetch).ppPanel = true;
+        }
+        // Asked before the panel closes or shows another issue: an editor
+        // open here with unsaved work asks about it, as on the issue's own
+        // screen (false: keep editing).
+        window.ppPanelFrameLeave = function () {
+            if (!alive()) { return true; }
+            return nedClose() !== false;
+        };
+        // Esc closes the panel - unless it has something of its own to close
+        // first (a menu, the comment box, a form, a field being typed in).
+        // Asked before the other handlers run: after them the menu is gone
+        // and the same key would close the panel too.
+        window.addEventListener('keydown', function onPpFrameEsc(ev) {
+            if (!alive()) { window.removeEventListener('keydown', onPpFrameEsc, true); return; }
+            if (!ppEscKey(ev) || ev.ctrlKey || ev.metaKey || ev.altKey) { return; }
+            if (ppPanelFrameBusy(ev.target)) { return; }
+            ev.preventDefault();
+            ev.stopPropagation();
+            ppPanelTell('close');
+        }, true);
+        // A link that leaves the issue for another page of the site is the
+        // window's, not the frame's: the admin's page loading would put that
+        // page into the panel.
+        if (window.jQuery) {
+            window.jQuery(document).on('pjax:click.pppanel', function (ev) {
+                var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                if (!a) { return; }
+                ev.preventDefault();
+                a.setAttribute('target', '_top');
+            });
+        }
+        // A link to another place of this page (#...): followed without a
+        // new entry in the history. After every other handler, so a link a
+        // handler answered itself is left alone.
+        window.addEventListener('click', function onPpFrameLink(ev) {
+            if (!alive()) { window.removeEventListener('click', onPpFrameLink); return; }
+            if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+            var a = /** @type {HTMLAnchorElement} */ (ev.target && ev.target.closest ? ev.target.closest('a[href]') : null);
+            var href = a ? String(a.getAttribute('href') || '') : '';
+            if (!/^#.+/.test(href) || (a.target && a.target !== '_self')) { return; }
+            ev.preventDefault();
+            // another screen of the project (the trail's way to the list): the
+            // window goes there, the panel has only the issue
+            if (!/^#(issue-|comment-|new$)/.test(href)) { ppPanelTell('goto', { url: pageUrl() + href }); return; }
+            ppHashGo(href);
+        });
+    }
+    // A light page (D.light: one issue, in the panel's frame) does not have the project's
+    // issues. What needs them all - the list # offers while a comment is written - reads them
+    // then, once, and adds them to the ones here; the screen is not drawn again.
+    function ppLightFull() {
+        if (!D.light || D.light.full || D.light.busy || !(D.urls && D.urls.data_full)) { return; }
+        var light = D.light;
+        light.busy = true;
+        $.ajax({ url: D.urls.data_full, dataType: 'json', cache: false }).done(function (res) {
+            if (!alive() || D.light !== light || !res || !res.ok || !res.payload) { return; }
+            unpackRows(res.payload);
+            var have = {};
+            (D.issues || []).forEach(function (row) { have[String(row.id)] = true; });
+            (res.payload.issues || []).forEach(function (row) { if (!have[String(row.id)]) { D.issues.push(row); } });
+            $.extend(D.users, res.payload.users || {});
+            light.full = true;
+        }).always(function () { light.busy = false; });
+    }
+    // A light page that is not in the panel's frame: the issue's own page reached from
+    // another page of the portal (the panel off), or a light page opened by itself. It shows
+    // its issue, the project's head and the tabs; the project's issues, wiki, files and
+    // settings pane are not in it, and nothing of them is read while the reader stays on the
+    // issue. A move to another screen of the project (a tab, the trail, the list after a
+    // delete, an issue this page does not hold) reads the project's whole page at that
+    // address - once, through the admin's page loading when it is there.
+    var PP_WHOLE = false;
+    function ppLightWhole() {
+        if (PP_WHOLE) { return; }
+        PP_WHOLE = true;
+        var url = pageUrl() + String(location.hash || '');
+        if (document.getElementById('pjax-container') && $.pjax) {
+            try { $.pjax({ url: url, container: '#pjax-container', replace: true }); return; } catch (e) { /* the document then */ }
+        }
+        if (location.origin + location.pathname + location.search === pageUrl()) { location.reload(); return; }
+        location.replace(url);
+    }
+    // An issue this page has by name alone (the parent of its own, a related one): that
+    // issue's own page, read as a list reads it - the admin's page loading with the issue
+    // named in X-PP-First (the server answers with that issue alone and what it names: every
+    // one of its children). Where that page loading is not there, the whole page.
+    function ppLightOther(ref) {
+        if (PP_WHOLE) { return; }
+        if (document.getElementById('pjax-container') && $.pjax) {
+            PP_WHOLE = true;
+            try {
+                $.pjax({ url: pageUrl() + String(location.hash || ''), container: '#pjax-container', replace: true,
+                    headers: { 'X-PP-First': encodeURIComponent(String(ref)) } });
+                // A move from an issue to an issue: the issue's "Back" leads to the list, as it
+                // does when the next issue is shown from this page's own data - not one step
+                // back to the issue left. The page loading has just said (pjax:send, inside
+                // the call above: issue-panel.js) that the next page comes from a page of the
+                // portal, which would make that button a step back in the history.
+                window.ppPrevPm = false;
+                return;
+            } catch (e) { PP_WHOLE = false; }
+        }
+        ppLightWhole();
+    }
+    // The page in a frame nobody is looking at - the panel is closed, or this
+    // frame is one kept or read ahead beside the one on the screen: it stays
+    // for the next issue of the project, and asks the server nothing until then.
+    // This page has the panel open over it (not the page inside the panel).
+    function ppPanelOver() {
+        if (PP_FRAME) { return false; }
+        var api = ppPanelApi();
+        try { return !!(api && typeof api.isOpen === 'function' && api.isOpen()); } catch (e) { return false; }
+    }
+    function ppPanelFrameIdle() {
+        if (!PP_FRAME) { return false; }
+        try {
+            var top = window.parent.PmIssuePanel;
+            return !top.isOpen() || (typeof top.frameIsCurrent === 'function' && !top.frameIsCurrent(window));
+        } catch (e) { return false; }
+    }
+    // The data of the page in the frame was read again because something moved (a save
+    // through the editor, somebody else's change): the page above is told, unless a save
+    // just told it.
+    function ppPanelFrameMoved() {
+        if (!PP_FRAME || Date.now() - PP_TOLD_AT < 5000) { return; }
+        ppPanelTell('changed', { page: pageUrl().replace(/\/+$/, '') });
+    }
+    // Something of the issue's screen is open, or a field has the cursor.
+    function ppPanelFrameBusy(target) {
+        var t = target || document.activeElement;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return true; }
+        if ((typeof NED !== 'undefined' && NED.el && !NED.el.hidden) || (typeof FM !== 'undefined' && FM.el && !FM.el.hidden)) { return true; }
+        if (typeof ppDockIsOpen === 'function' && ppDockIsOpen()) { return true; }
+        var open = '.pp-more > .m:not([hidden]), .pp-st-menu, #pp-ctx, .pp-pal, .pp-keyhelp, .pp-mailbox, .pp-aed, #pp-pv, .pp-officebox, .pp-ib, ' +
+            '.pp-md-sheet, #pp-issue .pp-qf, .pp-fpick, .pp-rxpick, #pp-d-timeline .cedit, .pp-move:not([hidden]), .modal.in, .modal.show, .swal2-container, ' +
+            // a date or time picker that is open: its Escape closes only the picker
+            '.flatpickr-calendar.open, .bootstrap-datetimepicker-widget';
+        return Array.prototype.some.call(document.querySelectorAll(open), function (el) {
+            return el.offsetParent !== null || (el.getClientRects && el.getClientRects().length > 0);
+        });
+    }
     /* ------------------------------------------------ custom attributes -- */
     // The items a project adds to its issues, as Backlog's
-    // 「カスタム属性」. The definitions are D.project.attributes, each
-    // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
-    // mx: max length}; an issue row carries its values in `at`, keyed by the
+    // 「カスタム属性」. The definitions are D.project.attributes - the shared
+    // ones (s: true, the same in every project) first, then the project's
+    // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
+    // d: decimals, mx: max length, s: shared, on: the choices that read differently in the
+    // reader's language, kept => shown}; l is already in the reader's language (the name the
+    // settings gave it there, PortalTranslations). A value keeps the choice as it is in o, so
+    // only what is shown goes through atChoice(). An issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -609,6 +1258,16 @@ window.PmPortalBoot = function () {
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return parts.join('.');
     }
+    // A choice as the reader reads it: its name in the reader's language when the settings gave
+    // it one (def.on), else as it is kept.
+    function atChoice(def, o) {
+        var shown = own(def && def.on, String(o));
+        return typeof shown === 'string' && shown !== '' ? shown : String(o);
+    }
+    // The choices of a select as [value, shown] for a list.
+    function atChoices(def) {
+        return (def.o || []).map(function (o) { return [String(o), atChoice(def, o)]; });
+    }
     // A value as a person reads it. nameOf(id) names a user.
     function atText(def, value, nameOf) {
         if (atEmpty(value)) { return ''; }
@@ -616,8 +1275,10 @@ window.PmPortalBoot = function () {
             case 'number':
                 var s = atNumber(value, def.d);
                 return def.u ? s + ' ' + def.u : s;
+            case 'select':
+                return typeof value === 'object' ? '' : atChoice(def, value);
             case 'multi_select':
-                return (Array.isArray(value) ? value : [value]).map(String).join('、');
+                return (Array.isArray(value) ? value : [value]).map(function (o) { return atChoice(def, o); }).join('、');
             case 'user':
                 return (Array.isArray(value) ? value : [value]).map(function (id) { return nameOf(id); }).join('、');
             default:
@@ -760,7 +1421,7 @@ window.PmPortalBoot = function () {
         var w;
         if (def.t === 'select' || def.t === 'user') {
             w = document.createElement('select');
-            var pick = def.t === 'user' ? atPeople() : (def.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = def.t === 'user' ? atPeople() : atChoices(def);
             var cur = def.t === 'user' ? (Array.isArray(value) ? value : (atEmpty(value) ? [] : [value])).map(String) : [String(value == null ? '' : value)];
             if (def.t === 'user') {
                 w.multiple = true;
@@ -790,7 +1451,7 @@ window.PmPortalBoot = function () {
                 box.checked = on.indexOf(String(o)) >= 0;
                 box.disabled = readonly;
                 lab.appendChild(box);
-                lab.appendChild(document.createTextNode(String(o)));
+                lab.appendChild(document.createTextNode(atChoice(def, o)));
                 w.appendChild(lab);
             });
         } else if (def.t === 'text' && Number(def.mx) > AT_TEXT_AREA) {
@@ -913,12 +1574,72 @@ window.PmPortalBoot = function () {
     }
 
     /* ---- the issue detail ---- */
-    // A row of the info box for each attribute the issue has a value of.
+    // A row of the info box for each attribute, the empty ones too: 未設定
+    // (a required one marked), and set in place like the other rows (qfOpen).
     function atProps(i) {
+        var T = L.attributes || {};
         return atDefs().map(function (d) {
             var t = atText(d, own(i.at, String(d.id)), atUserName);
-            return ['at' + d.id, d.l, t === '' ? '' : esc(t)];
+            if (t !== '') { return ['at' + d.id, d.l, esc(t)]; }
+            return ['at' + d.id, d.l, atUnsetHtml(d, T)];
         });
+    }
+    function atUnsetHtml(d, T) {
+        return d.r
+            ? '<span class="pp-at-unset req"><i class="fa fa-exclamation-circle"></i> ' + esc(T.unset_required || T.unset || '') + '</span>'
+            : '<span class="pp-at-unset">' + esc(T.unset || '') + '</span>';
+    }
+    // The editor of one attribute in the info box (qfOpen): the key of its
+    // row is "at" and the definition's id.
+    function atQfDef(key) {
+        var m = /^at([1-9][0-9]{0,9})$/.exec(String(key == null ? '' : key));
+        return m ? atDef(m[1]) : null;
+    }
+    // Its value in the shape the widgets read back (qfRead): a list for the
+    // ones that hold several, else a string.
+    function atQfValue(i, def) {
+        var v = own((i && i.at) || {}, String(def.id));
+        if (def.t === 'multi_select' || def.t === 'user') {
+            return (Array.isArray(v) ? v : (atEmpty(v) ? [] : [v])).map(String);
+        }
+        return atEmpty(v) ? '' : String(v);
+    }
+    // The dock's widgets, named "at<id>" (no key of QE_COLS: the dock's own
+    // save never reads them).
+    function atQfWidget(def, value) {
+        var name = 'at' + def.id;
+        var choices = atChoices(def);
+        if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
+        if (def.t === 'multi_select') { return qeChips(name, choices, value); }
+        if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
+        if (def.t === 'date') { return qeInput(name, 'date', value); }
+        if (def.t === 'number') {
+            return qeInput(name, 'number', value, { step: def.d > 0 ? String(Math.pow(10, -def.d)) : '1' });
+        }
+        if (Number(def.mx) > AT_TEXT_AREA) {
+            var ta = document.createElement('textarea');
+            ta.className = 'bl-qe-in';
+            ta.dataset.qe = name;
+            ta.rows = 3;
+            ta.maxLength = Number(def.mx) || 1000;
+            ta.value = value == null ? '' : String(value);
+            return ta;
+        }
+        return qeInput(name, 'text', value, { maxlength: String(Number(def.mx) || 1000) });
+    }
+    // How much room its row is worth (see .bl-qe).
+    function atQfSize(def) {
+        if (def.t === 'date') { return 'w-date'; }
+        if (def.t === 'number') { return 'w-num'; }
+        if (def.t === 'select') { return 'w-sel'; }
+        return 'w-full';
+    }
+    // The column's new value with one attribute changed: the issue's other
+    // values (the hidden ones too) as they are.
+    function atQfJson(i, def, value) {
+        var values = {};
+        values[String(def.id)] = value;
+        return atJson([def], atDecode((i && i.at) || {}), values);
     }
 
     /* ---- the list ---- */
@@ -969,7 +1690,7 @@ window.PmPortalBoot = function () {
         };
         if (d.t === 'text') {
             span.appendChild(input('text', 'v', d.l + ' ' + T.filter_contains));
-            span.firstChild.style.width = '140px';
+            /** @type {HTMLElement} */ (span.firstChild).style.width = '140px';
         } else if (d.t === 'number' || d.t === 'date') {
             var type = d.t === 'number' ? 'number' : 'date';
             var name = document.createElement('span');
@@ -983,7 +1704,7 @@ window.PmPortalBoot = function () {
             sel.setAttribute('data-at', k);
             sel.setAttribute('data-part', 'v');
             atOpt(sel, '', d.l + ': ' + T.filter_any, false);
-            var pick = d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = d.t === 'user' ? atPeople() : atChoices(d);
             pick.forEach(function (p) { atOpt(sel, p[0], d.l + ': ' + p[1], false); });
             span.appendChild(sel);
         }
@@ -1025,7 +1746,9 @@ window.PmPortalBoot = function () {
         if (!defs.length) { return; }
         var T = L.attributes || {};
         var lead = document.createElement('span');
-        lead.textContent = (T.section || '') + ':';
+        // the plugin's word for them (追加の項目), as on the issue's screen
+        lead.className = 'pp-f-at-h';
+        lead.textContent = (L.lbl_custom_fields || T.section || '') + ':';
         lead.style.cssText = 'color:var(--bl-sub);font-size:12px;';
         box.appendChild(lead);
         defs.forEach(function (d) { box.appendChild(atFilterControl(d, T)); });
@@ -1085,7 +1808,7 @@ window.PmPortalBoot = function () {
             pick.className = 'pp-bk-atval';
             atOpt(pick, '', d.l + ': ' + L.bk_keep, true);
             atOpt(pick, '__none__', d.l + ': ' + T.bulk_clear, false);
-            (d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; }))
+            (d.t === 'user' ? atPeople() : atChoices(d))
                 .forEach(function (p) { atOpt(pick, p[0], p[1], false); });
             slot.appendChild(pick);
             return;
@@ -1128,7 +1851,7 @@ window.PmPortalBoot = function () {
     // the row by who is asking, so the button carries no user id.
     function rvBar(e) {
         if (!e.rv || !e.rv.length) { return ''; }
-        var mine = null;
+        var mine = /** @type {any} */ (null);
         var chips = e.rv.map(function (r) {
             if (String(r.by) === String(D.me)) { mine = r; }
             return '<span class="pp-rvp ' + (r.ok ? 'ok' : 'wait') + '" title="' +
@@ -1307,30 +2030,31 @@ window.PmPortalBoot = function () {
             // M3: the name opens the list of projects (the top bar's), to
             // go to another one on the same tab.
             '<div class="bl-projinfo"><span class="bl-projttl"><button type="button" class="bl-projname pp-pjswitch" title="' + esc(L.pj_switch) + '" aria-haspopup="true">' +
-                '<span class="nm">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
+                '<span class="nm" title="' + esc(p.name) + '">' + esc(p.name) + '</span><i class="fa fa-caret-down"></i></button>' +
             (p.key ? '<span class="bl-projkey">' + esc(p.key) + '</span>' : '') +
             (p.status ? '<span class="bl-pill" style="background:' + ppColor(p.status.c) + ';">' + esc(p.status.l) + '</span>' : '') +
-            // the project's settings, where they are looked for -
-            // beside its name, for the people who may change them (the same
-            // rule as the 設定 tab).
+            // the project's settings beside its name: a phone only, which has no
+            // 設定 tab (a wide screen has it at the right end of the tabs)
             (D.can && D.can.manage ? '<a class="bl-projset" href="#settings" title="' + esc(L.proj_settings) + '" aria-label="' + esc(L.proj_settings) + '">' +
                 '<i class="fa fa-cog"></i><span class="tx">' + esc(L.proj_settings) + '</span></a>' : '') +
-            // S4: on a phone the dates, the manager, the note and the people
-            // wait behind this button, so the head is one line.
-            '<button type="button" class="bl-projmore" aria-expanded="false" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
-            '</span><div class="bl-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
+            // S4: the dates, the manager and the note wait behind this ⓘ, so the
+            // head is one line (on a phone the people too).
+            '<button type="button" class="bl-projmore" aria-expanded="false" aria-controls="pp-projmeta" title="' + esc(L.proj_info) + '" aria-label="' + esc(L.proj_info) + '"><i class="fa fa-info-circle"></i></button>' +
+            '</span><div class="bl-projmeta" id="pp-projmeta"><span class="mi"><i class="fa fa-calendar"></i>' +
             esc(p.start || '—') + ' 〜 ' + esc(p.end || '—') + '</span>' +
             '<span class="mi"><i class="fa fa-user"></i>' + esc(L.role_pm) + ': ' + esc(user(p.manager).n) + '</span>' +
             (p.note ? '<a class="bl-projnote" href="javascript:void(0);" aria-expanded="false" title="' + esc(p.note) + '">' +
                 '<i class="fa fa-info-circle"></i><span class="tx">' + esc(p.note) + '</span></a>' : '') + '</div></div>' +
             // avatars, fetched-at and the refresh button wrap as one group
-            '<div class="bl-projside"><div class="bl-avatars">' + avlist(people) + '</div>' +
+            // the first five, then "+N" (the others' names on it)
+            '<div class="bl-projside"><div class="bl-avatars">' + headAvatars(people, 5) + '</div>' +
             // A check that finds nothing changed is silent, which reads exactly
             // like a check that never ran. The time the data on screen was
             // fetched is what tells the two apart.
             '<span class="pp-freshat">' + esc(String(L.rf_at).replace(':time', String(D.now || ''))) + '</span>' +
-            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" title="' + esc(L.rf_button) + '">' +
-            '<i class="fa fa-refresh"></i> ' + esc(L.rf_button) + '</a></div>' +
+            // ⟳ alone (its word in its tooltip and read out)
+            '<a class="bl-btn-sub pp-refresh" href="javascript:void(0);" role="button" title="' + esc(L.rf_button) + '" aria-label="' + esc(L.rf_button) + '">' +
+            '<i class="fa fa-refresh" aria-hidden="true"></i><span class="tx"> ' + esc(L.rf_button) + '</span></a></div>' +
             // POS-1: the one 課題の追加 inside a project, at the right of its
             // name's row (the top bar's is for the pages across projects).
             (CAN_ADD_ISSUE && !p.archived ? '<a class="bl-btn-main pp-projadd" href="#new" title="' + esc(L.pos_add_tip) + '">' +
@@ -1353,6 +2077,37 @@ window.PmPortalBoot = function () {
         }
     }
 
+    // The people of the project in the head: the first `max`, then "+N" with the
+    // others' names in its tooltip.
+    function headAvatars(people, max) {
+        var list = people || [];
+        if (list.length <= max) { return avlist(list); }
+        var rest = list.slice(max);
+        var names = rest.map(function (u) { return user(u).n; }).join('、');
+        return avlist(list.slice(0, max)) +
+            '<span class="bl-av pp-av-more" title="' + esc(names) + '" aria-label="' + esc(names) + '">+' + rest.length + '</span>';
+    }
+    // The ⓘ's box closes on a click outside it, and with Esc (a wide screen: on a
+    // phone it opens in the head itself and stays until ⓘ is pressed again).
+    document.addEventListener('click', function onPpProjInfo(ev) {
+        if (!alive()) { document.removeEventListener('click', onPpProjInfo); return; }
+        var head = document.getElementById('pp-projhead');
+        if (!head || !head.classList.contains('info-open')) { return; }
+        if (ev.target.closest && ev.target.closest('.bl-projmore, .bl-projmeta')) { return; }
+        if (window.matchMedia && !window.matchMedia('(min-width: 761px)').matches) { return; }
+        projInfoClose(head);
+    });
+    document.addEventListener('keydown', function onPpProjInfoKey(ev) {
+        if (!alive()) { document.removeEventListener('keydown', onPpProjInfoKey); return; }
+        var head = document.getElementById('pp-projhead');
+        if (head && head.classList.contains('info-open') && ppEscKey(ev)) { projInfoClose(head); }
+    });
+    function projInfoClose(head) {
+        head.classList.remove('info-open');
+        var more = head.querySelector('.bl-projmore');
+        if (more) { more.setAttribute('aria-expanded', 'false'); }
+    }
+
     /* ------------------------------------------------ home -------------- */
     function renderHome() {
         hintHome();
@@ -1366,8 +2121,9 @@ window.PmPortalBoot = function () {
             '<div class="bl-stat"><div class="n">' + soon.length + '</div><div class="l"><i class="fa fa-clock-o"></i>' + L.stat_soon + '</div></div>';
 
         var stack = '', leg = '';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             if (n) { stack += '<i style="flex:' + n + ';background:' + ppColor(s.c) + '" title="' + esc(s.l) + ' ' + n + '"></i>'; }
             leg += '<span><span class="sw" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + ' <b>' + n + '</b>' + L.unit_cnt + '</span>';
         });
@@ -1473,7 +2229,20 @@ window.PmPortalBoot = function () {
         }
         FEED.local = false;
         if (!FEED.loaded) { box.innerHTML = skel(3); }
-        if (fresh || !FEED.loaded) { feedLoad(false); }
+        if (fresh || !FEED.loaded) { feedWant(); }
+    }
+    // The feed sits on ホーム only, below the numbers: it is asked for once
+    // ホーム is on the screen and the page has been drawn (ppAfterPaint), not
+    // with the page itself. A switch that lands on 課題 or the board asks for
+    // no feed at all until ホーム is opened (show() calls feedPendingRun).
+    function feedWant() {
+        FEED.pending = true;
+        ppAfterPaint(feedPendingRun);
+    }
+    function feedPendingRun() {
+        if (!FEED.pending || !alive() || currentScreen !== 'home') { return; }
+        FEED.pending = false;
+        feedLoad(false);
     }
     function feedLoad(older) {
         if (!(D.urls && D.urls.base)) { return; }
@@ -1486,6 +2255,8 @@ window.PmPortalBoot = function () {
         // In the normal lane: it is on the screen (the slow lane is dropped
         // when the page boots, and this is asked for while it does).
         ppQueue(function () {
+            // still waiting in the line when this page was replaced: not asked
+            if (!alive()) { return null; }
             return $.getJSON(D.urls.base + '/feed', params);
         }).then(function (res) {
             if (!alive() || seq !== FEED.seq) { return; }
@@ -1608,9 +2379,8 @@ window.PmPortalBoot = function () {
         var box = document.getElementById('pp-hint-list');
         if (!box) { return; }
         if (!hintWants('saved', { matched: matched, saved: saved })) { box.hidden = true; return; }
-        hintShow(box, 'saved', L.hint_saved, L.hint_saved_go, function () {
-            if (typeof sfMenu === 'function') { sfMenu(true); }
-        });
+        // in the 保存した条件 menu itself: no link to it
+        hintShow(box, 'saved', L.hint_saved, '', null);
     }
     /* ------------------------------------------------ issues ------------ */
     // rl: one of the other people of an issue, as "<role>:<user>"
@@ -1652,6 +2422,8 @@ window.PmPortalBoot = function () {
     var LAST_TAB_ANY_KEY = 'pmportal.tab.u' + String(D.me || 0);
     var LAST_TABS = { home: 1, board: 1, issues: 1, gantt: 1, burndown: 1, wiki: 1, files: 1 };
     function lastTabSave(scr) {
+        // an issue read in the panel is not a visit to this project's tabs
+        if (PP_FRAME) { return; }
         var tab = scr === 'issue' ? 'issues' : scr;
         if (!LAST_TABS[tab]) { return; }
         try {
@@ -1749,11 +2521,9 @@ window.PmPortalBoot = function () {
         return vis;
     }
     function syncTreeControls(parents) {
-        var btn = document.getElementById('pp-tree-btn');
-        if (btn) {
-            btn.classList.toggle('active', TREE_ON);
-            btn.setAttribute('aria-pressed', TREE_ON ? 'true' : 'false');
-        }
+        // 親子で表示: a box in the 表示 menu
+        var btn = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-tree-btn'));
+        if (btn && btn.checked !== TREE_ON) { btn.checked = TREE_ON; }
         ['pp-tree-open', 'pp-tree-close'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) { el.hidden = !TREE_ON || !parents; }
@@ -1916,7 +2686,14 @@ window.PmPortalBoot = function () {
         });
     }
     var ST_RANK = {};
-    (D.statuses || []).forEach(function (s, n) { ST_RANK[s.k] = n; });
+    // a copy of a status sorts with the first of its name (stSame)
+    function stRanks() {
+        var rank = {};
+        (D.statuses || []).forEach(function (s, n) { rank[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { if (s.same && own(rank, s.same) !== undefined) { rank[s.k] = rank[s.same]; } });
+        return rank;
+    }
+    ST_RANK = stRanks();
 
     // A milestone has no ordinal of its own; it is due on a date, and the ones
     // with no date belong after the ones that have one. \uffff sorts above any
@@ -1942,7 +2719,7 @@ window.PmPortalBoot = function () {
         pr: { t: false, v: function (i) { return metaRank(D.priorities, i.pr); } },
         ms: { t: true, v: function (i) { return msSortKey(i.ms); } },
         cat: { t: true, v: function (i) { return (i.cat && i.cat.length) ? String(own(D.categories, i.cat[0]) || '') : ''; } },
-        sd: { t: false, v: function (i) { return i.sd || ''; } },
+        sd: { t: false, v: function (i) { return i.sd ? i.sd + ' ' + (i.stm || '00:00') : ''; } },
         dd: { t: false, v: function (i) { return i.dd ? i.dd + ' ' + (i.dt || '99:99') : ''; } },
         pg: { t: false, v: function (i) { return (i.pg === null || i.pg === undefined) ? null : Number(i.pg); } },
         up: { t: false, v: function (i) { return String(i.up || ''); } },
@@ -1971,9 +2748,25 @@ window.PmPortalBoot = function () {
             if (typeof k === 'string') { OCOL_ON[k] = true; }
         });
     } catch (e) { /* ignore */ }
+    // The view of the list (the 表示 menu, with the columns above): long subjects on one
+    // line cut with … (the whole subject on hover), or wrapped. Kept in this browser, like
+    // the columns.
+    var WRAP_KEY = 'pmportal.listwrap';
+    var LIST_WRAP = false;
+    try { LIST_WRAP = localStorage.getItem(WRAP_KEY) === '1'; } catch (e) { /* ignore */ }
+    function listWrapSave(on) {
+        LIST_WRAP = !!on;
+        try { if (LIST_WRAP) { localStorage.setItem(WRAP_KEY, '1'); } else { localStorage.removeItem(WRAP_KEY); } } catch (e) { /* ignore */ }
+    }
+    function listWrapApply() {
+        var sec = document.getElementById('pp-issues');
+        if (sec) { sec.classList.toggle('pp-wrapsub', LIST_WRAP); }
+        var box = /** @type {HTMLInputElement|null} */ (document.getElementById('pp-lv-wrap'));
+        if (box && box.checked !== LIST_WRAP) { box.checked = LIST_WRAP; }
+    }
     function difficulties() { return (D.difficulties || ['easy', 'normal', 'hard']).map(String); }
     // the custom attributes' columns after them
-    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(atOcols()); }
+    function ocolsOffered() { return OCOLS.filter(function (c) { return xOn(c.role); }).concat(/** @type {any} */ (atOcols())); }
     function ocolsShown() { return ocolsOffered().filter(function (c) { return own(OCOL_ON, c.k); }); }
     function ocolSave() {
         try { localStorage.setItem(OCOL_KEY, JSON.stringify(Object.keys(OCOL_ON))); } catch (e) { /* ignore */ }
@@ -1997,9 +2790,12 @@ window.PmPortalBoot = function () {
                 th.hidden = !offered.some(function (c) { return c.k === k && own(OCOL_ON, k); });
             });
         }
+        // the 表示 menu is always there (件名を折り返す); its columns part only with columns to offer
         var wrap = document.getElementById('pp-oc-wrap');
-        if (wrap) { wrap.hidden = !offered.length; }
-        var menu = document.getElementById('pp-oc-menu');
+        if (wrap) { wrap.hidden = false; }
+        var colsHead = document.getElementById('pp-oc-colsh');
+        if (colsHead) { colsHead.hidden = !offered.length; }
+        var menu = document.getElementById('pp-oc-cols') || document.getElementById('pp-oc-menu');
         if (menu && !menu._ppBuilt && offered.length) {
             menu._ppBuilt = true;
             menu.innerHTML = offered.map(function (c) {
@@ -2143,6 +2939,8 @@ window.PmPortalBoot = function () {
         if (parseHash().path !== 'issues') { return; }
         var q = filterToQuery();
         listLastSave(q);
+        // under the panel of an issue the address is the panel's: the list's is kept for when it closes
+        if (PP_UNDER !== null) { PP_UNDER = '#issues' + (q ? '?' + q : ''); return; }
         if (!history.replaceState) { return; }
         history.replaceState(null, '', '#issues' + (q ? '?' + q : ''));
     }
@@ -2240,20 +3038,21 @@ window.PmPortalBoot = function () {
     // status: the last status (in the project's order) that counts as done.
     // With 未対応・処理中・レビュー中・処理済み・完了 that hides only 完了, so
     // 処理済み (also a done status) stays visible, as asked. Works whatever the
-    // status ids are, since each project has its own.
+    // status ids are, since each project has its own. A project that holds
+    // its list twice hides the 完了 of both copies (stSame).
     var ST_NOT_DONE = '!done';
     function finalDoneStatus() {
         var last = '';
-        (D.statuses || []).forEach(function (s) { if (s.done) { last = s.k; } });
+        stOwn().forEach(function (s) { if (s.done) { last = String(s.k); } });
         return last;
     }
     function stMatch(st, want) {
         if (!want) { return true; }
         if (want === ST_NOT_DONE) {
             var fin = finalDoneStatus();
-            return fin ? st !== fin : !isDone(st);
+            return fin ? stSame(st) !== fin : !isDone(st);
         }
-        return st === want;
+        return stSame(st) === stSame(want);
     }
 
     // S18: 自分が担当 counts this project only; the dashboard has them all.
@@ -2262,7 +3061,7 @@ window.PmPortalBoot = function () {
         return '<a class="pp-mine-all" href="' + esc(D.urls.projects) + '">' + esc(L.mine_all) + ' <i class="fa fa-angle-right"></i></a>';
     }
     // S11, M7: a pencil in each cell that can be changed in place; one press
-    // opens the same editor a double-click does (edCell), which stays.
+    // opens the same editor a click, a double-click or Enter on the cell does (edCell).
     function edPen() {
         return BULK_ON ? '<button type="button" class="pp-ed-pen" tabindex="-1" title="' + esc(L.ed_pen) + '" aria-label="' + esc(L.ed_pen) + '"><i class="fa fa-pencil"></i></button>' : '';
     }
@@ -2274,8 +3073,7 @@ window.PmPortalBoot = function () {
             if (ev.target.closest && ev.target.closest('.pp-empty-clear')) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                var clear = document.getElementById('pp-f-clear');
-                if (clear) { clear.click(); }
+                filtersReset();
                 return;
             }
             var pen = ev.target.closest && ev.target.closest('.pp-ed-pen');
@@ -2309,27 +3107,36 @@ window.PmPortalBoot = function () {
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
             esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
-            esc(L.f_not_done || '完了以外') + '<span class="ct">' +
+            esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
             (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
-        (D.statuses || []).forEach(function (s) {
-            var n = D.issues.filter(function (i) { return i.st === s.k; }).length + arIn('by_status', s.k);
-            tabs += '<button class="bl-sttab' + (FILTER.st === s.k ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
+        stOwn().forEach(function (s) {
+            var n = D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length +
+                stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
+            tabs += '<button class="bl-sttab' + (FILTER.st !== '' && FILTER.st !== ST_NOT_DONE && stSame(FILTER.st) === String(s.k) ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
                 '<span class="dot" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + '<span class="ct">' + n + '</span></button>';
         });
         document.getElementById('pp-sttabs').innerHTML = tabs;
 
         var chips = '';
+        // Counted over the whole project, like the status tabs above -
+        // a count that moved with the other filters would make the row
+        // read as a running total rather than as a set of shortcuts.
+        QCHIP_COUNTS = {};
+        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
-            // Counted over the whole project, like the status tabs above -
-            // a count that moved with the other filters would make the row
-            // read as a running total rather than as a set of shortcuts.
-            var n = (D.issues || []).filter(c.t).length;
+            if (plan.row.indexOf(c.k) < 0) { return; }
             var on = FILTER.q === c.k;
             chips += '<button type="button" class="bl-qchip' + (c.warn ? ' warn' : '') + (on ? ' active' : '') +
                 '" data-q="' + c.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + n + '</span></button>';
+                '<i class="fa ' + c.i + '"></i>' + esc(L[c.l]) + '<span class="ct">' + QCHIP_COUNTS[c.k] + '</span></button>';
         });
+        if (plan.more.length) {
+            chips += '<button type="button" class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true">' + esc(L.q_more) +
+                ' <i class="fa fa-caret-down"></i></button>';
+        }
         document.getElementById('pp-qchips').innerHTML = chips + mineAllLink();
 
         var selAs = document.getElementById('pp-f-as');
@@ -2408,12 +3215,7 @@ window.PmPortalBoot = function () {
         setVal('pp-f-rl', FILTER.rl);
         setVal('pp-f-df', FILTER.df);
         atSyncFilterControls();
-        setVal('pp-jump', FILTER.kw);
         setVal('pp-pg-size', String(PAGE.size));
-        // Offered only when there is something to clear, so the row does not
-        // carry a permanently dead link.
-        var clear = document.getElementById('pp-f-clear');
-        if (clear) { clear.hidden = !anyFilter(); }
     }
     function anyFilter() {
         if (sortActive()) { return true; }
@@ -2457,10 +3259,22 @@ window.PmPortalBoot = function () {
             if (FILTER.rl && !rlMatch(i, FILTER.rl)) { return false; }
             if (FILTER.df && String(i.df || '') !== String(FILTER.df)) { return false; }
             if (atf && !atRowMatch(i, atDefList, atf)) { return false; }
-            if (kw && (i.key + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
+            if (kw && (i.key + ' ' + (i.ik || '') + ' ' + i.subject + ' ' + (i.sub || '')).toLowerCase().indexOf(kw) < 0) { return false; }
 
             return true;
         }).sort(sortCmp());
+    }
+    // The priority in the list. The middle one (中, Backlog's arrow to the right) shows too,
+    // as a quiet grey badge (pp-prio-mid), so the ones that differ still stand out and an
+    // empty cell only ever means "no priority".
+    function prioListMark(p) {
+        var o = own(D.priorities, p);
+        if (o && o.arrow === 'right') {
+            return '<span class="bl-prio pp-prio-mid" title="' + esc(o.l) + '">' +
+                '<svg width="14" height="14" viewBox="0 0 14 14"><path fill="currentColor" d="' + ARROWS.right + '"/></svg>' +
+                esc(o.l) + '</span>';
+        }
+        return prio(p);
     }
     function renderIssues() {
         dropCarriedFilterIfEmpty();
@@ -2469,6 +3283,8 @@ window.PmPortalBoot = function () {
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
+        // the filters in use in the row, the others behind ＋条件 (list-bar.js)
+        fbarLayout();
         renderSortHead();
         var ocols = ocolsShown();
 
@@ -2494,12 +3310,10 @@ window.PmPortalBoot = function () {
 
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
-        // tree mode: the ▼/▶ toggles get a column of their own at the left
-        // (inside the subject they were hard to read)
-        // tree mode only: a narrow column left of 件名 holds the indent and
-        // the ▼/▶ or └, so the subject cell stays clean
-        var tHead = document.getElementById('pp-tcol-head');
-        if (tHead) { tHead.hidden = !TREE_ON; tHead.textContent = L.col_tree; }
+        // tree mode: the indent and the ▼/▶ (or └) at the start of the subject cell, in a slot of
+        // one width, so the subjects of one level start at one place (no column of their own:
+        // it took a column's width and a gap for a 9px mark)
+        listWrapApply();
 
         var onPage = {};
         if (TREE_ON) { page.forEach(function (e) { onPage['i' + e.i.id] = true; }); }
@@ -2509,8 +3323,11 @@ window.PmPortalBoot = function () {
         page.forEach(function (item) {
             shown++;
             var i = TREE_ON ? item.i : item;
-            var parent = i.parent && issueById(i.parent)
-                ? '<span class="parent">' + esc(issueById(i.parent).key) + ' &gt;</span>' : '';
+            // the parent: 「親 425 ›」, a link to it (its whole key and subject on hover)
+            var par = i.parent ? issueById(i.parent) : null;
+            var parent = par
+                ? '<a class="parent" href="#issue-' + esc(keyRef(par)) + '" title="' + esc(L.lbl_parent + ': ' + par.key + ' ' + par.subject) + '">' +
+                    esc(String(L.parent_pfx || ':n').replace(':n', keyNum(par))) + ' ›</a>' : '';
             var tgl = '', ind = '';
             if (TREE_ON) {
                 // The "KEY >" prefix is only needed where the parent is not the
@@ -2521,39 +3338,44 @@ window.PmPortalBoot = function () {
                     ? '<a href="javascript:void(0);" role="button" class="pp-tgl" data-tgl="' + esc(i.id) +
                         '" aria-expanded="' + (folded ? 'false' : 'true') + '" title="' +
                         esc(folded ? (L.tree_expand || '開く') : (L.tree_collapse || '閉じる')) + '">' +
-                        (folded ? '▶' : '▼') + '<span class="n">' + item.n + '</span></a>'
+                        '<span class="pp-tar" aria-hidden="true">' + (folded ? '▶' : '▼') + '</span><span class="n">' + item.n + '</span></a>'
                     : '';
                 // one slot at the indent: a parent shows its
-                // ▼/▶ (with the child count) there, a leaf child shows "└"
+                // ▼/▶ (with the child count) there, a leaf child shows "└", a leaf at the top an empty slot
                 ind = '<span class="pp-tind" style="padding-left:' + (Math.min(item.depth, 10) * 16) + 'px;" data-depth="' + item.depth + '">' +
-                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '')) + '</span>';
+                    (tgl || (item.depth > 0 ? '<span class="pp-tbr">└</span>' : '<span class="pp-tsp"></span>')) + '</span>';
             }
             var trCls = (own(SEL, i.id) ? 'sel' : '') + (i.unread ? ' pp-unread' : '') +
                 (TREE_ON && item.depth > 0 ? ' pp-tkid pp-td' + Math.min(item.depth, 4) : '') +
-                (TREE_ON && item.n > 0 ? ' pp-tpar' : '');
+                (TREE_ON && item.n > 0 ? ' pp-tpar' : '') +
+                // an issue with children (in the tree or not): its subject in bold
+                (ru['i' + i.id] ? ' pp-haskid' : '');
             var ms = own(D.milestones, i.ms);
             rows += '<tr data-issue="' + esc(i.id) + '"' + (trCls.trim() ? ' class="' + trCls.trim() + '"' : '') + '>' +
                 (BULK_ON ? '<td class="chk"><input type="checkbox" class="pp-bchk" data-id="' + esc(i.id) + '"' +
                     (own(SEL, i.id) ? ' checked' : '') + '></td>' : '') +
                 '<td>' + starBtn('star', D.issue_table, i.id, i.star, i.my_star) + '</td>' +
-                '<td' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
+                '<td class="c-ty"' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
                 '<td><a class="bl-key" href="#issue-' + esc(keyRef(i)) + '" title="' + esc(i.key) + '">' + esc(keyNum(i)) + '</a>' + ikCopyButton(i) + '</td>' +
                 (aliasOn() ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
-                // indent/toggle in a fixed slot on the left, subject and 件名サブ
-                // stacked to its right so both lines start at the same place
-                (TREE_ON ? '<td class="pp-tcol">' + ind + '</td>' : '') +
-                '<td class="sub">' + (i.unread ? '<span class="pp-sr">' + esc(L.row_unread) + '</span>' : '') + parent + rcMark(i) + esc(i.subject) +
-                    (i.sub ? '<div class="pp-subsub">' + esc(i.sub) + '</div>' : '') + '</td>' +
-                '<td>' + avlist(i.as) + '</td>' +
+                // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
+                // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
+                '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
+                    // the unread dot says what it is (a tooltip, and read out)
+                    (i.unread ? '<span class="pp-udot" role="img" title="' + esc(L.row_unread) + '" aria-label="' + esc(L.row_unread) + '"></span>' : '') + parent + rcMark(i) +
+                    '<span class="pp-stx">' + esc(i.subject) + '</span>' +
+                    (i.sub ? '<span class="pp-subsub">' + esc(i.sub) + '</span>' : '') + '</div></td>' +
+                '<td class="c-as">' + avlist(i.as) + '</td>' +
                 ocols.map(function (c) { return ocolCell(i, c); }).join('') +
-                '<td' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
-                '<td' + edAttr('pr') + '>' + prio(i.pr) + edPen() + '</td>' +
+                '<td class="c-st"' + edAttr('st') + '>' + pill(i.st) + edPen() + '</td>' +
+                '<td class="c-pr"' + edAttr('pr') + '>' + prioListMark(i.pr) + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('ms') + '>' + esc(ms ? ms.l : '') + edPen() + '</td>' +
                 '<td style="white-space:nowrap;"' + edAttr('cat') + '>' + (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') + edPen() + '</td>' +
-                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(d2(i.sd)) + edPen() + '</td>' +
-                '<td' + edAttr('dd') + '>' + dueCell(i) + edPen() + '</td>' +
-                '<td>' + pbar(i.pg) + rollupBadge(ru, i.id) + '</td>' +
-                '<td class="up">' + esc(i.up) + '</td></tr>';
+                '<td style="white-space:nowrap;"' + edAttr('sd') + '>' + esc(startText(i)) + edPen() + '</td>' +
+                // an empty cell is empty (no —)
+                '<td' + edAttr('dd') + '>' + (i.dd ? dueCell(i) : '') + edPen() + '</td>' +
+                '<td class="pg">' + pgLine(i.pg, ru['i' + i.id]) + xkidsBadge(i.id) + '</td>' +
+                '<td class="up">' + esc(dateShort(i.up, D.today)) + '</td></tr>';
         });
         // M10: a list emptied by its filters says so, with the way out.
         if (!rows && D.issues.length && anyFilter()) {
@@ -2561,10 +3383,70 @@ window.PmPortalBoot = function () {
                 ' <button type="button" class="bl-btn-sub pp-empty-clear">' + esc(L.f_clear_all) + '</button></td></tr>';
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
+        // the count and the conditions in use, right above the table
+        renderCond(matched.length);
+        // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
+        ppListWarm();
         renderPager(total, from, shown, pages, matched.length);
         syncBulkBar();
         hintList(matched.length, savedList().length);
+        xpjHint(FILTER.kw, matched.length);
         ppListFit();
+    }
+    // The keyword in the other projects too: the issue asked for by its key when it is another
+    // project's, else how many of the other projects' issues match. Only the projects this user
+    // may open (the bar's search answers for them alone). A press opens the bar's search.
+    var XPJ_TIMER = null, XPJ_SEQ = 0, XPJ_LAST = '';
+    function xpjHint(kw, matched) {
+        var box = document.getElementById('pp-xpj');
+        var bar = document.getElementById('pp-top');
+        var url = bar && bar.getAttribute('data-search-url');
+        kw = String(kw || '').trim();
+        if (!box || !url || !D.project || !D.project.id || kw.length < 2) {
+            if (box) { box.hidden = true; box.textContent = ''; }
+            XPJ_LAST = '';
+            return;
+        }
+        if (kw === XPJ_LAST) { return; }
+        clearTimeout(XPJ_TIMER);
+        var mine = ++XPJ_SEQ;
+        XPJ_TIMER = setTimeout(function () {
+            fetch(url + '?q=' + encodeURIComponent(kw) + '&exclude=' + encodeURIComponent(D.project.id), {
+                credentials: 'same-origin',
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            }).then(function (r) { return r.ok ? r.json() : null; }).then(function (json) {
+                if (mine !== XPJ_SEQ) { return; }
+                XPJ_LAST = kw;
+                var items = (json && Array.isArray(json.items)) ? json.items : [];
+                box.textContent = '';
+                if (!items.length) { box.hidden = true; return; }
+                var exact = items[0] && items[0].x ? items[0] : null;
+                if (exact) {
+                    var a = document.createElement('a');
+                    a.href = String(exact.u || '#');
+                    a.className = 'pp-xpj-exact';
+                    a.style.marginRight = '14px';
+                    a.textContent = L.xpj_exact + ' ' + exact.k + ' ' + (exact.s || '') + ' (' + (exact.p || '') + ')';
+                    box.appendChild(a);
+                }
+                var rest = items.length - (exact ? 1 : 0);
+                if (rest > 0 || json.more) {
+                    var b = document.createElement('a');
+                    b.href = 'javascript:void(0);';
+                    b.className = 'pp-xpj-more';
+                    b.textContent = String(L.xpj_other).replace(':n', String(rest) + (json.more ? '+' : ''));
+                    b.addEventListener('click', function () {
+                        var q = document.getElementById('pp-top-q');
+                        if (!q) { return; }
+                        q.value = kw;
+                        q.focus();
+                        q.dispatchEvent(new Event('input', { bubbles: true }));
+                    });
+                    box.appendChild(b);
+                }
+                box.hidden = false;
+            }).catch(function () {});
+        }, matched ? 600 : 250);
     }
 
     // `matched` is how many issues pass the filters; in tree mode `total` is
@@ -2587,7 +3469,7 @@ window.PmPortalBoot = function () {
         pageNumbers(PAGE.no, pages).forEach(function (n) {
             if (n === 0) { html += '<span class="gap">…</span>'; return; }
             html += '<button type="button" data-pg="' + n + '"' + (n === PAGE.no ? ' aria-current="true"' : '') +
-                ' title="' + esc(String(L.pg_page).replace(':no', n)) + '">' + n + '</button>';
+                ' title="' + esc(String(L.pg_page).replace(':no', /** @type {any} */ (n))) + '">' + n + '</button>';
         });
         html += '<button type="button" data-pg="' + (PAGE.no + 1) + '"' +
             (PAGE.no >= pages ? ' disabled' : '') + '>' + esc(L.pg_next) + '</button>';
@@ -2632,7 +3514,7 @@ window.PmPortalBoot = function () {
         bar.hidden = !BULK_ON || n === 0;
         if (n) {
             fillBulkSelects();
-            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', n);
+            document.getElementById('pp-bulk-n').textContent = String(L.bk_selected).replace(':count', /** @type {any} */ (n));
         }
         var all = document.getElementById('pp-chk-all');
         if (all) {
@@ -2659,7 +3541,7 @@ window.PmPortalBoot = function () {
             return sel;
         };
         var st = start('pp-bk-st', L.col_st, false);
-        (D.statuses || []).forEach(function (s) { st.add(new Option(s.l, s.k)); });
+        stOwn().forEach(function (s) { st.add(new Option(s.l, s.k)); });
 
         var as = start('pp-bk-as', L.f_as, true);
         Object.keys(D.users || {}).sort(function (a, b) {
@@ -2715,7 +3597,7 @@ window.PmPortalBoot = function () {
         var head = document.createElement('div');
         head.className = 'hd';
         var title = document.createElement('span');
-        title.textContent = String(L.bk_failed_title).replace(':count', list.length);
+        title.textContent = String(L.bk_failed_title).replace(':count', /** @type {any} */ (list.length));
         var close = document.createElement('button');
         close.type = 'button';
         close.className = 'x';
@@ -2856,7 +3738,7 @@ window.PmPortalBoot = function () {
         var at = -1;
         list.forEach(function (item, n) { if (item.n === name) { at = n; } });
         if (at < 0 && list.length >= SAVED_MAX) {
-            toast(String(L.sf_full).replace(':max', SAVED_MAX), true);
+            toast(String(L.sf_full).replace(':max', /** @type {any} */ (SAVED_MAX)), true);
             return;
         }
         var entry = { n: name, f: {}, s: { by: SORT.by, dir: SORT.dir } };
@@ -2895,7 +3777,17 @@ window.PmPortalBoot = function () {
     // reader was standing on, so the filter rewriting the address bar is not
     // mistaken for a move between tabs. When the data on screen was fetched is
     // D.now, which the server stamps into the payload it builds.
-    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: 0, path: parseHash().path };
+    // The page brought its data and its stamp just now, so the first
+    // question waits its floor like any other (it used to count from 0: the
+    // first tab click or alt-tab after a switch asked at once).
+    var LIVE = { stamp: String(D.stamp || ''), busy: false, checked: Date.now(), path: parseHash().path, etag: ppDataEtag() };
+    // The word the page's data came with (the ETag of the project's data). Sent back when the
+    // page asks for the data because the stamp moved: while the word still names the data the
+    // server answers "not modified" and builds nothing.
+    function ppDataEtag() {
+        var el = document.getElementById('pmportal-data');
+        return el ? String(el.getAttribute('data-etag') || '') : '';
+    }
     // How old the last answer has to be before asking again. Returning to the
     // window fires on every alt-tab and gets the long floor; clicking a tab
     // inside the page is a deliberate "show me this" and gets the short one.
@@ -2950,6 +3842,9 @@ window.PmPortalBoot = function () {
         if (FM.el && !FM.el.hidden) { return false; }
         if (NED.el && !NED.el.hidden) { return false; }
         if (!detailOnly && selIds().length) { return false; }
+        // A cell of the list open for editing (edCell): a redraw (the tab or the window
+        // coming back, a change seen elsewhere) took the picker away mid-choice.
+        if (!detailOnly && document.querySelector('#pp-issue-rows .pp-ed-in')) { return false; }
         // A comment being rewritten in place is half-written work too, and a
         // redraw of the timeline is exactly what takes its box away.
         if (document.querySelector('#pp-d-timeline .cedit')) { return false; }
@@ -2972,19 +3867,22 @@ window.PmPortalBoot = function () {
                 if (flash) {
                     try { sessionStorage.setItem('pp-ne-saved-flash', flash); } catch (e) { /* private mode */ }
                 }
-                if (hash) { location.hash = hash; }
+                if (hash) { ppHashGo(hash); }
                 location.reload();
                 return;
             }
             if (flash) { toast(flash); }
-            if (hash && location.hash.slice(1) !== hash) { location.hash = hash; }
+            if (hash && location.hash.slice(1) !== hash) { ppHashGo(hash); }
         });
     }
     // quiet: the caller has already said something about why the data moved,
     // so a second toast would only talk over it.
     // done: called with whether the screen really was rebuilt, for a caller
     // that has a fallback to fall back to.
-    function refreshData(quiet, done) {
+    // ifChanged: asked because the stamp moved (checkStamp) - the server may answer "not
+    // modified". Every other reading (the "refresh" button, after the reader's own change)
+    // asks for the data built afresh.
+    function refreshData(quiet, done, ifChanged) {
         if (!(D.urls && D.urls.data)) {
             if (done) { done(false); }
             return;
@@ -2994,6 +3892,7 @@ window.PmPortalBoot = function () {
             // this caller has just changed - a bulk edit, a card saved on the
             // board - so it would land showing the state before. It goes
             // round once more when it lands instead.
+            // (built afresh when it goes round: this caller has just changed something)
             LIVE.again = LIVE.again || { quiet: true, dones: [] };
             if (!quiet) { LIVE.again.quiet = false; }
             if (done) { LIVE.again.dones.push(done); }
@@ -3004,9 +3903,14 @@ window.PmPortalBoot = function () {
         var seq = ++DET_SEQ;
         var btn = root.querySelector('.pp-refresh');
         if (btn) { btn.classList.add('busy'); }
-        $.ajax({ url: D.urls.data, dataType: 'json', cache: false })
-            .done(function (res) {
+        var conditional = !!ifChanged && !!LIVE.etag && !D.light;
+        var dataUrl = String(D.urls.data);
+        if (!conditional && !D.light) { dataUrl += (dataUrl.indexOf('?') < 0 ? '?' : '&') + 'fresh=1'; }
+        $.ajax({ url: dataUrl, dataType: 'json', cache: false, headers: conditional ? { 'If-None-Match': '"' + LIVE.etag + '"' } : {} })
+            .done(function (res, textStatus, xhr) {
                 if (!alive()) { return; }
+                // not modified: the data this page holds is the project's data
+                if (xhr && xhr.status === 304) { ok = true; return; }
                 if (!res || !res.ok || !res.payload) { toast(errText(null, res, L.rf_fail), true); return; }
                 if (!safeToRefresh()) { markStale(true); return; }
                 // A redraw that stops half way leaves the screens drawn from
@@ -3016,6 +3920,7 @@ window.PmPortalBoot = function () {
                 // back to loading the page, and the next change is still seen.
                 try {
                     adoptPayload(res.payload, seq);
+                    LIVE.etag = String((xhr && xhr.getResponseHeader && xhr.getResponseHeader('ETag')) || '').replace(/^W\//, '').replace(/"/g, '');
                 } catch (e) {
                     if (window.console && console.error) { console.error(e); }
                     markStale(true);
@@ -3050,6 +3955,8 @@ window.PmPortalBoot = function () {
         // has no assignees, no key and no links, and the first screen that
         // reads one stops the whole redraw.
         unpackRows(next);
+        // in the panel: the list of the page above is from the older data too
+        if (String(next.stamp || '') !== LIVE.stamp) { ppPanelFrameMoved(); }
         // an issue just opened (or marked by hand) stays as the reader left it
         applyLocalReads(next);
         D = next;
@@ -3059,8 +3966,8 @@ window.PmPortalBoot = function () {
         AR.busy = null;
         if (AR.show) { loadArchived().then(function () { if (alive()) { renderIssues(); } }); }
         ST = {};
-        ST_RANK = {};
-        (D.statuses || []).forEach(function (s, n) { ST[s.k] = s; ST_RANK[s.k] = n; });
+        (D.statuses || []).forEach(function (s) { ST[s.k] = s; });
+        ST_RANK = stRanks();
         LIVE.stamp = String(D.stamp || '');
         // Something in this project moved, which is the whole reason this
         // payload was fetched. Every form built from the old one would open
@@ -3084,7 +3991,7 @@ window.PmPortalBoot = function () {
         // arrived; leaving them would keep offering a milestone that has been
         // deleted and hide the member who joined this morning.
         ['pp-f-as', 'pp-f-ty', 'pp-f-pr', 'pp-f-ms', 'pp-f-cat', 'pp-f-rl', 'pp-f-df'].forEach(function (id) {
-            var sel = document.getElementById(id);
+            var sel = /** @type {HTMLSelectElement} */ (document.getElementById(id));
             while (sel && sel.options.length > 1) { sel.remove(1); }
             // the people of the role filter come in groups
             if (sel) { sel.querySelectorAll('optgroup').forEach(function (g) { g.remove(); }); }
@@ -3113,14 +4020,25 @@ window.PmPortalBoot = function () {
     // floor underneath it so a burst of navigation asks it once.
     function checkStamp(gap) {
         if (LIVE.busy || !(D.urls && D.urls.stamp)) { return; }
+        // behind a closed panel nobody is looking at this page
+        if (ppPanelFrameIdle()) { return; }
+        // under an open panel the issue in it asks for itself and tells this page of a change
+        if (ppPanelOver()) { return; }
         var now = Date.now();
         if (now - LIVE.checked < (gap || CHECK_GAP_FOCUS)) { return; }
         LIVE.checked = now;
-        $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false }).done(function (res) {
+        // In the background line, one at a time and never beside a request the reader is
+        // waiting for: opening an issue from the list used to send this beside the issue's
+        // screen and its read mark - three requests at once, each slower for the others on
+        // a small server.
+        ppQueue(function () {
+            if (!alive() || ppPanelFrameIdle()) { return null; }
+            return $.ajax({ url: D.urls.stamp, dataType: 'json', cache: false });
+        }, true).then(function (res) {
             if (!alive()) { return; }
             if (!res || !res.ok || String(res.stamp) === LIVE.stamp) { return; }
-            if (safeToRefresh()) { refreshData(false); } else { markStale(true); }
-        });
+            if (safeToRefresh()) { refreshData(false, undefined, true); } else { markStale(true); }
+        }, function () { /* dropped with its page, or not answered: the next look asks again */ });
     }
     /* ------------------------------------------------ the list's ⋯ ------ */
     // Button map: what the list does as a whole, in one menu - the downloads
@@ -3153,6 +4071,283 @@ window.PmPortalBoot = function () {
         var r = btn.getBoundingClientRect();
         ctxOpen(r.left, r.bottom + 2, listMoreItems());
     });
+    /* ------------------------------------------------ the filter bar ---- */
+    // The issue list's bar, with fewer things at a glance (round 2 of the list):
+    // - ＋条件: the keyword, 担当者, 種別 and 優先度 always stand in the row; the
+    //   other filters wait in the ＋条件 menu, and stand in the row while they are
+    //   in use, so nothing that narrows the list is ever out of sight. The number
+    //   on ＋条件 is how many of those other filters are in use (each custom
+    //   attribute with a value counts once): the ones standing in the row because
+    //   of it, said once more on the button that holds them.
+    // - the conditions line right above the table: the count, each condition in use
+    //   with its ×, and すべて外す (the reset 条件をクリア was).
+    // - the chips: a chip with nothing to show is left out (unless it is the one on),
+    //   and 自分が作成 waits in ほか▾.
+    // Only where things are shown changes: FILTER, the address, the saved conditions
+    // and the default of the list hold every filter as before.
+    var FBAR_MORE = [
+        { k: 'ms', id: 'pp-f-ms' }, { k: 'cat', id: 'pp-f-cat' }, { k: 'rd', id: 'pp-f-rd' },
+        { k: 'rl', id: 'pp-f-rl' }, { k: 'df', id: 'pp-f-df' }, { k: 'at', id: 'pp-f-at' }
+    ];
+    // Which of the other filters stand in the row (in use), which wait in the menu,
+    // and the number on the button. offered: the filters this project has (key ->
+    // true); atN: how many custom attributes have a value in the filter.
+    function fbarPlan(filter, offered, atN) {
+        var plan = { out: [], menu: [], n: 0 };
+        FBAR_MORE.forEach(function (f) {
+            if (!offered[f.k]) { return; }
+            var used = f.k === 'at' ? atN > 0 : (filter[f.k] !== '' && filter[f.k] != null);
+            (used ? plan.out : plan.menu).push(f.k);
+            if (used) { plan.n += f.k === 'at' ? atN : 1; }
+        });
+
+        return plan;
+    }
+    function fbarOffered() {
+        var out = {};
+        FBAR_MORE.forEach(function (f) {
+            if (f.k === 'at') { out.at = atDefs().length > 0; return; }
+            var el = document.getElementById(f.id);
+            out[f.k] = !!el && !el.hidden;
+        });
+
+        return out;
+    }
+    // the custom attributes of this project with a value in the filter
+    function fbarAtCount() {
+        var f = FILTER.at ? atFilterParse(FILTER.at) : {};
+        return atDefs().filter(function (d) { return own(f, String(d.id)) !== undefined; }).length;
+    }
+    // While the menu is open nothing moves under the pointer (a filter set in it, a
+    // text typed into it): it is laid out again when the menu closes.
+    var FBAR = { open: false };
+    // el before `before` in parent, moved only when it is not there already (a
+    // focused select moved in the document loses its focus)
+    function fbarPut(el, parent, before) {
+        if (el.parentNode === parent && el.nextElementSibling === before) { return; }
+        parent.insertBefore(el, before);
+    }
+    function fbarLayout() {
+        var wrap = document.getElementById('pp-fm-wrap');
+        var menu = document.getElementById('pp-fm-menu');
+        var btn = document.getElementById('pp-fm-btn');
+        var row = wrap ? /** @type {HTMLElement} */ (wrap.parentNode) : null;
+        if (!wrap || !menu || !btn || !row) { return; }
+        var plan = fbarPlan(FILTER, fbarOffered(), fbarAtCount());
+        var n = document.getElementById('pp-fm-n');
+        if (n) { n.textContent = plan.n ? ' (' + plan.n + ')' : ''; }
+        btn.classList.toggle('on', plan.n > 0);
+        if (FBAR.open) { return; }
+        var el = function (k) {
+            var f = FBAR_MORE.filter(function (x) { return x.k === k; })[0];
+            return f ? document.getElementById(f.id) : null;
+        };
+        // in the row, in the order of FBAR_MORE, right before ＋条件; the custom
+        // attributes on a line of their own under the row
+        var before = /** @type {Element} */ (wrap);
+        plan.out.slice().reverse().forEach(function (k) {
+            var e = el(k);
+            if (!e || k === 'at') { return; }
+            fbarPut(e, row, before);
+            before = e;
+        });
+        var at = el('at');
+        if (at && plan.out.indexOf('at') >= 0 && row.parentNode) {
+            if (!(at.parentNode === row.parentNode && at.previousElementSibling === row)) {
+                row.parentNode.insertBefore(at, row.nextSibling);
+            }
+        }
+        // the rest in the menu, in the same order
+        var next = null;
+        plan.menu.slice().reverse().forEach(function (k) {
+            var e = el(k);
+            if (!e) { return; }
+            fbarPut(e, menu, next);
+            next = e;
+        });
+        // a filter the project does not have goes back into the menu (hidden there)
+        FBAR_MORE.forEach(function (f) {
+            if (plan.out.indexOf(f.k) >= 0 || plan.menu.indexOf(f.k) >= 0) { return; }
+            var e = document.getElementById(f.id);
+            if (e && e.parentNode !== menu) { menu.appendChild(e); }
+        });
+        // nothing left to offer: no button
+        wrap.hidden = !plan.menu.length;
+    }
+    function fbarMenu(open) {
+        var menu = document.getElementById('pp-fm-menu');
+        var btn = document.getElementById('pp-fm-btn');
+        if (!menu || !btn) { return; }
+        if (!open && menu.hidden) { return; }
+        FBAR.open = !!open;
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            // one menu of the bar open at a time
+            sfMenu(false);
+            ocMenuClose();
+            var first = /** @type {HTMLElement|null} */ (menu.querySelector('select:not([hidden]), input'));
+            if (first) { try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); } }
+            return;
+        }
+        fbarLayout();
+    }
+    (function () {
+        var btn = document.getElementById('pp-fm-btn');
+        var menu = document.getElementById('pp-fm-menu');
+        if (!btn || !menu) { return; }
+        btn.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            fbarMenu(menu.hidden);
+        });
+        menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        document.addEventListener('click', function onPpFm(ev) {
+            if (!alive()) { document.removeEventListener('click', onPpFm); return; }
+            if (menu.hidden) { return; }
+            // the calendar of a date and the picker of several values belong to the menu
+            var t = /** @type {Element|null} */ (ev.target);
+            if (t && t.closest && t.closest('.pp-date-host, #pp-fpick')) { return; }
+            fbarMenu(false);
+        });
+        document.addEventListener('keydown', function onPpFmKey(ev) {
+            if (!alive()) { document.removeEventListener('keydown', onPpFmKey); return; }
+            if (menu.hidden || !ppEscKey(ev) || document.getElementById('pp-fpick')) { return; }
+            fbarMenu(false);
+            btn.focus();
+        });
+    }());
+
+    /* ---- the conditions line ---- */
+    // The name a column of the list goes by.
+    function sortName(by) {
+        var oc = OCOLS.filter(function (c) { return c.k === by; })[0];
+        if (oc) { return String(L[oc.l] || by); }
+        var m = /^at(\d+)$/.exec(String(by));
+        if (m) { var d = atDef(m[1]); return d ? String(d.l) : String(by); }
+        if (by === 'al') { return String(L.col_alias || by); }
+        return String(L['col_' + by] || by);
+    }
+    // A custom attribute's filter as it reads: a range, or the value
+    function atCondText(d, v) {
+        if (Array.isArray(v)) { return String(v[0] || '') + '〜' + String(v[1] || ''); }
+        return atText(d, v, atUserName) || String(v);
+    }
+    // Every condition in use, one each: { k: the filter, l: what it reads, sub: the
+    // custom attribute's id }. In the order of the bar: the status, the chip, the
+    // keyword, the filters, the sort.
+    function condTokens() {
+        var out = [];
+        var push = function (k, label, sub) { out.push({ k: k, l: String(label), sub: sub == null ? '' : String(sub) }); };
+        var names = function (v, nameOf) { return String(v).split(',').filter(Boolean).map(nameOf).join('、'); };
+        // a person the list does not know (a value typed in the address): the value as it is, not "?"
+        var personName = function (u) { var p = own(D.users, u); return p && p.n ? String(p.n) : String(u); };
+        var meta = function (map) {
+            return function (k) { var o = own(map, k); return o && typeof o === 'object' ? String(o.l) : (o != null ? String(o) : String(k)); };
+        };
+        if (FILTER.st) {
+            push('st', FILTER.st === ST_NOT_DONE ? L.f_not_done : ((own(ST, FILTER.st) || {}).l || FILTER.st));
+        }
+        if (FILTER.q) {
+            var chip = QCHIPS.filter(function (c) { return c.k === FILTER.q; })[0];
+            push('q', chip ? L[chip.l] : FILTER.q);
+        }
+        if (FILTER.kw) { push('kw', L.cond_kw + ': ' + FILTER.kw); }
+        if (FILTER.as) {
+            push('as', L.f_as + ': ' + names(FILTER.as, function (u) {
+                return (D.me && String(u) === String(D.me)) ? L.cond_me : personName(u);
+            }));
+        }
+        if (FILTER.ty) { push('ty', L.f_ty + ': ' + names(FILTER.ty, meta(D.types))); }
+        if (FILTER.pr) { push('pr', L.f_pr + ': ' + names(FILTER.pr, meta(D.priorities))); }
+        if (FILTER.ms) { push('ms', L.f_ms + ': ' + names(FILTER.ms, meta(D.milestones))); }
+        if (FILTER.cat) { push('cat', L.f_cat + ': ' + names(FILTER.cat, meta(D.categories))); }
+        if (FILTER.rd) { push('rd', L.f_rd + ': ' + (FILTER.rd === 'unread' ? L.f_rd_unread : L.f_rd_read)); }
+        if (FILTER.rl) {
+            var rv = String(FILTER.rl), at = rv.indexOf(':');
+            var role = at > 0 ? OCOLS.filter(function (c) { return c.k === rv.slice(0, at); })[0] : null;
+            push('rl', role ? L[role.l] + ': ' + personName(rv.slice(at + 1)) : L.f_rl + ': ' + rv);
+        }
+        if (FILTER.df) { push('df', L.lbl_difficulty + ': ' + (L['df_' + FILTER.df] || FILTER.df)); }
+        if (FILTER.at) {
+            var f = atFilterParse(FILTER.at);
+            atDefs().forEach(function (d) {
+                var v = own(f, String(d.id));
+                if (v !== undefined) { push('at', d.l + ': ' + atCondText(d, v), d.id); }
+            });
+        }
+        if (sortActive()) { push('so', L.cond_sort + ': ' + sortName(SORT.by) + (SORT.dir === 'desc' ? ' ↓' : ' ↑')); }
+
+        return out;
+    }
+    // One condition taken off (the caller draws the list again).
+    function condDrop(tok) {
+        if (!tok) { return; }
+        if (tok.k === 'so') { SORT.by = SORT_DEF.by; SORT.dir = SORT_DEF.dir; return; }
+        if (tok.k === 'at') {
+            var f = atFilterParse(FILTER.at);
+            delete f[String(tok.sub)];
+            FILTER.at = atFilterString(f);
+            return;
+        }
+        if (FILTER_FIELDS.indexOf(tok.k) >= 0) { FILTER[tok.k] = ''; }
+    }
+    var COND_TOKENS = [];
+    function renderCond(matched) {
+        var box = document.getElementById('pp-cond');
+        if (!box) { return; }
+        COND_TOKENS = condTokens();
+        var all = (D.issues || []).length + arCount();
+        var html = '<span class="pp-cond-n">' + esc(String(L.cond_cnt).replace(':n', String(matched)).replace(':all', String(all))) + '</span>';
+        html += COND_TOKENS.map(function (t, n) {
+            var rm = String(L.cond_rm).replace(':name', t.l);
+            return '<span class="pp-ctok">' + esc(t.l) + '<button type="button" class="x" data-ctok="' + n + '" title="' + esc(rm) +
+                '" aria-label="' + esc(rm) + '">&times;</button></span>';
+        }).join('');
+        if (anyFilter()) { html += '<button type="button" class="pp-cond-clear">' + esc(L.cond_clear) + '</button>'; }
+        box.innerHTML = html;
+    }
+    (function () {
+        var box = document.getElementById('pp-cond');
+        if (!box) { return; }
+        box.addEventListener('click', function (ev) {
+            var t = /** @type {Element} */ (ev.target);
+            if (t.closest('.pp-cond-clear')) { filtersReset(); return; }
+            var x = t.closest('[data-ctok]');
+            if (!x) { return; }
+            var n = parseInt(x.getAttribute('data-ctok'), 10);
+            condDrop(COND_TOKENS[n]);
+            afterFilterChange();
+            // the focus on the next condition's ×, or on the keyword when none is left
+            var xs = box.querySelectorAll('[data-ctok]');
+            var to = /** @type {HTMLElement|null} */ (xs[Math.min(n, xs.length - 1)] || document.getElementById('pp-f-kw'));
+            if (to) { try { to.focus({ preventScroll: true }); } catch (e) { to.focus(); } }
+        });
+    }());
+
+    /* ---- the chips ---- */
+    // in ほか▾ unless it is the one on
+    var QCHIP_MORE = ['created'];
+    // Which chips stand in the row and which wait in ほか▾: a chip with nothing to
+    // show is left out, the one on always stands. counts: key -> issues.
+    function chipPlan(counts, active) {
+        var plan = { row: [], more: [] };
+        QCHIPS.forEach(function (c) {
+            var on = active === c.k;
+            if (!on && !counts[c.k]) { return; }
+            if (!on && QCHIP_MORE.indexOf(c.k) >= 0) { plan.more.push(c.k); return; }
+            plan.row.push(c.k);
+        });
+
+        return plan;
+    }
+    var QCHIP_COUNTS = {};
+    function qchipMoreItems() {
+        var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
+        return plan.more.map(function (k) {
+            var c = QCHIPS.filter(function (x) { return x.k === k; })[0];
+            return { l: L[c.l] + ' ' + (QCHIP_COUNTS[k] || 0), i: c.i, f: function () { FILTER.q = k; afterFilterChange(); } };
+        });
+    }
     /* ------------------------------------------------ burndown ---------- */
     function renderBurndownSelect() {
         var sel = document.getElementById('pp-bd-select');
@@ -3175,9 +4370,9 @@ window.PmPortalBoot = function () {
         var today = parse(D.today);
         var x0 = b.start ? parse(b.start) : points[0][0];
         var xEnd = b.due ? parse(b.due) : today;
-        var x1 = new Date(Math.max(xEnd, today, points.length ? points[points.length - 1][0] : today));
+        var x1 = new Date(Math.max(/** @type {any} */ (xEnd), /** @type {any} */ (today), points.length ? points[points.length - 1][0] : today));
         if (x1 <= x0) { x1 = new Date(x0.getTime() + 7 * 86400000); }
-        var days = (x1 - x0) / 86400000;
+        var days = (/** @type {any} */ (x1) - /** @type {any} */ (x0)) / 86400000;
         function X(d) { return PL + (d - x0) / 86400000 / days * (W - PL - PR); }
         function Y(v) { return PT + (1 - v / ymax) * (H - PT - PB); }
         function valueAt(d) {
@@ -3236,7 +4431,7 @@ window.PmPortalBoot = function () {
         points.forEach(function (p) { if (p[0] <= horizon) { base = p; } });
         if (!base && points.length) { base = points[0]; }
         if (base && remaining > 0) {
-            var spentDays = Math.max(1, (today - base[0]) / 86400000);
+            var spentDays = Math.max(1, (/** @type {any} */ (today) - base[0]) / 86400000);
             var rate = (base[1] - remaining) / spentDays;
             if (rate > 0.01) {
                 finish = new Date(today.getTime() + remaining / rate * 86400000);
@@ -3290,6 +4485,34 @@ window.PmPortalBoot = function () {
         return alive() && currentScreen === 'issue' && String(currentIssue) === String(id)
             && (epoch === undefined || epoch === detailEpoch);
     }
+    // A parent or a child in another project (res.xrel): its key, title and project, or only
+    // that it is there when the user may not open that project.
+    function xrelHtml(x, noKey) {
+        if (!x) { return '—'; }
+        if (x.hidden) { return '<span style="color:var(--bl-sub);">' + esc(L.xrel_hidden) + '</span>'; }
+        return '<a class="bl-issuelink" href="' + esc(x.u) + '">' + (noKey ? '' : esc(x.k) + ' ') + esc(x.s) + '</a>' +
+            ' <span style="color:var(--bl-sub);font-size:11px;">(' + esc(x.p) + ')</span>';
+    }
+    // The children of an issue in other projects: from the detail when it carries them
+    // (res.xrel), else from the page (D.xkids, by the parent's id) - a prefetched detail does
+    // not. shown: the ones the user may open; hidden: how many of the others.
+    function crossChildren(id, res) {
+        var list = (res && res.xrel && res.xrel.children) || (D.xkids || {})[String(id)] || [];
+        var shown = list.filter(function (x) { return x && !x.hidden; });
+        return { all: list.length, shown: shown, hidden: list.length - shown.length };
+    }
+    // Their rows in the box of the children: the key, the title and a badge of the project,
+    // both opening the child in its project; the hidden ones only counted.
+    function crossChildRows(xc) {
+        return xc.shown.map(function (k) {
+            return '<div class="row pp-xchild"><div class="k"><span class="bl-key">' + esc(k.k) + '</span></div>' +
+                '<div class="v"><a class="bl-issuelink" href="' + esc(k.u) + '">' + esc(k.s) + '</a>' +
+                ' <a class="pp-xpj" href="' + esc(k.u) + '">' + esc(k.p) + '</a></div></div>';
+        }).join('') + (xc.hidden
+            ? '<div class="row pp-xchild-hidden"><div class="k"></div><div class="v"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+                esc(String(L.xkids_n || '').replace(':n', String(xc.hidden))) + '</small></div></div>'
+            : '');
+    }
     function cmtSetBusy(on) {
         cmtBusy = on;
         var btn = document.getElementById('pp-cmt-submit');
@@ -3299,6 +4522,11 @@ window.PmPortalBoot = function () {
             if (el) { el.inert = on; }
         });
         root.querySelectorAll('.pp-next-status').forEach(function (b) { b.disabled = on; });
+        // While the change is on its way the buttons of the status say so (a turning mark,
+        // aria-busy): a dimmed button alone looked like nothing was happening.
+        root.querySelectorAll('#pp-issue .pp-next-status, #pp-issue .pp-st-btn').forEach(function (b) {
+            if (on) { b.setAttribute('aria-busy', 'true'); } else { b.removeAttribute('aria-busy'); }
+        });
     }
     // The page carries the details of its issues, so opening one costs no
     // request at all - which is the only thing that helps here: a request
@@ -3368,6 +4596,7 @@ window.PmPortalBoot = function () {
             if (!DET[id].partial) { return; }
             var seq = ++DET_SEQ;
             ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
                 return $.getJSON(D.urls.base + '/issue/' + id);
             }).then(function (res) {
                 if (!alive() || !res || !res.ok) { return; }
@@ -3385,18 +4614,18 @@ window.PmPortalBoot = function () {
         }
         fetchDetails(id, false, epoch);
     }
-    // Only a project bigger than the embed limit ever gets here. One request
-    // then brings the missing issue AND its neighbours in the list, so the
-    // clicks around it are free too.
-    function fetchDetails(id, low, epoch) {
+    // Only a project bigger than the embed limit ever gets here. The request is
+    // for the issue asked for and no other: it used to bring 29 of its neighbours
+    // in the list as well, so the reader waited for thirty screens to see one
+    // (measured on a live site: 2.7 s for that request).
+    // more: other issues for the same request (the rows the list shows, ppListWarm).
+    function fetchDetails(id, low, epoch, more) {
         if (epoch === undefined) { epoch = detailEpoch; }
         var initialPaint = !issueById(id) && !DET[id];
-        var want = [id];
-        (D.issues || []).forEach(function (row) {
-            if (want.length < 30 && !own(DET, String(row.id)) && String(row.id) !== String(id)) { want.push(row.id); }
-        });
+        var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
         ppQueue(function () {
+            if (!alive()) { return null; }   // the page was replaced while this waited
             return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
         }, low).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
@@ -3419,7 +4648,7 @@ window.PmPortalBoot = function () {
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
                 toast(L.post_fail, true);       // asked for an issue that is not here
-                location.hash = 'issues';
+                ppHashGo('issues');
             }
         }, function (xhr) {
             if (detailCurrent(id, epoch) && !DET[id]) {
@@ -3427,12 +4656,33 @@ window.PmPortalBoot = function () {
             }
         });
     }
-    // Whatever the page could not embed is topped up once in the background.
-    function prefetchDetails() {
-        if (!(D.features && D.features.prefetch)) { return; }
-        var missing = (D.issues || []).filter(function (row) { return !DET[row.id]; });
-        if (!missing.length) { return; }
-        fetchDetails(missing[0].id, true);
+    // The list shows rows the reader is about to open. An issue whose screen did not come
+    // with the page costs a request when it is opened, and the reader waits for it; so the
+    // list asks, once it has stood still for a moment, for the screens of the rows it shows
+    // that the page does not hold - one request in the background for the page of the list
+    // on the screen (at most LIST_WARM_MAX), not for rows the reader does not see. Only on
+    // the list's own screen; not in the panel's frame, not on a light page, and not with
+    // exment.pmportal.prefetch switched off. A row opened before the answer is there is
+    // read on its own, as always.
+    var LIST_WARM_MAX = 30;
+    var listWarmTimer = null;
+    var listWarmAsked = {};
+    function ppListWarm() {
+        if (listWarmTimer) { clearTimeout(listWarmTimer); listWarmTimer = null; }
+        if (PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
+        listWarmTimer = setTimeout(function () {
+            listWarmTimer = null;
+            if (!alive() || document.hidden || String(currentScreen) !== 'issues') { return; }
+            var ids = [];
+            Array.prototype.forEach.call(document.querySelectorAll('#pp-issue-rows tr[data-issue]'), function (tr) {
+                var id = String(tr.getAttribute('data-issue') || '');
+                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, id) || !issueById(id)) { return; }
+                ids.push(id);
+            });
+            if (!ids.length) { return; }
+            ids.forEach(function (id) { listWarmAsked[id] = true; });
+            fetchDetails(ids[0], true, undefined, ids.slice(1));
+        }, 700);
     }
     function buildDetail(res) {
         var i = res.issue;
@@ -3440,21 +4690,25 @@ window.PmPortalBoot = function () {
         // show() names the screen from what the list already knows; once the
         // detail lands it can name the ticket even if the list never had it.
         if (String(currentIssue) === String(i.id)) { setTitle(i.key + ' ' + i.subject); }
-        var next = null, seen = false;
-        (D.statuses || []).forEach(function (s) {
+        // in the panel: the page above names the issue in its head, and takes it as read
+        if (PP_FRAME && String(currentIssue) === String(i.id)) {
+            ppPanelTell('shown', { id: i.id, key: i.key, subject: i.subject, url: pageUrl() + '#issue-' + keyRef(i) });
+        }
+        var next = /** @type {any} */ (null), seen = false;
+        stOwn().forEach(function (s) {
             if (seen && !next) { next = s; }
-            if (s.k === i.st) { seen = true; }
+            if (String(s.k) === stSame(i.st)) { seen = true; }
         });
         // The way back is the trail above the issue (S19): where it sits, each
         // step a link, with no big button of its own.
-        var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
+        var head = '<div class="pp-backrow">' + backButton('') + crumbs(i) + (PP_FRAME ? '' : ppPanelSwitch('issue')) + '</div>' + '<div class="bl-dhead">' + tag(i.ty) +
             '<span class="bl-key" style="font-size:14px;">' + esc(i.key) + '</span>' + ikCopyButton(i) +
             // the alias, and a way to set it
             (local.al ? '<span class="pp-al-d" title="' + esc(L.alias) + '">' + esc(local.al) + '</span>' : '') +
             (res.editable && D.can && D.can.alias ? '<a href="javascript:void(0);" class="pp-al-set" data-issue="' + esc(i.id) + '" data-al="' + esc(local.al || '') + '" title="' + esc(L.alias_set) + '"><i class="fa fa-tag"></i></a>' : '') +
             issueNav(i) +
             '<span style="margin-left:auto;display:flex;gap:8px;">' +
-            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '" style="padding:5px 12px;font-size:12px;">' +
+            (res.editable && next ? '<button class="bl-btn-main pp-next-status" data-next="' + esc(next.k) + '"' + (cmtBusy ? ' disabled aria-busy="true"' : '') + ' style="padding:5px 12px;font-size:12px;">' +
                 '<i class="fa fa-arrow-right"></i> ' + fmt(esc(L.to_next), esc(next.l)) + '</button>' : '') +
             // Button map: the main action (the next status) and 編集 stay
             // buttons; everything else about the issue waits in its one ⋯
@@ -3527,14 +4781,14 @@ window.PmPortalBoot = function () {
         ].concat(qfRoleProps(i), [
             ['ms', L.col_ms, ms ? '<i class="fa fa-flag-checkered" style="color:var(--bl-sub);margin-right:5px;"></i>' + esc(ms.l) : '—'],
             ['cat', L.col_cat, (i.cat || []).map(function (c) { return esc(own(D.categories, c) || ''); }).join(', ') || '—'],
-            ['sd', L.col_sd, i.sd ? esc(d2(i.sd)) : '—'],
+            ['sd', L.col_sd, i.sd ? esc(startText(i)) : '—'],
             ['rc', L.col_rc, i.rc ? '<i class="fa fa-repeat" style="color:var(--bl-accent-d);margin-right:5px;"></i>' + esc(L['rc_' + i.rc] || i.rc) : '—'],
             // the hours and who is told, on the issue's own side and
             // not only in the comment box - shown when empty too, with the
             // way to set them.
             ['time', L.lbl_eh, esc(hours(i.eh) + ' / ' + hours(i.ah)) + qfPen('time', res)],
             ['pg', L.lbl_pg, pbar(i.pg) + rollupBadge(rollupMap(), i.id)],
-            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : '—'],
+            ['parent', L.lbl_parent, parentIssue ? '<a class="bl-issuelink" href="#' + esc(issueHash(parentIssue.id)) + '">' + esc(parentIssue.key) + ' ' + esc(parentIssue.subject) + '</a>' : xrelHtml(res.xrel && res.xrel.parent)],
         ], atProps(i), [
             // An import's author is the source's; Exment's is the importer.
             ['by', L.lbl_author, res.source && res.source.cby ? esc(res.source.cby) : (i.by ? avname(i.by) : '')],
@@ -3573,24 +4827,29 @@ window.PmPortalBoot = function () {
         }
 
         var kids = (D.issues || []).filter(function (x) { return String(x.parent) === String(i.id); });
+        var xc = crossChildren(i.id, res);
+        var xkids = xc.shown;
         // A child is a new issue: editing this one is not enough on its own.
         var canAddChild = res.editable && CAN_ADD_ISSUE && childRoom(i);
         // No children, no box: the add button moved up to the issue's head.
-        document.getElementById('pp-d-childbox').style.display = kids.length ? '' : 'none';
+        document.getElementById('pp-d-childbox').style.display = (kids.length || xc.all) ? '' : 'none';
         document.getElementById('pp-d-children').innerHTML = kids.map(function (k) {
             return '<div class="row"><div class="k"><span class="bl-key">' + esc(k.key) + '</span></div>' +
                 '<div class="v"><a class="bl-issuelink" href="#issue-' + esc(k.id) + '">' + esc(k.subject) + '</a>'
                 + pill(k.st) + av((k.as || [])[0]) + '</div></div>';
-        }).join('') + (canAddChild
+        }).join('') + crossChildRows(xc) + (canAddChild
             ? '<div class="row"><div class="k"></div><div class="v">'
                 + '<a href="javascript:void(0);" class="pp-addchild" style="color:var(--bl-accent-d);font-weight:600;">'
                 + '<i class="fa fa-plus"></i> ' + esc(L.child_add) + '</a></div></div>'
             : '');
         // Backlog's childIssueSummary, from what the list already knows.
+        // (the children in other projects the user may open count too, done as the server said)
         var kidsAr = arIn('kids', i.id);
-        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr;
+        var kidsDone = kids.filter(function (k) { return isDone(k.st); }).length + kidsAr +
+            xkids.filter(function (k) { return !!k.done; }).length;
+        var kidsAll = kids.length + kidsAr + xkids.length;
         document.getElementById('pp-d-childsum').textContent =
-            (kids.length + kidsAr) ? fmt(L.children_done, kidsDone, kids.length + kidsAr) : '';
+            kidsAll ? fmt(L.children_done, kidsDone, kidsAll) : '';
 
         // What the reader had picked in the dock for this same issue outlives
         // the redraw - the status to move it to and who to tell - the way the
@@ -3616,7 +4875,7 @@ window.PmPortalBoot = function () {
         var sel = document.getElementById('pp-cmt-status');
         var stNow = own(ST, i.st);
         sel.innerHTML = '<option value="">' + esc(fmt(L.st_keep, stNow ? stNow.l : i.st)) + '</option>' +
-            (D.statuses || []).filter(function (s) { return s.k !== i.st; }).map(function (s) {
+            stOwn().filter(function (s) { return String(s.k) !== stSame(i.st); }).map(function (s) {
                 return '<option value="' + esc(s.k) + '">→ ' + esc(s.l) + '</option>';
             }).join('');
         sel.disabled = !res.editable;
@@ -3740,10 +4999,12 @@ window.PmPortalBoot = function () {
     // is stored under.
     var QE_COLS = {
         pr: 'priority', as: 'assignees', ms: 'milestone', cat: 'category',
-        sd: 'start', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
+        sd: 'start', stm: 'start_time', dd: 'due', dt: 'due_time', eh: 'estimate', ah: 'actual', pg: 'progress',
         // Schema 27 and the notified users: set from the issue's own side
         // (qfOpen), saved the same way as the dock's fields.
-        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users'
+        sa: 'sub_assignees', mg: 'managers', rv: 'reviewers', df: 'difficulty', nu: 'notified_users',
+        // the custom attributes' values, one JSON (an attribute set in place: qfOpen)
+        at: 'attributes'
     };
     // Column names live in the def map, not in this file: an install that
     // renamed one overrides the map instead of patching code. The columns the
@@ -4027,7 +5288,7 @@ window.PmPortalBoot = function () {
             as: (i.as || []).map(String),
             ms: i.ms == null ? '' : String(i.ms),
             cat: (i.cat || []).map(String),
-            sd: i.sd || '', dd: i.dd || '', dt: i.dt || '',
+            sd: i.sd || '', stm: i.stm || '', dd: i.dd || '', dt: i.dt || '',
             eh: i.eh == null ? '' : String(i.eh),
             ah: i.ah == null ? '' : String(i.ah),
             pg: i.pg == null ? '' : String(i.pg),
@@ -4108,7 +5369,17 @@ window.PmPortalBoot = function () {
             }), QE.base.df, L.empty), 'w-sel'));
         }
         box.appendChild(qeRow(L.col_cat, qeChips('cat', cats, QE.base.cat), 'w-full'));
-        box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        // The start time beside the start date, like the due time (schema 33),
+        // where the issue table has its column.
+        if (qeCol('start_time')) {
+            var sdRow = qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date pp-qe-due');
+            var stmIn = qeInput('stm', 'time', QE.base.stm, { title: L.col_stm, 'aria-label': L.col_stm });
+            stmIn.classList.add('pp-qe-dt');
+            sdRow.querySelector('.v').appendChild(stmIn);
+            box.appendChild(sdRow);
+        } else {
+            box.appendChild(qeRow(L.col_sd, qeInput('sd', 'date', QE.base.sd), 'w-date'));
+        }
         // The due time sits beside the due date it belongs to, small.
         var ddRow = qeRow(L.col_dd, qeInput('dd', 'date', QE.base.dd), 'w-date pp-qe-due');
         var dtIn = qeInput('dt', 'time', QE.base.dt, { title: L.col_dt, 'aria-label': L.col_dt });
@@ -4223,7 +5494,7 @@ window.PmPortalBoot = function () {
             out[name] = String(el.value == null ? '' : el.value);
             // The due time leaves as HH:MM, and 00:00 (where the picker's
             // spinner starts) as no time at all.
-            if (name === 'dt') { out[name] = qeRowValue('dt', out[name]) || ''; }
+            if (name === 'dt' || name === 'stm') { out[name] = qeRowValue(name, out[name]) || ''; }
         });
 
         return out;
@@ -4293,8 +5564,8 @@ window.PmPortalBoot = function () {
             document.body.classList.remove('pp-dock-on');
             return;
         }
-        var host = screen.parentNode && screen.parentNode.getBoundingClientRect
-            ? screen.parentNode : screen;
+        var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect
+            ? screen.parentNode : screen);
         var r = host.getBoundingClientRect();
         dock.style.setProperty('--pp-dock-l', Math.round(r.left) + 'px');
         dock.style.setProperty('--pp-dock-w', Math.round(r.width) + 'px');
@@ -4344,7 +5615,7 @@ window.PmPortalBoot = function () {
             && title.offsetParent !== null
             && title.getBoundingClientRect().bottom < top;
         if (on) {
-            var host = screen.parentNode && screen.parentNode.getBoundingClientRect ? screen.parentNode : screen;
+            var host = /** @type {HTMLElement} */ (screen.parentNode && /** @type {any} */ (screen.parentNode).getBoundingClientRect ? screen.parentNode : screen);
             var r = host.getBoundingClientRect();
             bar.style.setProperty('--pp-dbar-l', Math.round(r.left) + 'px');
             bar.style.setProperty('--pp-dbar-w', Math.round(r.width) + 'px');
@@ -4408,6 +5679,8 @@ window.PmPortalBoot = function () {
         var stored = null;
         try { stored = localStorage.getItem('pmportal.fold.' + card.id); } catch (e) { /* ignore */ }
         var side = !!(card.parentNode && card.parentNode.id === 'pp-d-side');
+        // in the panel the issue's fields are always open at first: they are what is changed there
+        if (PP_FRAME && card.id === 'pp-d-propbox') { return; }
         if (stored === '1' || (stored === null && side && PHONE && PHONE.matches)) { card.classList.add('bl-collapsed'); }
     });
     // The boxes about the issue stand beside its text on a wide screen
@@ -4451,11 +5724,11 @@ window.PmPortalBoot = function () {
     }
     document.addEventListener('click', function onPpMoreDoc(ev) {
         if (!alive()) { document.removeEventListener('click', onPpMoreDoc); return; }
-        if (!root.contains(ev.target)) { ppMoreClose(); }
+        if (!root.contains(/** @type {Node} */ (ev.target))) { ppMoreClose(); }
     });
     document.addEventListener('keydown', function onPpMoreKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMoreKey); return; }
-        if (ev.key === 'Escape') { ppMoreClose(); }
+        if (ppEscKey(ev)) { ppMoreClose(); }
     });
     // The issue list scrolls inside its own frame on a wide screen, so its
     // column heads can stay at the frame's top (position:sticky only works
@@ -4577,7 +5850,8 @@ window.PmPortalBoot = function () {
             } else if (p[0] === 'notify') {
                 show = true;
             } else if (p[0] === 'pg') {
-                show = Number(i.pg || 0) > 0 || String(p[2]).indexOf('pp-rollup') >= 0;
+                // 0 is a value (the list says 0%): not set only when there is none
+                show = (i.pg !== null && i.pg !== undefined && i.pg !== '' && isFinite(Number(i.pg))) || String(p[2]).indexOf('pp-rollup') >= 0;
             } else {
                 show = !empty(p[2]);
             }
@@ -4665,7 +5939,7 @@ window.PmPortalBoot = function () {
     // endpoint, which notifies people and refuses a stale move).
     function stBtn(i, res) {
         if (!res || !res.editable || !(D.statuses || []).length) { return pill(i.st); }
-        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false">' +
+        return '<button type="button" class="pp-st-btn" title="' + esc(L.st_menu) + '" aria-haspopup="true" aria-expanded="false"' + (cmtBusy ? ' aria-busy="true"' : '') + '>' +
             pill(i.st) + '<i class="fa fa-caret-down"></i></button>';
     }
     function stMenuClose() {
@@ -4682,8 +5956,8 @@ window.PmPortalBoot = function () {
         var menu = document.createElement('div');
         menu.className = 'pp-st-menu';
         menu.setAttribute('role', 'menu');
-        menu.innerHTML = (D.statuses || []).map(function (st) {
-            var cur = String(st.k) === String(i.st);
+        menu.innerHTML = stOwn().map(function (st) {
+            var cur = String(st.k) === stSame(i.st);
             return '<button type="button" role="menuitem" data-st="' + esc(st.k) + '"' + (cur ? ' disabled aria-current="true"' : '') + '>' +
                 '<span class="dot" style="background:' + ppColor(st.c) + '"></span>' + esc(st.l) + (cur ? ' <i class="fa fa-check"></i>' : '') + '</button>';
         }).join('');
@@ -4699,7 +5973,7 @@ window.PmPortalBoot = function () {
         menu.addEventListener('keydown', function (ev) {
             var items = Array.prototype.slice.call(menu.querySelectorAll('button:not([disabled])'));
             var at = items.indexOf(document.activeElement);
-            if (ev.key === 'Escape') { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); stMenuClose(); btn.focus(); return; }
             if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
                 ev.preventDefault();
                 var next = items[(at + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
@@ -4727,6 +6001,8 @@ window.PmPortalBoot = function () {
     // somebody who may edit the issue, and only for a column the table has.
     function qfField(key, res) {
         if (!res || !res.editable) { return ''; }
+        // a custom attribute: where the issue table has their column
+        if (atQfDef(key)) { return qeCol('attributes') ? key : ''; }
         var cols = { as: 'assignees', pr: 'priority', ms: 'milestone', cat: 'category', sd: 'start', dd: 'due', pg: 'progress' };
         if (own(cols, key)) { return qeCol(cols[key]) ? key : ''; }
         if (key === 'time') { return (qeCol('estimate') || qeCol('actual')) ? 'time' : ''; }
@@ -4741,11 +6017,14 @@ window.PmPortalBoot = function () {
     function qfKeys(field) {
         if (field === 'time') { return ['eh', 'ah']; }
         if (field === 'dd') { return qeCol('due_time') ? ['dd', 'dt'] : ['dd']; }
+        if (field === 'sd') { return qeCol('start_time') ? ['sd', 'stm'] : ['sd']; }
 
         return [field];
     }
     // What a field holds now, in the shape the widgets read back.
     function qfValue(i, k) {
+        var atd = atQfDef(k);
+        if (atd) { return atQfValue(i, atd); }
         var v = i[k];
         if (Array.isArray(v)) { return v.map(String); }
         if (k === 'as' || k === 'cat' || k === 'sa' || k === 'mg' || k === 'rv' || k === 'nu') { return []; }
@@ -4768,6 +6047,12 @@ window.PmPortalBoot = function () {
     function qfWidget(k, i, fields) {
         var w;
         var people = function (v) { var u = own(D.users, v); return u ? String(u.n) : qeUnlisted(v); };
+        var atd = atQfDef(k);
+        if (atd) {
+            w = atQfWidget(atd, atQfValue(i, atd));
+            fields.appendChild(qeRow(atd.l, w, atQfSize(atd), atd.t === 'number' && atd.u ? atd.u : undefined));
+            return w;
+        }
         if (k === 'eh' || k === 'ah') {
             w = qeInput(k, 'number', qfValue(i, k), { min: '0', step: '0.5' });
             fields.appendChild(qeRow(k === 'eh' ? L.lbl_eh_only : L.lbl_ah_only, w, 'w-num', 'h'));
@@ -4799,9 +6084,9 @@ window.PmPortalBoot = function () {
                 row.querySelector('.v').appendChild(quick);
             }
             fields.appendChild(row);
-        } else if (k === 'dt') {
-            w = qeInput('dt', 'time', qfValue(i, 'dt'));
-            fields.appendChild(qeRow(L.col_dt, w, 'w-time'));
+        } else if (k === 'dt' || k === 'stm') {
+            w = qeInput(k, 'time', qfValue(i, k));
+            fields.appendChild(qeRow(k === 'dt' ? L.col_dt : L.col_stm, w, 'w-time'));
         } else if (k === 'pg') {
             w = qeInput('pg', 'number', qfValue(i, 'pg'), { min: '0', max: '100', step: '1' });
             fields.appendChild(qeRow(L.lbl_pg, w, 'w-num', '%'));
@@ -4841,7 +6126,7 @@ window.PmPortalBoot = function () {
         }
         var v = String(w.value == null ? '' : w.value);
 
-        return w.dataset.qe === 'dt' ? (qeRowValue('dt', v) || '') : v;
+        return (w.dataset.qe === 'dt' || w.dataset.qe === 'stm') ? (qeRowValue(w.dataset.qe, v) || '') : v;
     }
     // Write and draw again. undo: what to put back when the toast's undo
     // button is pressed; none for the undo itself.
@@ -4898,7 +6183,7 @@ window.PmPortalBoot = function () {
         var save = foot.querySelector('.pp-qf-save');
         foot.querySelector('.pp-qf-cancel').addEventListener('click', qfClose);
         box.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape') { ev.stopPropagation(); qfClose(); return; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); qfClose(); return; }
             // Enter in a text field saves, as a one-field form would.
             if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT' && !ev.isComposing) { ev.preventDefault(); save.click(); }
         });
@@ -4911,6 +6196,12 @@ window.PmPortalBoot = function () {
                 if (!qeSame(now, was)) { changed[k] = now; undo[k] = was; }
             });
             if (!Object.keys(changed).length) { qfClose(); return; }
+            var atd = atQfDef(field);
+            if (atd) {
+                // a custom attribute: the whole column, the issue's other values kept
+                changed = { at: atQfJson(i, atd, changed[field]) };
+                undo = { at: atJson([], atDecode(i.at || {}), {}) };
+            }
             save.disabled = true;
             msg.textContent = L.dock_saving;
             qfApply(issueId, changed, undo, function (r) {
@@ -4921,8 +6212,9 @@ window.PmPortalBoot = function () {
         });
         // The first field takes the focus - but not a date, whose calendar
         // would open over the buttons beside it before anything is asked.
-        var first = box.querySelector('input, select, .bl-chip');
-        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && /^(sd|dd|dt)$/.test(first.dataset.qe || ''))) {
+        var first = box.querySelector('input, select, textarea, .bl-chip');
+        var firstAt = first ? atQfDef(first.dataset.qe || '') : null;
+        if (first && first.focus && !(first.tagName === 'INPUT' && first.type === 'text' && (/^(sd|stm|dd|dt)$/.test(first.dataset.qe || '') || (firstAt && firstAt.t === 'date')))) {
             first.focus();
         } else {
             var b0 = box.querySelector('.pp-qf-quick button, .pp-qf-save');
@@ -5241,6 +6533,8 @@ window.PmPortalBoot = function () {
     // going back to it between issues. The order and the membership are the
     // grid's own, filters included - what the user is actually looking at.
     function issueNav(current) {
+        // a light page holds the issue and the ones it names, not the list: no place in it to show
+        if (D.light) { return ''; }
         var list = filteredIssues();
         // In tree mode the grid's order is the tree's, folded rows included.
         if (TREE_ON) { list = treeRows(list, true).map(function (e) { return e.i; }); }
@@ -5796,7 +7090,7 @@ window.PmPortalBoot = function () {
                 : false;
         }
         if (!issueRefRe || !window.NodeFilter) { return; }
-        var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
+        var walker = /** @type {any} */ (document).createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false);
         var nodes = [];
         while (walker.nextNode()) {
             var n = walker.currentNode;
@@ -5850,7 +7144,7 @@ window.PmPortalBoot = function () {
     // endpoint's answer, or false while it is being asked.
     var REL_FAR = {};
     function relFarText(id) {
-        var c = REL_FAR[id];
+        var c = REL_FAR[id] || (D.rel_far && own(D.rel_far, String(id)) ? D.rel_far[String(id)] : null);
         return c ? esc(c.key || ('#' + id)) + ' ' + esc(c.subject || '') : '#' + esc(id);
     }
     function relFarPaint(a) {
@@ -5870,6 +7164,8 @@ window.PmPortalBoot = function () {
     }
     function relFarFill(a) {
         var id = a.dataset.issue;
+        // it came with the page (rel_far): no request
+        if (!REL_FAR[id] && D.rel_far && own(D.rel_far, String(id))) { REL_FAR[id] = D.rel_far[String(id)]; }
         if (REL_FAR[id]) { relFarPaint(a); return; }
         if (REL_FAR[id] === false) { return; }
         REL_FAR[id] = false;
@@ -6474,7 +7770,7 @@ window.PmPortalBoot = function () {
         document.removeEventListener('keydown', officeViewKey, true);
     }
     function officeViewKey(ev) {
-        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
+        if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
     }
     function officeViewOpen(url, name) {
         officeViewClose();
@@ -6845,7 +8141,7 @@ window.PmPortalBoot = function () {
         }
     });
     document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape' && document.getElementById('pp-aed')) { attachClose(); }
+        if (ppEscKey(ev) && document.getElementById('pp-aed')) { attachClose(); }
     });
     /* ------------------------------------------------ attachments seen in place ---- */
     // Next to every link to an attachment (the issue's list, a link in a comment, the wiki): small
@@ -7213,7 +8509,7 @@ window.PmPortalBoot = function () {
             pvOpen(t.getAttribute('data-pv-url'), t.getAttribute('data-pv-name'));
         });
         document.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Escape' && document.getElementById('pp-pv')) { pvClose(); }
+            if (ppEscKey(ev) && document.getElementById('pp-pv')) { pvClose(); }
         });
         })();
     }
@@ -7224,6 +8520,9 @@ window.PmPortalBoot = function () {
     // Opening an issue tells the server without waiting, only once per page
     // view, after the requests the opening itself makes (see markRead).
     var READ_SENT = {};
+    // a light page (the panel, the issue's own page from a list) was marked as read by the
+    // request that brought it: no request for that
+    if (D.light && D.light.read && D.light.id) { READ_SENT[String(D.light.id)] = true; }
     // What this reader just marked, for a while: the mark goes to the server
     // after the click's own requests, so a refresh of the list fetched before it got there
     // still says "unread" and would put the bold row back until the next
@@ -7289,6 +8588,7 @@ window.PmPortalBoot = function () {
     var READ_UNSENT = {};
     var READ_SEQ = 0;
     var READ_TIMER = null;
+    var READ_WAIT = 300;
     function markRead(id, read) {
         if (id === null || id === undefined || !D.urls || !D.urls.base) { return; }
         var row = issueById(id);
@@ -7300,8 +8600,11 @@ window.PmPortalBoot = function () {
         paintUnread(id);
         READ_UNSENT[key] = { read: !!read, seq: ++READ_SEQ, q: false };
         // After the click's own requests (opening an issue queues its detail
-        // right after this): the reader waits for those, not for the mark.
-        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, 0); }
+        // right after this): the reader waits for those, not for the mark. It goes in
+        // the background line - one request at a time, never beside one the reader waits
+        // for - as a job that is kept when the page is replaced. A page that goes away
+        // altogether sends the mark as it goes (readBeacon).
+        if (!READ_TIMER) { READ_TIMER = setTimeout(readFlush, READ_WAIT); }
     }
     // The marks of this click, grouped by read / unread: one issue goes to its
     // own address (the answer lists who has read it), several in one request.
@@ -7325,7 +8628,7 @@ window.PmPortalBoot = function () {
                     data: one ? { read: flag } : { read: flag, ids: list.map(function (m) { return m.key; }).join(',') },
                     headers: { 'X-CSRF-TOKEN': CSRF }
                 });
-            }).then(function (res) {
+            }, true, true).then(function (res) {
                 readSettled(list);
                 if (one && res && res.ok && alive()) { readReceipts(list[0].key, res); }
             }).catch(function () {
@@ -7415,7 +8718,7 @@ window.PmPortalBoot = function () {
         var err = box.querySelector('.pp-mailbox-err');
         box.querySelector('.pp-mailbox-back').addEventListener('click', mailClose);
         box.querySelector('.pp-mailbox-cancel').addEventListener('click', mailClose);
-        box.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { mailClose(); } });
+        box.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { mailClose(); } });
         box.querySelector('.pp-mailbox-users').addEventListener('change', function () { err.textContent = ''; });
         var send = box.querySelector('.pp-mailbox-send');
         send.addEventListener('click', function () {
@@ -7470,7 +8773,7 @@ window.PmPortalBoot = function () {
     document.addEventListener('mousedown', function (ev) {
         if (!ev.target.closest || !ev.target.closest('#pp-ctx')) { ctxClose(); }
     }, true);
-    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { ctxClose(); } });
+    document.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { ctxClose(); } });
     window.addEventListener('scroll', ctxClose, true);
     window.addEventListener('blur', ctxClose);
 
@@ -7640,6 +8943,10 @@ window.PmPortalBoot = function () {
                 var body = xhrBody(xhr);
                 if (xhr && xhr.status === 409 && body && body.error === 'stale') { stale(body, seq); return; }
                 failed(xhrErr(xhr, L.post_fail));
+                // No answer, or the server stopped half way: the comment may be in all the same (a
+                // slow notice). The issue is read again so that it shows, rather than being sent
+                // twice (the server also takes the same text again as the same post).
+                if (!xhr || xhr.status === 0 || xhr.status >= 500) { reloadIssue(issueId, epoch, false); }
             });
         };
 
@@ -7668,6 +8975,7 @@ window.PmPortalBoot = function () {
     // short keys of QE_COLS; version is the updated_at the screen was drawn
     // from, so a save over somebody else's newer one is refused. Answers
     // { ok } / { stale } / { error: text }, never rejects.
+    /** @returns {Promise<{ ok?: boolean, stale?: boolean, error?: string }>} */
     function qeSaveFields(issueId, changed, version) {
         var table = D.issue_table;
         var fieldsUrl = (D.urls && D.urls.lightapi_base) + '/data/' + table + '/' + issueId;
@@ -7718,6 +9026,8 @@ window.PmPortalBoot = function () {
         if (det && typeof seq === 'number' && !(det._seq > seq)) { det._seq = seq; }
         rows.forEach(function (issue) {
             Object.keys(QE_COLS).forEach(function (key) {
+                // the custom attributes: taken back only from a save that wrote them
+                if (key === 'at' && !Object.prototype.hasOwnProperty.call(changed, 'at')) { return; }
                 var col = qeCol(QE_COLS[key]);
                 if (row && col && Object.prototype.hasOwnProperty.call(row, col)) {
                     issue[key] = qeRowValue(key, row[col]);
@@ -7763,6 +9073,7 @@ window.PmPortalBoot = function () {
     }
     // A stored value in the shape the list rows carry it (buildIssueRow).
     function qeRowValue(key, v) {
+        if (key === 'at') { return atDecode(v); }
         var list = Array.isArray(v) ? v : ((v === null || v === undefined || v === '') ? [] : [v]);
         if (key === 'as' || key === 'sa' || key === 'mg' || key === 'rv' || key === 'nu') {
             return list.map(Number).filter(function (n) { return isFinite(n) && n > 0; });
@@ -7772,7 +9083,7 @@ window.PmPortalBoot = function () {
             var day = String(v == null ? '' : v).slice(0, 10);
             return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
         }
-        if (key === 'dt') {
+        if (key === 'dt' || key === 'stm') {
             var hm = /^(\d{1,2}):(\d{2})/.exec(String(v == null ? '' : v));
             var t = hm ? ('0' + hm[1]).slice(-2) + ':' + hm[2] : '';
             // 00:00 is no time (the picker starts there): see clearMidnightDueTime.
@@ -7864,6 +9175,8 @@ window.PmPortalBoot = function () {
                     // The bare key is what linkifyIssueRefs turns back into a
                     // link, so that is what is written - not "#KEY", which
                     // would read as a link and render as text.
+                    // on a light page (the panel) the project's issues are read now, once
+                    ppLightFull();
                     return (D.issues || []).map(function (i) {
                         return { label: i.subject, key: i.key, insert: i.key + ' ' };
                     });
@@ -8082,7 +9395,7 @@ window.PmPortalBoot = function () {
         // its caret and before Ctrl+Enter posts a half-typed mention.
         el.addEventListener('keydown', function (ev) {
             if (!alive() || !taIsOpen() || TA.ta !== el) { return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); taClose(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); taMove(1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); taMove(-1); return; }
             if (ev.key === 'Enter' || ev.key === 'Tab') {
@@ -8469,7 +9782,7 @@ window.PmPortalBoot = function () {
             // Off the deleted issue first, so the redraw does not go looking
             // for its detail; then the list again from fresh data.
             setTimeout(function () {
-                location.hash = 'issues';
+                ppHashGo('issues');
                 softReload();
             }, 400);
         }).fail(function (xhr) {
@@ -8583,11 +9896,17 @@ window.PmPortalBoot = function () {
     function pageUrl() {
         return (D.urls && D.urls.page) ? String(D.urls.page) : location.origin + location.pathname;
     }
-    function issuePageUrl(id) {
-        return pageUrl() + '#' + issueHash(id);
+    // A link to an issue (or to one of its comments) for someone else: the key in the query
+    // too, which outlives a sign-in (PortalDefinition::issueLinkUrl(), core.js ppIssueQueryMove).
+    function issuePageUrl(id, cid) {
+        var hash = issueHash(id);
+        var ref = hash.slice('issue-'.length);
+        var c = cid ? 'c=' + encodeURIComponent(String(cid)) : '';
+        var query = /^[A-Za-z0-9_-]{1,64}$/.test(ref) ? '?issue=' + ref + (c ? '&' + c : '') : '';
+        return pageUrl() + query + '#' + hash + (c ? '?' + c : '');
     }
     function cmtCopyLink(cid) {
-        copyText(issuePageUrl(currentIssue) + '?c=' + cid, L.cmt_copied);
+        copyText(issuePageUrl(currentIssue, cid), L.cmt_copied);
     }
     function issueCopyLink() {
         copyText(issuePageUrl(currentIssue), L.link_copied);
@@ -8985,7 +10304,7 @@ window.PmPortalBoot = function () {
         }
         document.addEventListener('keydown', function onFmKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onFmKey); return; }
-            if (ev.key === 'Escape' && !FM.el.hidden) { fmClose(); }
+            if (ppEscKey(ev) && !FM.el.hidden) { fmClose(); }
         });
     }
 
@@ -9662,9 +10981,9 @@ window.PmPortalBoot = function () {
             [c.priority || null, c.milestone || null],
             [c.category || null, x.versions || null],
             [c.start || null, c.due || null],
-            // the time of the due date, under it: folded away it was not found when an
-            // issue was added
-            [null, x.due_time || null]
+            // the times of the two dates, under them: folded away the due time was not
+            // found when an issue was added
+            [x.start_time || null, x.due_time || null]
         ].filter(keep);
         // M11: a new issue asks first for what one is filed with - who,
         // by when, how urgent (and the title and text above). The rest -
@@ -9681,7 +11000,7 @@ window.PmPortalBoot = function () {
         var newMore = NED.mode === 'create' ? [
             [c.status || null, c.milestone || null],
             [c.category || null, x.versions || null],
-            [c.start || null, null]
+            [c.start || null, x.start_time || null]
         ].filter(keep) : [];
         var more = [
             // Schema 27: the other people, beside the assignees.
@@ -9967,7 +11286,7 @@ window.PmPortalBoot = function () {
                     }
                     return;
                 }
-                if (ev.key === 'Escape') {
+                if (ppEscKey(ev)) {
                     if (!dd.hidden) { ev.stopPropagation(); closeDd(); }
                     return;
                 }
@@ -10169,7 +11488,7 @@ window.PmPortalBoot = function () {
             // Left open by a page pjax has since replaced: it would go on
             // eating Enter and the arrow keys on the page that replaced it.
             if (!alive()) { close(); return; }
-            if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); close(); return; }
+            if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); close(); return; }
             if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive(active + 1); return; }
             if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive(active - 1); return; }
             if (ev.key === 'Enter') { ev.preventDefault(); choose(active); }
@@ -10503,7 +11822,7 @@ window.PmPortalBoot = function () {
         input.addEventListener('keydown', function (ev) {
             if (ev.key === 'Enter') { ev.preventDefault(); submit(); return; }
             // Stopped here, or the form itself would read it as "close me".
-            if (ev.key === 'Escape') { ev.stopPropagation(); box.hidden = true; }
+            if (ppEscKey(ev)) { ev.stopPropagation(); box.hidden = true; }
         });
 
         return { btn: btn, box: box };
@@ -10827,7 +12146,18 @@ window.PmPortalBoot = function () {
             return out;
         }
         if (el.tagName === 'SELECT') { return el.value || null; }
+        if (col.type === 'time') { return nedTimeNorm(el.value); }
         return el.value;
+    }
+    // A time as the form compares and sends it: HH:MM, blank as empty. The
+    // form opens with what the server stored (14:30:00, 9:05) and the picker
+    // writes 14:30 and 09:05, so the two are put in one shape before they
+    // are compared - an emptied or untouched time is not a change.
+    function nedTimeNorm(v) {
+        var s = String(v == null ? '' : v).trim();
+        var m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(s);
+        if (!m) { return s; }
+        return ('0' + m[1]).slice(-2) + ':' + m[2];
     }
     function nedSerialize() {
         if (!NED.columns) { return ''; }
@@ -10847,7 +12177,7 @@ window.PmPortalBoot = function () {
         NED.columns.forEach(function (c) {
             if (c.readonly) { return; }
             var now = nedCollect(c);
-            var was = baseline[c.name];
+            var was = c.type === 'time' ? nedTimeNorm(baseline[c.name]) : baseline[c.name];
             var eq = false;
             if (Array.isArray(now) && Array.isArray(was)) {
                 eq = now.length === was.length && now.every(function (v, i) { return String(v) === String(was[i]); });
@@ -11228,7 +12558,7 @@ window.PmPortalBoot = function () {
                 document.removeEventListener('click', onTpopOutside);
                 return;
             }
-            if (!bar.contains(ev.target)) { closePop(); }
+            if (!bar.contains(/** @type {Node} */ (ev.target))) { closePop(); }
         });
         descRow.appendChild(bar);
     }
@@ -12144,7 +13474,7 @@ window.PmPortalBoot = function () {
     // the URL, so a link that reopened those would quietly drop fields.
     function goCreate() {
         if (parseHash().path === 'new') { return; }
-        location.hash = 'new';
+        ppHashGo('new');
     }
 
     // The editor has an address too: #issue-<key>?edit. Going through it is
@@ -12163,14 +13493,14 @@ window.PmPortalBoot = function () {
     function goEditOver(screen, id) {
         var want = screen + '?edit=' + id;
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     function goEdit(table, id) {
         if (table !== D.issue_table) { openNedit(table, id); return; }
         var want = issueHash(id) + '?edit';
         if (location.hash.slice(1) === want) { return; }
-        location.hash = want;
+        ppHashGo(want);
     }
 
     // draftTag: which kind of start this is - '' for a plain new row,
@@ -12671,7 +14001,7 @@ window.PmPortalBoot = function () {
         var keyBtn = NED.el.querySelector('.pp-ne-key');
         if (keyBtn) {
             keyBtn.addEventListener('click', nedCopyKey);
-            keyBtn.addEventListener('keydown', function (ev) {
+            keyBtn.addEventListener('keydown', function (/** @type {KeyboardEvent} */ ev) {
                 if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); nedCopyKey(); }
             });
         }
@@ -12682,14 +14012,14 @@ window.PmPortalBoot = function () {
             form.addEventListener('paste', nedImagePaste);
             // an image dropped on the body goes the same way as one
             // pasted (uploaded, then ![name](url) at the caret).
-            form.addEventListener('dragover', function (ev) {
+            form.addEventListener('dragover', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (t && t.tagName === 'TEXTAREA' && t.classList.contains('pp-ne-in')
                     && ev.dataTransfer && Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) {
                     ev.preventDefault();
                 }
             });
-            form.addEventListener('drop', function (ev) {
+            form.addEventListener('drop', function (/** @type {DragEvent} */ ev) {
                 var t = ev.target;
                 if (!t || t.tagName !== 'TEXTAREA' || !t.classList.contains('pp-ne-in') || !ev.dataTransfer
                     || !(ev.dataTransfer.files && ev.dataTransfer.files.length)) { return; }
@@ -12722,7 +14052,7 @@ window.PmPortalBoot = function () {
         }
         document.addEventListener('keydown', function onNedKey(ev) {
             if (!alive()) { document.removeEventListener('keydown', onNedKey); return; }
-            if (ev.key === 'Escape' && !NED.el.hidden) { nedClose(); }
+            if (ppEscKey(ev) && !NED.el.hidden) { nedClose(); }
             if ((ev.metaKey || ev.ctrlKey) && ev.key === 'Enter' && !NED.el.hidden) {
                 ev.preventDefault(); nedSave();
             }
@@ -12740,6 +14070,10 @@ window.PmPortalBoot = function () {
     window.openNeditOverlay = function (table, id) {
         var scr = parseHash().path;
         if (table === D.issue_table && (scr === 'board' || scr === 'gantt')) {
+            // A card opens the issue over the board (the panel from the
+            // right; its 編集 is the editor). With no panel on the page, the
+            // editor over the board as before.
+            if (ppPanelOpenFromScreen(scr, id)) { return; }
             goEditOver(scr, id);
             return;
         }
@@ -12779,10 +14113,12 @@ window.PmPortalBoot = function () {
                     // Only from the chart itself - a link inside an open panel
                     // still means the issue, which is what it says.
                     if (parseHash().path === 'gantt' && (!NED.el || NED.el.hidden)) {
+                        // the issue over the chart (the panel), else the editor
+                        if (ppPanelOpenFromScreen('gantt', id)) { return; }
                         goEditOver('gantt', id);
                         return;
                     }
-                    location.hash = 'issue-' + id;
+                    ppHashGo('issue-' + id);
                 });
             }
             if (act === 'edit') {
@@ -12792,13 +14128,13 @@ window.PmPortalBoot = function () {
         }
         if (table === D.wiki_table) {
             if (id === 'create') { return handled(function () { openNcreate(D.wiki_table); }); }
-            if (/^\d+$/.test(id) && !act) { return handled(function () { location.hash = 'wiki-' + id; }); }
+            if (/^\d+$/.test(id) && !act) { return handled(function () { ppHashGo('wiki-' + id); }); }
             if (act === 'edit') { return handled(function () { openNedit(D.wiki_table, id); }); }
             if (act === 'compare') { return handled(function () { formModal(href, L.m_history, ''); }); }
         }
         if (table === D.project_table && String(id) === String(D.project.id)) {
             if (act === 'edit') { return handled(function () { openNedit(D.project_table, id); }); }
-            if (!act) { return handled(function () { location.hash = 'home'; }); }
+            if (!act) { return handled(function () { ppHashGo('home'); }); }
         }
         return false;
     }
@@ -12945,7 +14281,7 @@ window.PmPortalBoot = function () {
         nav.querySelector('.pp-kb-prev').disabled = x <= 2;
         nav.querySelector('.pp-kb-next').disabled = x >= max - 2;
         // the column whose left edge is nearest the view's
-        var best = null;
+        var best = /** @type {any} */ (null);
         nav.querySelectorAll('.pp-kb-chip').forEach(function (c) {
             var col = scroll.querySelector('.kb-col[data-col="' + c.getAttribute('data-col') + '"]');
             var d = col ? Math.abs(col.offsetLeft - x) : Infinity;
@@ -13066,6 +14402,13 @@ window.PmPortalBoot = function () {
             p: String((D.project && D.project.name) || ''),
             t: Date.now()
         };
+        // its parent issue, when it is one of this project's (the lists of 最近見た show it)
+        var parent = i.parent ? issueById(i.parent) : null;
+        if (parent) {
+            entry.pk = String(parent.key || '');
+            entry.ps = String(parent.subject || '').replace(/\s+/g, ' ').slice(0, 60);
+            entry.pu = pageUrl().replace(/^https?:\/\/[^\/]+/, '') + '#issue-' + keyRef(parent);
+        }
         var key = 'pp_recent.u' + String(D.me || 0);
         var list = [];
         try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { list = []; }
@@ -13109,6 +14452,18 @@ window.PmPortalBoot = function () {
         // BACK-1: the screen an issue was opened from, for its 「←」 button
         // (another issue keeps the one it had: ‹ › and links between issues).
         if (scr === 'issue' && currentScreen !== 'issue') { BACK.from = backFrom(currentScreen); }
+        // Whether one step back in the history is where the issue was opened from: a screen of
+        // this page (step), or the page of the portal this one was reached from (came). A move
+        // on from the issue ends both: the button then leads to the list, as it always did.
+        if (scr === 'issue') {
+            if (currentScreen !== null && currentScreen !== 'issue') { BACK.step = true; BACK.came = false; }
+            // shown again from the issue's screen (another issue, the editor's address, a
+            // comment's): another entry of the history is between here and the list
+            else if (currentScreen === 'issue') { BACK.step = false; BACK.came = false; }
+        } else if (currentScreen !== null) {
+            BACK.step = false;
+            BACK.came = false;
+        }
         if (scr === 'issues' && currentScreen === 'issue' && currentIssue !== null) { BACK.flash = String(currentIssue); }
         // Park where this screen was before leaving it.
         if (scrollKey !== null) { SCROLL_POS[scrollKey] = window.scrollY; }
@@ -13122,6 +14477,9 @@ window.PmPortalBoot = function () {
         el.classList.add('on');
         currentScreen = scr;
         lastTabSave(scr);
+        // the feed of ホーム, if it was left for when ホーム is shown
+        if (scr === 'home') { ppAfterPaint(feedPendingRun); }
+        avRelease();
         if (scr !== 'issue') { detailEpoch++; cmtSetBusy(false); }
         // Read-only while archived: the comment, status and upload routes all
         // refuse, so the composer is not offered rather than offered and
@@ -13130,6 +14488,8 @@ window.PmPortalBoot = function () {
         ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
         if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
         if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        // the list is on the screen: the screens of its rows (issue-detail.js)
+        if (scr === 'issues') { ppListWarm(); }
         // renderWiki names the page it landed on, which beats "Wiki".
         if (scr !== 'wiki') { setTitle(screenTitle(scr, issueId)); }
         var bucket = scrollBucket(scr, issueId);
@@ -13165,7 +14525,30 @@ window.PmPortalBoot = function () {
     var scrollKey = null;
     // BACK-1: where an issue's 「←」 goes back to, and the issue to light up
     // in the list on the way back.
-    var BACK = { from: 'issues', flash: null };
+    var BACK = { from: 'issues', flash: null, step: false, came: ppCameFromPortal() };
+    // This page was reached from a page of the portal in this tab: through the admin's page
+    // loading (the page left says so, issue-panel.js), or read whole with that page as where it
+    // came from. Not a new tab (nothing to go back to), not the panel's frame.
+    function ppCameFromPortal() {
+        try {
+            if (PP_FRAME || !window.history || history.length < 2) { return false; }
+            if (window.ppPrevPm === true) { window.ppPrevPm = null; return true; }
+            if (window.ppPrevPm === false) { return false; }
+            var portal = document.createElement('a');
+            portal.href = String((D.urls && D.urls.projects) || '');
+            var from = document.createElement('a');
+            from.href = String(document.referrer || '');
+            if (!document.referrer || !portal.pathname || from.host !== location.host) { return false; }
+            var base = portal.pathname.replace(/\/+$/, '');
+            return from.pathname === base || from.pathname.indexOf(base + '/') === 0;
+        } catch (e) { return false; }
+    }
+    // The button of an issue's own screen goes one step back in the history when that is
+    // where the issue was opened from (the list comes back as it was: its conditions, its
+    // order, its place), else to the list.
+    function backByHistory() {
+        return !PP_FRAME && (BACK.step || BACK.came) && !!window.history && history.length > 1;
+    }
     // A screen that has a list or a view of the issues to go back to; any
     // other (an issue opened from a link, the search, another page) goes back
     // to the list.
@@ -13189,9 +14572,20 @@ window.PmPortalBoot = function () {
     }
     function backButton(cls) {
         var t = backTarget(BACK.from);
-        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(t.tip) + '" aria-label="' + esc(t.tip) + '">' +
-            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(t.label) + '</span></a>';
+        // "Back" whichever way it goes; the tip says where to when that is known (the list, the board ...)
+        var word = L.back_btn || t.label;
+        var tip = backByHistory() && BACK.came && !BACK.step ? word : t.tip;
+        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(word) + '</span></a>';
     }
+    // A plain click on it: one step back when that is where the issue was opened from.
+    root.addEventListener('click', function (ev) {
+        var back = ev.target.closest ? ev.target.closest('.pp-back') : null;
+        if (!back || back.classList.contains('pp-wback') || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        if (!backByHistory()) { return; }
+        ev.preventDefault();
+        history.back();
+    });
     // Back in the list: the issue just left, lit up for a moment and in view.
     // Called by show() once the list is on screen (BACK-3: it used to wait
     // for the list's next render, which going back does not do).
@@ -13263,7 +14657,9 @@ window.PmPortalBoot = function () {
         row.scrollLeft = Math.max(0, Math.min(want, row.scrollWidth - row.clientWidth));
     }
     function parseHash() {
-        var raw = (location.hash || '#home').slice(1);
+        // Under the panel of an issue the address names that issue, and the
+        // screen is still the one the panel was opened over (PP_UNDER).
+        var raw = ((PP_UNDER !== null ? PP_UNDER : location.hash) || '#home').slice(1);
         var q = raw.indexOf('?');
 
         return {
@@ -13323,7 +14719,26 @@ window.PmPortalBoot = function () {
         // nedClose() clears NED_HASH when it closes, and leaves it alone when
         // the reader keeps editing - so the address can simply go back.
         if (nedClose()) { return; }
-        location.hash = at;
+        ppHashGo(at);
+    }
+    var PP_LIGHT_ROUTED = false;
+    // A light page holds its own issue whole. The issues above it (the trail) and beside it
+    // (the related ones) are there by name alone - their other children are not - so an issue
+    // shown from them had only the children this page happens to hold (a parent opened from
+    // its child: that child and no other). Whole too: the issues under the page's own, down to
+    // the last level whose children the server read (lightIssues(): five levels, LIGHT_MAX
+    // issues), and any issue once the project's issues were read (ppLightFull).
+    function lightHolds(id) {
+        if (!D.light || D.light.full || !D.light.id) { return true; }
+        var own = String(D.light.id);
+        if (String(id) === own) { return true; }
+        if ((D.issues || []).length >= 200) { return false; }
+        var at = issueById(id);
+        for (var level = 1; at && level <= 4; level++) {
+            if (String(at.parent || '') === own) { return true; }
+            at = at.parent ? issueById(at.parent) : null;
+        }
+        return false;
     }
     function route() {
         var h = parseHash();
@@ -13340,9 +14755,48 @@ window.PmPortalBoot = function () {
         // scrolls to the comment and marks it.
         var cm = path.match(/^comment-(\d+)$/);
         if (cm) { commentRoute(cm[1]); return; }
+        // The panel shows an issue and nothing else: a move to any other
+        // screen (the list after a delete, a link of the trail) closes it.
+        // The form for a new issue (a child, a copy) stays: it ends on the
+        // issue it made.
+        if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
+        // A light page outside the panel (the issue's own page reached from another page)
+        // has the issue and nothing else of the project: any other screen is the whole page.
+        if (!PP_FRAME && D.light && !/^issue-/.test(path) && path !== 'new') { ppLightWhole(); return; }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
+            // An issue the light page has by name alone (its parent, a related one) is read
+            // as one it does not hold: its own light page, with all of its children.
+            var lightPart = id !== null && !lightHolds(id);
+            if (lightPart && PP_FRAME) { id = null; }
+            if (id === null && PP_FRAME && D.light) {
+                // A light page (the panel) holds one issue and the ones it names. The page's
+                // own issue under a name only the server knows (an older key) is that issue.
+                // Any other issue is asked of the page above: it reads that issue's own light
+                // page. No issue at all: it may not be read, or is not there.
+                var lightOwn = '';
+                try { lightOwn = new URLSearchParams(location.search).get('pp_issue') || ''; } catch (e) { lightOwn = ''; }
+                if (D.light.id && lightOwn.toUpperCase() === String(m[1]).toUpperCase()) {
+                    id = String(D.light.id);
+                } else {
+                    ppPanelTell(D.light.id ? 'open' : 'missing', { url: pageUrl() + '#issue-' + m[1] + (h.query ? '?' + h.query : '') });
+                    return;
+                }
+            }
+            if (!PP_FRAME && D.light) {
+                // The light page outside the panel: its own issue, under whatever name the
+                // address has for it (the server knew it by that name) - the first time. An
+                // issue this page does not hold is on the project's whole page.
+                var lightFirst = !PP_LIGHT_ROUTED;
+                PP_LIGHT_ROUTED = true;
+                if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { ppLightWhole(); return; }
+                // (not on the page's first route: the page just read for this address is the
+                // server's answer to it - should the two read a name as different issues, it
+                // is shown from what the page has, not asked for again and again)
+                else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the
@@ -13366,6 +14820,11 @@ window.PmPortalBoot = function () {
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {
                 path = 'issue-' + keyRef(canon);
                 history.replaceState(null, '', '#' + path + (h.query ? '?' + h.query : ''));
+            }
+            if (id === null && ppPanelTell('missing')) {
+                // In the panel there is no list to land on: it says the issue
+                // was not found.
+                return;
             }
             if (id === null) {
                 // A key this project is not carrying: a stale bookmark, or a
@@ -13438,7 +14897,7 @@ window.PmPortalBoot = function () {
     }
     function commentRoute(cid) {
         var to = function (hash) {
-            if (history.replaceState) { history.replaceState(null, '', hash); } else { location.hash = hash; }
+            if (history.replaceState) { history.replaceState(null, '', hash); } else { ppHashGo(hash); }
             route();
         };
         var found = null;
@@ -13470,6 +14929,7 @@ window.PmPortalBoot = function () {
             : '';
         NED_BACK = nedBackFrom(from);
         route();
+        ppPanelRefocus();
         // The other moment the screen is likely to be behind. These tabs never
         // leave the page, so nothing in the browser announces the move - and
         // the board and the gantt are edited inside their own page, which
@@ -13492,7 +14952,7 @@ window.PmPortalBoot = function () {
         // Read as "show me this again" it is the same request as arriving, and
         // gets the same answer.
         if (scr === parseHash().path) { checkStamp(CHECK_GAP_NAV); }
-        location.hash = scr;
+        ppHashGo(scr);
     });
     // Pointing at the board tab is about as clear a statement of intent as
     // there is, and the widget behind it takes the best part of a second to
@@ -13500,11 +14960,26 @@ window.PmPortalBoot = function () {
     // the cursor arriving and the click - and if the warm-up is already in
     // the background queue, waiting its turn behind a pause, this is what
     // takes it out and runs it now.
+    //
+    // Pointing, not passing: the pointer has to rest on the tab a moment, and
+    // the page has to be drawn first. On a switch of the project the pointer
+    // crosses the tab row on its way from the project menu, and that alone
+    // asked for the gantt (half a second on the server) on every switch.
+    var TAB_WARM = { timer: null, scr: '' };
     document.getElementById('pp-tabs').addEventListener('mouseover', function (ev) {
         var t = ev.target.closest('.bl-tab');
-        if (!t) { return; }
-        var scr = t.getAttribute('data-scr');
-        if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        var scr = t ? t.getAttribute('data-scr') : '';
+        if (scr !== 'board' && scr !== 'gantt') { clearTimeout(TAB_WARM.timer); TAB_WARM.scr = ''; return; }
+        if (TAB_WARM.scr === scr) { return; }
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = scr;
+        TAB_WARM.timer = setTimeout(function () {
+            ppAfterPaint(function () { if (TAB_WARM.scr === scr) { ensureEmbed(scr); } });
+        }, 250);
+    });
+    document.getElementById('pp-tabs').addEventListener('mouseleave', function () {
+        clearTimeout(TAB_WARM.timer);
+        TAB_WARM.scr = '';
     });
     /* ---- hovercard: who that @ is, what that #123 is -------------------
        Two kinds, one panel. An issue card is drawn straight out of the rows
@@ -13643,7 +15118,7 @@ window.PmPortalBoot = function () {
         return label ? '<span class="bl-pill" style="background:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function plainTag(label) {
-        return label ? '<span class="bl-tag" style="background:#95a5a6">' + esc(label) + '</span>' : '';
+        return label ? '<span class="bl-tag" style="--bl-tag-c:#95a5a6">' + esc(label) + '</span>' : '';
     }
     function hcIssueHtml(i) {
         var parent = i.parent ? issueById(i.parent) : null;
@@ -13688,7 +15163,16 @@ window.PmPortalBoot = function () {
         if (own(HC_CACHE, key)) { HC_CACHE[key].then(done); return; }
         var url = D.urls.lightapi_base + '/card/' + kind + '/' + encodeURIComponent(id) +
             '?project=' + encodeURIComponent(D.project.id);
-        HC_CACHE[key] = fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+        // A pointer resting where the previous page had a link hovers over
+        // this one as soon as it is drawn: the card is asked for once the
+        // page's own drawing is done (ppAfterPaint), not in the middle of it.
+        HC_CACHE[key] = new Promise(function (resolve) { ppAfterPaint(resolve); })
+            .then(function () {
+                // in the line of the reader's own requests: one at a time
+                return ppQueue(function () {
+                    return fetch(url, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+                });
+            })
             .then(function (r) { return r.json(); })
             .then(function (res) {
                 if (!res || !res.ok) { delete HC_CACHE[key]; }   // a failure may be asked again
@@ -13722,18 +15206,33 @@ window.PmPortalBoot = function () {
             hcOpen(anchor, hcUserHtml(uid, res));
         });
     }
+    // The card opens for a pointer that was moved onto the link and stayed there. A link
+    // drawn under a pointer that is standing still - the row that was clicked, where the
+    // issue then appears - gets a mouseover too, with no hand behind it: that one arms
+    // nothing (it used to ask the server for a card nobody was looking for). The wait is
+    // long enough that a sweep across a paragraph of mentions opens nothing; leaving the
+    // link before it is over cancels it.
+    var HC_WAIT = 350;
     root.addEventListener('mouseover', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
+        HC.over = card;
+        HC.armed = null;
+    });
+    root.addEventListener('mousemove', function (ev) {
+        var card = HC.over && ev.target.closest ? ev.target.closest('.pp-card') : null;
+        if (!card || card !== HC.over || HC.armed === card) { return; }
+        HC.armed = card;
         clearTimeout(HC.timer);
-        // Long enough that a sweep across a paragraph of mentions opens
-        // nothing, short enough that stopping on one feels immediate.
-        HC.timer = setTimeout(function () { hcShow(card); }, 120);
+        HC.timer = setTimeout(function () { if (HC.over === card) { hcShow(card); } }, HC_WAIT);
     });
     root.addEventListener('mouseout', function (ev) {
         var card = ev.target.closest('.pp-card');
         if (!card) { return; }
         var to = ev.relatedTarget;
+        if (to && card.contains(/** @type {Node} */ (to))) { return; }
+        HC.over = null;
+        HC.armed = null;
         if (to && HC.el && (HC.el === to || HC.el.contains(to))) { return; }
         clearTimeout(HC.timer);
         HC.timer = setTimeout(hcHide, 180);
@@ -13746,7 +15245,7 @@ window.PmPortalBoot = function () {
     }, true);
     document.addEventListener('keydown', function onHcKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onHcKey); hcHide(); return; }
-        if (ev.key === 'Escape' && HC.el && !HC.el.hidden) { hcHide(); }
+        if (ppEscKey(ev) && HC.el && !HC.el.hidden) { hcHide(); }
     });
 
     // Hover on any form-modal link warms the standby iframe for that URL
@@ -13770,7 +15269,17 @@ window.PmPortalBoot = function () {
         if (!editHit && !createTable) { return null; }
         return { edit: editHit, create: createTable, url: url };
     }
+    // The form for a new issue is read when its button (an address, #new) is pointed at
+    // or pressed - not when the project opens, as it used to be for every reader.
+    var newFormWarmed = false;
+    function nedWarmNewOn(ev) {
+        var add = ev.target && ev.target.closest ? ev.target.closest('a[href="#new"]') : null;
+        if (!add) { return false; }
+        if (!newFormWarmed || ev.type === 'mousedown') { newFormWarmed = true; nedPrewarmCreateForm(D.issue_table); }
+        return true;
+    }
     root.addEventListener('mouseover', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         // First: native-modal prefetch (edit rows / create rows). This
@@ -13805,6 +15314,7 @@ window.PmPortalBoot = function () {
     // the gap for users who hovered too briefly to trip the 150ms timer
     // (or clicked with keyboard focus after tabbing over).
     root.addEventListener('mousedown', function (ev) {
+        if (nedWarmNewOn(ev)) { return; }
         var link = ev.target.closest('.pp-mlink');
         if (!link) { return; }
         var nedHit = nedHoverDispatch(link);
@@ -13858,6 +15368,10 @@ window.PmPortalBoot = function () {
         // without a second listener watching the whole document.
         var cmenuBtn = ev.target.closest('.pp-cmenu');
         var wanted = cmenuBtn ? cmenuBtn.parentNode.querySelector('.m') : null;
+        // The delete entry asks a second time in place ("click again"): its first click must leave
+        // its menu open for the question to be read and clicked, as the issue's menu does.
+        var cdelInMenu = ev.target.closest('#pp-d-timeline .cmenu .pp-cdel');
+        if (cdelInMenu) { wanted = cdelInMenu.closest('.m'); }
         document.querySelectorAll('#pp-d-timeline .cmenu .m').forEach(function (m) {
             if (m !== wanted) { m.hidden = true; }
         });
@@ -14028,7 +15542,7 @@ window.PmPortalBoot = function () {
             ev.preventDefault();
             var wid = wikiNode.getAttribute('data-wiki');
             if (location.hash === '#wiki-' + wid) { renderWiki(wid); }
-            else { location.hash = 'wiki-' + wid; }
+            else { ppHashGo('wiki-' + wid); }
             return;
         }
         var row = ev.target.closest('tr[data-issue]');
@@ -14038,14 +15552,15 @@ window.PmPortalBoot = function () {
             // an open inline editor is clicked into, not navigated away from
             if (ev.target.closest('.pp-ed-in')) { return; }
             var hash = issueHash(row.getAttribute('data-issue'));
-            // On an editable cell the click waits a moment: a double-click
-            // there edits the cell instead of opening the issue (edCell).
-            if (BULK_ON && ev.target.closest('td[data-ed]')) {
-                clearTimeout(ED_NAV_TIMER);
-                ED_NAV_TIMER = setTimeout(function () { location.hash = hash; }, 280);
-                return;
-            }
-            location.hash = hash;
+            // A plain click opens the issue over the list (the panel from
+            // the right); with no panel on the page, the issue's own screen.
+            // An editable cell never gets here: one click there opens its
+            // picker (list-events.js), so the subject, the key and the cells
+            // that cannot be changed in place are the ways into the issue.
+            var rowId = row.getAttribute('data-issue');
+            // With Ctrl / Cmd / Shift held, as it was: the issue's own screen.
+            var held = ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey;
+            if (held || !ppPanelOpenFromList(rowId)) { ppHashGo(hash); }
         }
     });
     document.getElementById('pp-cmt-submit').addEventListener('click', function () { postComment(); });
@@ -14139,6 +15654,14 @@ window.PmPortalBoot = function () {
     document.getElementById('pp-qchips').addEventListener('click', function (ev) {
         var b = ev.target.closest('.bl-qchip');
         if (!b) { return; }
+        // ほか▾: the chips that wait there, as a menu under it
+        if (b.hasAttribute('data-qmore')) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            var r = b.getBoundingClientRect();
+            ctxOpen(r.left, r.bottom + 2, qchipMoreItems());
+            return;
+        }
         // Clicking the chip that is already on turns it off - a chip row with
         // no way back to "everything" is a trap.
         var key = b.getAttribute('data-q');
@@ -14159,19 +15682,29 @@ window.PmPortalBoot = function () {
             afterFilterChange();
         });
     });
-    // The optional columns: the menu opens under its button, a tick shows or
-    // hides one column and is remembered for the next visit.
+    // 表示 (the optional columns and 件名を折り返す): the menu opens under its button, a tick
+    // shows or hides one column, or wraps the subjects, and is remembered for the next visit.
     (function () {
         var btn = document.getElementById('pp-oc-btn');
         var menu = document.getElementById('pp-oc-menu');
         if (!btn || !menu) { return; }
+        listWrapApply();
         btn.addEventListener('click', function (ev) {
             ev.stopPropagation();
+            // one menu of the bar open at a time
+            fbarMenu(false);
+            sfMenu(false);
             menu.hidden = !menu.hidden;
             btn.setAttribute('aria-expanded', menu.hidden ? 'false' : 'true');
         });
         menu.addEventListener('click', function (ev) { ev.stopPropagation(); });
         menu.addEventListener('change', function (ev) {
+            // 件名を折り返す: only the look of the rows changes, nothing is drawn again
+            if (ev.target && ev.target.id === 'pp-lv-wrap') {
+                listWrapSave(!!ev.target.checked);
+                listWrapApply();
+                return;
+            }
             var k = ev.target && ev.target.getAttribute('data-ocol');
             if (!k) { return; }
             if (ev.target.checked) { OCOL_ON[k] = true; } else { delete OCOL_ON[k]; }
@@ -14180,9 +15713,14 @@ window.PmPortalBoot = function () {
         });
         document.addEventListener('click', function onPpOc() {
             if (!alive()) { document.removeEventListener('click', onPpOc); return; }
-            if (!menu.hidden) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+            ocMenuClose();
         });
     })();
+    function ocMenuClose() {
+        var menu = document.getElementById('pp-oc-menu');
+        var btn = document.getElementById('pp-oc-btn');
+        if (menu && !menu.hidden) { menu.hidden = true; if (btn) { btn.setAttribute('aria-expanded', 'false'); } }
+    }
     // Clicking the column already in charge turns it around; clicking any
     // other one takes over, ascending, which is the direction a reader means
     // by "sort by this".
@@ -14208,7 +15746,8 @@ window.PmPortalBoot = function () {
             if (th) { ev.preventDefault(); applySort(th.getAttribute('data-sort')); }
         });
     }
-    document.getElementById('pp-f-clear').addEventListener('click', function () {
+    // すべて外す (the conditions line), and the way out of a list emptied by its filters
+    function filtersReset() {
         FILTER_FIELDS.forEach(function (k) { FILTER[k] = ''; });
         SORT.by = SORT_DEF.by;
         SORT.dir = SORT_DEF.dir;
@@ -14219,7 +15758,7 @@ window.PmPortalBoot = function () {
         try { localStorage.removeItem(FILTER_KEY); localStorage.removeItem(SORT_KEY); } catch (e) { /* ignore */ }
         afterFilterChange();
         toast(L.f_cleared);
-    });
+    }
     // The old single slot, now a switch inside the saved-conditions menu:
     // "open this list like this next time".
     document.getElementById('pp-f-save').addEventListener('change', function () {
@@ -14236,6 +15775,8 @@ window.PmPortalBoot = function () {
     });
     document.getElementById('pp-sf-btn').addEventListener('click', function (ev) {
         ev.stopPropagation();
+        fbarMenu(false);
+        ocMenuClose();
         sfMenu(document.getElementById('pp-sf-menu').hidden);
     });
     document.getElementById('pp-sf-menu').addEventListener('click', function (ev) {
@@ -14285,7 +15826,7 @@ window.PmPortalBoot = function () {
     function setFilterVal(id, v) {
         var el = document.getElementById(id);
         if (!el) { return; }
-        var made = el.querySelector('option.pp-fmulti');
+        var made = /** @type {HTMLOptionElement} */ (el.querySelector('option.pp-fmulti'));
         if (String(v).indexOf(',') >= 0) {
             var head = (el.options[0] ? el.options[0].text.split(':')[0] : '');
             if (!made) {
@@ -14336,7 +15877,7 @@ window.PmPortalBoot = function () {
             document.removeEventListener('keydown', esc1);
         }
         function away(ev) { if (!box.contains(ev.target)) { close(); } }
-        function esc1(ev) { if (ev.key === 'Escape') { close(); sel.focus(); } }
+        function esc1(ev) { if (ppEscKey(ev)) { close(); sel.focus(); } }
         document.addEventListener('mousedown', away, true);
         document.addEventListener('keydown', esc1);
         box.addEventListener('click', function (ev) {
@@ -14398,7 +15939,7 @@ window.PmPortalBoot = function () {
         var anyUnread = ids.some(function (k) { return !!(issueById(k) || {}).unread; });
         var items = [];
         if (ids.length === 1) {
-            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = issueHash(id); } });
+            items.push({ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo(issueHash(id)); } });
         }
         items.push(anyUnread
             ? { l: L.ctx_read + (ids.length > 1 ? ' (' + ids.length + ')' : ''), i: 'fa-envelope-open-o', f: function () { ids.slice(0, 100).forEach(function (k) { markRead(k, true); }); } }
@@ -14413,7 +15954,7 @@ window.PmPortalBoot = function () {
             }
             if (row.editable !== false) {
                 // the editor lives in the issue's own screen: go there with ?edit, as the address of the editor does
-                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { location.hash = '#' + issueHash(id) + '?edit'; } });
+                items.push({ l: L.ctx_change_parent, i: 'fa-sitemap', f: function () { ppHashGo('#' + issueHash(id) + '?edit'); } });
             }
             items.push({ l: L.ctx_copy_link, i: 'fa-link', f: function () { copyText(issuePageUrl(id), L.link_copied); } });
             items.push(row.my_fav
@@ -14491,7 +16032,7 @@ window.PmPortalBoot = function () {
             ev.preventDefault();
             var wid = nd.getAttribute('data-wiki');
             var below = wikiBelow(wid);
-            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { location.hash = 'wiki-' + wid; } }];
+            var items = [{ l: L.ctx_open, i: 'fa-external-link', f: function () { ppHashGo('wiki-' + wid); } }];
             if (below.length) {
                 items.push(wikiFolded(wid)
                     ? { l: L.tree_ctx_open_w, i: 'fa-caret-down', f: function () { wikiSet([wid], false, wid); } }
@@ -14547,34 +16088,72 @@ window.PmPortalBoot = function () {
         if (again) { again.focus(); }
     }
     // ---- inline cell edit, like Exment's Excel-style grid ----
-    // Double-click a status / type / priority / milestone / category / start
-    // / due cell: it turns into a picker (dates use the portal's calendar).
-    // Saved through the bulk-edit endpoint for this one issue, so the same
-    // server checks apply (permission per row, values of this project);
-    // Esc or clicking away cancels, a refused save flashes red.
-    var ED_NAV_TIMER = null;
-    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" title="' + esc(L.ed_hint) + '"' : ''; }
-    var ED_SRC = { st: 'pp-bk-st', ty: 'pp-bk-ty', pr: 'pp-bk-pr', ms: 'pp-bk-ms', cat: 'pp-f-cat' };
+    // One click (a tap) on a status / type / priority / milestone / category /
+    // start / due cell turns it into a picker right there (dates use the
+    // portal's calendar); so do its pencil, a double-click, and Enter on the
+    // focused cell. The issue opens from its subject or its key (and from the
+    // other cells of the row). Saved through the bulk-edit endpoint for this
+    // one issue, so the same server checks apply (permission per row, values
+    // of this project); Esc or clicking away cancels, a refused save flashes
+    // red. A reader who may not edit (BULK_ON off) gets no such cells: a click
+    // anywhere on the row opens the issue, as before.
+    var ED_OPEN = null;
+    function edAttr(f) { return BULK_ON ? ' data-ed="' + f + '" tabindex="0" title="' + esc(L.ed_hint) + '"' : ''; }
+    // The choices of a cell: [value, label] pairs read from the page's data (the
+    // project's statuses, types, priorities, milestones, categories, already in the
+    // reader's language). Not from the bulk edit's selects: those are only filled
+    // once a row is ticked, so with none ticked the picker held nothing but the
+    // stored value (a priority read 「3」 and nothing else could be chosen).
     function edOptions(field) {
-        var src = document.getElementById(ED_SRC[field]), out = [];
-        if (!src) { return out; }
-        Array.prototype.forEach.call(src.options, function (o) {
-            if (o.value === '' || o.value === '__none__') { return; }
-            out.push([o.value, o.textContent]);
-        });
+        var out = [];
+        if (field === 'st') {
+            stOwn().forEach(function (s) { out.push([String(s.k), String(s.l)]); });
+        } else if (field === 'ty' || field === 'pr') {
+            var map = field === 'ty' ? D.types : D.priorities;
+            metaKeys(map).forEach(function (k) { out.push([String(k), String(map[k].l)]); });
+        } else if (field === 'ms') {
+            Object.keys(D.milestones || {}).sort(function (a, b) {
+                return cmpText(msSortKey(a), msSortKey(b));
+            }).forEach(function (k) { out.push([String(k), String(D.milestones[k].l)]); });
+        } else if (field === 'cat') {
+            Object.keys(D.categories || {}).sort(function (a, b) {
+                return cmpText(String(D.categories[a]), String(D.categories[b]));
+            }).forEach(function (k) { out.push([String(k), String(D.categories[k])]); });
+        }
         return out;
     }
     function edCurrent(i, f) {
         if (f === 'cat') { return String((i.cat || [])[0] || ''); }
         return String(i[f] == null ? '' : i[f]);
     }
+    // A saved cell's value, in the shape the list rows carry it (buildIssueRow).
+    function edAdopt(id, f, v) {
+        var i = issueById(id);
+        if (!i) { return; }
+        var s = String(v == null ? '' : v);
+        if (f === 'cat') { i.cat = s ? [s] : []; }
+        else if (f === 'sd' || f === 'dd') { s = s.replace(/\//g, '-'); i[f] = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null; }
+        else { i[f] = s; }
+    }
+    // Another cell open for editing (not yet chosen or put back): a redraw now
+    // would take it away (its own close draws the list again, with this cell's value).
+    function edBusy() { return !!ED_OPEN; }
+    function edFind(id, f) {
+        var tr = document.querySelector('#pp-issue-rows tr[data-issue="' + String(id).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
+        return tr ? tr.querySelector('td[data-ed="' + String(f).replace(/[^a-z]/g, '') + '"]') : null;
+    }
+    // Back on the cell after the keyboard's edit, so Tab and Enter go on from there.
+    function edRefocus(id, f) {
+        var td = edFind(id, f);
+        if (td) { td.focus(); }
+    }
     function edFail(td, msg) {
         td.classList.remove('pp-ed-saving');
         td.classList.add('pp-ed-fail');
         toast(msg || L.bk_fail, true);
-        setTimeout(function () { if (alive()) { renderIssues(); } }, 800);
+        setTimeout(function () { if (alive() && !edBusy()) { renderIssues(); } }, 800);
     }
-    function edSave(td, id, f, v) {
+    function edSave(td, id, f, v, kb) {
         var set = {};
         if (f === 'cat') { set.cat = v ? [v] : ''; } else { set[f] = v; }
         td.classList.add('pp-ed-saving');
@@ -14586,27 +16165,59 @@ window.PmPortalBoot = function () {
             if (!alive()) { return; }
             if (!res || !res.ok || !res.updated) {
                 var why = res && Array.isArray(res.failed) && res.failed[0] ? res.failed[0].message : null;
-                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', 1) : null) : null));
+                edFail(td, why || (res && res.denied ? (L.bk_denied ? String(L.bk_denied).replace(':count', /** @type {any} */ (1)) : null) : null));
                 return;
+            }
+            // The row takes the saved value at once and the list is drawn again: the
+            // refresh below is skipped while rows are ticked (safeToRefresh), and the
+            // cell then stayed a picker as if nothing had been saved.
+            edAdopt(id, f, v);
+            if (!edBusy()) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
             }
             refreshData(true);
         }).fail(function (xhr) {
             if (alive()) { edFail(td, xhrErr(xhr, L.bk_fail)); }
         });
     }
-    function edCell(td) {
+    // kb: opened from the keyboard (Enter); the focus comes back to the cell after.
+    function edCell(td, kb) {
         var tr = td.closest('tr[data-issue]');
         var id = tr && tr.getAttribute('data-issue');
         var i = id && issueById(id);
-        if (!i || td.querySelector('.pp-ed-in')) { return; }
-        var f = td.getAttribute('data-ed'), cur = edCurrent(i, f), done = false;
+        if (!i || td.querySelector('.pp-ed-in') || td.classList.contains('pp-ed-saving')) { return; }
+        var f = td.getAttribute('data-ed');
+        // One cell at a time: the one open before is put back first (that draws the
+        // list again, so this cell is found again in the new rows).
+        if (ED_OPEN) {
+            ED_OPEN.cancel();
+            td = edFind(id, f);
+            if (!td) { return; }
+        }
+        var cur = edCurrent(i, f), done = false, me = {};
+        function finish() {
+            done = true;
+            if (ED_OPEN === me) { ED_OPEN = null; }
+        }
         function commit(v) {
             if (done) { return; }
-            done = true;
-            if (String(v) === cur) { renderIssues(); return; }
-            edSave(td, id, f, v);
+            finish();
+            if (String(v) === cur) {
+                renderIssues();
+                if (kb) { edRefocus(id, f); }
+                return;
+            }
+            edSave(td, id, f, v, kb);
         }
-        function cancel() { if (!done) { done = true; renderIssues(); } }
+        function cancel() {
+            if (done) { return; }
+            finish();
+            renderIssues();
+            if (kb) { edRefocus(id, f); }
+        }
+        me.cancel = cancel;
+        ED_OPEN = me;
         td.textContent = '';
         if (f === 'sd' || f === 'dd') {
             var inp = document.createElement('input');
@@ -14616,7 +16227,7 @@ window.PmPortalBoot = function () {
             if (window.ppDateField) { window.ppDateField(inp, 'date'); }
             inp.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter') { e.preventDefault(); commit(inp.value.trim()); }
-                else if (e.key === 'Escape') { cancel(); }
+                else if (ppEscKey(e)) { cancel(); }
             });
             inp.addEventListener('change', function () { commit(inp.value.trim()); });
             if (window.jQuery) { jQuery(inp).on('dp.change', function () { commit(inp.value.trim()); }); }
@@ -14643,18 +16254,42 @@ window.PmPortalBoot = function () {
         });
         td.appendChild(sel);
         sel.addEventListener('change', function () { commit(sel.value); });
-        sel.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cancel(); } });
-        sel.addEventListener('blur', function () { setTimeout(function () { if (!done) { cancel(); } }, 150); });
+        sel.addEventListener('keydown', function (e) { if (ppEscKey(e)) { cancel(); } });
+        // Away from the picker: put the cell back. Not while it still has the focus (a
+        // blur seen while its list opens and closes again leaves it focused).
+        sel.addEventListener('blur', function () { setTimeout(function () { if (!done && document.activeElement !== sel) { cancel(); } }, 150); });
         sel.focus();
     }
     document.getElementById('pp-issue-rows').addEventListener('dblclick', function (ev) {
         if (!BULK_ON) { return; }
         var td = ev.target.closest('td[data-ed]');
         if (!td || ev.target.closest('.pp-tgl')) { return; }
-        clearTimeout(ED_NAV_TIMER);
         ev.preventDefault();
         ev.stopPropagation();
         edCell(td);
+    });
+    // One click (or a tap) on an editable cell: its picker, here; the row's own
+    // click (events.js, which opens the issue) does not see it. Kept for the row:
+    // a link in the cell, the open picker itself, and a click with Ctrl / Cmd /
+    // Shift / Alt held (the issue's own screen, as before).
+    document.getElementById('pp-issue-rows').addEventListener('click', function (ev) {
+        if (!BULK_ON) { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target.closest('a[href], .pp-ed-in, .pp-tgl')) { return; }
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        ev.stopPropagation();
+        edCell(td);
+    });
+    // Enter (or F2, as in a sheet) on a focused cell opens its picker; Esc in the
+    // picker puts the cell back and the focus on it.
+    document.getElementById('pp-issue-rows').addEventListener('keydown', function (ev) {
+        if (!BULK_ON || ev.altKey || ev.ctrlKey || ev.metaKey) { return; }
+        if (ev.key !== 'Enter' && ev.key !== 'F2') { return; }
+        var td = ev.target.closest('td[data-ed]');
+        if (!td || ev.target !== td) { return; }
+        ev.preventDefault();
+        ev.stopPropagation();
+        edCell(td, true);
     });
 
     // Double-click a ▼/▶: everything opens or closes. The
@@ -14759,17 +16394,6 @@ window.PmPortalBoot = function () {
             toast((e && e.message) || L.f_dl_fail, true);
         });
     }
-    document.getElementById('pp-jump').addEventListener('input', function () {
-        FILTER.kw = this.value;
-        if (parseHash().path !== 'issues') {
-            if (!this.value) { return; }
-            // Switching to the list from another tab: the hash change re-routes,
-            // and route() renders and mirrors the filter into the URL from there.
-            location.hash = 'issues';
-            return;
-        }
-        afterFilterChange();
-    });
     document.getElementById('pp-bd-select').addEventListener('change', function () {
         renderBurndown(parseInt(this.value, 10) || 0);
     });
@@ -14836,12 +16460,16 @@ window.PmPortalBoot = function () {
         if (document.querySelector(addSel)) {
             out.push({ g: L.kh_list, l: L.add_issue, k: 'a', run: palPress(addSel) });
         }
-        if (document.getElementById('pp-jump')) {
+        if (document.getElementById('pp-f-kw')) {
             out.push({ g: L.kh_list, l: L.kh_search, k: '/', run: function () {
-                var jump = document.getElementById('pp-jump');
+                // the keyword filter of the issue list (the list first, when another screen is shown)
                 var tab = root.querySelector('.bl-tab[data-scr="issues"]');
-                if (tab && String(currentScreen) !== 'issues') { tab.click(); }
-                if (jump) { jump.focus(); }
+                var go = tab && String(currentScreen) !== 'issues';
+                if (go) { tab.click(); }
+                setTimeout(function () {
+                    var kw = document.getElementById('pp-f-kw');
+                    if (kw) { kw.focus(); }
+                }, go ? 60 : 0);
             } });
         }
         if (String(currentScreen) === 'issue' && currentIssue !== null) {
@@ -14881,7 +16509,7 @@ window.PmPortalBoot = function () {
         if (!det || !det.editable || !D.me || typeof qfApply !== 'function') { return null; }
         var i = issueById(currentIssue) || det.issue;
         if (!i) { return null; }
-        var was = (qfValue(i, 'as') || []).map(String);
+        var was = (/** @type {any} */ (qfValue(i, 'as')) || []).map(String);
         if (was.indexOf(String(D.me)) >= 0) { return null; }
         var issueId = currentIssue;
         return function () {
@@ -14905,7 +16533,7 @@ window.PmPortalBoot = function () {
         if (!q) { return []; }
         var rows = (D.issues || []).map(function (i) { return { label: i.subject, key: i.key, id: i.id }; });
         return taMatch(rows, q).slice(0, PAL_ISSUES).map(function (r) {
-            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { location.hash = issueHash(r.id); } };
+            return { g: L.pal_issues, l: r.label, k: '', key: r.key, run: function () { ppHashGo(issueHash(r.id)); } };
         });
     }
     function palRender() {
@@ -14977,7 +16605,7 @@ window.PmPortalBoot = function () {
             } else if (ev.key === 'Enter') {
                 ev.preventDefault();
                 palRun(PAL.at);
-            } else if (ev.key === 'Escape') {
+            } else if (ppEscKey(ev)) {
                 ev.preventDefault();
                 ev.stopPropagation();
                 palOpen(false);
@@ -15175,7 +16803,7 @@ window.PmPortalBoot = function () {
     });
     document.addEventListener('keydown', function onPpMdEsc(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpMdEsc); return; }
-        if (ev.key !== 'Escape') { return; }
+        if (!ppEscKey(ev)) { return; }
         var open = document.querySelector('.pp-md-sheet:not([hidden])');
         if (!open) { return; }
         ev.preventDefault();
@@ -15266,6 +16894,8 @@ window.PmPortalBoot = function () {
         // c write a comment.
         if (String(currentScreen) === 'issue') {
             var issueKey = { '[': '.bl-inav a:first-child:not(.off)', ']': '.bl-inav a:last-child:not(.off)', e: '.bl-dhead .pp-mlink' };
+            // in the panel the one before / after is the panel's (the order of the list it was opened from)
+            if (PP_FRAME && (k === '[' || k === ']')) { ev.preventDefault(); ppPanelTell(k === '[' ? 'prev' : 'next'); return; }
             if (own(issueKey, k)) {
                 var hit = document.querySelector('#pp-d-main ' + issueKey[k]);
                 if (hit) { ev.preventDefault(); hit.click(); }
@@ -15277,9 +16907,11 @@ window.PmPortalBoot = function () {
                 return;
             }
         }
+        // / : the keyword filter of the issue list while the list is shown; on the other
+        // screens the top bar's search has it (topbar.js), which finds issues of every project.
         if (ev.key === '/') {
-            var jump = document.getElementById('pp-jump');
-            if (jump) { ev.preventDefault(); jump.focus(); }
+            var kw = document.getElementById('pp-f-kw');
+            if (kw && kw.offsetParent !== null) { ev.preventDefault(); kw.focus(); kw.select(); }
         }
     });
 
@@ -15292,7 +16924,8 @@ window.PmPortalBoot = function () {
         rows.forEach(function (r, n) { if (r.classList.contains('pp-kbd-cur')) { at = n; } });
         if (step === 0) {
             if (at < 0) { return false; }
-            location.hash = issueHash(rows[at].getAttribute('data-issue'));
+            // as a click on the row: over the list
+            if (!ppPanelOpenFromList(rows[at].getAttribute('data-issue'))) { ppHashGo(issueHash(rows[at].getAttribute('data-issue'))); }
             return true;
         }
         var next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + step));
@@ -15369,7 +17002,7 @@ window.PmPortalBoot = function () {
         box.innerHTML = '<div class="in"><div class="hd"><span>' + esc(L.kh_title) + '</span>' +
             '<button type="button" class="x" aria-label="' + esc(L.m_close) + '">&times;</button></div>' +
             screenHelpHtml(currentScreen) +
-            KEY_HELP.map(function (g) {
+            KEY_HELP.map(function (/** @type {any} */ g) {
                 return '<div class="grp"><div class="gt">' + esc(L[g[0]]) + '</div>' + g[1].map(function (k) {
                     return '<div class="kr">' + String(k[0]).split(' ').map(function (x) { return '<kbd>' + esc(x) + '</kbd>'; }).join(' ') +
                         '<span>' + esc(L[k[1]] || k[1]) + '</span></div>';
@@ -15385,7 +17018,7 @@ window.PmPortalBoot = function () {
     }
     document.addEventListener('keydown', function onPpKeyHelp(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpKeyHelp); return; }
-        if (ev.key === 'Escape' && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
+        if (ppEscKey(ev) && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
         if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
         var t = ev.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
@@ -15399,7 +17032,7 @@ window.PmPortalBoot = function () {
     // - and the dock is nothing but fields.
     document.addEventListener('keydown', function onPpDockKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpDockKey); return; }
-        if (ev.key !== 'Escape' || ev.defaultPrevented) { return; }
+        if (!ppEscKey(ev) || ev.defaultPrevented) { return; }
         if (NED.el && !NED.el.hidden) { return; }
         if (!ppDockIsOpen()) { return; }
         ev.preventDefault();
@@ -15430,6 +17063,19 @@ window.PmPortalBoot = function () {
     renderFiles();
     syncUploadUi();
     nedDraftPurge();
+    // The projects opened lately, per person: the short project list of the dashboard reads them
+    // (no request; ids only).
+    try {
+        var recentPjKey = 'pp_recent_pj.u' + String(D.me || 0);
+        var recentPj = JSON.parse(localStorage.getItem(recentPjKey) || '[]');
+        var thisPj = String((D.project && D.project.id) || '');
+        if (!Array.isArray(recentPj)) { recentPj = []; }
+        if (thisPj !== '') {
+            recentPj = recentPj.filter(function (x) { return String(x) !== thisPj; });
+            recentPj.unshift(thisPj);
+            localStorage.setItem(recentPjKey, JSON.stringify(recentPj.slice(0, 8)));
+        }
+    } catch (e) { /* full or blocked */ }
     // A bare address (the project list, the dashboard, the top bar) opens the
     // tab last used. A hash is a link to somewhere and is followed as it is.
     if (!location.hash || location.hash === '#') {
@@ -15442,82 +17088,18 @@ window.PmPortalBoot = function () {
     route();
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
-    ppQueue.dropLow();
-    // Warming up pays off on the screens the user reads and clicks through.
-    // On the settings screen it is pure server load: nothing there opens an
-    // issue, a create form or the board. Checked when the timer fires, not
-    // when it is set, so landing on #settings and leaving is judged right.
-    function warmAllowed() {
-        var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-        // A tab nobody is looking at gets nothing warmed either.
-        return alive() && !document.hidden && scr !== 'settings';
-    }
-    setTimeout(function () { if (warmAllowed()) { prefetchDetails(); } }, 600);
-    // Warm the create-form schema so the first click on 課題の追加 / Wiki
-    // 新規 renders instantly. Subsequent opens read straight from cache.
-    setTimeout(function () {
-        if (!warmAllowed()) { return; }
-        nedPrewarmCreateForm(D.issue_table);
-        // the wiki create form is warmed on hover instead.
-    }, 1200);
-    // First-click accelerator: warm the edit forms the user is most
-    // likely to touch next so the very first 編集 / プロジェクト設定 click
-    // is a cache hit instead of a 1-2s cold round-trip. Priority order:
-    //   1. The row addressed by the URL hash (#issue-224 / #wiki-42),
-    //      fired synchronously so it beats an immediate click.
-    //   2. The current project (プロジェクト設定 target).
-    //   3. Top of the visible issue list, deferred to requestIdleCallback
-    //      so it never fights the initial render for the network.
-    // Capped at 5 prewarms total per page load to keep server pressure
-    // negligible, and skipped entirely on 2g / slow-2g connections.
-    (function schedulePrewarmOnLoad() {
-        var conn;
-        try { conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection; }
-        catch (e) { /* Safari private mode / unsupported */ }
-        if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
-        // Nothing speculative for a tab nobody is looking at.
-        if (document.hidden) { return; }
-        // 1 (was 3) - each warm-up is a full framework boot on the server.
-        var MAX = 1;
-        var fired = 0;
-        function fire(table, id) {
-            if (fired >= MAX) { return; }
-            if (!table || id === undefined || id === null || id === '') { return; }
-            var key = table + '::' + id;
-            if (NED.editFormCache[key] || NED.editFormInflight[key]) { return; }
-            fired++;
-            nedPrewarmEditForm(table, id);
-        }
-        var h = String(location.hash || '');
-        var mi = h.match(/^#issue-(\d+)/);
-        var mw = h.match(/^#wiki-(\d+)/);
-        if (mi) { fire(D.issue_table, mi[1]); }
-        else if (mw) { fire(D.wiki_table, mw[1]); }
-        // The board joins the queue here, ahead of everything speculative.
-        // Background work runs one job at a time with a pause between them,
-        // so a board queued behind five row warm-ups does not start for the
-        // better part of ten seconds - long after the click it was meant to
-        // save. It also costs about twice what any of them costs and is a
-        // whole screen one click away, where a row warm-up is a guess about
-        // a row nobody has opened. The row named by the address bar still
-        // goes first: whoever arrived on a link to it is already looking at
-        // it, and the board is not what they asked for.
-        // the board is no longer embedded in advance (the heaviest
-        // server-rendered page); ensureEmbed loads it when its tab is opened.
-        if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
-        var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
-        idle(function () {
-            if (!alive()) { return; }
-            // Only the rows the user can actually see are worth warming: on
-            // the settings or wiki screen the issue list is not even drawn.
-            var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-            if (scr !== 'home' && scr !== 'issues' && scr !== 'board') { return; }
-            var rows = D.issues || [];
-            for (var i = 0; i < rows.length && fired < MAX; i++) {
-                fire(D.issue_table, rows[i].id);
-            }
-        });
-    })();
+    // (not from the panel's frame: the line is the page's above, and its work is its own)
+    if (!PP_FRAME) { ppQueue.dropLow(); }
+    // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
+    ppPhaseStart();
+    // Nothing is asked of the server on the chance that it will be wanted. Opening a
+    // project used to queue, one after another, the screens of the issues around the open
+    // one, the form for a new issue, the project's own form and the form of the issue the
+    // address named: four requests behind the ones the reader was waiting for, each a whole
+    // start of the framework on the server (measured on a live site: the last one ended nine
+    // seconds after the page). An issue's screen is read when it is opened, and a form when
+    // its button is pointed at or pressed (events.js) - the same requests, only for what is
+    // used.
     // Warm the heavy tabs in the background so the first click on them
     // draws immediately. Kicked off after the detail prefetch and the form
     // warm so it never fights them for the network.

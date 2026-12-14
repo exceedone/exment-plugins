@@ -44,7 +44,7 @@ class PortalFiles
     public static function exists(): bool
     {
         if (static::$exists === null) {
-            static::$exists = class_exists(static::LIBRARY) && class_exists(static::WORKSPACE) && \Schema::hasTable(static::TABLE);
+            static::$exists = class_exists(static::LIBRARY) && class_exists(static::WORKSPACE) && PortalTables::hasTable(static::TABLE);
         }
         return static::$exists;
     }
@@ -57,8 +57,8 @@ class PortalFiles
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('fileserver.feature')),
-                'description' => strval(PortalDefinition::trans('fileserver.feature_help')),
+                'label' => PortalDefinition::featureWord('fileserver.feature'),
+                'description' => PortalDefinition::featureWord('fileserver.feature_help'),
                 'requires' => 'file_server',
                 'who' => false,
                 'manual' => 'file_server',

@@ -111,7 +111,7 @@ $badge = function ($kind, $label) {
     var root = document.getElementById('pp-setup');
     if (!root) { return; }
 
-    var existing = @json(array_fill_keys($existing, true));
+    var existing = {!! json_encode(array_fill_keys($existing, true), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
     var names = @json(collect($tables)->pluck('template_name')->all());
     var maxLength = {{ (int) $max_length }};
     var isAdmin = {{ $is_admin ? 'true' : 'false' }};
@@ -126,9 +126,9 @@ $badge = function ($kind, $label) {
 
     // Names outside the table namespace. Kept as the part that does not
     // change, so a prefix typed here can be re-checked without the server.
-    var reserved = @json(collect($reserved)->map(function ($row) {
+    var reserved = {!! json_encode(collect($reserved)->map(function ($row) {
         return ['kind' => $row['kind'], 'suffix' => $row['suffix']];
-    })->all());
+    })->all(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!};
     var taken = @json($taken);
     var kindText = {
         menu: @json(PD::trans('setup.kind_menu')),

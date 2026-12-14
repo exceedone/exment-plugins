@@ -164,6 +164,10 @@
                 var body = xhrBody(xhr);
                 if (xhr && xhr.status === 409 && body && body.error === 'stale') { stale(body, seq); return; }
                 failed(xhrErr(xhr, L.post_fail));
+                // No answer, or the server stopped half way: the comment may be in all the same (a
+                // slow notice). The issue is read again so that it shows, rather than being sent
+                // twice (the server also takes the same text again as the same post).
+                if (!xhr || xhr.status === 0 || xhr.status >= 500) { reloadIssue(issueId, epoch, false); }
             });
         };
 
@@ -192,6 +196,7 @@
     // short keys of QE_COLS; version is the updated_at the screen was drawn
     // from, so a save over somebody else's newer one is refused. Answers
     // { ok } / { stale } / { error: text }, never rejects.
+    /** @returns {Promise<{ ok?: boolean, stale?: boolean, error?: string }>} */
     function qeSaveFields(issueId, changed, version) {
         var table = D.issue_table;
         var fieldsUrl = (D.urls && D.urls.lightapi_base) + '/data/' + table + '/' + issueId;
@@ -242,6 +247,8 @@
         if (det && typeof seq === 'number' && !(det._seq > seq)) { det._seq = seq; }
         rows.forEach(function (issue) {
             Object.keys(QE_COLS).forEach(function (key) {
+                // the custom attributes: taken back only from a save that wrote them
+                if (key === 'at' && !Object.prototype.hasOwnProperty.call(changed, 'at')) { return; }
                 var col = qeCol(QE_COLS[key]);
                 if (row && col && Object.prototype.hasOwnProperty.call(row, col)) {
                     issue[key] = qeRowValue(key, row[col]);
@@ -287,6 +294,7 @@
     }
     // A stored value in the shape the list rows carry it (buildIssueRow).
     function qeRowValue(key, v) {
+        if (key === 'at') { return atDecode(v); }
         var list = Array.isArray(v) ? v : ((v === null || v === undefined || v === '') ? [] : [v]);
         if (key === 'as' || key === 'sa' || key === 'mg' || key === 'rv' || key === 'nu') {
             return list.map(Number).filter(function (n) { return isFinite(n) && n > 0; });
@@ -296,7 +304,7 @@
             var day = String(v == null ? '' : v).slice(0, 10);
             return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
         }
-        if (key === 'dt') {
+        if (key === 'dt' || key === 'stm') {
             var hm = /^(\d{1,2}):(\d{2})/.exec(String(v == null ? '' : v));
             var t = hm ? ('0' + hm[1]).slice(-2) + ':' + hm[2] : '';
             // 00:00 is no time (the picker starts there): see clearMidnightDueTime.

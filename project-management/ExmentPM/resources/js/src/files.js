@@ -28,7 +28,7 @@
         document.removeEventListener('keydown', officeViewKey, true);
     }
     function officeViewKey(ev) {
-        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
+        if (ppEscKey(ev)) { ev.preventDefault(); ev.stopPropagation(); officeViewClose(); }
     }
     function officeViewOpen(url, name) {
         officeViewClose();

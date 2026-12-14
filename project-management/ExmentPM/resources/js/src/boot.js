@@ -57,6 +57,8 @@
         // c write a comment.
         if (String(currentScreen) === 'issue') {
             var issueKey = { '[': '.bl-inav a:first-child:not(.off)', ']': '.bl-inav a:last-child:not(.off)', e: '.bl-dhead .pp-mlink' };
+            // in the panel the one before / after is the panel's (the order of the list it was opened from)
+            if (PP_FRAME && (k === '[' || k === ']')) { ev.preventDefault(); ppPanelTell(k === '[' ? 'prev' : 'next'); return; }
             if (own(issueKey, k)) {
                 var hit = document.querySelector('#pp-d-main ' + issueKey[k]);
                 if (hit) { ev.preventDefault(); hit.click(); }
@@ -68,9 +70,11 @@
                 return;
             }
         }
+        // / : the keyword filter of the issue list while the list is shown; on the other
+        // screens the top bar's search has it (topbar.js), which finds issues of every project.
         if (ev.key === '/') {
-            var jump = document.getElementById('pp-jump');
-            if (jump) { ev.preventDefault(); jump.focus(); }
+            var kw = document.getElementById('pp-f-kw');
+            if (kw && kw.offsetParent !== null) { ev.preventDefault(); kw.focus(); kw.select(); }
         }
     });
 
@@ -83,7 +87,8 @@
         rows.forEach(function (r, n) { if (r.classList.contains('pp-kbd-cur')) { at = n; } });
         if (step === 0) {
             if (at < 0) { return false; }
-            location.hash = issueHash(rows[at].getAttribute('data-issue'));
+            // as a click on the row: over the list
+            if (!ppPanelOpenFromList(rows[at].getAttribute('data-issue'))) { ppHashGo(issueHash(rows[at].getAttribute('data-issue'))); }
             return true;
         }
         var next = at < 0 ? (step > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, at + step));
@@ -160,7 +165,7 @@
         box.innerHTML = '<div class="in"><div class="hd"><span>' + esc(L.kh_title) + '</span>' +
             '<button type="button" class="x" aria-label="' + esc(L.m_close) + '">&times;</button></div>' +
             screenHelpHtml(currentScreen) +
-            KEY_HELP.map(function (g) {
+            KEY_HELP.map(function (/** @type {any} */ g) {
                 return '<div class="grp"><div class="gt">' + esc(L[g[0]]) + '</div>' + g[1].map(function (k) {
                     return '<div class="kr">' + String(k[0]).split(' ').map(function (x) { return '<kbd>' + esc(x) + '</kbd>'; }).join(' ') +
                         '<span>' + esc(L[k[1]] || k[1]) + '</span></div>';
@@ -176,7 +181,7 @@
     }
     document.addEventListener('keydown', function onPpKeyHelp(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpKeyHelp); return; }
-        if (ev.key === 'Escape' && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
+        if (ppEscKey(ev) && document.getElementById('pp-keyhelp')) { ev.preventDefault(); keyHelp(false); return; }
         if (ev.key !== '?' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) { return; }
         var t = ev.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) { return; }
@@ -190,7 +195,7 @@
     // - and the dock is nothing but fields.
     document.addEventListener('keydown', function onPpDockKey(ev) {
         if (!alive()) { document.removeEventListener('keydown', onPpDockKey); return; }
-        if (ev.key !== 'Escape' || ev.defaultPrevented) { return; }
+        if (!ppEscKey(ev) || ev.defaultPrevented) { return; }
         if (NED.el && !NED.el.hidden) { return; }
         if (!ppDockIsOpen()) { return; }
         ev.preventDefault();
@@ -221,6 +226,19 @@
     renderFiles();
     syncUploadUi();
     nedDraftPurge();
+    // The projects opened lately, per person: the short project list of the dashboard reads them
+    // (no request; ids only).
+    try {
+        var recentPjKey = 'pp_recent_pj.u' + String(D.me || 0);
+        var recentPj = JSON.parse(localStorage.getItem(recentPjKey) || '[]');
+        var thisPj = String((D.project && D.project.id) || '');
+        if (!Array.isArray(recentPj)) { recentPj = []; }
+        if (thisPj !== '') {
+            recentPj = recentPj.filter(function (x) { return String(x) !== thisPj; });
+            recentPj.unshift(thisPj);
+            localStorage.setItem(recentPjKey, JSON.stringify(recentPj.slice(0, 8)));
+        }
+    } catch (e) { /* full or blocked */ }
     // A bare address (the project list, the dashboard, the top bar) opens the
     // tab last used. A hash is a link to somewhere and is followed as it is.
     if (!location.hash || location.hash === '#') {
@@ -233,82 +251,18 @@
     route();
     // Whatever the page we just replaced wanted to warm up is not worth a
     // request any more; this page's own data goes first.
-    ppQueue.dropLow();
-    // Warming up pays off on the screens the user reads and clicks through.
-    // On the settings screen it is pure server load: nothing there opens an
-    // issue, a create form or the board. Checked when the timer fires, not
-    // when it is set, so landing on #settings and leaving is judged right.
-    function warmAllowed() {
-        var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-        // A tab nobody is looking at gets nothing warmed either.
-        return alive() && !document.hidden && scr !== 'settings';
-    }
-    setTimeout(function () { if (warmAllowed()) { prefetchDetails(); } }, 600);
-    // Warm the create-form schema so the first click on 課題の追加 / Wiki
-    // 新規 renders instantly. Subsequent opens read straight from cache.
-    setTimeout(function () {
-        if (!warmAllowed()) { return; }
-        nedPrewarmCreateForm(D.issue_table);
-        // the wiki create form is warmed on hover instead.
-    }, 1200);
-    // First-click accelerator: warm the edit forms the user is most
-    // likely to touch next so the very first 編集 / プロジェクト設定 click
-    // is a cache hit instead of a 1-2s cold round-trip. Priority order:
-    //   1. The row addressed by the URL hash (#issue-224 / #wiki-42),
-    //      fired synchronously so it beats an immediate click.
-    //   2. The current project (プロジェクト設定 target).
-    //   3. Top of the visible issue list, deferred to requestIdleCallback
-    //      so it never fights the initial render for the network.
-    // Capped at 5 prewarms total per page load to keep server pressure
-    // negligible, and skipped entirely on 2g / slow-2g connections.
-    (function schedulePrewarmOnLoad() {
-        var conn;
-        try { conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection; }
-        catch (e) { /* Safari private mode / unsupported */ }
-        if (conn && (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g' || conn.saveData)) { return; }
-        // Nothing speculative for a tab nobody is looking at.
-        if (document.hidden) { return; }
-        // 1 (was 3) - each warm-up is a full framework boot on the server.
-        var MAX = 1;
-        var fired = 0;
-        function fire(table, id) {
-            if (fired >= MAX) { return; }
-            if (!table || id === undefined || id === null || id === '') { return; }
-            var key = table + '::' + id;
-            if (NED.editFormCache[key] || NED.editFormInflight[key]) { return; }
-            fired++;
-            nedPrewarmEditForm(table, id);
-        }
-        var h = String(location.hash || '');
-        var mi = h.match(/^#issue-(\d+)/);
-        var mw = h.match(/^#wiki-(\d+)/);
-        if (mi) { fire(D.issue_table, mi[1]); }
-        else if (mw) { fire(D.wiki_table, mw[1]); }
-        // The board joins the queue here, ahead of everything speculative.
-        // Background work runs one job at a time with a pause between them,
-        // so a board queued behind five row warm-ups does not start for the
-        // better part of ten seconds - long after the click it was meant to
-        // save. It also costs about twice what any of them costs and is a
-        // whole screen one click away, where a row warm-up is a guess about
-        // a row nobody has opened. The row named by the address bar still
-        // goes first: whoever arrived on a link to it is already looking at
-        // it, and the board is not what they asked for.
-        // the board is no longer embedded in advance (the heaviest
-        // server-rendered page); ensureEmbed loads it when its tab is opened.
-        if (D.project && D.project.id) { fire(D.project_table, D.project.id); }
-        var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
-        idle(function () {
-            if (!alive()) { return; }
-            // Only the rows the user can actually see are worth warming: on
-            // the settings or wiki screen the issue list is not even drawn.
-            var scr = String(location.hash || '').replace(/^#/, '').split('?')[0] || 'home';
-            if (scr !== 'home' && scr !== 'issues' && scr !== 'board') { return; }
-            var rows = D.issues || [];
-            for (var i = 0; i < rows.length && fired < MAX; i++) {
-                fire(D.issue_table, rows[i].id);
-            }
-        });
-    })();
+    // (not from the panel's frame: the line is the page's above, and its work is its own)
+    if (!PP_FRAME) { ppQueue.dropLow(); }
+    // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
+    ppPhaseStart();
+    // Nothing is asked of the server on the chance that it will be wanted. Opening a
+    // project used to queue, one after another, the screens of the issues around the open
+    // one, the form for a new issue, the project's own form and the form of the issue the
+    // address named: four requests behind the ones the reader was waiting for, each a whole
+    // start of the framework on the server (measured on a live site: the last one ended nine
+    // seconds after the page). An issue's screen is read when it is opened, and a form when
+    // its button is pointed at or pressed (events.js) - the same requests, only for what is
+    // used.
     // Warm the heavy tabs in the background so the first click on them
     // draws immediately. Kicked off after the detail prefetch and the form
     // warm so it never fights them for the network.

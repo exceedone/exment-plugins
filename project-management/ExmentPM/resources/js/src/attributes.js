@@ -1,8 +1,12 @@
     /* ------------------------------------------------ custom attributes -- */
     // The items a project adds to its issues, as Backlog's
-    // 「カスタム属性」. The definitions are D.project.attributes, each
-    // {id, l: label, t: type, o: choices, r: required, u: unit, d: decimals,
-    // mx: max length}; an issue row carries its values in `at`, keyed by the
+    // 「カスタム属性」. The definitions are D.project.attributes - the shared
+    // ones (s: true, the same in every project) first, then the project's
+    // own -, each {id, l: label, t: type, o: choices, r: required, u: unit,
+    // d: decimals, mx: max length, s: shared, on: the choices that read differently in the
+    // reader's language, kept => shown}; l is already in the reader's language (the name the
+    // settings gave it there, PortalTranslations). A value keeps the choice as it is in o, so
+    // only what is shown goes through atChoice(). An issue row carries its values in `at`, keyed by the
     // definition's id, and the issue column (pm_attributes) holds the same
     // object as one JSON string. An empty value is a missing key.
     //
@@ -91,6 +95,16 @@
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         return parts.join('.');
     }
+    // A choice as the reader reads it: its name in the reader's language when the settings gave
+    // it one (def.on), else as it is kept.
+    function atChoice(def, o) {
+        var shown = own(def && def.on, String(o));
+        return typeof shown === 'string' && shown !== '' ? shown : String(o);
+    }
+    // The choices of a select as [value, shown] for a list.
+    function atChoices(def) {
+        return (def.o || []).map(function (o) { return [String(o), atChoice(def, o)]; });
+    }
     // A value as a person reads it. nameOf(id) names a user.
     function atText(def, value, nameOf) {
         if (atEmpty(value)) { return ''; }
@@ -98,8 +112,10 @@
             case 'number':
                 var s = atNumber(value, def.d);
                 return def.u ? s + ' ' + def.u : s;
+            case 'select':
+                return typeof value === 'object' ? '' : atChoice(def, value);
             case 'multi_select':
-                return (Array.isArray(value) ? value : [value]).map(String).join('、');
+                return (Array.isArray(value) ? value : [value]).map(function (o) { return atChoice(def, o); }).join('、');
             case 'user':
                 return (Array.isArray(value) ? value : [value]).map(function (id) { return nameOf(id); }).join('、');
             default:
@@ -242,7 +258,7 @@
         var w;
         if (def.t === 'select' || def.t === 'user') {
             w = document.createElement('select');
-            var pick = def.t === 'user' ? atPeople() : (def.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = def.t === 'user' ? atPeople() : atChoices(def);
             var cur = def.t === 'user' ? (Array.isArray(value) ? value : (atEmpty(value) ? [] : [value])).map(String) : [String(value == null ? '' : value)];
             if (def.t === 'user') {
                 w.multiple = true;
@@ -272,7 +288,7 @@
                 box.checked = on.indexOf(String(o)) >= 0;
                 box.disabled = readonly;
                 lab.appendChild(box);
-                lab.appendChild(document.createTextNode(String(o)));
+                lab.appendChild(document.createTextNode(atChoice(def, o)));
                 w.appendChild(lab);
             });
         } else if (def.t === 'text' && Number(def.mx) > AT_TEXT_AREA) {
@@ -395,12 +411,72 @@
     }
 
     /* ---- the issue detail ---- */
-    // A row of the info box for each attribute the issue has a value of.
+    // A row of the info box for each attribute, the empty ones too: 未設定
+    // (a required one marked), and set in place like the other rows (qfOpen).
     function atProps(i) {
+        var T = L.attributes || {};
         return atDefs().map(function (d) {
             var t = atText(d, own(i.at, String(d.id)), atUserName);
-            return ['at' + d.id, d.l, t === '' ? '' : esc(t)];
+            if (t !== '') { return ['at' + d.id, d.l, esc(t)]; }
+            return ['at' + d.id, d.l, atUnsetHtml(d, T)];
         });
+    }
+    function atUnsetHtml(d, T) {
+        return d.r
+            ? '<span class="pp-at-unset req"><i class="fa fa-exclamation-circle"></i> ' + esc(T.unset_required || T.unset || '') + '</span>'
+            : '<span class="pp-at-unset">' + esc(T.unset || '') + '</span>';
+    }
+    // The editor of one attribute in the info box (qfOpen): the key of its
+    // row is "at" and the definition's id.
+    function atQfDef(key) {
+        var m = /^at([1-9][0-9]{0,9})$/.exec(String(key == null ? '' : key));
+        return m ? atDef(m[1]) : null;
+    }
+    // Its value in the shape the widgets read back (qfRead): a list for the
+    // ones that hold several, else a string.
+    function atQfValue(i, def) {
+        var v = own((i && i.at) || {}, String(def.id));
+        if (def.t === 'multi_select' || def.t === 'user') {
+            return (Array.isArray(v) ? v : (atEmpty(v) ? [] : [v])).map(String);
+        }
+        return atEmpty(v) ? '' : String(v);
+    }
+    // The dock's widgets, named "at<id>" (no key of QE_COLS: the dock's own
+    // save never reads them).
+    function atQfWidget(def, value) {
+        var name = 'at' + def.id;
+        var choices = atChoices(def);
+        if (def.t === 'select') { return qeSelect(name, choices, value, L.empty); }
+        if (def.t === 'multi_select') { return qeChips(name, choices, value); }
+        if (def.t === 'user') { return qeChips(name, atPeople(), value, atUserName, true); }
+        if (def.t === 'date') { return qeInput(name, 'date', value); }
+        if (def.t === 'number') {
+            return qeInput(name, 'number', value, { step: def.d > 0 ? String(Math.pow(10, -def.d)) : '1' });
+        }
+        if (Number(def.mx) > AT_TEXT_AREA) {
+            var ta = document.createElement('textarea');
+            ta.className = 'bl-qe-in';
+            ta.dataset.qe = name;
+            ta.rows = 3;
+            ta.maxLength = Number(def.mx) || 1000;
+            ta.value = value == null ? '' : String(value);
+            return ta;
+        }
+        return qeInput(name, 'text', value, { maxlength: String(Number(def.mx) || 1000) });
+    }
+    // How much room its row is worth (see .bl-qe).
+    function atQfSize(def) {
+        if (def.t === 'date') { return 'w-date'; }
+        if (def.t === 'number') { return 'w-num'; }
+        if (def.t === 'select') { return 'w-sel'; }
+        return 'w-full';
+    }
+    // The column's new value with one attribute changed: the issue's other
+    // values (the hidden ones too) as they are.
+    function atQfJson(i, def, value) {
+        var values = {};
+        values[String(def.id)] = value;
+        return atJson([def], atDecode((i && i.at) || {}), values);
     }
 
     /* ---- the list ---- */
@@ -451,7 +527,7 @@
         };
         if (d.t === 'text') {
             span.appendChild(input('text', 'v', d.l + ' ' + T.filter_contains));
-            span.firstChild.style.width = '140px';
+            /** @type {HTMLElement} */ (span.firstChild).style.width = '140px';
         } else if (d.t === 'number' || d.t === 'date') {
             var type = d.t === 'number' ? 'number' : 'date';
             var name = document.createElement('span');
@@ -465,7 +541,7 @@
             sel.setAttribute('data-at', k);
             sel.setAttribute('data-part', 'v');
             atOpt(sel, '', d.l + ': ' + T.filter_any, false);
-            var pick = d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; });
+            var pick = d.t === 'user' ? atPeople() : atChoices(d);
             pick.forEach(function (p) { atOpt(sel, p[0], d.l + ': ' + p[1], false); });
             span.appendChild(sel);
         }
@@ -507,7 +583,9 @@
         if (!defs.length) { return; }
         var T = L.attributes || {};
         var lead = document.createElement('span');
-        lead.textContent = (T.section || '') + ':';
+        // the plugin's word for them (追加の項目), as on the issue's screen
+        lead.className = 'pp-f-at-h';
+        lead.textContent = (L.lbl_custom_fields || T.section || '') + ':';
         lead.style.cssText = 'color:var(--bl-sub);font-size:12px;';
         box.appendChild(lead);
         defs.forEach(function (d) { box.appendChild(atFilterControl(d, T)); });
@@ -567,7 +645,7 @@
             pick.className = 'pp-bk-atval';
             atOpt(pick, '', d.l + ': ' + L.bk_keep, true);
             atOpt(pick, '__none__', d.l + ': ' + T.bulk_clear, false);
-            (d.t === 'user' ? atPeople() : (d.o || []).map(function (o) { return [String(o), String(o)]; }))
+            (d.t === 'user' ? atPeople() : atChoices(d))
                 .forEach(function (p) { atOpt(pick, p[0], p[1], false); });
             slot.appendChild(pick);
             return;

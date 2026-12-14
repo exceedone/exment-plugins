@@ -22,7 +22,7 @@ class PortalPushStore
     {
         try {
             // the encrypted columns come with an upgrade: until it ran, the feature stays off
-            return \Schema::hasTable(static::SUBS) && \Schema::hasTable(static::KEYS) && \Schema::hasColumn(static::SUBS, 'p256dh_enc');
+            return PortalTables::hasTable(static::SUBS) && PortalTables::hasTable(static::KEYS) && \Schema::hasColumn(static::SUBS, 'p256dh_enc');
         } catch (\Throwable $e) {
             return false;
         }

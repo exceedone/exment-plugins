@@ -54,6 +54,12 @@ class PluginEvent extends PluginEventBase
         }
 
         $event = optional($this->pluginOptions)->event_type;
+        if ($event === PluginEventTrigger::LOADING) {
+            // Exment's data page of an issue, a project or a wiki page opens the portal
+            PortalDataPage::redirectShow($model, optional($this->pluginOptions)->page_type, optional($this->pluginOptions)->is_modal);
+
+            return;
+        }
         if ($event === PluginEventTrigger::SAVED) {
             $this->afterSave($model);
 
@@ -78,12 +84,13 @@ class PluginEvent extends PluginEventBase
     }
 
     /**
-     * A due time of 00:00 is stored as no time.
+     * A due time (or start time) of 00:00 is stored as no time.
      *
      * The time picker starts its spinner at 00:00:00, so a click that only
      * meant to open it writes midnight - and midnight would make the issue
      * overdue from the first minute of its due date. Nobody means "due at
-     * the very start of the day"; an empty time is the whole day.
+     * the very start of the day"; an empty time is the whole day. A start
+     * at 00:00 is the start of the day, which is what no time says too.
      */
     protected static function clearMidnightDueTime(CustomValue $model): void
     {
@@ -91,13 +98,15 @@ class PluginEvent extends PluginEventBase
         if ($model->custom_table->table_name !== strval(array_get($def, 'issue_table'))) {
             return;
         }
-        $column = strval(array_get($def, 'issue_extra.due_time', 'due_time'));
         $value = (array) $model->getAttribute('value');
-        if (!array_key_exists($column, $value)) {
-            return;
-        }
-        if (preg_match('/^0{1,2}:00(:00)?$/', trim(strval($value[$column])))) {
-            $model->setValue([$column => null]);
+        foreach (['due_time', 'start_time'] as $role) {
+            $column = strval(array_get($def, 'issue_extra.' . $role, $role));
+            if (!array_key_exists($column, $value)) {
+                continue;
+            }
+            if (preg_match('/^0{1,2}:00(:00)?$/', trim(strval($value[$column])))) {
+                $model->setValue([$column => null]);
+            }
         }
     }
 
@@ -177,6 +186,18 @@ class PluginEvent extends PluginEventBase
             $name = $table ? $table->table_name : null;
             if ($name === SystemTableName::USER || $name === SystemTableName::ORGANIZATION) {
                 PortalMembership::teamsChanging();
+            }
+        });
+
+        // Each save, delete or restore of an issue grows a number the caches are keyed on
+        // (PortalIssueGen: issueStamp alone missed an edit of an issue with a time in the future)
+        Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], function ($eventName, array $data) {
+            $model = $data[0] ?? null;
+            if ($model instanceof CustomValue) {
+                PortalIssueGen::changed($model);
+                // a record of a project (a comment, a milestone, a wiki page ...), a person, a
+                // row of all projects: the kept data of the pages that show it is not used again
+                PortalPayloadCache::recordChanged($model);
             }
         });
 

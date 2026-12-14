@@ -45,8 +45,8 @@ class PortalAttachEdit
         }
         try {
             call_user_func([static::FEATURES, 'register'], static::FEATURE, [
-                'label' => strval(PortalDefinition::trans('attach.feature')),
-                'description' => strval(PortalDefinition::trans('attach.feature_help')),
+                'label' => PortalDefinition::featureWord('attach.feature'),
+                'description' => PortalDefinition::featureWord('attach.feature_help'),
                 'who' => false,
             ]);
         } catch (\Throwable $e) {
@@ -57,7 +57,7 @@ class PortalAttachEdit
     /** On: the feature, and Exment keeps versions of attachments. */
     public static function enabled(): bool
     {
-        if (!class_exists(static::VERSIONS) || !\Schema::hasTable('document_versions')) {
+        if (!class_exists(static::VERSIONS) || !PortalTables::hasTable('document_versions')) {
             return false;
         }
         if (class_exists(static::FEATURES)) {

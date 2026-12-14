@@ -346,7 +346,7 @@ ok($rep($r) === null && part($r, 'time') === null && $r['title'] === '毎週月�
 $r = $p('毎週月曜 会議 !2 #営業');
 ok(array_column($r['parts'], 'kind') === ['repeat', 'due', 'project', 'priority'], 'the repeat comes first in the preview');
 ok(P::chipId('repeat', '毎週月曜') === 'repeat:毎週月曜', 'the id of a repeat chip');
-foreach (['daily' => ['kind' => 'daily', 'interval' => 1], null => ['kind' => 'daily', 'interval' => 2]] as $want => $form) {
+foreach (['daily' => ['kind' => 'daily', 'interval' => 1], '' => ['kind' => 'daily', 'interval' => 2]] as $want => $form) {
     ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind($form) === ($want === '' ? null : $want), 'simple kind of ' . json_encode($form));
 }
 ok(App\Plugins\ExmentPM\QuickAddRepeat::simpleKind(['kind' => 'weekly', 'interval' => 1, 'weekdays' => ['MO', 'TU']]) === null, 'two days a week: a schedule');
@@ -495,7 +495,7 @@ $topbar = file_get_contents($dir . 'PortalTopbarTrait.php');
 $ctrl = file_get_contents($dir . 'PmPortalController.php');
 $trait = file_get_contents($dir . 'PortalTodayTrait.php');
 $config = json_decode(file_get_contents($dir . 'config.json'), true);
-ok(strpos($page, 'PortalQuickAdd::registerFeature($plugin);') !== false, 'the feature is registered on every request');
+ok(strpos($page, 'PortalQuickAdd::registerFeature($plugin);') !== false, 'the feature is registered in every request (once)');
 ok(strpos($quick, "const FEATURE = 'exment_pm.quick_add';") !== false, 'the feature key');
 ok(strpos($quick, "'default'") === false && strpos($quick, "'existing'") === false, 'off at first (no default, not existing)');
 ok(strpos($quick, "'allowed'") !== false, 'who may use it is asked (role groups of Feature management)');
@@ -544,12 +544,16 @@ foreach (['quickParse', 'quickAdd'] as $fn) {
 // the inbox: in the bar's search and the dashboard's "my issues", for its owner only
 ok(strpos($topbar, '$cards = $this->topbarCards() + $this->ownInboxCards();') !== false, "the bar's search finds the user's own inbox issues");
 $dash = file_get_contents($dir . 'PortalDashboardTrait.php');
-ok(strpos($dash, '$this->dashboardTabs($me, $done_ids, $cards + $this->ownInboxCards(),') !== false, "the dashboard's my-issues tabs list the user's own inbox issues");
+ok(strpos($dash, '$rowCards = $cards + $this->ownInboxCards();') !== false
+    && strpos($dash, '$this->dashboardTabs($me, $done_ids, $rowCards,') !== false
+    && strpos($dash, '$this->dashboardUnread($me, $rowCards,') !== false, "the dashboard's my-issues tabs (and 未読) list the user's own inbox issues");
 ok(strpos($dash, 'dashboardProjectCounts($cards,') !== false && strpos($dash, 'dashboardProjectCounts($cards + ') === false, 'the inbox is not a project card of the dashboard');
 $own = substr($trait, strpos($trait, 'protected function ownInboxCards()'), 700);
 ok(strpos($own, 'PortalInbox::of($me)') !== false && strpos($own, 'hasPermissionData($row)') !== false, "only the login user's own inbox, and only when they may read it");
 // the keys: ? on every page, q and g t / g u / g i
-$tb = file_get_contents($dir . 'resources/views/_topbar.blade.php');
+// the top bar: its view and its script (a cached asset since it left the view)
+$tb = file_get_contents($dir . 'resources/views/_topbar.blade.php') . "
+" . file_get_contents($dir . 'resources/js/topbar.js');
 $boot = file_get_contents($dir . 'resources/js/src/boot.js');
 $index = file_get_contents($dir . 'resources/views/index.blade.php');
 ok(strpos($tb, 'id="pp-tkh-data"') !== false && strpos($tb, "if (document.getElementById('pmportal-data')) { return; }") !== false, '? on the pages outside a project (a project has its own list)');

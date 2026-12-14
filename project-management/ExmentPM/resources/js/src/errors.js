@@ -109,9 +109,33 @@
     }
     // the avatar the user registered in Exment, laid over the
     // initial; if the image cannot load it removes itself and the initial shows.
+    //
+    // Each picture is a request to Exment (/files), a framework boot of its
+    // own, so the ones of a page just opened wait until it is drawn
+    // (ppAfterPaint): until then the initial shows, as it does while any
+    // picture loads. A picture this window has shown already (an earlier
+    // project, before a pjax switch) is in the browser and goes in at once.
+    var AV_SEEN = window.ppAvSeen || (window.ppAvSeen = {});
     function avImg(u) {
-        return u && u.a ? '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+        if (!(u && u.a)) { return ''; }
+        if (PP_PHASE.painted || own(AV_SEEN, u.a)) {
+            AV_SEEN[u.a] = true;
+            return '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">';
+        }
+        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="this.remove()">';
     }
+    // also run by show(), for a piece of markup drawn early and put in later
+    function avRelease() {
+        if (!PP_PHASE.painted) { return; }
+        document.querySelectorAll('img.bl-avimg[data-pp-src]').forEach(function (img) {
+            var src = img.getAttribute('data-pp-src');
+            img.removeAttribute('data-pp-src');
+            AV_SEEN[src] = true;
+            img.src = src;
+            img.hidden = false;
+        });
+    }
+    ppAfterPaint(avRelease);
     function av(id, lg) {
         var u = user(id);
         return '<span class="bl-av' + (lg ? ' lg' : '') + '" style="background:' + ppColor(u.c) + '" title="' + esc(u.n) + '">' + esc(u.i) + avImg(u) + '</span>';
@@ -124,7 +148,8 @@
     }
     function tag(ty) {
         var t = own(D.types, ty);
-        return t ? '<span class="bl-tag" style="background:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
+        // the type's colour as a tint behind dark text (style.blade.php, .bl-tag)
+        return t ? '<span class="bl-tag" style="--bl-tag-c:' + ppColor(t.c) + '">' + esc(t.l) + '</span>' : '';
     }
     function prio(p, iconOnly) {
         var o = own(D.priorities, p);
@@ -140,7 +165,7 @@
     function hours(v) { return (v == null || v === '' ? '—' : String(v)) + ' h'; }
     function daysTo(s) {
         if (!s) { return null; }
-        return Math.round((new Date(s + 'T00:00:00') - new Date(D.today + 'T00:00:00')) / 86400000);
+        return Math.round((/** @type {any} */ (new Date(s + 'T00:00:00')) - /** @type {any} */ (new Date(D.today + 'T00:00:00'))) / 86400000);
     }
     // Schema 25: where an imported issue came from - its old key (a link
     // when the server vouched for the URL), and who raised and last changed
@@ -157,8 +182,21 @@
         if (src.asg) { out.push(esc(L.src_assignees) + ' ' + esc(src.asg)); }
         return out.join('<br>');
     }
-    // The due date with its time (schema 22), e.g. 11/20 15:00.
-    function dueText(iss) { return d2(iss.dd) + (iss.dt ? ' ' + iss.dt : ''); }
+    // A date (2026-12-11) or a date and time (2026/12/11 09:30) the short way: without the
+    // year in the year of `today` (12/11, 12/11 09:30), with it otherwise (2027/01/05), so a
+    // date of another year never reads as this year's. '' for nothing.
+    function dateShort(s, today) {
+        var m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(.*)$/.exec(String(s || '').trim());
+        if (!m) { return String(s || ''); }
+        var md = ('0' + m[2]).slice(-2) + '/' + ('0' + m[3]).slice(-2) + m[4];
+        return String(today || '').slice(0, 4) === m[1] ? md : m[1] + '/' + md;
+    }
+    // The due date with its time (schema 22), e.g. 11/20 15:00; the year only when it is
+    // not this year's (dateShort).
+    function dueText(iss) { return (iss.dd ? dateShort(iss.dd, D.today) : '—') + (iss.dd && iss.dt ? ' ' + iss.dt : ''); }
+    // The start date with its time (schema 33), e.g. 11/20 9:00; '' for none (the list leaves
+    // the cell empty, the issue's own box says — itself).
+    function startText(iss) { return iss.sd ? dateShort(iss.sd, D.today) + (iss.stm ? ' ' + iss.stm : '') : ''; }
     // The clock now, HH:MM. On this computer - unless the user reads the
     // portal in a time zone that is not the site's: then it is the user's
     // clock, counted on from the time the server stamped into the data
@@ -201,6 +239,20 @@
         return '<span class="bl-pbar" style="display:inline-block;width:70px;vertical-align:middle;"><i style="width:' + Math.max(0, Math.min(100, n)) + '%"></i></span>' +
             ' <small style="color:var(--bl-sub);">' + n + '%</small>';
     }
+    // The progress in the issue list: the bar and the number on one line. An issue with
+    // children shows only the progress of the whole (`ru`, its entry of rollupMap), the tip
+    // saying so; 0% is the faint bar alone, and no progress at all an empty cell.
+    function pgLine(pg, ru) {
+        var whole = !!ru;
+        if (!whole && (pg === null || pg === undefined || pg === '')) { return ''; }
+        var n = Number(whole ? ru.pg : pg);
+        if (!isFinite(n)) { return ''; }
+        n = Math.max(0, Math.min(100, n));
+        var tip = whole ? String(L.rollup || '') + ' ' + n + '%' + (L.rollup_tip ? ' - ' + fmt(L.rollup_tip, ru.n) : '') : n + '%';
+        return '<span class="pp-pg' + (n === 0 ? ' zero' : '') + (whole ? ' whole' : '') + '" title="' + esc(tip) + '">' +
+            '<span class="bl-pbar"><i style="width:' + n + '%"></i></span>' +
+            (n === 0 ? '<span class="pp-sr">0%</span>' : '<small>' + n + '%</small>') + '</span>';
+    }
     // The progress of what hangs under each issue (issues nest up to five
     // levels): the average of its descendant leaves, a leaf of a done status
     // counting 100 and one without a progress 0. Shown beside the issue's own
@@ -213,7 +265,18 @@
             var p = (i.parent === null || i.parent === undefined) ? '' : String(i.parent);
             if (p !== '' && p !== String(i.id) && has.call(byId, 'i' + p)) { (kids['i' + p] = kids['i' + p] || []).push(i); }
         });
+        // the children in other projects (D.xkids, by the parent's id): leaves of their own; one
+        // in a project the user may not open is left out
+        var xk = D.xkids || {};
+        Object.keys(xk).forEach(function (pid) {
+            if (!has.call(byId, 'i' + pid)) { return; }
+            (xk[pid] || []).forEach(function (x) {
+                if (x.hidden) { return; }
+                (kids['i' + pid] = kids['i' + pid] || []).push({ id: 'x' + x.id, xdone: !!x.done, pg: x.pg });
+            });
+        });
         var leafPg = function (i) {
+            if (i.xdone) { return 100; }
             if (isDone(i.st)) { return 100; }
             var n = Number(i.pg);
             return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0;
@@ -256,9 +319,16 @@
     }
     function rollupBadge(ru, id) {
         var r = ru && ru['i' + id];
-        if (!r) { return ''; }
-        return '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
-            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>';
+        return (r ? '<div class="pp-rollup" title="' + esc(fmt(L.rollup_tip || '', r.n)) + '"><small style="color:var(--bl-sub);">' +
+            esc(L.rollup || '') + ' ' + r.pg + '%</small></div>' : '') + xkidsBadge(id);
+    }
+    // The children of an issue that are in other projects: how many, their keys on the mark.
+    function xkidsBadge(id) {
+        var list = (D.xkids || {})[String(id)];
+        if (!list || !list.length) { return ''; }
+        var tip = list.map(function (x) { return x.hidden ? L.xrel_hidden : x.k + ' ' + x.s + ' (' + x.p + ')'; }).join('\n');
+        return '<div class="pp-xkids" title="' + esc(tip) + '"><small style="color:var(--bl-sub);"><i class="fa fa-sitemap"></i> ' +
+            esc(String(L.xkids_n || '').replace(':n', String(list.length))) + '</small></div>';
     }
     function starBtn(type, targetType, targetId, count, on, extraCls) {
         return '<span class="bl-star pp-star' + (on ? ' on' : '') + (extraCls ? ' ' + extraCls : '') +

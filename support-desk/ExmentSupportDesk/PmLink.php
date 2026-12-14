@@ -120,7 +120,7 @@ class PmLink
         // the person's own permissions: a project they cannot see is not one to file into
         $project = $projects->getValueModel()->query()->find($projectId);
         if (!isset($project)) {
-            return ['ok' => false, 'message' => 'プロジェクトが見つかりません（見られるプロジェクトを選んでください）。'];
+            return ['ok' => false, 'message' => 'プロジェクトが見つかりません（閲覧できるプロジェクトを選んでください）。'];
         }
         $issues = CustomTable::getEloquent(static::ISSUE_TABLE);
         if (!$issues->hasPermission(\Exceedone\Exment\Enums\Permission::AVAILABLE_EDIT_CUSTOM_VALUE)) {

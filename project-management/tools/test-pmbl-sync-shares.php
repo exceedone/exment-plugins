@@ -48,7 +48,6 @@ class FakeRow
 
 $syncer = (new ReflectionClass(Syncer::class))->newInstanceWithoutConstructor();
 $saveIssue = new ReflectionMethod(Syncer::class, 'saveIssue');
-$saveIssue->setAccessible(true);
 $issue = ['issueKey' => 'BL-1'];
 
 // Laravel's Log and Carbon, and the DB of the links (fakes; eval, so PHPStan reads the real ones)
@@ -64,7 +63,6 @@ ok(count($GLOBALS['logged']) === 1 && strpos($GLOBALS['logged'][0], 'plain save'
 
 // --- ExmentPM installed, but its folder not registered yet: registered once, then saveNew ---------------
 $tried = new ReflectionProperty(Syncer::class, 'pmLoadTried');
-$tried->setAccessible(true);
 $tried->setValue(null, false);
 $GLOBALS['savedNew'] = [];
 $GLOBALS['required'] = 0;

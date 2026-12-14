@@ -16,6 +16,13 @@
             p: String((D.project && D.project.name) || ''),
             t: Date.now()
         };
+        // its parent issue, when it is one of this project's (the lists of 最近見た show it)
+        var parent = i.parent ? issueById(i.parent) : null;
+        if (parent) {
+            entry.pk = String(parent.key || '');
+            entry.ps = String(parent.subject || '').replace(/\s+/g, ' ').slice(0, 60);
+            entry.pu = pageUrl().replace(/^https?:\/\/[^\/]+/, '') + '#issue-' + keyRef(parent);
+        }
         var key = 'pp_recent.u' + String(D.me || 0);
         var list = [];
         try { list = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { list = []; }
@@ -59,6 +66,18 @@
         // BACK-1: the screen an issue was opened from, for its 「←」 button
         // (another issue keeps the one it had: ‹ › and links between issues).
         if (scr === 'issue' && currentScreen !== 'issue') { BACK.from = backFrom(currentScreen); }
+        // Whether one step back in the history is where the issue was opened from: a screen of
+        // this page (step), or the page of the portal this one was reached from (came). A move
+        // on from the issue ends both: the button then leads to the list, as it always did.
+        if (scr === 'issue') {
+            if (currentScreen !== null && currentScreen !== 'issue') { BACK.step = true; BACK.came = false; }
+            // shown again from the issue's screen (another issue, the editor's address, a
+            // comment's): another entry of the history is between here and the list
+            else if (currentScreen === 'issue') { BACK.step = false; BACK.came = false; }
+        } else if (currentScreen !== null) {
+            BACK.step = false;
+            BACK.came = false;
+        }
         if (scr === 'issues' && currentScreen === 'issue' && currentIssue !== null) { BACK.flash = String(currentIssue); }
         // Park where this screen was before leaving it.
         if (scrollKey !== null) { SCROLL_POS[scrollKey] = window.scrollY; }
@@ -72,6 +91,9 @@
         el.classList.add('on');
         currentScreen = scr;
         lastTabSave(scr);
+        // the feed of ホーム, if it was left for when ホーム is shown
+        if (scr === 'home') { ppAfterPaint(feedPendingRun); }
+        avRelease();
         if (scr !== 'issue') { detailEpoch++; cmtSetBusy(false); }
         // Read-only while archived: the comment, status and upload routes all
         // refuse, so the composer is not offered rather than offered and
@@ -80,6 +102,8 @@
         ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
         if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
         if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        // the list is on the screen: the screens of its rows (issue-detail.js)
+        if (scr === 'issues') { ppListWarm(); }
         // renderWiki names the page it landed on, which beats "Wiki".
         if (scr !== 'wiki') { setTitle(screenTitle(scr, issueId)); }
         var bucket = scrollBucket(scr, issueId);
@@ -115,7 +139,30 @@
     var scrollKey = null;
     // BACK-1: where an issue's 「←」 goes back to, and the issue to light up
     // in the list on the way back.
-    var BACK = { from: 'issues', flash: null };
+    var BACK = { from: 'issues', flash: null, step: false, came: ppCameFromPortal() };
+    // This page was reached from a page of the portal in this tab: through the admin's page
+    // loading (the page left says so, issue-panel.js), or read whole with that page as where it
+    // came from. Not a new tab (nothing to go back to), not the panel's frame.
+    function ppCameFromPortal() {
+        try {
+            if (PP_FRAME || !window.history || history.length < 2) { return false; }
+            if (window.ppPrevPm === true) { window.ppPrevPm = null; return true; }
+            if (window.ppPrevPm === false) { return false; }
+            var portal = document.createElement('a');
+            portal.href = String((D.urls && D.urls.projects) || '');
+            var from = document.createElement('a');
+            from.href = String(document.referrer || '');
+            if (!document.referrer || !portal.pathname || from.host !== location.host) { return false; }
+            var base = portal.pathname.replace(/\/+$/, '');
+            return from.pathname === base || from.pathname.indexOf(base + '/') === 0;
+        } catch (e) { return false; }
+    }
+    // The button of an issue's own screen goes one step back in the history when that is
+    // where the issue was opened from (the list comes back as it was: its conditions, its
+    // order, its place), else to the list.
+    function backByHistory() {
+        return !PP_FRAME && (BACK.step || BACK.came) && !!window.history && history.length > 1;
+    }
     // A screen that has a list or a view of the issues to go back to; any
     // other (an issue opened from a link, the search, another page) goes back
     // to the list.
@@ -139,9 +186,20 @@
     }
     function backButton(cls) {
         var t = backTarget(BACK.from);
-        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(t.tip) + '" aria-label="' + esc(t.tip) + '">' +
-            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(t.label) + '</span></a>';
+        // "Back" whichever way it goes; the tip says where to when that is known (the list, the board ...)
+        var word = L.back_btn || t.label;
+        var tip = backByHistory() && BACK.came && !BACK.step ? word : t.tip;
+        return '<a class="bl-btn-sub pp-back ' + (cls || '') + '" href="' + esc(t.hash) + '" title="' + esc(tip) + '" aria-label="' + esc(tip) + '">' +
+            '<i class="fa fa-arrow-left"></i><span class="tx"> ' + esc(word) + '</span></a>';
     }
+    // A plain click on it: one step back when that is where the issue was opened from.
+    root.addEventListener('click', function (ev) {
+        var back = ev.target.closest ? ev.target.closest('.pp-back') : null;
+        if (!back || back.classList.contains('pp-wback') || ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
+        if (!backByHistory()) { return; }
+        ev.preventDefault();
+        history.back();
+    });
     // Back in the list: the issue just left, lit up for a moment and in view.
     // Called by show() once the list is on screen (BACK-3: it used to wait
     // for the list's next render, which going back does not do).
@@ -213,7 +271,9 @@
         row.scrollLeft = Math.max(0, Math.min(want, row.scrollWidth - row.clientWidth));
     }
     function parseHash() {
-        var raw = (location.hash || '#home').slice(1);
+        // Under the panel of an issue the address names that issue, and the
+        // screen is still the one the panel was opened over (PP_UNDER).
+        var raw = ((PP_UNDER !== null ? PP_UNDER : location.hash) || '#home').slice(1);
         var q = raw.indexOf('?');
 
         return {
@@ -273,7 +333,26 @@
         // nedClose() clears NED_HASH when it closes, and leaves it alone when
         // the reader keeps editing - so the address can simply go back.
         if (nedClose()) { return; }
-        location.hash = at;
+        ppHashGo(at);
+    }
+    var PP_LIGHT_ROUTED = false;
+    // A light page holds its own issue whole. The issues above it (the trail) and beside it
+    // (the related ones) are there by name alone - their other children are not - so an issue
+    // shown from them had only the children this page happens to hold (a parent opened from
+    // its child: that child and no other). Whole too: the issues under the page's own, down to
+    // the last level whose children the server read (lightIssues(): five levels, LIGHT_MAX
+    // issues), and any issue once the project's issues were read (ppLightFull).
+    function lightHolds(id) {
+        if (!D.light || D.light.full || !D.light.id) { return true; }
+        var own = String(D.light.id);
+        if (String(id) === own) { return true; }
+        if ((D.issues || []).length >= 200) { return false; }
+        var at = issueById(id);
+        for (var level = 1; at && level <= 4; level++) {
+            if (String(at.parent || '') === own) { return true; }
+            at = at.parent ? issueById(at.parent) : null;
+        }
+        return false;
     }
     function route() {
         var h = parseHash();
@@ -290,9 +369,48 @@
         // scrolls to the comment and marks it.
         var cm = path.match(/^comment-(\d+)$/);
         if (cm) { commentRoute(cm[1]); return; }
+        // The panel shows an issue and nothing else: a move to any other
+        // screen (the list after a delete, a link of the trail) closes it.
+        // The form for a new issue (a child, a copy) stays: it ends on the
+        // issue it made.
+        if (PP_FRAME && !/^issue-/.test(path) && path !== 'new') { ppPanelTell('leave'); }
+        // A light page outside the panel (the issue's own page reached from another page)
+        // has the issue and nothing else of the project: any other screen is the whole page.
+        if (!PP_FRAME && D.light && !/^issue-/.test(path) && path !== 'new') { ppLightWhole(); return; }
         var m = path.match(/^issue-(.+)$/);
         if (m) {
             var id = resolveIssueRef(m[1]);
+            // An issue the light page has by name alone (its parent, a related one) is read
+            // as one it does not hold: its own light page, with all of its children.
+            var lightPart = id !== null && !lightHolds(id);
+            if (lightPart && PP_FRAME) { id = null; }
+            if (id === null && PP_FRAME && D.light) {
+                // A light page (the panel) holds one issue and the ones it names. The page's
+                // own issue under a name only the server knows (an older key) is that issue.
+                // Any other issue is asked of the page above: it reads that issue's own light
+                // page. No issue at all: it may not be read, or is not there.
+                var lightOwn = '';
+                try { lightOwn = new URLSearchParams(location.search).get('pp_issue') || ''; } catch (e) { lightOwn = ''; }
+                if (D.light.id && lightOwn.toUpperCase() === String(m[1]).toUpperCase()) {
+                    id = String(D.light.id);
+                } else {
+                    ppPanelTell(D.light.id ? 'open' : 'missing', { url: pageUrl() + '#issue-' + m[1] + (h.query ? '?' + h.query : '') });
+                    return;
+                }
+            }
+            if (!PP_FRAME && D.light) {
+                // The light page outside the panel: its own issue, under whatever name the
+                // address has for it (the server knew it by that name) - the first time. An
+                // issue this page does not hold is on the project's whole page.
+                var lightFirst = !PP_LIGHT_ROUTED;
+                PP_LIGHT_ROUTED = true;
+                if (id === null && lightFirst && D.light.id) { id = String(D.light.id); }
+                else if (id === null) { ppLightWhole(); return; }
+                // (not on the page's first route: the page just read for this address is the
+                // server's answer to it - should the two read a name as different issues, it
+                // is shown from what the page has, not asked for again and again)
+                else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the
@@ -316,6 +434,11 @@
             if (id !== null && canon && history.replaceState && String(m[1]) !== keyRef(canon)) {
                 path = 'issue-' + keyRef(canon);
                 history.replaceState(null, '', '#' + path + (h.query ? '?' + h.query : ''));
+            }
+            if (id === null && ppPanelTell('missing')) {
+                // In the panel there is no list to land on: it says the issue
+                // was not found.
+                return;
             }
             if (id === null) {
                 // A key this project is not carrying: a stale bookmark, or a
@@ -388,7 +511,7 @@
     }
     function commentRoute(cid) {
         var to = function (hash) {
-            if (history.replaceState) { history.replaceState(null, '', hash); } else { location.hash = hash; }
+            if (history.replaceState) { history.replaceState(null, '', hash); } else { ppHashGo(hash); }
             route();
         };
         var found = null;
@@ -420,6 +543,7 @@
             : '';
         NED_BACK = nedBackFrom(from);
         route();
+        ppPanelRefocus();
         // The other moment the screen is likely to be behind. These tabs never
         // leave the page, so nothing in the browser announces the move - and
         // the board and the gantt are edited inside their own page, which

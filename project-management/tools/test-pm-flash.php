@@ -60,5 +60,13 @@ foreach (['ja', 'en'] as $locale) {
     $check("$locale: http_error.expired", is_string($lang['http_error']['expired'] ?? null) && $lang['http_error']['expired'] !== '');
 }
 
+// a session kept as JSON (Laravel 13's default): the MessageBag comes back as its array, and a
+// message marked as HTML as {"__html": ...} (exment-admin-core 3)
+$m = F::fromValues(['error' => ['title' => ['エラー'], 'message' => ['ページの有効期限が切れました。']]]);
+$check('a bag kept as JSON (an array) is read', $m === [['type' => 'error', 'title' => 'エラー', 'message' => 'ページの有効期限が切れました。']], $m);
+$m = F::fromValues(['info' => ['message' => [['__html' => 'line 1<br><b>bold</b>']]]]);
+$check('an HTML message kept as JSON is read, as text', ($m[0]['message'] ?? null) === "line 1\nbold", $m);
+$check('an empty array: nothing shown', F::fromValues(['error' => []]) === []);
+
 echo "\n", $bad === 0 ? "all passed ($ok)" : "$bad failed, $ok passed", "\n";
 exit($bad === 0 ? 0 : 1);

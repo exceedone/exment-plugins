@@ -124,6 +124,12 @@ return [
             'rejected' => '已驳回',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => '支持服务台功能已关闭',
+        'turn_it_on_in_feature_management' => '请在［功能管理］中开启。',
+        'desk_cannot_be_used' => '无法使用支持服务台',
+        'ask_an_administrator' => '请联系管理员。',
+    ],
     'v_feature_note' => [
         'open_feature_management' => '打开功能管理',
         'customer_portal_is_off_in' => '管理员设置的“功能管理”中已关闭“客户门户”。在此开启不会生效。',
@@ -156,6 +162,8 @@ return [
         'reports' => '报表',
         'support_desk_menu' => '支持服务台菜单',
         'support_desk' => '支持服务台',
+        // the entry of the desk in the left menu, in the group 「サポートデスク」
+        'desk_menu' => '工单',
     ],
     'js_boxes' => [
         'copied' => '已复制',
@@ -422,6 +430,17 @@ return [
         'internal_note' => '内部备注',
         'reply_to_customer' => '回复客户',
         'from_customer' => '来自客户',
+        'ai_reply' => 'BYO AI：AI 回复草稿',
+        'ai_use_draft' => '将草稿放入回复',
+        'ai_memo' => 'AI 备注',
+        'ai_ask' => '请 AI 写回复草稿',
+        'ai_asked' => '已请求 AI。请从您常用的 AI 领取工作。',
+        'ai_summary' => '摘要',
+        'ai_notes' => '需要确认的事项',
+        'ai_state_pending' => '等待 AI（:at）',
+        'ai_state_running' => 'AI 正在处理（:at）',
+        'ai_state_done' => 'AI 已写入（:at）',
+        'ai_state_failed' => '已交还给人（:reason）',
     ],
     'v_desk' => [
         'close' => '关闭',
@@ -942,6 +961,13 @@ return [
         'receive_mail_imap' => '接收邮件（IMAP）',
         'mail_intake_and_sending_business' => '邮件受理与发送、营业时间、自动处理以及客户门户。',
         'settings' => '设置',
+        'ai_header' => 'BYO AI：AI 回复草稿',
+        'ai_lead' => '由 Exment 的 AI 作业者（BYO AI）撰写工单的回复草稿和 AI 备注。负责人从自己常用的 AI 领取工作。确认并发送回复的是人。',
+        'ai_agent' => 'AI 作业者',
+        'ai_agent_placeholder' => '"BYO AI：AI 作业者"的名称或 ID（留空：不使用）',
+        'ai_auto' => '自动请求',
+        'ai_auto_label' => '客户提交新工单时，请 AI 作业者写回复草稿',
+        'ai_foot' => '请将工单的"AI 回复草稿"（ai_reply_draft）和"AI 备注"（ai_memo）加入 AI 作业者的"可写入的列"。AI 写入的内容也会复制到内部备注。',
     ],
     'v_setup' => [
         'settings' => '设置',
@@ -1028,6 +1054,15 @@ return [
         'problem_resolved' => '已将 :n 个关联工单设为已解决。问题也已设为“已解决”。',
         'bulk_changed' => '已更改 :n 个工单。',
         'imap_ok' => '已连接。共有 :exists 封邮件，其中 :unseen 封未读。',
+        'ai_not_available' => '无法使用 BYO AI 的 AI 作业者。请检查功能管理和本页面的"AI 作业者"。',
+        'ai_asked' => '已请 AI 写回复草稿。请从您常用的 AI 领取工作。',
+        'ai_failed' => '无法请求 AI。',
+        'ai_busy' => '此工单已有等待中的 AI 工作。',
+        'ai_no_ai_worker' => '找不到该 AI 作业者（请检查名称或 ID 以及是否启用）。',
+        'ai_feature_off' => 'BYO AI：AI 代理为"不使用"。',
+        'ai_table_hidden' => '此表设置为"不向 AI 显示"。',
+        'ai_note_head' => '★AI 回复草稿★（由 :who 的 AI 生成；发送前请确认）',
+        'ai_instruction' => '请为工单 :no 撰写回复草稿。草稿写入列 :draft，摘要、依据（参考的知识标题等）和需要人确认的事项写入列 :memo。请查阅知识（:knowledge）和以往的工单。不会给客户发送邮件，由负责人发送。',
     ],
     'p_publiccontroller' => [
         'registered_mail_address' => '登记的邮件地址',
@@ -1235,6 +1270,8 @@ return [
                 'sales_quote' => '报价',
                 'trial_key' => '试用密钥',
                 'trial_until' => '试用期限',
+                'ai_reply_draft' => 'AI 回复草稿',
+                'ai_memo' => 'AI 备注',
             ],
             'sd_message' => [
                 'kind' => '类型',
@@ -1509,5 +1546,18 @@ return [
                 'keywords' => '打印机,打印,复印机',
             ],
         ],
+    ],
+
+    // a setting of the call with a server outside this site
+    'call_outside' => [
+        'title' => 'Calls reach an outside server',
+        'lead' => 'This setting has servers that are not this site (:hosts).',
+        'ip' => 'When a call starts, the browsers of the agent and of the customer each tell these servers their IP address. The voice and the screen do not pass through a STUN server.',
+        'turn' => 'A TURN server relays the voice and the screen, still encrypted, when the browsers cannot reach each other directly.',
+        'firewall' => 'Browsers reach these servers over UDP (or TCP). A company firewall or policy may block them. These are the ones to allow:',
+        'avoid' => 'To make no outside connection, leave this empty (calls then work only inside one LAN or VPN), or run your own STUN / TURN server (coturn, for example) and enter it here.',
+        'note' => 'To connect the call, an outside server (:hosts) is used.',
+        'more' => 'Learn more',
+        'close' => 'Close',
     ],
 ];

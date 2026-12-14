@@ -29,42 +29,14 @@ trait PortalAttributesTrait
         $me = intval(\Exment::getUserId());
         $action = strval($request->input('action', ''));
         try {
-            switch ($action) {
-                case 'save':
-                    $options = $request->input('options', []);
-                    if (is_string($options)) {
-                        $options = preg_split('/\r\n|\r|\n/', $options) ?: [];
-                    }
-                    [, $why] = PortalAttributes::save($pid, [
-                        'id' => $request->input('id'),
-                        'type' => $request->input('type'),
-                        'label' => $request->input('label'),
-                        'options' => (array) $options,
-                        'required' => $request->boolean('required'),
-                        'unit' => $request->input('unit'),
-                        'decimals' => $request->input('decimals'),
-                        'max' => $request->input('max'),
-                    ], $me);
-                    if ($why !== null) {
-                        return PortalDefinition::jsonError(422, 'attribute_' . $why, ['message' => strval(PortalDefinition::trans('attributes.err_' . $why, ['max' => PortalAttributes::MAX_PER_PROJECT]))]);
-                    }
-                    break;
-                case 'delete':
-                case 'restore':
-                    if (!PortalAttributes::setDeleted($pid, intval($request->input('id')), $action === 'delete', $me)) {
-                        return PortalDefinition::jsonError(404, 'not_found');
-                    }
-                    break;
-                case 'order':
-                    PortalAttributes::reorder($pid, array_map('intval', (array) $request->input('ids', [])));
-                    break;
-                default:
-                    return PortalDefinition::jsonError(422, 'invalid');
-            }
+            [$status, $error, $message] = PortalAttributes::apply($pid, $action, (array) $request->all(), $me);
         } catch (\Throwable $e) {
             Log::error('pm_portal attributes: ' . $action . ' for project ' . $pid . ' failed (' . get_class($e) . ': ' . $e->getMessage() . ')');
 
             return PortalDefinition::jsonError(500, 'server_error');
+        }
+        if ($error !== null) {
+            return PortalDefinition::jsonError($status, $error, $message !== null ? ['message' => $message] : []);
         }
 
         return response()->json(['ok' => true, 'attributes' => PortalAttributes::state($pid)]);

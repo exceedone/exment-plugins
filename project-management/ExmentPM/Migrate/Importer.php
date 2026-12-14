@@ -482,14 +482,22 @@ class Importer
         $disk = $this->disk();
         $uuids = [];
         $clash = 0;
+        $bad = 0;
         foreach ($this->bundle->rows('files') as $row) {
+            $path = Bundle::diskPath($row);
+            if ($path === null || !$this->diskPathAllowed($path)) {
+                $bad++;
+                continue;
+            }
             $uuids[] = $row['uuid'];
-            $path = trim(strval($row['local_dirname']), '/') . '/' . $row['local_filename'];
-            if (is_file($this->bundle->filePath($row['uuid'])) && $disk->exists($path)) {
+            if ($this->bundle->fileSource($row['uuid']) !== null && $disk->exists($path)) {
                 $clash++;
             }
         }
 
+        if ($bad > 0) {
+            $this->errors[] = PortalDefinition::trans('migrate.msg.bad_file_rows', ['count' => strval($bad)]);
+        }
         if ($clash > 0) {
             $this->errors[] = PortalDefinition::trans('migrate.msg.file_clash', ['count' => strval($clash)]);
         }
@@ -499,6 +507,21 @@ class Importer
                 $this->errors[] = PortalDefinition::trans('migrate.msg.uuid_clash', ['count' => strval($count)]);
             }
         }
+    }
+
+    /**
+     * On a local upload disk, the path must stay inside the disk's folder (links resolved).
+     * Other disks (S3 and the like) have keys, not folders: the checks of Bundle::diskPath.
+     */
+    protected function diskPathAllowed(string $path): bool
+    {
+        $name = config('admin.upload.disk', Define::DISKNAME_ADMIN);
+        if (config('filesystems.disks.' . $name . '.driver') !== 'local') {
+            return true;
+        }
+        $root = strval(config('filesystems.disks.' . $name . '.root'));
+
+        return $root !== '' && Bundle::inside($root, rtrim($root, '/\\') . DIRECTORY_SEPARATOR . $path);
     }
 
     /**
@@ -883,11 +906,14 @@ class Importer
     {
         $disk = $this->disk();
         foreach ($this->bundle->rows('files') as $row) {
-            $source = $this->bundle->filePath($row['uuid']);
-            if (!is_file($source)) {
+            $path = Bundle::diskPath($row);
+            if ($path === null || !$this->diskPathAllowed($path)) {
+                throw new MigrateException(PortalDefinition::trans('migrate.msg.bad_file_rows', ['count' => '1']));
+            }
+            $source = $this->bundle->fileSource($row['uuid']);
+            if ($source === null) {
                 continue;
             }
-            $path = trim(strval($row['local_dirname']), '/') . '/' . $row['local_filename'];
             $stream = fopen($source, 'rb');
             try {
                 $disk->writeStream($path, $stream);

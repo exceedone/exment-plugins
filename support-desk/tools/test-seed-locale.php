@@ -73,6 +73,27 @@ foreach ($locales as $locale) {
     }
 }
 
+// ja: the lang file has the same words as Schema (SdSeeds uses the ones of Schema for ja)
+$schemaWords = [];
+foreach (explode("\n", $part) as $line) {
+    if (preg_match("/\\['_seed' => '([a-z_]+)'/", $line, $k) !== 1) {
+        continue;
+    }
+    preg_match_all("/'(name|description|body|title|keywords)' => ('(?:[^'\\\\]|\\\\.)*'|\"(?:[^\"\\\\]|\\\\.)*\")/", $line, $f, PREG_SET_ORDER);
+    foreach ($f as [, $field, $literal]) {
+        $schemaWords[$k[1]][$field] = eval('return ' . $literal . ';');
+    }
+}
+$differ = [];
+foreach ($groups as [$group, $key, $fields]) {
+    foreach ($fields as $field) {
+        if (Lang::in('ja', "seed.$group.$key.$field") !== ($schemaWords[$key][$field] ?? null)) {
+            $differ[] = "$group.$key.$field";
+        }
+    }
+}
+$check('ja: every word of the first data, the same as Schema', $differ === [], $differ);
+
 // a row in a language: its words, without its key; Japanese as it is; a language without the words: English
 $row = ['_seed' => 'received', 'name' => '受付しました', 'body' => '{name} 様', 'set_status' => 'open'];
 $en = SdSeeds::row('template', $row, 'en');

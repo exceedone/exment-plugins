@@ -127,7 +127,7 @@ class PortalPushCrypto
         $salt = $salt ?? random_bytes(16);
         $asPublic = $ephemeral['public'];
 
-        $secret = openssl_pkey_derive(static::publicPem($uaPublic), $ephemeral['private'], 32);
+        $secret = openssl_pkey_derive(static::publicPem($uaPublic), $ephemeral['private']);
         if ($secret === false || strlen($secret) !== 32) {
             throw new \RuntimeException('ECDH failed');
         }

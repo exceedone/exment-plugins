@@ -227,6 +227,8 @@ function pm_links_run(PDO $db, array $changes, string $to): int
     return $done;
 }
 
+// the arguments of the command line (set by PHP on the command line; said so for PHPStan)
+$argv = $_SERVER['argv'] ?? [];
 $options = pm_links_options($argv);
 $db = pm_links_connect();
 

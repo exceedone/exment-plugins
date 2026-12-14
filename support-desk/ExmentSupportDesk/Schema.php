@@ -51,14 +51,25 @@ class Schema
      *    may show it (chat_sites); the channel chat of the tickets.
      * 14: the chat window's limits per box: starts per IP an hour (chat_per_ip) and all its starts
      *    an hour (chat_per_hour).
+     * 16: the draft of the reply by the AI (BYO AI of Exment 7.5): ai_reply_draft and ai_memo of the
+     *    ticket, and the trigger "After the AI wrote" of the plugin row.
+     * 17: the entry of the desk in the group 「サポートデスク」 is 「チケット」 (it had the name of the
+     *    group); SdNames::menu().
      */
-    const VERSION = 15;
+    const VERSION = 17;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
      * which takes both IT support and inquiries).
      */
     const MENU_TITLE = 'サポートデスク';
+
+    /**
+     * The name of the entry of the desk (sd_desk) when it is in the group it_support, whose name is
+     * MENU_TITLE: the same name twice, the group and its entry, told nothing. At the top of the
+     * menu (a core without the groups) it keeps MENU_TITLE. Lang: v_nav.desk_menu.
+     */
+    const DESK_TITLE = 'チケット';
 
     /**
      * Tables in creation order: a select_table column needs its target first.
@@ -128,16 +139,16 @@ class Schema
                 'description' => '依頼・問い合わせの受付箱（IT サポート・製品の問い合わせ・見積・試用キーなど）。受付箱ごとに、最初の担当者・流れ（段階）・項目・SLA を決められます。',
                 'columns' => [
                     ['name', '受付箱', 'text', ['required' => '1', 'use_label_flg' => '1']],
-                    ['description', '説明（受付フォームに出ます）', 'text', []],
+                    ['description', '説明（受付フォームに表示されます）', 'text', []],
                     ['default_assignee', '最初の担当者', 'user', []],
-                    ['public', '受付フォームに出す', 'yesno', ['default' => '1']],
+                    ['public', '受付フォームに表示', 'yesno', ['default' => '1']],
                     ['display_order', '並び順', 'integer', ['default' => '0']],
                     ['kind', '種類', 'select_valtext', ['valtext' => Queue::kindLabels(), 'default' => Queue::DEFAULT_KIND, 'required' => '1', 'index_enabled' => '1']],
                     ['flow', '流れ（段階）', 'textarea', ['help' => '1 行に 1 つ、「段階の名前|状態」。状態は new・open・pending・on_hold・resolved・closed（resolved と closed は終わり）。空なら種類の流れ（例：受付|new、対応|open、確認|pending、完了|resolved）。']],
-                    ['fields', '入力する項目', 'textarea', ['help' => '1 行に 1 つ、「チケットの列の名前|必須」（例：requester_name|必須）。Web サイトのフォームに出す項目です。']],
+                    ['fields', '入力する項目', 'textarea', ['help' => '1 行に 1 つ、「チケットの列の名前|必須」（例：requester_name|必須）。Web サイトのフォームに表示する項目です。']],
                     ['sla', 'SLA', 'select_table', ['select_target_table_name' => Its::T_SLA, 'help' => 'この受付箱の SLA。お客様（会社）に SLA があるときは、そちらが先です。空なら「標準」。']],
-                    ['chat_key', 'チャットの窓のキー', 'text', ['help' => 'Web サイトのチャットの窓のアドレスに入る、ランダムな文字（秘密ではありません。チャットを始めることだけができます）。受付箱の画面で作ります。']],
-                    ['chat_sites', 'チャットの窓を出してよいサイト', 'textarea', ['help' => '1 行に 1 つ、https://www.example.co.jp のように。空なら、どのサイトにも出せます。']],
+                    ['chat_key', 'チャットウィンドウのキー', 'text', ['help' => 'Web サイトのチャットウィンドウのアドレスに入る、ランダムな文字（秘密ではありません。チャットを始めることだけができます）。受付箱の画面で作ります。']],
+                    ['chat_sites', 'チャットウィンドウを表示してよいサイト', 'textarea', ['help' => '1 行に 1 つ、https://www.example.co.jp のように。空なら、どのサイトにも表示できます。']],
                     ['chat_per_ip', 'チャット：1 つの IP から 1 時間に始められる数', 'integer', ['number_min' => '1', 'number_max' => '1000', 'help' => '空なら 5。']],
                     ['chat_per_hour', 'チャット：この受付箱で 1 時間に始められる数（全体）', 'integer', ['number_min' => '1', 'number_max' => '100000', 'help' => '空なら 60。プロキシのうしろで IP がそろってしまうときも、ここで止まります。']],
                 ],
@@ -175,14 +186,14 @@ class Schema
                 'description' => 'お客様の窓口の受付フォームに並べる申請（アカウント・PC の貸し出し・ソフト・アクセスなど）。項目と、承認がいるかを決めます。',
                 'columns' => [
                     ['name', '名前', 'text', ['required' => '1', 'use_label_flg' => '1', 'freeword_search' => '1']],
-                    ['description', '説明（窓口に出ます）', 'text', []],
+                    ['description', '説明（窓口に表示されます）', 'text', []],
                     ['icon', 'アイコン', 'text', ['help' => 'Font Awesome の名前（fa-laptop など）。']],
                     ['category', '種類', 'select_table', ['select_target_table_name' => Its::T_CATEGORY]],
                     ['priority', '優先度', 'select_valtext', ['valtext' => Its::PRIORITIES, 'default' => 'normal']],
                     ['fields', '項目', 'textarea', ['help' => '1 行に 1 つ、「項目名|種類|必須|選択肢」。種類は text・textarea・date・select・yesno・email・number。例：権限|select|必須|見るだけ,変える']],
                     ['needs_approval', '承認がいる', 'yesno', ['default' => '0']],
                     ['approver', '承認する人', 'user', ['help' => '承認がいるとき。サポートデスクの担当者でなくてかまいません（メールのリンクから、Exment にログインして承認します）。']],
-                    ['public', '窓口に出す', 'yesno', ['default' => '1']],
+                    ['public', '窓口に表示', 'yesno', ['default' => '1']],
                     ['display_order', '並び順', 'integer', ['default' => '0']],
                 ],
             ],
@@ -253,6 +264,8 @@ class Schema
                     ['sales_quote', '見積', 'text', ['help' => 'このチケットからできた見積（営業のパックの「見積」の ID）。']],
                     ['trial_key', '試用キー', 'text', ['help' => 'お客様に出した試用キー。返事の {trial_key} に入ります。']],
                     ['trial_until', '試用の期限', 'date', ['help' => '返事の {trial_until} に入ります。']],
+                    ['ai_reply_draft', 'AI の返信案', 'textarea', ['help' => 'AI 作業者（BYO AI）が書いた返信の案。担当者の画面で返信に入ります。送るのは人です。']],
+                    ['ai_memo', 'AI メモ', 'textarea', ['help' => 'AI 作業者（BYO AI）のメモ：要約・根拠・人が確かめること。']],
                 ],
             ],
             Its::T_MESSAGE => [
@@ -275,14 +288,14 @@ class Schema
             Its::T_KNOWLEDGE => [
                 'label' => 'ナレッジ（FAQ）',
                 'icon' => 'fa-book',
-                'description' => '解決のしかたのまとめ。公開にしたものは、受付フォームとFAQのページに出ます。',
+                'description' => '解決のしかたのまとめ。公開にしたものは、受付フォームとFAQのページに表示されます。',
                 'columns' => [
                     ['title', '題名', 'text', ['required' => '1', 'use_label_flg' => '1', 'freeword_search' => '1']],
                     ['body', '本文', 'textarea', ['freeword_search' => '1']],
                     ['category', '種類', 'select_table', ['select_target_table_name' => Its::T_CATEGORY]],
                     ['keywords', 'キーワード', 'text', ['freeword_search' => '1', 'help' => '探すときの言葉。カンマ区切り。']],
                     ['public', 'お客様に公開', 'yesno', ['default' => '0', 'index_enabled' => '1']],
-                    ['views', '見られた回数', 'integer', ['default' => '0']],
+                    ['views', '閲覧数', 'integer', ['default' => '0']],
                     ['helpful', '役に立った', 'integer', ['default' => '0']],
                     ['not_helpful', '役に立たなかった', 'integer', ['default' => '0']],
                     ['source_ticket', 'もとのチケット', 'select_table', ['select_target_table_name' => Its::T_TICKET]],
@@ -726,7 +739,12 @@ class Schema
             $tables[] = Its::T_TICKET;
         }
         $triggers = array_values(array_filter(array_map('strval', stringToArray(array_get($options, 'event_triggers', []))), 'strlen'));
-        foreach (['saving', 'saved'] as $t) {
+        $wanted = ['saving', 'saved'];
+        // the AI wrote on a ticket (BYO AI of Exment 7.5): its draft is copied to an internal note
+        if (defined('Exceedone\Exment\Enums\PluginEventTrigger::AI_AGENT_WRITTEN')) {
+            $wanted[] = 'ai_agent_written';
+        }
+        foreach ($wanted as $t) {
             if (!in_array($t, $triggers, true)) {
                 $triggers[] = $t;
             }
@@ -816,13 +834,16 @@ class Schema
                 ->update(['title' => static::MENU_TITLE, 'updated_at' => now()]);
         }
 
+        // in the group (named MENU_TITLE) the entry is the tickets; at the top it is the desk
+        $deskTitle = isset($group) ? static::DESK_TITLE : static::MENU_TITLE;
         $values = ['menu_target' => $plugin->id];
         if (isset($root)) {
-            $values += ['parent_id' => $root->parent_id, 'order' => $root->order, 'title' => static::MENU_TITLE, 'icon' => 'fa-life-ring'];
+            $values += ['parent_id' => $root->parent_id, 'order' => $root->order, 'title' => $deskTitle, 'icon' => 'fa-life-ring'];
         }
-        // the old name, not one an administrator gave: the new one
+        // the old name, not one an administrator gave: the new one (MENU_TITLE in the group:
+        // SdNames::menu(), which gives the other languages too)
         if (isset($desk) && $desk->title === 'ITサポート') {
-            $values['title'] = static::MENU_TITLE;
+            $values['title'] = $deskTitle;
         }
         // still at the top (an administrator did not move it): into the group
         $parentNow = array_key_exists('parent_id', $values) ? intval($values['parent_id']) : (isset($desk) ? intval($desk->parent_id) : 0);
@@ -841,7 +862,7 @@ class Schema
             \DB::table('admin_menu')->insert($values + [
                 'parent_id' => $group ?? 0,
                 'order' => isset($group) ? 1 : 40,
-                'title' => static::MENU_TITLE,
+                'title' => $deskTitle,
                 'icon' => 'fa-life-ring',
                 'uri' => '',
                 'menu_type' => 'plugin',

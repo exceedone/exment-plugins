@@ -7,7 +7,8 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const blade = fs.readFileSync(path.join(__dirname, '../ExmentPM/resources/views/_topbar.blade.php'), 'utf8');
+// the script of the top bar (a cached asset since it left _topbar.blade.php)
+const blade = fs.readFileSync(path.join(__dirname, '../ExmentPM/resources/js/topbar.js'), 'utf8');
 const start = blade.indexOf('    // Web Push: 「この端末に通知する」');
 const end = blade.indexOf('\n    })();', start);
 if (start < 0 || end < 0) {
@@ -104,7 +105,7 @@ function load(o) {
     await tick(); await tick(); await tick(); await tick();
     check('no answer from the server: the browser keeps its subscription', !p.first.unsubscribed && p.attrs['aria-checked'] === 'false');
 
-    // made with an older key of the site (「鍵を作り直す」): off, unsubscribed, no state asked
+    // made with an older key of the site (「鍵を再生成」): off, unsubscribed, no state asked
     p = load({ key: b64u(KEY), sub: OTHER, answers: { state: { ok: true, on: true } } });
     await tick(); await tick(); await tick();
     check('an older key: unsubscribed, off, the server not asked', p.first.unsubscribed && p.attrs['aria-checked'] === 'false' && p.calls.length === 0);
