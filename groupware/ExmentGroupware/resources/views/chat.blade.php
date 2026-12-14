@@ -107,7 +107,7 @@
     <div class="gwc-list" id="gwc-list" aria-live="polite"><div class="gwc-empty">{{ $t('pick_room') }}</div></div>
     <div class="off" id="gwc-off" hidden>{{ $t('idle') }}</div>
     <div class="gwc-replybar" id="gwc-replybar" hidden><i class="fa fa-reply"></i><span class="t" id="gwc-replyt"></span><button type="button" class="b" id="gwc-replyx" aria-label="{{ $t('reply_cancel') }}"><i class="fa fa-times"></i></button></div>
-    <form class="gwc-comp" id="gwc-comp" hidden>
+    <form class="gwc-comp" id="gwc-comp" data-exment-fab-avoid hidden>
       <textarea id="gwc-body" placeholder="{{ $t('body_ph') }}" aria-label="{{ $t('message') }}"></textarea>
       <div><label class="b" style="display:inline-block;cursor:pointer;border:1px solid var(--line);border-radius:7px;padding:5px 9px" title="{{ $t('file') }}"><i class="fa fa-paperclip"></i><input type="file" id="gwc-files" multiple hidden></label> <span class="fs" id="gwc-fs"></span></div>
       <button type="submit" class="p" id="gwc-send">{{ $t('send') }}</button>

@@ -470,7 +470,7 @@
                  the issue is read, and unfolds into the comment box together
                  with the fields that are changed alongside a comment. --}}
             <div class="bl-cmtdock" id="pp-cmtdock" hidden>
-                <button type="button" class="bl-dockbar" id="pp-dockbar" aria-expanded="false" aria-controls="pp-docksheet">
+                <button type="button" class="bl-dockbar" id="pp-dockbar" data-exment-fab-avoid aria-expanded="false" aria-controls="pp-docksheet">
                     <span class="bl-dockav" id="pp-dockav"></span>
                     <span class="t">{{ $lang['dock_open'] }}</span>
                     <span class="sp"></span>
@@ -548,7 +548,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="bl-dockfoot">
+                    <div class="bl-dockfoot" data-exment-fab-avoid>
                         <span class="bl-dockmsg" id="pp-dockmsg"></span>
                         <button type="button" class="bl-btn-sub" id="pp-dockcancel">{{ $lang['dock_cancel'] }}</button>
                         <button type="button" class="bl-btn-main" id="pp-cmt-submit">{{ $lang['submit'] }}</button>
@@ -699,7 +699,7 @@
                     </form>
                 </div>
             </div>
-            <div class="pp-ne-foot" hidden>
+            <div class="pp-ne-foot" data-exment-fab-avoid hidden>
                 <div class="pp-ne-hint">
                     <kbd class="pp-ne-modkey" data-mac="{{ $lang['ned_key_mod_mac'] }}">{{ $lang['ned_key_mod'] }}</kbd><span class="plus">+</span><kbd>↵</kbd>&nbsp;{{ $lang['ned_shortcut_save'] }}
                     <span class="sep">·</span>
