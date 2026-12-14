@@ -124,6 +124,12 @@ return [
             'rejected' => 'Rejected',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'The support desk is turned off',
+        'turn_it_on_in_feature_management' => 'Turn it on in [Feature management].',
+        'desk_cannot_be_used' => 'The support desk cannot be used',
+        'ask_an_administrator' => 'Please contact an administrator.',
+    ],
     'v_feature_note' => [
         'open_feature_management' => 'Open feature management',
         'customer_portal_is_off_in' => '"Customer portal" is off in "Feature management" of the admin settings. Turning it on here has no effect.',

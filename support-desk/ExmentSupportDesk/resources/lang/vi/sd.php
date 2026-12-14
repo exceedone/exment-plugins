@@ -124,6 +124,12 @@ return [
             'rejected' => 'Bị từ chối',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'Tính năng Bộ phận hỗ trợ đang tắt',
+        'turn_it_on_in_feature_management' => 'Hãy bật trong [Quản lý tính năng].',
+        'desk_cannot_be_used' => 'Không thể sử dụng Bộ phận hỗ trợ',
+        'ask_an_administrator' => 'Vui lòng liên hệ quản trị viên.',
+    ],
     'v_feature_note' => [
         'open_feature_management' => 'Mở Quản lý tính năng',
         'customer_portal_is_off_in' => '"Cổng khách hàng" đang tắt trong "Quản lý tính năng" của cài đặt quản trị. Bật ở đây sẽ không có tác dụng.',

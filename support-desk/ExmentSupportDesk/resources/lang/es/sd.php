@@ -124,6 +124,12 @@ return [
             'rejected' => 'Rechazado',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'La mesa de soporte está desactivada',
+        'turn_it_on_in_feature_management' => 'Actívela en [Gestión de funciones].',
+        'desk_cannot_be_used' => 'No se puede usar la mesa de soporte',
+        'ask_an_administrator' => 'Póngase en contacto con un administrador.',
+    ],
     'v_feature_note' => [
         'open_feature_management' => 'Abrir la gestión de funciones',
         'customer_portal_is_off_in' => '"Portal de clientes" está desactivado en "Gestión de funciones" de la configuración de administración. Activarlo aquí no tiene efecto.',

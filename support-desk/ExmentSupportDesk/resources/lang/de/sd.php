@@ -124,6 +124,12 @@ return [
             'rejected' => 'Abgelehnt',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'Der Support-Desk ist ausgeschaltet',
+        'turn_it_on_in_feature_management' => 'Schalten Sie ihn in [Funktionsverwaltung] ein.',
+        'desk_cannot_be_used' => 'Der Support-Desk kann nicht verwendet werden',
+        'ask_an_administrator' => 'Bitte wenden Sie sich an einen Administrator.',
+    ],
     'v_feature_note' => [
         'open_feature_management' => 'Funktionsverwaltung öffnen',
         'customer_portal_is_off_in' => '„Kundenportal“ ist in der „Funktionsverwaltung“ der Administratoreinstellungen ausgeschaltet. Das Einschalten hier hat keine Wirkung.',

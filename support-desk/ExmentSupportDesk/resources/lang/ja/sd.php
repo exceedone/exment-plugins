@@ -124,6 +124,12 @@ return [
             'rejected' => '却下',
         ],
     ],
+    'v_feature_off' => [
+        'desk_is_off' => 'サポートデスクの機能がオフです',
+        'turn_it_on_in_feature_management' => '［機能の管理］でオンにしてください。',
+        'desk_cannot_be_used' => 'サポートデスクは使えません',
+        'ask_an_administrator' => '管理者に連絡してください。',
+    ],
     'v_feature_note' => [
         'open_feature_management' => '機能の管理を開く',
         'customer_portal_is_off_in' => '「お客様の窓口」が、管理者設定の「機能の管理」でオフです。ここをオンにしても使われません。',
