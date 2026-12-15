@@ -8,10 +8,22 @@ name: ci
 #                 7.3: phpstan-73.neon, without the plugins that need 8.0; 8.0: phpstan-74.neon)
 # - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it;
 #                    tsc (checkJs) checks the types of ExmentPM's js
+# - install-smoke: every plugin is installed into a real Exment 8.0 (the recipe of exceedone/exment's own
+#                  tests: docker-exment, the boilerplate, MySQL, exment:inittest), set up, and its pages
+#                  are opened as the administrator; the log must stay clean (.github/ci/install-smoke/)
+#
+# By hand (Actions -> ci -> Run workflow): "exment_ref" is the branch, tag or commit of exceedone/exment
+# that install-smoke installs, e.g. a release candidate branch. The other jobs run as on a pull request.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      exment_ref:
+        description: 'install-smoke: the branch, tag or commit of exceedone/exment (8.x)'
+        required: false
+        default: 'develop/8.0.0'
 
 permissions:
   contents: read
@@ -652,3 +664,191 @@ jobs:
           php sns/tools/test-sns-send.php
           php sns/tools/test-sns-steps.php
           node sns/tools/test-sns-ui.js
+
+  # Every plugin on a real Exment: installed by Exment's plugin installer, turned on, set up, its pages
+  # opened as the administrator, the log read (.github/ci/install-smoke/smoke.php says what is checked).
+  # Exment is made as exceedone/exment makes it for its own tests (.github/workflows/unittest.yml there):
+  # docker-exment, exment-boilerplate with its development composer files, exment and exment-admin-core
+  # from their folders, MySQL, php artisan exment:inittest (Exment installed, with its test data).
+  install-smoke:
+    name: install-smoke (Exment 8.0, PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.3: the PHP of docker-exment. 8.5: the newest PHP of Exment 8.0 (its deprecations)
+        php: ["8.3", "8.5"]
+    env:
+      EXMENT_REF: ${{ inputs.exment_ref || 'develop/8.0.0' }}
+      # Exment 8.0: the branch of the boilerplate with Laravel 13, and the 3.x line of exment-admin-core
+      # (the same two as unittest.yml of exceedone/exment on develop/8.0.0)
+      EXMENT_BOILERPLATE_REF: feature/laravel-13-upgrade
+      EXMENT_ADMIN_CORE_REF: 3.x
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: plugins
+
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/docker-exment
+          path: docker-exment
+
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/exment-boilerplate
+          ref: ${{ env.EXMENT_BOILERPLATE_REF }}
+          path: docker-exment/exment-boilerplate
+
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/exment
+          ref: ${{ env.EXMENT_REF }}
+          path: docker-exment/exment-boilerplate/exment
+
+      # composer.dev.lock of exment-boilerplate installs exment-admin-core from the folder ./exment-admin-core
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/exment-admin-core
+          ref: ${{ env.EXMENT_ADMIN_CORE_REF }}
+          path: docker-exment/exment-boilerplate/exment-admin-core
+
+      - name: The Exment under test
+        id: exment
+        run: |
+          sha=$(git -C docker-exment/exment-boilerplate/exment rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "exment $EXMENT_REF: $(git -C docker-exment/exment-boilerplate/exment log -1 --format='%h %cI %s')"
+          echo "exment-admin-core $EXMENT_ADMIN_CORE_REF: $(git -C docker-exment/exment-boilerplate/exment-admin-core log -1 --format='%h %cI %s')"
+          echo "exment-boilerplate $EXMENT_BOILERPLATE_REF: $(git -C docker-exment/exment-boilerplate log -1 --format='%h %cI %s')"
+          echo "docker-exment: $(git -C docker-exment log -1 --format='%h %cI %s')"
+
+      # The zip of each plugin as the release workflow builds it (the top config.json written last), and
+      # the scripts of the check, in a folder of exment-boilerplate (the php container mounts it). Made
+      # before the containers: after "make mysql-init" the folder belongs to the user of the container.
+      - name: Build the zip of every plugin
+        run: |
+          smoke=docker-exment/exment-boilerplate/_smoke
+          mkdir -p "$smoke/zips"
+          cp plugins/.github/ci/install-smoke/*.php "$smoke/"
+          cd plugins
+          count=0
+          while IFS= read -r config; do
+            dir=$(dirname "$config")
+            name=$(basename "$dir")
+            if [ "$(jq -r .plugin_name "$config")" != "$name" ]; then
+              echo "::error::$config: plugin_name is not the name of its folder"; exit 1
+            fi
+            out="$GITHUB_WORKSPACE/$smoke/zips/$name.zip"
+            (cd "$dir" && zip -q -r -X "$out" . -x config.json && zip -q -X "$out" config.json)
+            echo "$name $(jq -r .version "$config") ($(jq -r .plugin_type "$config")): $(du -k "$out" | cut -f1) KB"
+            count=$((count + 1))
+          done < <(find . -mindepth 3 -maxdepth 3 -name config.json -not -path './.git/*' -not -path './.github/*' | sort)
+          echo "$count plugins"
+          if [ "$count" -eq 0 ]; then echo "::error::no plugin found"; exit 1; fi
+
+      # the downloads of composer are kept between runs (the folder is in exment-boilerplate)
+      - name: Cache the composer downloads
+        uses: actions/cache@v4
+        with:
+          path: docker-exment/exment-boilerplate/.composer-cache
+          key: install-smoke-composer-${{ hashFiles('docker-exment/exment-boilerplate/composer.dev.lock') }}
+          restore-keys: install-smoke-composer-
+
+      - name: The settings of docker-exment (the PHP version, the kept downloads of composer)
+        run: |
+          sed -i -E 's/^EXMENT_DOCKER_PHP_VERSION=.*/EXMENT_DOCKER_PHP_VERSION=${{ matrix.php }}/' docker-exment/.env
+          printf '\nCOMPOSER_CACHE_DIR=/var/www/exment/.composer-cache\n' >> docker-exment/.env
+
+      - uses: docker/setup-buildx-action@v3
+
+      # the php image of docker-exment, its layers kept between runs; named as docker compose names it
+      # (docker-exment-php), so "up" uses it and does not build it again
+      - name: Build the php image (kept layers)
+        uses: docker/build-push-action@v6
+        with:
+          context: ./docker-exment/docker/php
+          build-args: PHP_VERSION=${{ matrix.php }}
+          tags: docker-exment-php:latest
+          load: true
+          cache-from: type=gha,scope=docker-exment-php-${{ matrix.php }}
+          cache-to: type=gha,mode=max,scope=docker-exment-php-${{ matrix.php }}
+
+      - name: Make mysql up
+        working-directory: docker-exment
+        run: make mysql-up
+
+      # as unittest.yml of exceedone/exment: the development composer files of the boilerplate (exment and
+      # exment-admin-core from their folders), with dev-master of exment-admin-core standing for 3.99.0
+      - name: The development composer files of the boilerplate
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php cp composer.dev.json composer.json
+          docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
+          git -C exment-boilerplate/exment-admin-core checkout -B master
+          docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as [12]\.[0-9.]+"/"dev-master as 3.99.0"/' -e 's/"alias": "[12]\.[0-9.]+"/"alias": "3.99.0"/' -e 's/"alias_normalized": "[12]\.[0-9.]+"/"alias_normalized": "3.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^3.0"#' composer.json composer.lock
+
+      - name: The check runs on the PHP asked for
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php php -v
+          got=$(docker compose -f docker-compose.yml exec -T php php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')
+          if [ "$got" != "${{ matrix.php }}" ]; then echo "::error::PHP $got runs, ${{ matrix.php }} was asked for"; exit 1; fi
+
+      - name: Make mysql Initialize
+        working-directory: docker-exment
+        run: make mysql-init
+
+      # MySQL accepts the user of the app a little after the container is up
+      - name: Wait for the database
+        working-directory: docker-exment
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose -f docker-compose.yml exec -T php php artisan exment:check-connection 2>/dev/null | grep -qx 'Connected'; then
+              echo "the database accepts the app user (try $i)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the database did not accept the app user in 120 seconds"
+          docker compose -f docker-compose.yml -f docker-compose.mysql.yml logs mysql | tail -50
+          exit 1
+
+      # php artisan exment:inittest --yes: Exment installed, with the users and the tables of its test data
+      - name: Install Exment (with its test data)
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T php composer show exceedone/exment | grep -E '^(versions|source|path)' || true
+
+      # LOG_DEPRECATIONS_CHANNEL: Laravel writes PHP's deprecations to the log (it drops them otherwise)
+      - name: Install every plugin, set it up, open its pages
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T \
+            -e LOG_DEPRECATIONS_CHANNEL=single \
+            -e SMOKE_EXMENT_REF="$EXMENT_REF" \
+            -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
+            php php _smoke/smoke.php run _smoke/zips _smoke/out
+
+      - name: The table of the plugins (job summary)
+        if: ${{ !cancelled() }}
+        run: |
+          summary=docker-exment/exment-boilerplate/_smoke/out/summary.md
+          if [ -f "$summary" ]; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "install-smoke: the check did not get as far as its table (see the steps before)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the results (every step, with its log lines)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-smoke-php-${{ matrix.php }}
+          path: |
+            docker-exment/exment-boilerplate/_smoke/out/summary.md
+            docker-exment/exment-boilerplate/_smoke/out/result.json
+          if-no-files-found: ignore
+          retention-days: 14
