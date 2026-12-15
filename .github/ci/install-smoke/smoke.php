@@ -15,7 +15,7 @@
  *                the button of its setup page does)
  *   4. pages:    Exment's settings page of the plugin, and every GET route of its config.json that takes no
  *                parameter, asked through Laravel's HTTP kernel as the administrator. Redirects are
- *                followed. The last answer must be 200
+ *                followed. The last answer must be 200 (or what plugins.php says, with why)
  *   5. log:      nothing of level ERROR or above, no "ErrorException" and no "Stack trace" in
  *                storage/logs during the steps of the plugin, and no PHP deprecation raised with a file of
  *                the plugin in its call stack
@@ -223,6 +223,7 @@ function smoke_plugin(array &$state, string $name, array $plugin, array $setting
 
     // 4. pages
     $pages = ['(settings page of Exment)' => strval($install['edit_url'])];
+    $expect = [];
     $skip = (array) ($setting['skip'] ?? []);
     if (is_string($pageUrl)) {
         foreach ((array) ($json['route'] ?? []) as $route) {
@@ -235,15 +236,20 @@ function smoke_plugin(array &$state, string $name, array $plugin, array $setting
                 continue;
             }
             $pages['/' . $uri] = $at($uri) . (isset($setting['query'][$uri]) ? '?' . http_build_query((array) $setting['query'][$uri]) : '');
+            if (isset($setting['expect'][$uri])) {
+                $expect['/' . $uri] = (array) $setting['expect'][$uri];
+            }
         }
     }
     foreach ($pages as $label => $url) {
         $chain = smoke_get($state, $row, $url, "page: $label", $name);
         $status = smoke_chain_status($chain);
         $last = end($chain) ?: [];
-        $row['pages'][] = ['path' => $label, 'status' => $status, 'chain' => smoke_chain_text($chain), 'type' => strval($last['content_type'] ?? ''), 'bytes' => $last['bytes'] ?? null];
-        echo "  $label: " . smoke_chain_text($chain) . "\n";
-        if ($status !== 200) {
+        // 200, or the answer plugins.php says the route gives here (with why)
+        $want = isset($expect[$label]) ? intval($expect[$label][0]) : 200;
+        $row['pages'][] = ['path' => $label, 'status' => $status, 'want' => $want, 'why' => isset($expect[$label]) ? strval($expect[$label][1] ?? '') : null, 'chain' => smoke_chain_text($chain), 'type' => strval($last['content_type'] ?? ''), 'bytes' => $last['bytes'] ?? null];
+        echo "  $label: " . smoke_chain_text($chain) . ($want !== 200 ? " (expected: $want)" : '') . "\n";
+        if ($status !== $want) {
             $row['problems'][] = "page $label: " . smoke_chain_text($chain) . smoke_exception_text($last);
         }
     }
@@ -507,14 +513,14 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
         }
         $lines[] = '';
     }
-    $lines[] = '| Plugin | Version | Type | Installed and on | Setup | Pages 200 | Log clean | Result |';
+    $lines[] = '| Plugin | Version | Type | Installed and on | Setup | Pages open | Log clean | Result |';
     $lines[] = '|---|---|---|---|---|---|---|---|';
     foreach ($rows as $name => $row) {
         $asked = array_values(array_filter($row['pages'], function ($page) {
             return !isset($page['skipped']);
         }));
         $good = count(array_filter($asked, function ($page) {
-            return $page['status'] === 200;
+            return $page['status'] === $page['want'];
         }));
         $pages = !$row['installed'] ? '-' : ($good === count($asked) ? "$ok ($good/" . count($asked) . ')' : "$ng ($good/" . count($asked) . ')');
         $logBad = $row['log_bad'] + $row['deprecations'];
@@ -535,7 +541,7 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
         ]) . ' |';
     }
     $lines[] = '';
-    $lines[] = 'Pages: Exment\'s settings page of the plugin and every GET route of its config.json without a parameter, as the administrator; redirects followed. "Log clean": no ERROR line, no "ErrorException", no "Stack trace" in storage/logs, and no PHP deprecation with a file of the plugin in its call stack. "(Exment: n)": deprecations raised on the pages of the plugin without a file of a plugin in the call stack (not counted as a failure, listed below).';
+    $lines[] = 'Pages: Exment\'s settings page of the plugin and every GET route of its config.json without a parameter, as the administrator; redirects followed; the answer must be 200 (a route that cannot answer 200 on a site without data is listed with the answer it must give, under "Every page asked"). "Log clean": no ERROR line, no "ErrorException", no "Stack trace" in storage/logs, and no PHP deprecation with a file of the plugin in its call stack. "(Exment: n)": deprecations raised on the pages of the plugin without a file of a plugin in the call stack (not counted as a failure, listed below).';
 
     foreach ($rows as $name => $row) {
         if (count($row['problems']) === 0) {
@@ -593,7 +599,7 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
             if (isset($page['skipped'])) {
                 continue;
             }
-            $lines[] = "| $name | `" . smoke_cell($page['path']) . '` | ' . smoke_cell($page['chain']) . ' | ' . smoke_cell(strval($page['type'])) . ' | ' . strval($page['bytes'] ?? '') . ' |';
+            $lines[] = "| $name | `" . smoke_cell($page['path']) . '` | ' . smoke_cell($page['chain'] . ($page['want'] !== 200 ? ' (expected here: ' . $page['why'] . ')' : '')) . ' | ' . smoke_cell(strval($page['type'])) . ' | ' . strval($page['bytes'] ?? '') . ' |';
         }
     }
     $lines[] = '';
