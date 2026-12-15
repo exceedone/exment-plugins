@@ -24,6 +24,7 @@ function ok($cond, $label, $detail = '')
 
 ok(Plugin::safeName('a/b\c:d*e?"<>|') === 'a_b_c_d_e_____', 'no path and no characters Windows refuses', Plugin::safeName('a/b\c:d*e?"<>|'));
 ok(Plugin::safeName(' .. ') === 'file', 'an empty name is "file"');
+ok(Plugin::CONTENT_TYPE === 'application/zip', 'the type of the download is a zip');
 $names = [];
 ok(Plugin::uniqueName($names, 'r_1/a.pdf') === 'r_1/a.pdf', 'the first name as it is');
 ok(Plugin::uniqueName($names, 'r_1/a.pdf') === 'r_1/a (2).pdf', 'the same name: (2)');

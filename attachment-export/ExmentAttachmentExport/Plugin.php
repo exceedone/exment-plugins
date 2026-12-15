@@ -23,6 +23,7 @@ class Plugin extends PluginExportBase
 {
     public const DEFAULT_MAX_FILES = 2000;
     public const DEFAULT_MAX_MEGABYTES = 1024;
+    public const CONTENT_TYPE = 'application/zip';
     protected const CHUNK = 500;
 
     /** @var bool the settings of the plugin: the limits */
@@ -85,7 +86,23 @@ class Plugin extends PluginExportBase
             }
             $this->temps = [];
         }
+        $this->sendContentType();
+
         return $tmp;
+    }
+
+    /**
+     * The type of the download. Exment sends the file an export plugin returns with the name of
+     * getFileName() (Content-Disposition: attachment) but with no Content-Type, so PHP's own
+     * ("text/html") went out with the zip. Set here, after the zip is made: an error before this
+     * is still answered as a page.
+     */
+    protected function sendContentType(): void
+    {
+        if (PHP_SAPI === 'cli' || headers_sent()) {
+            return;
+        }
+        header('Content-Type: ' . static::CONTENT_TYPE);
     }
 
     public function getFileName(): string
