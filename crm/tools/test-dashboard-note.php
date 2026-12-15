@@ -76,7 +76,7 @@ if ($known) {
     echo '     the height at two columns, the note on three lines: ' . $height . "px\n";
     $ok('dashboard: at two columns of tiles the box is under 380px', $height <= 380);
 }
-$ok('tiles: eight of them', substr_count($tiles, 'class="crm-tile') === 8);
+$ok('tiles: eight of them', substr_count($tiles, '<a class="crm-tile') === 8);
 
 // the home of the app: as before
 $firstTile = strpos($tiles, 'class="crm-tile"');
