@@ -48,6 +48,7 @@
         <div class="crm-value">{{ $home['contracts_ending'] }}</div>
     </a>
 </div>
-@if(($home['scope'] ?? 'all') !== 'all')
+{{-- the note under the tiles; a view that shows it elsewhere (the dashboard box) passes 'note' => false --}}
+@if(($note ?? true) && ($home['scope'] ?? 'all') !== 'all')
 <p class="text-muted" style="font-size:11px;margin:-4px 0 10px">{{ $Crm::trans('tiles.linked_note') }}</p>
 @endif

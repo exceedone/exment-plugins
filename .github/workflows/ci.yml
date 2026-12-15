@@ -443,6 +443,9 @@ jobs:
       # the row of the app in Feature management: on, the pages open (the row "sales" of Exment not required)
       - name: Feature of the app (CRM)
         run: php crm/tools/test-feature.php
+      # the box of a dashboard: the note of the tiles is above them (under them it was cut at the edge of the box)
+      - name: Dashboard box note (CRM)
+        run: php crm/tools/test-dashboard-note.php
       - name: Sales pack columns (CRM)
         run: php crm/tools/test-schema.php
       # the numbers of the home: won by won_date, the forecast, the target counted once (CRM)
