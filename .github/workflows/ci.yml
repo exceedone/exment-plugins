@@ -698,10 +698,12 @@ jobs:
             admin_core: 3.x
             admin_core_as: "3.99.0"
             version: "8.99.0"
-          # Exment 7.3 (its development branch) on the PHP of Exment SaaS: the boilerplate of Laravel 12 and
-          # the 2.x line of exment-admin-core, as unittest.yml of exceedone/exment on develop/7.3.3
+          # Exment 7.3 (its development branch): the boilerplate of Laravel 12 and the 2.x line of
+          # exment-admin-core, as unittest.yml of exceedone/exment on develop/7.3.3. On PHP 8.3, the PHP of
+          # docker-exment: the development lock of the boilerplate does not install on PHP 8.2 (a package of
+          # it needs 8.3), so PHP 8.2 is covered by the jobs "check" (syntax) and "phpstan" only.
           - exment: "7.3"
-            php: "8.2"
+            php: "8.3"
             ref: develop/7.3.3
             boilerplate: main
             admin_core: 2.x
