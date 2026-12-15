@@ -190,7 +190,6 @@ class CloudFetch
         $ok = curl_exec($ch);
         $status = intval(curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
         $primary = strval(curl_getinfo($ch, CURLINFO_PRIMARY_IP));
-        curl_close($ch);
         if ($ok !== false && @inet_pton($primary) !== @inet_pton($opts['ip'])) {
             throw new IcsFetchError('private');
         }
