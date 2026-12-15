@@ -173,6 +173,10 @@ jobs:
         working-directory: .github/ci
         run: php ../../column-color/tools/test-column-color.php
 
+      - name: ExmentPM limit and offset taken off a query (with Exment)
+        working-directory: .github/ci
+        run: php ../../project-management/tools/test-pm-query-limit.php
+
   exmentpm-script:
     runs-on: ubuntu-24.04
     steps:

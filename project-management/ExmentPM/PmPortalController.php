@@ -5785,8 +5785,7 @@ class PmPortalController extends AdminControllerBase
         $matchBase = $eloquent ? $match->getQuery() : $match;
         $matchBase->columns = null;
         $matchBase->bindings['select'] = [];
-        $matchBase->offset = null;
-        $matchBase->limit = null;
+        PortalQueryLimit::clear($match);
         // (from the base query, the scopes applied: Eloquent's pluck puts each id through the
         // model's cast - 130 ms for 5,000 ids)
         $match->select($table . '.id')->take(static::SORT_MATCH_CAP);
@@ -5805,6 +5804,8 @@ class PmPortalController extends AdminControllerBase
         $keysBase->bindings['where'] = [];
         $keysBase->columns = null;
         $keysBase->bindings['select'] = [];
+        // (the page is $take after $skip only, whatever the query came with)
+        PortalQueryLimit::clear($keys);
         if ($derived) {
             // joined to a derived table (the LIMIT makes the server read it first, apart from the sort; a join
             // lets it start from those ids rather than from the whole table, which an IN (subquery) did not always)
@@ -5823,9 +5824,8 @@ class PmPortalController extends AdminControllerBase
         if (empty($ids)) {
             return $empty;
         }
-        $rowsQuery = (clone $query)->reorder();
-        $rowsQuery->offset = null;
-        $rowsQuery->limit = null;
+        // (cleared on the query builder inside: an Eloquent builder has no limit and offset of its own)
+        $rowsQuery = PortalQueryLimit::clear((clone $query)->reorder());
         $rows = [];
         foreach ($rowsQuery->whereIn($table . '.id', $ids)->get($columns ?? ['*']) as $row) {
             $rows[intval($row->id)] = $row;
