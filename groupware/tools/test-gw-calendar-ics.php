@@ -1076,6 +1076,12 @@ namespace {
     $mig = file_get_contents($base . '/database/migrations/2026_11_28_100004_create_gw_cal_links_feeds.php');
     gw_ics_check('tables: the token\'s hash only, the address encrypted', strpos($mig, "'token_hash'") !== false && !preg_match("/string\\('token'/", $mig) && strpos($mig, "'url_enc'") !== false && !preg_match("/\\('url'/", $mig));
 
+    // no curl_close() in the fetchers: PHP 8.5 reports it as deprecated (it does nothing since PHP 8.0)
+    foreach (['Calendar/IcsFetch.php', 'Calendar/CloudFetch.php'] as $v) {
+        $src = file_get_contents($base . '/' . $v);
+        gw_ics_check('fetch ' . $v . ': no curl_close()', !preg_match('/\\bcurl_close\\s*\\(/', $src));
+    }
+
     echo $failed === 0 ? "all passed\n" : "$failed failed\n";
     exit($failed === 0 ? 0 : 1);
 }

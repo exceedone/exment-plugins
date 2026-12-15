@@ -177,7 +177,6 @@ class IcsFetch
         $ok = curl_exec($ch);
         $status = intval(curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
         $primary = strval(curl_getinfo($ch, CURLINFO_PRIMARY_IP));
-        curl_close($ch);
         // the connection went to the address checked, and nowhere else
         if ($ok !== false && @inet_pton($primary) !== @inet_pton($opts['ip'])) {
             throw new IcsFetchError('private');
