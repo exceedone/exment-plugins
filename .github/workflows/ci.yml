@@ -8,12 +8,13 @@ name: ci
 #                 7.3: phpstan-73.neon, without the plugins that need 8.0; 8.0: phpstan-74.neon)
 # - exmentpm-script: ExmentPM's script.js is the build of resources/js/src/, and node --check reads all of it;
 #                    tsc (checkJs) checks the types of ExmentPM's js
-# - install-smoke: every plugin is installed into a real Exment 8.0 (the recipe of exceedone/exment's own
+# - install-smoke: every plugin is installed into a real Exment 8.0 and 7.3 (the recipe of exceedone/exment's own
 #                  tests: docker-exment, the boilerplate, MySQL, exment:inittest), set up, and its pages
 #                  are opened as the administrator; the log must stay clean (.github/ci/install-smoke/)
 #
 # By hand (Actions -> ci -> Run workflow): "exment_ref" is the branch, tag or commit of exceedone/exment
-# that install-smoke installs, e.g. a release candidate branch. The other jobs run as on a pull request.
+# that the Exment 8.0 jobs of install-smoke install, e.g. a release candidate branch (rc/8.0.0-rc14). The
+# other jobs run as on a pull request.
 on:
   pull_request:
   push:
@@ -671,20 +672,45 @@ jobs:
   # docker-exment, exment-boilerplate with its development composer files, exment and exment-admin-core
   # from their folders, MySQL, php artisan exment:inittest (Exment installed, with its test data).
   install-smoke:
-    name: install-smoke (Exment 8.0, PHP ${{ matrix.php }})
+    name: install-smoke (Exment ${{ matrix.exment }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        # 8.3: the PHP of docker-exment. 8.5: the newest PHP of Exment 8.0 (its deprecations)
-        php: ["8.3", "8.5"]
+        include:
+          # Exment 8.0 (develop/8.0.0, or the branch, tag or commit given to "Run workflow"): the branch of the
+          # boilerplate with Laravel 13 and the 3.x line of exment-admin-core, as unittest.yml of
+          # exceedone/exment on develop/8.0.0. 8.3: the PHP of docker-exment. 8.5: the newest PHP of
+          # Exment 8.0 (its deprecations).
+          - exment: "8.0"
+            php: "8.3"
+            ref: ${{ inputs.exment_ref || 'develop/8.0.0' }}
+            boilerplate: feature/laravel-13-upgrade
+            admin_core: 3.x
+            admin_core_as: "3.99.0"
+            # what "exment_requires" of a config.json is compared with (a plugin for a later Exment is left out)
+            version: "8.99.0"
+          - exment: "8.0"
+            php: "8.5"
+            ref: ${{ inputs.exment_ref || 'develop/8.0.0' }}
+            boilerplate: feature/laravel-13-upgrade
+            admin_core: 3.x
+            admin_core_as: "3.99.0"
+            version: "8.99.0"
+          # Exment 7.3 (its development branch) on the PHP of Exment SaaS: the boilerplate of Laravel 12 and
+          # the 2.x line of exment-admin-core, as unittest.yml of exceedone/exment on develop/7.3.3
+          - exment: "7.3"
+            php: "8.2"
+            ref: develop/7.3.3
+            boilerplate: main
+            admin_core: 2.x
+            admin_core_as: "2.99.0"
+            version: "7.3.99"
     env:
-      EXMENT_REF: ${{ inputs.exment_ref || 'develop/8.0.0' }}
-      # Exment 8.0: the branch of the boilerplate with Laravel 13, and the 3.x line of exment-admin-core
-      # (the same two as unittest.yml of exceedone/exment on develop/8.0.0)
-      EXMENT_BOILERPLATE_REF: feature/laravel-13-upgrade
-      EXMENT_ADMIN_CORE_REF: 3.x
+      EXMENT_REF: ${{ matrix.ref }}
+      EXMENT_BOILERPLATE_REF: ${{ matrix.boilerplate }}
+      EXMENT_ADMIN_CORE_REF: ${{ matrix.admin_core }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -780,14 +806,16 @@ jobs:
         run: make mysql-up
 
       # as unittest.yml of exceedone/exment: the development composer files of the boilerplate (exment and
-      # exment-admin-core from their folders), with dev-master of exment-admin-core standing for 3.99.0
+      # exment-admin-core from their folders), with dev-master of exment-admin-core standing for the newest
+      # of its line (3.99.0 for Exment 8.0, 2.99.0 for Exment 7.3)
       - name: The development composer files of the boilerplate
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml exec -T php cp composer.dev.json composer.json
           docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
           git -C exment-boilerplate/exment-admin-core checkout -B master
-          docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as [12]\.[0-9.]+"/"dev-master as 3.99.0"/' -e 's/"alias": "[12]\.[0-9.]+"/"alias": "3.99.0"/' -e 's/"alias_normalized": "[12]\.[0-9.]+"/"alias_normalized": "3.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^3.0"#' composer.json composer.lock
+          as="${{ matrix.admin_core_as }}"
+          docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as [12]\.[0-9.]+"/"dev-master as '"$as"'"/' -e 's/"alias": "[12]\.[0-9.]+"/"alias": "'"$as"'"/' -e 's/"alias_normalized": "[12]\.[0-9.]+"/"alias_normalized": "'"$as"'.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^'"${as%%.*}"'.0"#' composer.json composer.lock
 
       - name: The check runs on the PHP asked for
         working-directory: docker-exment
@@ -829,6 +857,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T \
             -e LOG_DEPRECATIONS_CHANNEL=single \
             -e SMOKE_EXMENT_REF="$EXMENT_REF" \
+            -e SMOKE_EXMENT_VERSION="${{ matrix.version }}" \
             -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
             php php _smoke/smoke.php run _smoke/zips _smoke/out
 
@@ -846,7 +875,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: install-smoke-php-${{ matrix.php }}
+          name: install-smoke-exment-${{ matrix.exment }}-php-${{ matrix.php }}
           path: |
             docker-exment/exment-boilerplate/_smoke/out/summary.md
             docker-exment/exment-boilerplate/_smoke/out/result.json

@@ -170,6 +170,16 @@ function smoke_plugin(array &$state, string $name, array $plugin, array $setting
         'deprecations' => 0,
     ];
 
+    // a plugin for a later Exment (config.json: "exment_requires": ">=8.0.0") is not installed on this one
+    $requires = trim(strval($json['exment_requires'] ?? ''));
+    $have = strval(getenv('SMOKE_EXMENT_VERSION'));
+    if ($have !== '' && preg_match('/^>=\s*([0-9.]+)$/', $requires, $m) === 1 && version_compare($have, $m[1], '<')) {
+        $row['not_for'] = $requires;
+        echo "  not for this Exment (exment_requires $requires)\n";
+
+        return $row;
+    }
+
     // 1. install
     $install = smoke_child($state, ['step' => 'install', 'zip' => $plugin['zip'], 'plugin' => $name, 'version' => $row['version']]);
     smoke_note($row, 'install', $install, $state, $name);
@@ -504,7 +514,7 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
     $ok = 'OK';
     $ng = '**NG**';
     $lines = [];
-    $lines[] = '### Install smoke test: Exment ' . ($info['exment_version'] ?? '?') . ' (' . (getenv('SMOKE_EXMENT_REF') ?: '?') . (getenv('SMOKE_EXMENT_SHA') ? ' @ ' . substr(strval(getenv('SMOKE_EXMENT_SHA')), 0, 9) : '') . '), Laravel ' . ($info['laravel_version'] ?? '?') . ', PHP ' . PHP_VERSION;
+    $lines[] = '### Install smoke test: Exment ' . (getenv('SMOKE_EXMENT_REF') ?: strval($info['exment_version'] ?? '?')) . (getenv('SMOKE_EXMENT_SHA') ? ' @ ' . substr(strval(getenv('SMOKE_EXMENT_SHA')), 0, 9) : '') . ', Laravel ' . ($info['laravel_version'] ?? '?') . ', PHP ' . PHP_VERSION;
     $lines[] = '';
     if (count($site['problems']) > 0) {
         $lines[] = $ng . ' Exment before the plugins (the harness, not a plugin):';
@@ -529,6 +539,10 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
             $log .= ' (Exment: ' . count($row['core']) . ')';
         }
         $result = count($row['problems']) === 0 ? $ok : (isset($known[$name]) ? 'known failure' : $ng);
+        if (isset($row['not_for'])) {
+            $lines[] = '| ' . implode(' | ', [$name, $row['version'], smoke_cell($row['types']), '-', '-', '-', '-', 'not for this Exment (needs ' . smoke_cell($row['not_for']) . ')']) . ' |';
+            continue;
+        }
         $lines[] = '| ' . implode(' | ', [
             $name,
             $row['version'],
