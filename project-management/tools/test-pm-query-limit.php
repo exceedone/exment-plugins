@@ -15,7 +15,7 @@ use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 $failed = 0;
-function check(string $name, bool $ok, string $detail = ''): void
+function pmQueryLimitCheck(string $name, bool $ok, string $detail = ''): void
 {
     global $failed;
     echo ($ok ? 'ok   ' : 'FAIL ') . $name . ($ok || $detail === '' ? '' : '  -> ' . $detail) . "\n";
@@ -40,25 +40,25 @@ $plain = 'select * from `issues` where `parent_id` = ? order by `id` asc';
 
 // a query builder
 $query = $paged();
-check('the query has a limit and an offset first', $query->toSql() === $plain . ' limit 20 offset 40', $query->toSql());
+pmQueryLimitCheck('the query has a limit and an offset first', $query->toSql() === $plain . ' limit 20 offset 40', $query->toSql());
 $same = PortalQueryLimit::clear($query);
-check('query builder: no limit and no offset', $query->toSql() === $plain, $query->toSql());
-check('query builder: the same builder is returned', $same === $query);
+pmQueryLimitCheck('query builder: no limit and no offset', $query->toSql() === $plain, $query->toSql());
+pmQueryLimitCheck('query builder: the same builder is returned', $same === $query);
 
 // an Eloquent builder: cleared on the query inside
 $eloquent = new EloquentBuilder($paged());
 $same = PortalQueryLimit::clear($eloquent);
-check('Eloquent builder: no limit and no offset', $eloquent->getQuery()->toSql() === $plain, $eloquent->getQuery()->toSql());
-check('Eloquent builder: the same builder is returned', $same === $eloquent);
-check('Eloquent builder: no property made on it', !property_exists($eloquent, 'limit') && !property_exists($eloquent, 'offset'));
+pmQueryLimitCheck('Eloquent builder: no limit and no offset', $eloquent->getQuery()->toSql() === $plain, $eloquent->getQuery()->toSql());
+pmQueryLimitCheck('Eloquent builder: the same builder is returned', $same === $eloquent);
+pmQueryLimitCheck('Eloquent builder: no property made on it', !property_exists($eloquent, 'limit') && !property_exists($eloquent, 'offset'));
 
 // a clone is cleared, the one given keeps its page (as takeSorted() uses it)
 $given = new EloquentBuilder($paged());
 $copy = PortalQueryLimit::clear(clone $given);
-check('a clone cleared: the one given keeps its page', $given->getQuery()->toSql() === $plain . ' limit 20 offset 40' && $copy->getQuery()->toSql() === $plain, $given->getQuery()->toSql());
+pmQueryLimitCheck('a clone cleared: the one given keeps its page', $given->getQuery()->toSql() === $plain . ' limit 20 offset 40' && $copy->getQuery()->toSql() === $plain, $given->getQuery()->toSql());
 
 restore_error_handler();
-check('no notice of PHP from clear()', $notices === [], implode(' | ', $notices));
+pmQueryLimitCheck('no notice of PHP from clear()', $notices === [], implode(' | ', $notices));
 
 echo $failed === 0 ? "All passed.\n" : $failed . " failed.\n";
 exit($failed === 0 ? 0 : 1);
