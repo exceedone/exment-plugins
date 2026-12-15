@@ -117,7 +117,16 @@ class Sns
     /** The page of a table of Exment (its list, or a record). */
     public static function dataUrl(string $table, ?int $id = null, ?string $suffix = null): string
     {
-        return admin_url(implode('/', array_filter(['data', $table, $id !== null ? strval($id) : null, $suffix], 'strlen')));
+        // the parts not given (null) are left out: strlen(null) is deprecated since PHP 8.1
+        $parts = ['data', $table];
+        if ($id !== null) {
+            $parts[] = strval($id);
+        }
+        if ($suffix !== null && $suffix !== '') {
+            $parts[] = $suffix;
+        }
+
+        return admin_url(implode('/', $parts));
     }
 
     public static function view(string $name): string
