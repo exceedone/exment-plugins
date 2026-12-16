@@ -3,11 +3,12 @@
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:
     // pictures and PDF as they are, text and CSV as text and a table, Excel as its sheets, Word as its
-    // text. All drawn as text (textContent), never as the file's own HTML. Works without the
+    // text, Markdown as the comments are drawn (renderCommentText escapes the file first). The rest
+    // is drawn as text (textContent), never as the file's own HTML. Works without the
     // versions of #152 (an Exment without DocumentVersionService).
     // the screen of the page now (Exment swaps pages through pjax and boots again); the
     // listeners below are added once and read it
-    window.__ppPv = { D: D, L: L, esc: esc };
+    window.__ppPv = { D: D, L: L, esc: esc, md: renderCommentText };
     if (!window.__ppPvBound) {
         window.__ppPvBound = true;
         (function () {
@@ -116,7 +117,8 @@
         function pvBox(name, href) {
             pvClose();
             var wrap = document.createElement('div');
-            wrap.className = 'pp-aed pp-pv';
+            // off <body> there is no .pmportal ancestor: the class carries the styles of .bl-md, links and mentions
+            wrap.className = 'pmportal pp-aed pp-pv';
             wrap.id = 'pp-pv';
             wrap.innerHTML = '<div class="box" role="dialog" aria-modal="true"><div class="hd"><span class="t"></span><span class="sp"></span>' +
                 '<a class="pp-pvbtn dl"><i class="fa fa-download"></i> </a>' +
@@ -181,6 +183,7 @@
             if (cap === PV_ROWS && rows.length >= PV_ROWS) { var more = document.createElement('p'); more.className = 'pp-pvmore'; more.textContent = P().L.pv_more; wrap.appendChild(more); }
             return wrap;
         }
+        function pvMd(text) { var d = document.createElement('div'); d.className = 'bl-md'; d.innerHTML = P().md(text); return d; }
         function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 
         // the file's bytes, once per page (the card and the window share them)
@@ -219,6 +222,8 @@
             } else if (kind === 'text') {
                 var text = pvText(buf);
                 var e = pvExt(name);
+                // all of it in the card too: cut at a line, a table or a code block would be left open
+                if (e === 'md' || e === 'markdown') { bd.appendChild(pvMd(text)); return; }
                 bd.appendChild(e === 'csv' || e === 'tsv' ? pvTable(pvCsv(text, e === 'tsv' ? '\t' : ','), cap) : pvPre(pvLines(text, rows)));
             } else if (kind === 'sheet') {
                 pvScript(window.XLSX ? null : P().D.urls.pv_xlsx, function () {

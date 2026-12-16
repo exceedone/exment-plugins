@@ -6556,10 +6556,20 @@ window.PmPortalBoot = function () {
     // are recognised: what is left of them - a URL, the body of a snippet -
     // must not be read as markup by the rules that run after.
     function renderCommentText(text) {
-        var html = esc(text);
+        // the two characters used as marks below are never the text's own
+        var html = esc(String(text == null ? '' : text).replace(/[\u0001\u0002]/g, ''));
         var kept = [];
         var MARK = String.fromCharCode(1);
         function keep(h) { kept.push(h); return MARK + (kept.length - 1) + MARK; }
+        // The words of a link may hold a piece already kept: code ([`x`](url)) or a picture
+        // ([![x](picture)](url)). Put back here, between the tags only, and without a link of its
+        // own (a link holds no link). Never in an address or a title: a piece holds quotes, and
+        // would end the attribute and let the text write attributes of its own (onmouseover).
+        function linkWords(s) {
+            return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
+                return kept[Number(at)].replace(/<\/?a\b[^>]*>/g, '');
+            });
+        }
         // \[ and \] are a bracket and nothing more, the way markdown writes
         // one inside the text of a link - and the way a file name is written
         // when it is inserted as a link (see mdLinkText). Each is held aside
@@ -6601,7 +6611,7 @@ window.PmPortalBoot = function () {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
             if (!imgSrcOk(unesc(href))) {
-                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (unlit(alt) || href) + '</a>');
+                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
             }
             return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
                 '<img src="' + href + '" alt="' + unlit(alt) + '"></a>');
@@ -6609,7 +6619,7 @@ window.PmPortalBoot = function () {
         html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
-            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + unlit(label) + '</a>');
+            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + linkWords(label) + '</a>');
         });
         // <https://...>: the brackets are markdown's, not the address's.
         html = html.replace(/&lt;(https?:\/\/[^\s]+?)&gt;/g, function (m, url) {
@@ -8148,11 +8158,12 @@ window.PmPortalBoot = function () {
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:
     // pictures and PDF as they are, text and CSV as text and a table, Excel as its sheets, Word as its
-    // text. All drawn as text (textContent), never as the file's own HTML. Works without the
+    // text, Markdown as the comments are drawn (renderCommentText escapes the file first). The rest
+    // is drawn as text (textContent), never as the file's own HTML. Works without the
     // versions of #152 (an Exment without DocumentVersionService).
     // the screen of the page now (Exment swaps pages through pjax and boots again); the
     // listeners below are added once and read it
-    window.__ppPv = { D: D, L: L, esc: esc };
+    window.__ppPv = { D: D, L: L, esc: esc, md: renderCommentText };
     if (!window.__ppPvBound) {
         window.__ppPvBound = true;
         (function () {
@@ -8261,7 +8272,8 @@ window.PmPortalBoot = function () {
         function pvBox(name, href) {
             pvClose();
             var wrap = document.createElement('div');
-            wrap.className = 'pp-aed pp-pv';
+            // off <body> there is no .pmportal ancestor: the class carries the styles of .bl-md, links and mentions
+            wrap.className = 'pmportal pp-aed pp-pv';
             wrap.id = 'pp-pv';
             wrap.innerHTML = '<div class="box" role="dialog" aria-modal="true"><div class="hd"><span class="t"></span><span class="sp"></span>' +
                 '<a class="pp-pvbtn dl"><i class="fa fa-download"></i> </a>' +
@@ -8326,6 +8338,7 @@ window.PmPortalBoot = function () {
             if (cap === PV_ROWS && rows.length >= PV_ROWS) { var more = document.createElement('p'); more.className = 'pp-pvmore'; more.textContent = P().L.pv_more; wrap.appendChild(more); }
             return wrap;
         }
+        function pvMd(text) { var d = document.createElement('div'); d.className = 'bl-md'; d.innerHTML = P().md(text); return d; }
         function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 
         // the file's bytes, once per page (the card and the window share them)
@@ -8364,6 +8377,8 @@ window.PmPortalBoot = function () {
             } else if (kind === 'text') {
                 var text = pvText(buf);
                 var e = pvExt(name);
+                // all of it in the card too: cut at a line, a table or a code block would be left open
+                if (e === 'md' || e === 'markdown') { bd.appendChild(pvMd(text)); return; }
                 bd.appendChild(e === 'csv' || e === 'tsv' ? pvTable(pvCsv(text, e === 'tsv' ? '\t' : ','), cap) : pvPre(pvLines(text, rows)));
             } else if (kind === 'sheet') {
                 pvScript(window.XLSX ? null : P().D.urls.pv_xlsx, function () {

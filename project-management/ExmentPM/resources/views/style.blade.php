@@ -234,6 +234,8 @@
 .pp-aed table{border-collapse:collapse;font-size:12.5px;}
 .pp-aed td,.pp-aed th{border:1px solid var(--bl-line,#dfe5ea);padding:3px 6px;white-space:pre;}
 .pp-aed .vl td{white-space:nowrap;}
+/* a table of a Markdown file: its long cells wrap, as in a comment */
+.pp-aed .bl-md td,.pp-aed .bl-md th{white-space:normal;}
 /* the alias */
 .pmportal .bl-list td.pp-al{white-space:nowrap;font-family:Menlo,Consolas,monospace;font-size:12px;}
 .pmportal .pp-al-d{margin-left:8px;padding:1px 7px;border-radius:9px;background:color-mix(in srgb, var(--bl-accent) 12%, var(--bl-box));font-family:Menlo,Consolas,monospace;font-size:12px;}

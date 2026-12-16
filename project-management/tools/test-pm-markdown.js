@@ -129,6 +129,23 @@ test('a backslash keeps a character as it is', () => {
     lacks(md('\\# not a heading'), '<h1>');
 });
 
+test('a link whose words are code, or a picture', () => {
+    has(md('[`README`](https://e.com)'), '<a href="https://e.com" target="_blank" rel="noopener"><code>README</code></a>');
+    has(md('[see `a` and `b`](https://e.com)'), '>see <code>a</code> and <code>b</code></a>');
+    // the picture goes where the link around it goes: no link inside a link
+    assert.strictEqual(md('[![p](/files/abc)](https://e.com)'),
+        '<a href="https://e.com" target="_blank" rel="noopener"><img src="/files/abc" alt="p"></a>');
+    assert.strictEqual(md('[![Build](/admin/x.svg)](https://e.com)'),
+        '<a href="https://e.com" target="_blank" rel="noopener">Build</a>');
+});
+test('a file written on Windows (CRLF)', () => {
+    const h = md('# T\r\n\r\n- a\r\n  - b\r\n\r\n| x | y |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n```php\r\n$a = 1;\r\n```\r\n');
+    has(h, '<h1>T</h1>');
+    has(h, '<ul><li>a<ul><li>b</li></ul></li></ul>');
+    has(h, '<tbody><tr><td>1</td><td>2</td></tr></tbody>');
+    has(h, '<pre class="bl-code" data-lang="php">$a = 1;</pre>');
+});
+
 // ---- nothing typed becomes markup ------------------------------------------
 test('html is text', () => {
     const h = md('<script>alert(1)</script><img src=x onerror=alert(1)>');
@@ -155,9 +172,86 @@ test('every link opens apart from the page', () => {
     assert.strictEqual((h.match(/<a /g) || []).length, 3);
     assert.strictEqual((h.match(/rel="noopener"/g) || []).length, 3);
 });
+// The attributes of every tag, read the way a browser reads them: a quote typed
+// into an address or a title must not end it and start an attribute.
+function attributeNames(html) {
+    const names = [];
+    (html.match(/<[a-z][^>]*>/gi) || []).forEach((tag) => {
+        const re = /[\s/]([^\s/=>"']+)(?:=(?:"[^"]*"|'[^']*'|[^\s>]*))?/g;
+        let m;
+        while ((m = re.exec(tag.replace(/^<[a-z0-9]+/i, '').replace(/>$/, ''))) !== null) { names.push(m[1].toLowerCase()); }
+    });
+    return names;
+}
+test('a piece put back in the words of a link opens no attribute', () => {
+    [
+        '[a](/![x](/onmouseover=alert(1)//))',
+        '[a](/`x`onmouseover=alert(1)//)',
+        '[`a`](https://e.com "`b` onmouseover=alert(1)")',
+        '![`a` onerror=alert(1)](/files/abc)',
+        '[![`a` onerror=alert(1)](/files/abc "`t` onload=alert(1)")](https://e.com "`u` onclick=alert(1)")',
+        '[`<img src=x onerror=alert(1)>`](https://e.com)',
+        // the marks of the renderer itself, typed in the text
+        '[k](https://e.com/\u00010\u0001onmouseover=alert(1)//) `"`',
+        '\u00010\u0001 [\u00010\u0001](https://e.com) \u00020\u0002',
+    ].forEach((text) => {
+        const bad = attributeNames(md(text)).filter((n) => /^on/.test(n));
+        assert.deepStrictEqual(bad, [], JSON.stringify(text) + ' made ' + bad.join(', ') + ' in\n' + md(text));
+        lacks(md(text), 'undefined');
+    });
+});
 test('a picture only from the site\'s files (or https)', () => {
     has(md('![p](/files/abc)'), '<img src="/files/abc"');
     lacks(md('![p](/admin/logout)'), '<img');
+});
+
+// ---- an attached .md file seen in place (attach-preview.js) ----------------
+// pvRender draws a file into the card under its link (rows 10: the start) and into the window (rows 0).
+function preview(name, text, rows) {
+    const preview = read('attach-preview.js');
+    const made = [];
+    const element = (tag) => {
+        const el = { tag: tag, className: '', textContent: '', innerHTML: '', children: [], appendChild: (c) => { el.children.push(c); } };
+        made.push(el);
+        return el;
+    };
+    const run = new Function('document', 'P', [
+        'var PV_ROWS = 2000, PV_COLS = 100;',
+        preview.slice(preview.indexOf('var PV_EXT = {'), preview.indexOf('function pvExt(')),
+        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
+        'return function (bd, buf, name, rows) { pvRender(bd, buf, pvKind(name), name, rows); };',
+    ].join('\n'))({ createElement: element }, () => ({ L: {}, md: md }));
+    const bd = element('div');
+    run(bd, new TextEncoder().encode(text).buffer, name, rows);
+    return bd.children[0];
+}
+const report = '# Report\n\n' + 'line\n'.repeat(12) + '\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncode\n```\n';
+test('a .md file is drawn as Markdown, all of it, in the card and in the window', () => {
+    ['report.md', 'REPORT.MD', 'report.markdown'].forEach((name) => [10, 0].forEach((rows) => {
+        const el = preview(name, report, rows);
+        assert.strictEqual(el.className, 'bl-md');
+        has(el.innerHTML, '<h1>Report</h1>');
+        has(el.innerHTML, '<tbody><tr><td>1</td><td>2</td></tr></tbody>');
+        has(el.innerHTML, '<pre class="bl-code">code</pre>');
+    }));
+});
+test('html in a .md file is text', () => {
+    const h = preview('x.md', '<script>alert(1)</script><img src=x onerror=alert(1)>\n[a](javascript:alert(1))', 0).innerHTML;
+    lacks(h, '<script');
+    lacks(h, '<img');
+    lacks(h, 'href="javascript');
+});
+test('the other text files are drawn as before', () => {
+    const card = preview('a.txt', report, 10);
+    assert.strictEqual(card.className, 'pp-pvpre');
+    assert.strictEqual(card.innerHTML, '');
+    assert.strictEqual(card.textContent, report.split('\n').slice(0, 10).join('\n') + '\n…');
+    assert.strictEqual(preview('a.json', '{"a": 1}', 0).textContent, '{"a": 1}');
+    assert.strictEqual(preview('a.csv', 'a,b\n1,2', 10).className, 'pp-pvscroll');
+});
+test('the window wears the class the Markdown styles hang on', () => {
+    has(functionSource(read('attach-preview.js'), 'pvBox'), "wrap.className = 'pmportal pp-aed pp-pv';");
+    has(read('attach-preview.js'), 'md: renderCommentText');
 });
 
 if (failed) {

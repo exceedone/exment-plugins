@@ -2082,10 +2082,20 @@
     // are recognised: what is left of them - a URL, the body of a snippet -
     // must not be read as markup by the rules that run after.
     function renderCommentText(text) {
-        var html = esc(text);
+        // the two characters used as marks below are never the text's own
+        var html = esc(String(text == null ? '' : text).replace(/[\u0001\u0002]/g, ''));
         var kept = [];
         var MARK = String.fromCharCode(1);
         function keep(h) { kept.push(h); return MARK + (kept.length - 1) + MARK; }
+        // The words of a link may hold a piece already kept: code ([`x`](url)) or a picture
+        // ([![x](picture)](url)). Put back here, between the tags only, and without a link of its
+        // own (a link holds no link). Never in an address or a title: a piece holds quotes, and
+        // would end the attribute and let the text write attributes of its own (onmouseover).
+        function linkWords(s) {
+            return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
+                return kept[Number(at)].replace(/<\/?a\b[^>]*>/g, '');
+            });
+        }
         // \[ and \] are a bracket and nothing more, the way markdown writes
         // one inside the text of a link - and the way a file name is written
         // when it is inserted as a link (see mdLinkText). Each is held aside
@@ -2127,7 +2137,7 @@
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
             if (!imgSrcOk(unesc(href))) {
-                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (unlit(alt) || href) + '</a>');
+                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
             }
             return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
                 '<img src="' + href + '" alt="' + unlit(alt) + '"></a>');
@@ -2135,7 +2145,7 @@
         html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
-            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + unlit(label) + '</a>');
+            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + linkWords(label) + '</a>');
         });
         // <https://...>: the brackets are markdown's, not the address's.
         html = html.replace(/&lt;(https?:\/\/[^\s]+?)&gt;/g, function (m, url) {
