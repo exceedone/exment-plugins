@@ -567,7 +567,7 @@ STUBS
     $check(strpos($whole, 'if ($parts !== null && !$fresh) {') !== false && strpos($whole, 'PortalPayloadCache::get($project, $parts)') !== false
         && strpos($whole, 'PortalPayloadCache::put($project, $parts, $json, $this->payloadOthers)') !== false, 'the whole project\'s data: the kept copy, else built and kept with the other projects it shows');
     $check(strpos($whole, "PortalTiming::note('cache', 'hit');") !== false && strpos($whole, "PortalTiming::note('cache', 'miss:' . \$why);") !== false, 'and the answer says which: pm-cache hit, or miss and why');
-    $check(substr_count($ctl, '$this->payloadOthers[] = intval(') === 2, 'the children and the related issues of other projects are noted while the data is built');
+    $check(substr_count($ctl, '$this->payloadOthers[] = intval(') === 3, 'the children, the parents and the related issues of other projects are noted while the data is built');
     $timing = file_get_contents($dir . 'PortalTiming.php');
     $check(strpos($timing, "sprintf('pm-%s;desc=\"%s\"'") !== false, 'a note is an entry of the Server-Timing header');
     $show = substr($ctl, strpos($ctl, 'public function show(Request $request, Content $content, $id = null)'));
