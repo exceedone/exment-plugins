@@ -2092,8 +2092,8 @@
         function keep(h) { kept.push(h); return MARK + (kept.length - 1) + MARK; }
         // The words of a link may hold a piece already kept: code ([`x`](url)) or a picture
         // ([![x](picture)](url)). Put back here, between the tags only, and without a link of its
-        // own (a link holds no link). Never in an address or a title: a piece holds quotes, and
-        // would end the attribute and let the text write attributes of its own (onmouseover).
+        // own (a link holds no link). Never with its tags in an attribute: a piece holds quotes,
+        // and would end the attribute and let the text write attributes of its own (onmouseover).
         function linkWords(s) {
             return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
                 return kept[Number(at)].replace(/<\/?a\b[^>]*>/g, '');
@@ -2164,8 +2164,9 @@
             return keep('<a href="' + href + '" target="_blank" rel="noopener">' + href + '</a>');
         });
         // A bare address is a link too - the commonest thing anyone pastes.
-        // Trailing punctuation is sentence, not URL, so it stays outside.
-        html = html.replace(/https?:\/\/[^\s<>]+/g, function (m) {
+        // Trailing punctuation is sentence, not URL, so it stays outside - and so does a piece
+        // already kept (code right after the address), which would be lost inside it.
+        html = html.replace(/https?:\/\/[^\s<>\u0001]+/g, function (m) {
             // The text was escaped first: an address ends where a quote or an
             // angle bracket of the sentence begins, not after its entity.
             var cut = m.search(/&(?:quot|lt|gt|#x27);/);

@@ -36,6 +36,9 @@
         applyDetail(r, epoch, true, seq);
     }
     function attachFmt(tpl, n) { return String(tpl || '').replace(/:n(?![A-Za-z0-9_])/g, String(n)); }
+    // a Markdown file, as its preview draws it (attach-preview.js). The box is on <body>: the class
+    // pmportal carries the styles of .bl-md there
+    function attachMdHtml(text) { return '<div class="pmportal"><div class="bl-md">' + renderCommentText(text, true) + '</div></div>'; }
     function attachBox(title) {
         attachClose();
         var wrap = document.createElement('div');
@@ -152,7 +155,7 @@
                                 view.innerHTML = '';
                                 view.appendChild(t);
                             } else {
-                                view.innerHTML = '<div class="bl-md">' + renderCommentText(ta.value) + '</div>';
+                                view.innerHTML = attachMdHtml(ta.value);
                             }
                         }
                         view.hidden = showing;

@@ -122,6 +122,9 @@ test('a link with a title, and <address>', () => {
 test('a bare address ends at a quote or an angle bracket', () => {
     has(md('"https://example.com"'), '<a href="https://example.com" target="_blank" rel="noopener">https://example.com</a>&quot;');
 });
+test('code right after a bare address is not lost', () => {
+    has(md('open https://e.com/a`npm i` now'), '>https://e.com/a</a><code>npm i</code> now');
+});
 test('alignment of the table', () => {
     has(md('| l | c | r |\n|:--|:-:|--:|\n| 1 | 2 | 3 |'), '<td style="text-align:left">1</td><td style="text-align:center">2</td><td style="text-align:right">3</td>');
 });
@@ -190,6 +193,7 @@ test('a piece put back in the words of a link opens no attribute', () => {
         '[a](/![x](/onmouseover=alert(1)//))',
         '[a](/`x`onmouseover=alert(1)//)',
         '[`a`](https://e.com "`b` onmouseover=alert(1)")',
+        '[a](/![x](/files/onmouseover=alert(1)//))',
         '![`a` onerror=alert(1)](/files/abc)',
         '[![`a` onerror=alert(1)](/files/abc "`t` onload=alert(1)")](https://e.com "`u` onclick=alert(1)")',
         '[`<img src=x onerror=alert(1)>`](https://e.com)',
@@ -229,7 +233,7 @@ function preview(name, text, rows) {
     const run = new Function('document', 'P', [
         'var PV_ROWS = 2000, PV_COLS = 100, ' + preview.match(/PV_MD_CARD = \d+;/)[0],
         preview.slice(preview.indexOf('var PV_EXT = {'), preview.indexOf('function pvExt(')),
-        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvMdStart', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
+        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvMdStart', 'pvMdSlow', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
         'return function (bd, buf, name, rows) { pvRender(bd, buf, pvKind(name), name, rows); };',
     ].join('\n'))({ createElement: element }, () => page);
     const bd = element('div');
@@ -247,7 +251,7 @@ test('a .md file is drawn as Markdown, not cut at 10 lines, in the card and in t
     }));
 });
 test('a long .md file: its start in the card, all of it in the window', () => {
-    const row = '| 1 | two |\n';
+    const row = '| 123 | two |\n';
     const table = '| a | b |\n|---|---|\n' + row.repeat(5000);
     const card = preview('long.md', table, 10).innerHTML;
     const rows = (card.match(/<tr>/g) || []).length;
@@ -263,6 +267,8 @@ test('a long .md file: its start in the card, all of it in the window', () => {
     // one line only, as long as the file
     const one = preview('one.md', 'x'.repeat(50000), 10).innerHTML;
     assert.ok(one.length < 21000 && /^x+(?:<br>)*…$/.test(one), one.length + ' characters');
+    // not cut inside a character of two units
+    assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(preview('one.md', 'x' + '\u{1F600}'.repeat(20000), 10).innerHTML));
 });
 test('a code block cut in the card stays code', () => {
     const line = '# not a heading | **not bold**\n';
@@ -275,6 +281,42 @@ test('a code block cut in the card stays code', () => {
         lacks(card, '<b>');
         assert.ok(/<\/pre>(?:<br>)*…$/.test(card), card.slice(-80));
     });
+});
+test('a ``` that nothing closes is text in the card too, as in the window', () => {
+    const text = 'a block opens with ``` here\n\n' + '## Part\n\n**bold**\n\n'.repeat(2000);
+    const card = preview('stray.md', text, 10).innerHTML;
+    lacks(card, '<pre');
+    assert.ok((card.match(/<h2>/g) || []).length > 500);
+});
+test('a .md file with the line ends of an old Mac (CR)', () => {
+    assert.strictEqual(preview('cr.md', '# T\r\r- a\r- b', 0).innerHTML, '<h1>T</h1><ul><li>a</li><li>b</li></ul>');
+});
+test('a .md file made to hang the page is shown as text', () => {
+    const n = 300000;
+    ['['.repeat(n), '[a](b "'.repeat(n / 6), '<http://a'.repeat(n / 6), '```\n' + '\n'.repeat(n) + 'x```', 'https://e.com/' + '.'.repeat(n) + 'x'].forEach((text) => {
+        const el = preview('slow.md', text, 0);
+        assert.strictEqual(el.className, 'pp-pvpre', JSON.stringify(text.slice(0, 20)));
+        assert.strictEqual(el.textContent, text);
+    });
+    // a long document, and one with a picture written into it, are not such a file
+    assert.strictEqual(preview('long.md', report.repeat(5000), 0).className, 'bl-md');
+    assert.strictEqual(preview('picture.md', '# T\n\n[image1]: <data:image/png;base64,' + 'iVBORw0K'.repeat(200000) + '>\n', 0).className, 'bl-md');
+});
+test('the window makes way when the page behind it moves (a link to an issue)', () => {
+    const on = {};
+    const removed = [];
+    const open = { parentNode: { removeChild: (el) => { removed.push(el); } } };
+    const window = { addEventListener: (type, fn) => { on[type] = fn; }, requestAnimationFrame: () => 1 };
+    const document = { body: {}, addEventListener: () => {}, getElementById: (id) => id === 'pp-pv' ? open : null };
+    new Function('window', 'document', 'D', 'L', 'esc', 'renderCommentText', 'ppEscKey', read('attach-preview.js'))(window, document, {}, {}, null, md, null);
+    on.hashchange({});
+    assert.deepStrictEqual(removed, [open]);
+});
+test('the preview in the editor of the file fetches no picture of another site either', () => {
+    const draw = new Function('renderCommentText', functionSource(read('attach-edit.js'), 'attachMdHtml') + '\nreturn attachMdHtml;')(md);
+    const h = draw('# T\n\n![p](/files/abc) ![far](https://e.com/p.png)');
+    assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p">']);
+    assert.ok(/^<div class="pmportal"><div class="bl-md"><h1>T<\/h1>/.test(h), h);
 });
 test('a .md file fetches no picture of another site', () => {
     [10, 0].forEach((rows) => {
