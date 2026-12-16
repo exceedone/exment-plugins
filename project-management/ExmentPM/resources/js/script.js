@@ -787,6 +787,16 @@ window.PmPortalBoot = function () {
         if (PP_FRAME) { location.replace('#' + h.replace(/^#/, '')); return; }
         location.hash = h;
     }
+    // The address of an issue of another project of this portal (<portal>/<code>#issue-<key>);
+    // not its editor's (?edit), which is a page of its own.
+    function ppPanelOtherIssue(url) {
+        var m = String(url || '').match(/^([^?#]+)#issue-[^?&#]+(\?.*)?$/);
+        if (!m || /[?&]edit(=|&|$)/.test(m[2] || '')) { return false; }
+        var here = pageUrl().replace(/[?#].*$/, '').replace(/\/+$/, '');
+        var there = m[1].replace(/\/+$/, '');
+        var up = function (p) { return p.slice(0, p.lastIndexOf('/') + 1); };
+        return there !== here && up(there) === up(here);
+    }
     function ppPanelItem(i) {
         return { url: pageUrl() + '#issue-' + keyRef(i), key: String(i.key || ''), subject: String(i.subject || '') };
     }
@@ -1059,7 +1069,16 @@ window.PmPortalBoot = function () {
             if (ev.defaultPrevented || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) { return; }
             var a = /** @type {HTMLAnchorElement} */ (ev.target && ev.target.closest ? ev.target.closest('a[href]') : null);
             var href = a ? String(a.getAttribute('href') || '') : '';
-            if (!/^#.+/.test(href) || (a.target && a.target !== '_self')) { return; }
+            if (!a || (a.target && a.target !== '_self')) { return; }
+            // an issue of another project (a parent there): the page above reads it into the
+            // panel, as the next of the list - not that project's whole page in this frame
+            if (ppPanelOtherIssue(a.href)) {
+                ev.preventDefault();
+                if (window.ppPanelFrameLeave && window.ppPanelFrameLeave() === false) { return; }
+                ppPanelTell('open', { url: a.href });
+                return;
+            }
+            if (!/^#.+/.test(href)) { return; }
             ev.preventDefault();
             // another screen of the project (the trail's way to the list): the
             // window goes there, the panel has only the issue
@@ -4647,6 +4666,8 @@ window.PmPortalBoot = function () {
                 && (initialPaint || safeToRefresh(true))) {
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
+                // in the panel: it says the issue was not found (going to the list would close it)
+                if (ppPanelTell('missing')) { return; }
                 toast(L.post_fail, true);       // asked for an issue that is not here
                 ppHashGo('issues');
             }
@@ -5908,7 +5929,8 @@ window.PmPortalBoot = function () {
                 return '<span class="' + cls + ' no" title="' + esc(L.bc_hidden) + '">' + esc(L.bc_hidden) + '</span><i class="fa fa-angle-right ' + cls + '"></i>';
             }
             var sub = String(a.s || '');
-            return '<a class="' + cls + '" href="#' + esc(issueHash(a.id)) + '" title="' + esc(a.key + ' ' + sub) + '">' + esc(a.key) +
+            // a parent in another project: its own page there (a.u)
+            return '<a class="' + cls + '" href="' + esc(a.u || '#' + issueHash(a.id)) + '" title="' + esc(a.key + ' ' + sub) + '">' + esc(a.key) +
                 (sub ? '<span class="sj"> ' + esc(sub.length > 14 ? sub.slice(0, 14) + '…' : sub) + '</span>' : '') + '</a>' +
                 '<i class="fa fa-angle-right ' + cls + '"></i>';
         };

@@ -37,6 +37,11 @@ $rel = substr($ctl, strpos($ctl, 'protected function crossProjectRelatives('));
 ok(strpos($rel, "return ['hidden' => true];") !== false, 'one the user may not open: hidden, nothing else');
 ok(strpos($rel, '$cards = $this->topbarCards();') !== false, 'by the projects the user may open');
 ok(strpos($rel, "'done' => in_array(") !== false && strpos($rel, '$done = PortalReminder::doneStatusIds($this->def);') !== false, 'a child of another project says whether it is done');
+$anc = substr($ctl, strpos($ctl, 'protected function ancestorsOf('));
+$anc = substr($anc, 0, strpos($anc, 'protected function detailsFor('));
+ok(strpos($anc, '$ok = isset($readable[$parent]) && (!$other || isset($card));') !== false, 'the trail: a parent in a project the user may not open is hidden');
+ok(strpos($anc, "\$step['u'] = \$card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor(\$row));") !== false && strpos($anc, "\$step['key'] = (\$card['key'] !== '' ? \$card['key'] : '#') . '-' . \$parent;") !== false, 'the trail: a parent in another project has the key and the address of its own');
+ok(strpos($anc, '$this->payloadOthers[] = intval($row->parent_id);') !== false, 'the trail: the kept data knows of the project of that parent');
 $det = file_get_contents($dir . 'resources/js/src/issue-detail.js');
 ok(strpos($det, ": xrelHtml(res.xrel && res.xrel.parent)],") !== false && strpos($det, 'crossChildRows(xc)') !== false, 'the screen shows the parent and the children of other projects');
 foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {

@@ -173,6 +173,8 @@
                 && (initialPaint || safeToRefresh(true))) {
                 buildDetail(DET[currentIssue]);
             } else if (detailCurrent(id, epoch) && !issueById(id) && !DET[id]) {
+                // in the panel: it says the issue was not found (going to the list would close it)
+                if (ppPanelTell('missing')) { return; }
                 toast(L.post_fail, true);       // asked for an issue that is not here
                 ppHashGo('issues');
             }
@@ -1434,7 +1436,8 @@
                 return '<span class="' + cls + ' no" title="' + esc(L.bc_hidden) + '">' + esc(L.bc_hidden) + '</span><i class="fa fa-angle-right ' + cls + '"></i>';
             }
             var sub = String(a.s || '');
-            return '<a class="' + cls + '" href="#' + esc(issueHash(a.id)) + '" title="' + esc(a.key + ' ' + sub) + '">' + esc(a.key) +
+            // a parent in another project: its own page there (a.u)
+            return '<a class="' + cls + '" href="' + esc(a.u || '#' + issueHash(a.id)) + '" title="' + esc(a.key + ' ' + sub) + '">' + esc(a.key) +
                 (sub ? '<span class="sj"> ' + esc(sub.length > 14 ? sub.slice(0, 14) + '…' : sub) + '</span>' : '') + '</a>' +
                 '<i class="fa fa-angle-right ' + cls + '"></i>';
         };
