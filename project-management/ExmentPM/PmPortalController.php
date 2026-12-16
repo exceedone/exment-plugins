@@ -977,10 +977,12 @@ class PmPortalController extends AdminControllerBase
 
     /**
      * BC-1: the parents of these issues up to the top, root first, for the
-     * trail above an issue: [issue id => [['id', 'key', 's' (subject), 'ok']]].
+     * trail above an issue: [issue id => [['id', 'key', 's' (subject), 'ok', 'u']]].
      * One query a level for all of the issues together (at most the issue
      * levels, PortalRules::issueLevels), then one for which of them the reader
      * may open; a parent they may not open is named without its subject.
+     * A parent in another project has the key and the address of its own project
+     * ('u'; only then), and is one they may not open when that project is.
      *
      * @param \Exceedone\Exment\Model\CustomValue $project
      * @param \Illuminate\Support\Collection<int, mixed> $issues
@@ -1024,6 +1026,17 @@ class PmPortalController extends AdminControllerBase
         // which of them the reader may open: the table's own permission scope
         $readable = array_flip(array_map('intval', $this->issue_table->getValueModel()->query()->whereIn('id', array_keys($rows))->toBase()->pluck('id')->all()));
 
+        // the projects the reader may open: only when a parent is in another one
+        $cards = null;
+        foreach ($rows as $row) {
+            if (intval($row->parent_id) === intval($project->id)) {
+                continue;
+            }
+            $cards = $cards ?? $this->topbarCards();
+            // (for the kept copy of the data: it is not used once one of that project's issues moved)
+            $this->payloadOthers[] = intval($row->parent_id);
+        }
+
         $out = [];
         foreach ($up as $id => $parent) {
             $chain = [];
@@ -1031,13 +1044,20 @@ class PmPortalController extends AdminControllerBase
             while ($parent > 0 && isset($rows[$parent]) && !isset($seen[$parent]) && count($chain) < $levels) {
                 $seen[$parent] = true;
                 $row = $rows[$parent];
-                $ok = isset($readable[$parent]);
-                $chain[] = [
+                $other = intval($row->parent_id) !== intval($project->id);
+                $card = $other ? array_get($cards ?? [], strval(intval($row->parent_id))) : null;
+                $ok = isset($readable[$parent]) && (!$other || isset($card));
+                $step = [
                     'id' => $parent,
                     'key' => $ok ? $this->issueKey($project, $parent) : '',
                     's' => $ok ? strval(array_get($row->value, $subject_col, '')) : '',
                     'ok' => $ok,
                 ];
+                if ($ok && isset($card)) {
+                    $step['key'] = ($card['key'] !== '' ? $card['key'] : '#') . '-' . $parent;
+                    $step['u'] = $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row));
+                }
+                $chain[] = $step;
                 $parent = $parentOf($row);
             }
             if (!empty($chain)) {

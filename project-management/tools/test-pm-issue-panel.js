@@ -810,6 +810,37 @@ test('a link inside the issue to one its light page does not hold: that issue is
     assert.strictEqual(s.items.length, 3, 'only the panel\'s own frame is listened to');
 });
 
+test('a link inside the issue to one of another project (its parent there): the panel stays and shows it', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    b.click(clickEvent(links[0]));
+    const s = b.api._state;
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
+    b.api.fromFrame(w, 'open', { url: U('OPS', 'TK00007') });
+    assert.strictEqual(b.api.isOpen(), true);
+    assert.deepStrictEqual(Array.from(s.items, (i) => i.page.split('/').pop() + ' ' + i.ref), ['WEB TK00001', 'OPS TK00007', 'WEB TK00002']);
+    assert.deepStrictEqual(w.replaced, [LU('OPS', 'TK00007')], 'read from its own project');
+    // which links of the frame are asked of the page above
+    const other = new Function('pageUrl', functionSource(src('panel.js'), 'ppPanelOtherIssue') + 'return ppPanelOtherIssue;')(() => ORIGIN + BASE + '/WEB');
+    assert.strictEqual(other(U('OPS', 'TK00007')), true);
+    assert.strictEqual(other(U('OPS', 'TK00007') + '?c=12'), true);
+    assert.strictEqual(other(U('WEB', 'TK00001')), false, 'this project: the hash, as before');
+    assert.strictEqual(other(U('OPS', 'TK00007') + '?edit'), false, 'the editor is a page of its own');
+    assert.strictEqual(other(ORIGIN + BASE + '/OPS#board'), false);
+    assert.strictEqual(other('https://other.example.invalid' + BASE + '/OPS#issue-TK00007'), false);
+    assert.strictEqual(other(ORIGIN + '/admin/data/x/1'), false);
+    // the click itself, with unsaved work asked about first
+    const panel = src('panel.js');
+    const click = panel.slice(panel.indexOf('function onPpFrameLink('));
+    const ask = click.indexOf('window.ppPanelFrameLeave() === false');
+    assert.ok(ask > 0 && ask < click.indexOf("ppPanelTell('open', { url: a.href });"));
+    // an issue that is not there: said in the panel, not a move to the list (which closes it)
+    const get = functionSource(src('issue-detail.js'), 'fetchDetails');
+    const gone = get.indexOf("if (ppPanelTell('missing')) { return; }");
+    assert.ok(gone > 0 && gone < get.indexOf("ppHashGo('issues')"));
+});
+
 test('the light page on the server: one issue and the ones it names, a plain document, the same view and script', () => {
     const ctl = read(path.join(PM, 'PmPortalController.php'));
     assert.ok(ctl.indexOf("$lightRef = $request->query('pp_issue');") > 0 && ctl.indexOf("return $this->lightIssuePage($project, trim(strval($lightRef)), $request->query('pp_part') === '1');") > 0, 'the project\'s own address, with pp_issue');

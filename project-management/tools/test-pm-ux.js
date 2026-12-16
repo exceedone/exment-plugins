@@ -592,6 +592,9 @@ test('BC-1: the parents in the trail above an issue', () => {
     const three = f([{ id: 1, key: 'WEB-1', s: 'a', ok: true }, { id: 2, ok: false }, { id: 3, key: 'WEB-3', s: 'c', ok: true }]);
     assert.ok(/pp-crumb-ancs folded/.test(three) && /pp-crumb-more/.test(three), 'more than two: the middle folds');
     assert.ok(three.indexOf('閲覧できない課題') > 0 && three.indexOf('href="#issue-2"') < 0, 'one the reader may not open: no link');
+    const far = f([{ id: 7, key: 'OPS-7', s: 'far', ok: true, u: 'https://pm.example.invalid/pm/OPS#issue-OPS-7' }, { id: 3, key: 'WEB-3', s: 'near', ok: true }]);
+    assert.ok(far.indexOf('href="https://pm.example.invalid/pm/OPS#issue-OPS-7"') > 0 && far.indexOf('href="#issue-7"') < 0, 'a parent in another project: its own page there');
+    assert.ok(far.indexOf('href="#issue-3"') > 0, 'one of this project: as before');
     assert.ok(/crumbParents\(crumbAncestors\(i\)\)/.test(functionSource(detail, 'crumbs')));
     const ctl = fs.readFileSync(path.join(PM, 'PmPortalController.php'), 'utf8');
     assert.ok(/'anc' => \$ancestors\[intval\(\$issue->id\)\] \?\? \[\]/.test(ctl) && /function ancestorsOf\(/.test(ctl));

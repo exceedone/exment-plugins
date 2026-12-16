@@ -155,6 +155,14 @@ try {
         }
         $loginAs(1);
     }
+    // the trail above an issue (BC-1), as the user who is signed in sees it
+    $trail = function ($project, $id) use ($controller, $issueTable) {
+        $issue = CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($id);
+
+        return (function () use ($project, $issue) {
+            return $this->ancestorsOf($project, collect([$issue]));
+        })->call($controller)[intval($id)] ?? [];
+    };
     if ($limited === null) {
         echo "skip the checks of a user who may not open A: no such user in this test data\n";
     } else {
@@ -164,9 +172,15 @@ try {
         $relKid = (function ($project, $issue) {
             return $this->crossProjectRelatives($project, $issue);
         })->call($controller, $b, CustomTable::getEloquent($issueTable)->getValueModel()->newQueryWithoutScopes()->find($kb));
+        $up = $trail($b, $kb);
+        ok(count($up) === 1 && $up[0]['ok'] === false && $up[0]['key'] === '' && $up[0]['s'] === '' && !isset($up[0]['u']), 'the trail names that parent without its key, title and address', json_encode($up));
         ok(($relKid['parent']['hidden'] ?? false) === true && !isset($relKid['parent']['s']), 'its parent in A: no key, no title', json_encode($relKid));
     }
     $loginAs(1);
+    $up = $trail($b, $kb);
+    $codeA = strtoupper(strval($a->getValue('project_code')));
+    ok(count($up) === 1 && $up[0]['ok'] === true && $up[0]['key'] === $codeA . '-' . intval(is_object($pa) ? $pa->id : $pa), 'the trail: the parent has the key of its own project', json_encode($up));
+    ok(strpos(strval($up[0]['u'] ?? ''), PortalDefinition::projectUrl($a) . '#issue-') === 0, 'and the address of its own project', json_encode($up));
 } finally {
     \DB::rollBack();
 }
