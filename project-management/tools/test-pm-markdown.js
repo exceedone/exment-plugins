@@ -52,11 +52,13 @@ const code = [
     functionSource(detail, 'mdBlocks'),
     functionSource(detail, 'renderCommentText'),
     // what the page knows: no mentions, no issues, files under /files/
-    'function imgSrcOk(u) { return /^\\/files\\//.test(String(u)) || /^https:\\/\\//.test(String(u)); }',
+    'var location = { href: "https://pm.example/admin/plugins/pm", origin: "https://pm.example" };',
+    'var D = { project: { key: "PRJ" }, urls: { data_base: "https://pm.example/data" } };',
+    detail.slice(detail.indexOf('    var IMG_PATHS = '), detail.indexOf('function imgSrcOk(')),
+    functionSource(detail, 'imgSrcOk'),
     'function mentions() { return { re: null, by: {} }; }',
     'function issueByKeyNum() { return null; } function issueById() { return null; } function issueByIk() { return null; }',
     'function issueHash(id) { return "issue-" + id; }',
-    'var D = { project: { key: "PRJ" } };',
     'return renderCommentText;',
 ].join('\n');
 const md = new Function(code)();
@@ -120,6 +122,9 @@ test('a link with a title, and <address>', () => {
 test('a bare address ends at a quote or an angle bracket', () => {
     has(md('"https://example.com"'), '<a href="https://example.com" target="_blank" rel="noopener">https://example.com</a>&quot;');
 });
+test('code right after a bare address is not lost', () => {
+    has(md('open https://e.com/a`npm i` now'), '>https://e.com/a</a><code>npm i</code> now');
+});
 test('alignment of the table', () => {
     has(md('| l | c | r |\n|:--|:-:|--:|\n| 1 | 2 | 3 |'), '<td style="text-align:left">1</td><td style="text-align:center">2</td><td style="text-align:right">3</td>');
 });
@@ -127,6 +132,23 @@ test('a backslash keeps a character as it is', () => {
     has(md('\\*not italic\\*'), '*not italic*');
     has(md('\\# not a heading'), '# not a heading');
     lacks(md('\\# not a heading'), '<h1>');
+});
+
+test('a link whose words are code, or a picture', () => {
+    has(md('[`README`](https://e.com)'), '<a href="https://e.com" target="_blank" rel="noopener"><code>README</code></a>');
+    has(md('[see `a` and `b`](https://e.com)'), '>see <code>a</code> and <code>b</code></a>');
+    // the picture goes where the link around it goes: no link inside a link
+    assert.strictEqual(md('[![p](/files/abc)](https://e.com)'),
+        '<a href="https://e.com" target="_blank" rel="noopener"><img src="/files/abc" alt="p"></a>');
+    assert.strictEqual(md('[![Build](/admin/x.svg)](https://e.com)'),
+        '<a href="https://e.com" target="_blank" rel="noopener">Build</a>');
+});
+test('a file written on Windows (CRLF)', () => {
+    const h = md('# T\r\n\r\n- a\r\n  - b\r\n\r\n| x | y |\r\n|---|---|\r\n| 1 | 2 |\r\n\r\n```php\r\n$a = 1;\r\n```\r\n');
+    has(h, '<h1>T</h1>');
+    has(h, '<ul><li>a<ul><li>b</li></ul></li></ul>');
+    has(h, '<tbody><tr><td>1</td><td>2</td></tr></tbody>');
+    has(h, '<pre class="bl-code" data-lang="php">$a = 1;</pre>');
 });
 
 // ---- nothing typed becomes markup ------------------------------------------
@@ -155,9 +177,180 @@ test('every link opens apart from the page', () => {
     assert.strictEqual((h.match(/<a /g) || []).length, 3);
     assert.strictEqual((h.match(/rel="noopener"/g) || []).length, 3);
 });
+// The attributes of every tag, read the way a browser reads them: a quote typed
+// into an address or a title must not end it and start an attribute.
+function attributeNames(html) {
+    const names = [];
+    (html.match(/<[a-z][^>]*>/gi) || []).forEach((tag) => {
+        const re = /[\s/]([^\s/=>"']+)(?:=(?:"[^"]*"|'[^']*'|[^\s>]*))?/g;
+        let m;
+        while ((m = re.exec(tag.replace(/^<[a-z0-9]+/i, '').replace(/>$/, ''))) !== null) { names.push(m[1].toLowerCase()); }
+    });
+    return names;
+}
+test('a piece put back in the words of a link opens no attribute', () => {
+    [
+        '[a](/![x](/onmouseover=alert(1)//))',
+        '[a](/`x`onmouseover=alert(1)//)',
+        '[`a`](https://e.com "`b` onmouseover=alert(1)")',
+        '[a](/![x](/files/onmouseover=alert(1)//))',
+        '![`a` onerror=alert(1)](/files/abc)',
+        '[![`a` onerror=alert(1)](/files/abc "`t` onload=alert(1)")](https://e.com "`u` onclick=alert(1)")',
+        '[`<img src=x onerror=alert(1)>`](https://e.com)',
+        // the marks of the renderer itself, typed in the text
+        '[k](https://e.com/\u00010\u0001onmouseover=alert(1)//) `"`',
+        '\u00010\u0001 [\u00010\u0001](https://e.com) \u00020\u0002',
+    ].forEach((text) => {
+        const bad = attributeNames(md(text)).filter((n) => /^on/.test(n));
+        assert.deepStrictEqual(bad, [], JSON.stringify(text) + ' made ' + bad.join(', ') + ' in\n' + md(text));
+        lacks(md(text), 'undefined');
+    });
+});
 test('a picture only from the site\'s files (or https)', () => {
     has(md('![p](/files/abc)'), '<img src="/files/abc"');
+    has(md('![p](https://e.com/p.png)'), '<img src="https://e.com/p.png"');
     lacks(md('![p](/admin/logout)'), '<img');
+    lacks(md('![p](https://pm.example/admin/logout)'), '<img');
+});
+test('code in the alt or the title of a picture or a link is its text', () => {
+    has(md('![`a` b](/files/abc "see `c`")'), ' title="see c"><img src="/files/abc" alt="a b"></a>');
+    has(md('[x](https://e.com "see `c < d`")'), ' title="see c &lt; d">x</a>');
+    // the quotes of the code stay escaped: they do not end the attribute
+    has(md('![`" onerror="alert(1)`](/files/abc)'), 'alt="&quot; onerror=&quot;alert(1)">');
+});
+
+// ---- an attached .md file seen in place (attach-preview.js) ----------------
+// pvRender draws a file into the card under its link (rows 10: the start) and into the window (rows 0).
+function preview(name, text, rows) {
+    const preview = read('attach-preview.js');
+    const element = (tag) => {
+        const el = { tag: tag, className: '', textContent: '', innerHTML: '', children: [], appendChild: (c) => { el.children.push(c); } };
+        return el;
+    };
+    // what the page hands to the preview, as the source writes it
+    const page = new Function('D', 'L', 'esc', 'renderCommentText', 'var window = {};\n' +
+        preview.slice(preview.indexOf('window.__ppPv = {'), preview.indexOf('if (!window.__ppPvBound)')) + 'return window.__ppPv;')({}, {}, null, md);
+    const run = new Function('document', 'P', [
+        'var PV_ROWS = 2000, PV_COLS = 100, ' + preview.match(/PV_MD_CARD = \d+;/)[0],
+        preview.slice(preview.indexOf('var PV_EXT = {'), preview.indexOf('function pvExt(')),
+        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvMdStart', 'pvMdSlow', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
+        'return function (bd, buf, name, rows) { pvRender(bd, buf, pvKind(name), name, rows); };',
+    ].join('\n'))({ createElement: element }, () => page);
+    const bd = element('div');
+    run(bd, new TextEncoder().encode(text).buffer, name, rows);
+    return bd.children[0];
+}
+const report = '# Report\n\n' + 'line\n'.repeat(12) + '\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncode\n```\n';
+test('a .md file is drawn as Markdown, not cut at 10 lines, in the card and in the window', () => {
+    ['report.md', 'REPORT.MD', 'report.markdown'].forEach((name) => [10, 0].forEach((rows) => {
+        const el = preview(name, report, rows);
+        assert.strictEqual(el.className, 'bl-md');
+        has(el.innerHTML, '<h1>Report</h1>');
+        has(el.innerHTML, '<tbody><tr><td>1</td><td>2</td></tr></tbody>');
+        has(el.innerHTML, '<pre class="bl-code">code</pre>');
+    }));
+});
+test('a long .md file: its start in the card, all of it in the window', () => {
+    const row = '| 123 | two |\n';
+    const table = '| a | b |\n|---|---|\n' + row.repeat(5000);
+    const card = preview('long.md', table, 10).innerHTML;
+    const rows = (card.match(/<tr>/g) || []).length;
+    assert.ok(rows > 1000 && rows < 2000, rows + ' rows in the card');
+    // cut between two lines, and it says that there is more
+    assert.strictEqual((card.match(/<td>two<\/td><\/tr>/g) || []).length, rows - 1);
+    assert.ok(/<\/table>(?:<br>)*…$/.test(card), card.slice(-80));
+    const win = preview('long.md', table, 0).innerHTML;
+    assert.strictEqual((win.match(/<tr>/g) || []).length, 5001);
+    lacks(win, '…');
+    // a file that fits is not touched
+    lacks(preview('short.md', report, 10).innerHTML, '…');
+    // one line only, as long as the file
+    const one = preview('one.md', 'x'.repeat(50000), 10).innerHTML;
+    assert.ok(one.length < 21000 && /^x+(?:<br>)*…$/.test(one), one.length + ' characters');
+    // not cut inside a character of two units
+    assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(preview('one.md', 'x' + '\u{1F600}'.repeat(20000), 10).innerHTML));
+});
+test('a code block cut in the card stays code', () => {
+    const line = '# not a heading | **not bold**\n';
+    ['\n', '\r\n'].forEach((nl) => {
+        const text = ('# T\n\n```sh\nls\n```\n\n```sh\n' + line.repeat(2000) + '```\n').split('\n').join(nl);
+        const card = preview('code.md', text, 10).innerHTML;
+        assert.strictEqual((card.match(/<pre class="bl-code" data-lang="sh">/g) || []).length, 2);
+        assert.strictEqual((card.match(/<h1>/g) || []).length, 1);
+        lacks(card, '```');
+        lacks(card, '<b>');
+        assert.ok(/<\/pre>(?:<br>)*…$/.test(card), card.slice(-80));
+    });
+});
+test('a ``` that nothing closes is text in the card too, as in the window', () => {
+    const text = 'a block opens with ``` here\n\n' + '## Part\n\n**bold**\n\n'.repeat(2000);
+    const card = preview('stray.md', text, 10).innerHTML;
+    lacks(card, '<pre');
+    assert.ok((card.match(/<h2>/g) || []).length > 500);
+});
+test('a .md file with the line ends of an old Mac (CR)', () => {
+    assert.strictEqual(preview('cr.md', '# T\r\r- a\r- b', 0).innerHTML, '<h1>T</h1><ul><li>a</li><li>b</li></ul>');
+});
+test('a .md file made to hang the page is shown as text', () => {
+    const n = 300000;
+    ['['.repeat(n), '[a](b "'.repeat(n / 6), '<http://a'.repeat(n / 6), '```\n' + '\n'.repeat(n) + 'x```', 'https://e.com/' + '.'.repeat(n) + 'x'].forEach((text) => {
+        const el = preview('slow.md', text, 0);
+        assert.strictEqual(el.className, 'pp-pvpre', JSON.stringify(text.slice(0, 20)));
+        assert.strictEqual(el.textContent, text);
+    });
+    // a long document, and one with a picture written into it, are not such a file
+    assert.strictEqual(preview('long.md', report.repeat(5000), 0).className, 'bl-md');
+    assert.strictEqual(preview('picture.md', '# T\n\n[image1]: <data:image/png;base64,' + 'iVBORw0K'.repeat(200000) + '>\n', 0).className, 'bl-md');
+});
+test('the window makes way when the page behind it moves (a link to an issue)', () => {
+    const on = {};
+    const removed = [];
+    const open = { parentNode: { removeChild: (el) => { removed.push(el); } } };
+    const window = { addEventListener: (type, fn) => { on[type] = fn; }, requestAnimationFrame: () => 1 };
+    const document = { body: {}, addEventListener: () => {}, getElementById: (id) => id === 'pp-pv' ? open : null };
+    new Function('window', 'document', 'D', 'L', 'esc', 'renderCommentText', 'ppEscKey', read('attach-preview.js'))(window, document, {}, {}, null, md, null);
+    on.hashchange({});
+    assert.deepStrictEqual(removed, [open]);
+});
+test('the preview in the editor of the file fetches no picture of another site either', () => {
+    const draw = new Function('renderCommentText', functionSource(read('attach-edit.js'), 'attachMdHtml') + '\nreturn attachMdHtml;')(md);
+    const h = draw('# T\n\n![p](/files/abc) ![far](https://e.com/p.png)');
+    assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p">']);
+    assert.ok(/^<div class="pmportal"><div class="bl-md"><h1>T<\/h1>/.test(h), h);
+});
+test('a .md file fetches no picture of another site', () => {
+    [10, 0].forEach((rows) => {
+        const h = preview('x.md', '![p](/files/abc) ![far `x`](https://e.com/p.png) ![](//e.com/q.png) [![Build](https://e.com/b.svg)](https://ci.example)', rows).innerHTML;
+        assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p">']);
+        has(h, '<a href="https://e.com/p.png" target="_blank" rel="noopener">far <code>x</code></a>');
+        has(h, '<a href="https://ci.example" target="_blank" rel="noopener">Build</a>');
+    });
+});
+test('html in a .md file is text', () => {
+    const h = preview('x.md', '<script>alert(1)</script><img src=x onerror=alert(1)>\n[a](javascript:alert(1))', 0).innerHTML;
+    lacks(h, '<script');
+    lacks(h, '<img');
+    lacks(h, 'href="javascript');
+});
+test('the other text files are drawn as before', () => {
+    const card = preview('a.txt', report, 10);
+    assert.strictEqual(card.className, 'pp-pvpre');
+    assert.strictEqual(card.innerHTML, '');
+    assert.strictEqual(card.textContent, report.split('\n').slice(0, 10).join('\n') + '\n…');
+    assert.strictEqual(preview('a.json', '{"a": 1}', 0).textContent, '{"a": 1}');
+    assert.strictEqual(preview('a.csv', 'a,b\n1,2', 10).className, 'pp-pvscroll');
+});
+test('the window wears the classes its styles hang on', () => {
+    const element = () => {
+        const el = { className: '', children: [], querySelector: () => element(), setAttribute: () => {}, addEventListener: () => {}, appendChild: (c) => { el.children.push(c); } };
+        return el;
+    };
+    const document = { createElement: element, createTextNode: () => ({}), body: element() };
+    new Function('document', 'P', 'function pvClose() {}\n' + functionSource(read('attach-preview.js'), 'pvBox') + '\npvBox("a.md", "/files/abc");')(
+        document, () => ({ L: {}, esc: String }));
+    // .pmportal: the window is a child of <body>, and the Markdown styles are .pmportal .bl-md
+    const names = document.body.children[0].className.split(/\s+/);
+    ['pmportal', 'pp-aed', 'pp-pv'].forEach((name) => assert.ok(names.indexOf(name) >= 0, name + ' is not in ' + names.join(' ')));
 });
 
 if (failed) {

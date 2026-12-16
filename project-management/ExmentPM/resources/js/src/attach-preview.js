@@ -3,11 +3,13 @@
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:
     // pictures and PDF as they are, text and CSV as text and a table, Excel as its sheets, Word as its
-    // text. All drawn as text (textContent), never as the file's own HTML. Works without the
+    // text, Markdown as the comments are drawn (renderCommentText escapes the file first; a picture
+    // of another site in it is a link, not fetched by opening the issue). The rest is
+    // drawn as text (textContent), never as the file's own HTML. Works without the
     // versions of #152 (an Exment without DocumentVersionService).
     // the screen of the page now (Exment swaps pages through pjax and boots again); the
     // listeners below are added once and read it
-    window.__ppPv = { D: D, L: L, esc: esc };
+    window.__ppPv = { D: D, L: L, esc: esc, md: function (text) { return renderCommentText(text, true); } };
     if (!window.__ppPvBound) {
         window.__ppPvBound = true;
         (function () {
@@ -15,6 +17,7 @@
         var PV_MAX = 10 * 1024 * 1024;
         var PV_ROWS = 2000;
         var PV_COLS = 100;
+        var PV_MD_CARD = 20000;
         var PV_EXT = {
             image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'],
             pdf: ['pdf'],
@@ -116,7 +119,8 @@
         function pvBox(name, href) {
             pvClose();
             var wrap = document.createElement('div');
-            wrap.className = 'pp-aed pp-pv';
+            // off <body> there is no .pmportal ancestor: the class carries the styles of .bl-md, links and mentions
+            wrap.className = 'pmportal pp-aed pp-pv';
             wrap.id = 'pp-pv';
             wrap.innerHTML = '<div class="box" role="dialog" aria-modal="true"><div class="hd"><span class="t"></span><span class="sp"></span>' +
                 '<a class="pp-pvbtn dl"><i class="fa fa-download"></i> </a>' +
@@ -181,6 +185,29 @@
             if (cap === PV_ROWS && rows.length >= PV_ROWS) { var more = document.createElement('p'); more.className = 'pp-pvmore'; more.textContent = P().L.pv_more; wrap.appendChild(more); }
             return wrap;
         }
+        function pvMd(text) { var d = document.createElement('div'); d.className = 'bl-md'; d.innerHTML = P().md(text); return d; }
+        // The start of a long Markdown file, for the card: it is drawn without a click, and a file of
+        // 1 MB holds the page for a second or more. Cut at the end of a line (one line only: not
+        // inside a character of two units); a code block that ends after the cut is closed here, so
+        // that its start stays code.
+        function pvMdStart(text) {
+            if (text.length <= PV_MD_CARD) { return text; }
+            var s = text.slice(0, PV_MD_CARD);
+            var end = s.lastIndexOf('\n');
+            s = end > 0 ? s.slice(0, end) : s.replace(/[\uD800-\uDBFF]$/, '');
+            var open = s.split('```').length % 2 === 0 && text.indexOf('```', s.length) >= 0;
+            return s + (open ? '\n```' : '') + '\n\n…';
+        }
+        // A file that would hang the page. The renderer looks from each [ and <http to the end of the
+        // line, and from each character of a run of spaces or full stops to the end of the run: a
+        // line of 100,000 brackets takes seconds, ten times as many take minutes. Counted here in
+        // steps (the limit is about half a second); a real document, however long, stays far below.
+        function pvMdSlow(text) {
+            var steps = 0;
+            text.split('\n').forEach(function (line) { steps += line.length * (line.split(/\[|<http/).length - 1); });
+            (text.match(/\s{20,}|[.,;:)\]}]{20,}/g) || []).forEach(function (run) { steps += run.length * run.length; });
+            return steps > 500000000;
+        }
         function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 
         // the file's bytes, once per page (the card and the window share them)
@@ -219,6 +246,13 @@
             } else if (kind === 'text') {
                 var text = pvText(buf);
                 var e = pvExt(name);
+                // the card: not the 10 lines of the others, which end inside a table or a code block
+                if (e === 'md' || e === 'markdown') {
+                    text = text.replace(/\r\n?/g, '\n');
+                    if (rows) { text = pvMdStart(text); }
+                    bd.appendChild(pvMdSlow(text) ? pvPre(text) : pvMd(text));
+                    return;
+                }
                 bd.appendChild(e === 'csv' || e === 'tsv' ? pvTable(pvCsv(text, e === 'tsv' ? '\t' : ','), cap) : pvPre(pvLines(text, rows)));
             } else if (kind === 'sheet') {
                 pvScript(window.XLSX ? null : P().D.urls.pv_xlsx, function () {
@@ -366,5 +400,7 @@
         document.addEventListener('keydown', function (ev) {
             if (ppEscKey(ev) && document.getElementById('pp-pv')) { pvClose(); }
         });
+        // a link to an issue in a Markdown file moves the page behind the window: the window makes way
+        window.addEventListener('hashchange', pvClose);
         })();
     }

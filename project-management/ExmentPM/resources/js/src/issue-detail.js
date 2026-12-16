@@ -2084,11 +2084,31 @@
     // Code, links and images are lifted into a holding array the moment they
     // are recognised: what is left of them - a URL, the body of a snippet -
     // must not be read as markup by the rules that run after.
-    function renderCommentText(text) {
-        var html = esc(text);
+    //
+    // siteOnly: the text of an attached file, often written by somebody outside.
+    // A picture of another site is a link there, not fetched by reading.
+    function renderCommentText(text, siteOnly) {
+        // the two characters used as marks below are never the text's own
+        var html = esc(String(text == null ? '' : text).replace(/[\u0001\u0002]/g, ''));
         var kept = [];
         var MARK = String.fromCharCode(1);
         function keep(h) { kept.push(h); return MARK + (kept.length - 1) + MARK; }
+        // The words of a link may hold a piece already kept: code ([`x`](url)) or a picture
+        // ([![x](picture)](url)). Put back here, between the tags only, and without a link of its
+        // own (a link holds no link). Never with its tags in an attribute: a piece holds quotes,
+        // and would end the attribute and let the text write attributes of its own (onmouseover).
+        function linkWords(s) {
+            return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
+                return kept[Number(at)].replace(/<\/?a\b[^>]*>/g, '');
+            });
+        }
+        // The same in an attribute (alt, title): the text of the piece, without any tag. It is
+        // escaped text, so it holds no quote that could end the attribute.
+        function attrWords(s) {
+            return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
+                return kept[Number(at)].replace(/<[^>]*>/g, '');
+            });
+        }
         // \[ and \] are a bracket and nothing more, the way markdown writes
         // one inside the text of a link - and the way a file name is written
         // when it is inserted as a link (see mdLinkText). Each is held aside
@@ -2125,20 +2145,20 @@
         // (a GET logout, say). Any other safe address is an ordinary link.
         // The title after the address ([text](url "title")) is the tooltip.
         // It is escaped text already, so it can go in the attribute.
-        function titleAttr(title) { return title ? ' title="' + unlit(title) + '"' : ''; }
+        function titleAttr(title) { return title ? ' title="' + attrWords(title) + '"' : ''; }
         html = html.replace(/!\[([^\]\r\n]*)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, alt, url, title) {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
-            if (!imgSrcOk(unesc(href))) {
-                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (unlit(alt) || href) + '</a>');
+            if (!imgSrcOk(unesc(href), siteOnly)) {
+                return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
             }
             return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
-                '<img src="' + href + '" alt="' + unlit(alt) + '"></a>');
+                '<img src="' + href + '" alt="' + attrWords(alt) + '"></a>');
         });
         html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
-            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + unlit(label) + '</a>');
+            return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + linkWords(label) + '</a>');
         });
         // <https://...>: the brackets are markdown's, not the address's.
         html = html.replace(/&lt;(https?:\/\/[^\s]+?)&gt;/g, function (m, url) {
@@ -2147,8 +2167,9 @@
             return keep('<a href="' + href + '" target="_blank" rel="noopener">' + href + '</a>');
         });
         // A bare address is a link too - the commonest thing anyone pastes.
-        // Trailing punctuation is sentence, not URL, so it stays outside.
-        html = html.replace(/https?:\/\/[^\s<>]+/g, function (m) {
+        // Trailing punctuation is sentence, not URL, so it stays outside - and so does a piece
+        // already kept (code right after the address), which would be lost inside it.
+        html = html.replace(/https?:\/\/[^\s<>\u0001]+/g, function (m) {
             // The text was escaped first: an address ends where a quote or an
             // angle bracket of the sentence begins, not after its entity.
             var cut = m.search(/&(?:quot|lt|gt|#x27);/);
@@ -2370,7 +2391,7 @@
     // only the file endpoints qualify (stored files, and the temporary ones
     // a paste makes before the save), and elsewhere any http(s) picture or a
     // data:image. Everything else - javascript:, other data:, this site's
-    // other pages - is never put in a src.
+    // other pages - is never put in a src. siteOnly: no other site either.
     var IMG_PATHS = (function () {
         var out = [];
         function add(url, from, to) {
@@ -2385,13 +2406,13 @@
 
         return out;
     })();
-    function imgSrcOk(url) {
+    function imgSrcOk(url, siteOnly) {
         var s = String(url == null ? '' : url).trim();
         if (/^data:image\//i.test(s)) { return true; }
         var u;
         try { u = new URL(s, location.href); } catch (e) { return false; }
         if (u.protocol !== 'http:' && u.protocol !== 'https:') { return false; }
-        if (u.origin !== location.origin) { return true; }
+        if (u.origin !== location.origin) { return !siteOnly; }
 
         return IMG_PATHS.some(function (p) { return u.pathname.indexOf(p) === 0; });
     }
