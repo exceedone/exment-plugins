@@ -52,11 +52,13 @@ const code = [
     functionSource(detail, 'mdBlocks'),
     functionSource(detail, 'renderCommentText'),
     // what the page knows: no mentions, no issues, files under /files/
-    'function imgSrcOk(u) { return /^\\/files\\//.test(String(u)) || /^https:\\/\\//.test(String(u)); }',
+    'var location = { href: "https://pm.example/admin/plugins/pm", origin: "https://pm.example" };',
+    'var D = { project: { key: "PRJ" }, urls: { data_base: "https://pm.example/data" } };',
+    detail.slice(detail.indexOf('    var IMG_PATHS = '), detail.indexOf('function imgSrcOk(')),
+    functionSource(detail, 'imgSrcOk'),
     'function mentions() { return { re: null, by: {} }; }',
     'function issueByKeyNum() { return null; } function issueById() { return null; } function issueByIk() { return null; }',
     'function issueHash(id) { return "issue-" + id; }',
-    'var D = { project: { key: "PRJ" } };',
     'return renderCommentText;',
 ].join('\n');
 const md = new Function(code)();
@@ -202,31 +204,40 @@ test('a piece put back in the words of a link opens no attribute', () => {
 });
 test('a picture only from the site\'s files (or https)', () => {
     has(md('![p](/files/abc)'), '<img src="/files/abc"');
+    has(md('![p](https://e.com/p.png)'), '<img src="https://e.com/p.png"');
     lacks(md('![p](/admin/logout)'), '<img');
+    lacks(md('![p](https://pm.example/admin/logout)'), '<img');
+});
+test('code in the alt or the title of a picture or a link is its text', () => {
+    has(md('![`a` b](/files/abc "see `c`")'), ' title="see c"><img src="/files/abc" alt="a b"></a>');
+    has(md('[x](https://e.com "see `c < d`")'), ' title="see c &lt; d">x</a>');
+    // the quotes of the code stay escaped: they do not end the attribute
+    has(md('![`" onerror="alert(1)`](/files/abc)'), 'alt="&quot; onerror=&quot;alert(1)">');
 });
 
 // ---- an attached .md file seen in place (attach-preview.js) ----------------
 // pvRender draws a file into the card under its link (rows 10: the start) and into the window (rows 0).
 function preview(name, text, rows) {
     const preview = read('attach-preview.js');
-    const made = [];
     const element = (tag) => {
         const el = { tag: tag, className: '', textContent: '', innerHTML: '', children: [], appendChild: (c) => { el.children.push(c); } };
-        made.push(el);
         return el;
     };
+    // what the page hands to the preview, as the source writes it
+    const page = new Function('D', 'L', 'esc', 'renderCommentText', 'var window = {};\n' +
+        preview.slice(preview.indexOf('window.__ppPv = {'), preview.indexOf('if (!window.__ppPvBound)')) + 'return window.__ppPv;')({}, {}, null, md);
     const run = new Function('document', 'P', [
-        'var PV_ROWS = 2000, PV_COLS = 100;',
+        'var PV_ROWS = 2000, PV_COLS = 100, ' + preview.match(/PV_MD_CARD = \d+;/)[0],
         preview.slice(preview.indexOf('var PV_EXT = {'), preview.indexOf('function pvExt(')),
-        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
+        ['pvExt', 'pvKind', 'pvText', 'pvCsv', 'pvTable', 'pvMd', 'pvMdStart', 'pvPre', 'pvRender', 'pvLines'].map((n) => functionSource(preview, n)).join('\n'),
         'return function (bd, buf, name, rows) { pvRender(bd, buf, pvKind(name), name, rows); };',
-    ].join('\n'))({ createElement: element }, () => ({ L: {}, md: md }));
+    ].join('\n'))({ createElement: element }, () => page);
     const bd = element('div');
     run(bd, new TextEncoder().encode(text).buffer, name, rows);
     return bd.children[0];
 }
 const report = '# Report\n\n' + 'line\n'.repeat(12) + '\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```\ncode\n```\n';
-test('a .md file is drawn as Markdown, all of it, in the card and in the window', () => {
+test('a .md file is drawn as Markdown, not cut at 10 lines, in the card and in the window', () => {
     ['report.md', 'REPORT.MD', 'report.markdown'].forEach((name) => [10, 0].forEach((rows) => {
         const el = preview(name, report, rows);
         assert.strictEqual(el.className, 'bl-md');
@@ -234,6 +245,44 @@ test('a .md file is drawn as Markdown, all of it, in the card and in the window'
         has(el.innerHTML, '<tbody><tr><td>1</td><td>2</td></tr></tbody>');
         has(el.innerHTML, '<pre class="bl-code">code</pre>');
     }));
+});
+test('a long .md file: its start in the card, all of it in the window', () => {
+    const row = '| 1 | two |\n';
+    const table = '| a | b |\n|---|---|\n' + row.repeat(5000);
+    const card = preview('long.md', table, 10).innerHTML;
+    const rows = (card.match(/<tr>/g) || []).length;
+    assert.ok(rows > 1000 && rows < 2000, rows + ' rows in the card');
+    // cut between two lines, and it says that there is more
+    assert.strictEqual((card.match(/<td>two<\/td><\/tr>/g) || []).length, rows - 1);
+    assert.ok(/<\/table>(?:<br>)*…$/.test(card), card.slice(-80));
+    const win = preview('long.md', table, 0).innerHTML;
+    assert.strictEqual((win.match(/<tr>/g) || []).length, 5001);
+    lacks(win, '…');
+    // a file that fits is not touched
+    lacks(preview('short.md', report, 10).innerHTML, '…');
+    // one line only, as long as the file
+    const one = preview('one.md', 'x'.repeat(50000), 10).innerHTML;
+    assert.ok(one.length < 21000 && /^x+(?:<br>)*…$/.test(one), one.length + ' characters');
+});
+test('a code block cut in the card stays code', () => {
+    const line = '# not a heading | **not bold**\n';
+    ['\n', '\r\n'].forEach((nl) => {
+        const text = ('# T\n\n```sh\nls\n```\n\n```sh\n' + line.repeat(2000) + '```\n').split('\n').join(nl);
+        const card = preview('code.md', text, 10).innerHTML;
+        assert.strictEqual((card.match(/<pre class="bl-code" data-lang="sh">/g) || []).length, 2);
+        assert.strictEqual((card.match(/<h1>/g) || []).length, 1);
+        lacks(card, '```');
+        lacks(card, '<b>');
+        assert.ok(/<\/pre>(?:<br>)*…$/.test(card), card.slice(-80));
+    });
+});
+test('a .md file fetches no picture of another site', () => {
+    [10, 0].forEach((rows) => {
+        const h = preview('x.md', '![p](/files/abc) ![far `x`](https://e.com/p.png) ![](//e.com/q.png) [![Build](https://e.com/b.svg)](https://ci.example)', rows).innerHTML;
+        assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p">']);
+        has(h, '<a href="https://e.com/p.png" target="_blank" rel="noopener">far <code>x</code></a>');
+        has(h, '<a href="https://ci.example" target="_blank" rel="noopener">Build</a>');
+    });
 });
 test('html in a .md file is text', () => {
     const h = preview('x.md', '<script>alert(1)</script><img src=x onerror=alert(1)>\n[a](javascript:alert(1))', 0).innerHTML;
@@ -249,9 +298,17 @@ test('the other text files are drawn as before', () => {
     assert.strictEqual(preview('a.json', '{"a": 1}', 0).textContent, '{"a": 1}');
     assert.strictEqual(preview('a.csv', 'a,b\n1,2', 10).className, 'pp-pvscroll');
 });
-test('the window wears the class the Markdown styles hang on', () => {
-    has(functionSource(read('attach-preview.js'), 'pvBox'), "wrap.className = 'pmportal pp-aed pp-pv';");
-    has(read('attach-preview.js'), 'md: renderCommentText');
+test('the window wears the classes its styles hang on', () => {
+    const element = () => {
+        const el = { className: '', children: [], querySelector: () => element(), setAttribute: () => {}, addEventListener: () => {}, appendChild: (c) => { el.children.push(c); } };
+        return el;
+    };
+    const document = { createElement: element, createTextNode: () => ({}), body: element() };
+    new Function('document', 'P', 'function pvClose() {}\n' + functionSource(read('attach-preview.js'), 'pvBox') + '\npvBox("a.md", "/files/abc");')(
+        document, () => ({ L: {}, esc: String }));
+    // .pmportal: the window is a child of <body>, and the Markdown styles are .pmportal .bl-md
+    const names = document.body.children[0].className.split(/\s+/);
+    ['pmportal', 'pp-aed', 'pp-pv'].forEach((name) => assert.ok(names.indexOf(name) >= 0, name + ' is not in ' + names.join(' ')));
 });
 
 if (failed) {

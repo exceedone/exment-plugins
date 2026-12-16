@@ -2081,7 +2081,10 @@
     // Code, links and images are lifted into a holding array the moment they
     // are recognised: what is left of them - a URL, the body of a snippet -
     // must not be read as markup by the rules that run after.
-    function renderCommentText(text) {
+    //
+    // siteOnly: the text of an attached file, often written by somebody outside.
+    // A picture of another site is a link there, not fetched by reading.
+    function renderCommentText(text, siteOnly) {
         // the two characters used as marks below are never the text's own
         var html = esc(String(text == null ? '' : text).replace(/[\u0001\u0002]/g, ''));
         var kept = [];
@@ -2094,6 +2097,13 @@
         function linkWords(s) {
             return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
                 return kept[Number(at)].replace(/<\/?a\b[^>]*>/g, '');
+            });
+        }
+        // The same in an attribute (alt, title): the text of the piece, without any tag. It is
+        // escaped text, so it holds no quote that could end the attribute.
+        function attrWords(s) {
+            return unlit(s).replace(new RegExp(MARK + '(\\d+)' + MARK, 'g'), function (m, at) {
+                return kept[Number(at)].replace(/<[^>]*>/g, '');
             });
         }
         // \[ and \] are a bracket and nothing more, the way markdown writes
@@ -2132,15 +2142,15 @@
         // (a GET logout, say). Any other safe address is an ordinary link.
         // The title after the address ([text](url "title")) is the tooltip.
         // It is escaped text already, so it can go in the attribute.
-        function titleAttr(title) { return title ? ' title="' + unlit(title) + '"' : ''; }
+        function titleAttr(title) { return title ? ' title="' + attrWords(title) + '"' : ''; }
         html = html.replace(/!\[([^\]\r\n]*)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, alt, url, title) {
             var href = unlit(url);
             if (!safeHref(href)) { return m; }
-            if (!imgSrcOk(unesc(href))) {
+            if (!imgSrcOk(unesc(href), siteOnly)) {
                 return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
             }
             return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
-                '<img src="' + href + '" alt="' + unlit(alt) + '"></a>');
+                '<img src="' + href + '" alt="' + attrWords(alt) + '"></a>');
         });
         html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
             var href = unlit(url);
@@ -2377,7 +2387,7 @@
     // only the file endpoints qualify (stored files, and the temporary ones
     // a paste makes before the save), and elsewhere any http(s) picture or a
     // data:image. Everything else - javascript:, other data:, this site's
-    // other pages - is never put in a src.
+    // other pages - is never put in a src. siteOnly: no other site either.
     var IMG_PATHS = (function () {
         var out = [];
         function add(url, from, to) {
@@ -2392,13 +2402,13 @@
 
         return out;
     })();
-    function imgSrcOk(url) {
+    function imgSrcOk(url, siteOnly) {
         var s = String(url == null ? '' : url).trim();
         if (/^data:image\//i.test(s)) { return true; }
         var u;
         try { u = new URL(s, location.href); } catch (e) { return false; }
         if (u.protocol !== 'http:' && u.protocol !== 'https:') { return false; }
-        if (u.origin !== location.origin) { return true; }
+        if (u.origin !== location.origin) { return !siteOnly; }
 
         return IMG_PATHS.some(function (p) { return u.pathname.indexOf(p) === 0; });
     }

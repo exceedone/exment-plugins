@@ -3,12 +3,13 @@
     // buttons 「ダウンロード」 and 「オンラインで開く」 (and 「オンラインで編集」 for Word, Excel and
     // PowerPoint when Exment Plugin Groupware edits them). 「オンラインで開く」 shows the file here:
     // pictures and PDF as they are, text and CSV as text and a table, Excel as its sheets, Word as its
-    // text, Markdown as the comments are drawn (renderCommentText escapes the file first). The rest
-    // is drawn as text (textContent), never as the file's own HTML. Works without the
+    // text, Markdown as the comments are drawn (renderCommentText escapes the file first; a picture
+    // of another site stays a link, so that opening an issue calls no other site). The rest is
+    // drawn as text (textContent), never as the file's own HTML. Works without the
     // versions of #152 (an Exment without DocumentVersionService).
     // the screen of the page now (Exment swaps pages through pjax and boots again); the
     // listeners below are added once and read it
-    window.__ppPv = { D: D, L: L, esc: esc, md: renderCommentText };
+    window.__ppPv = { D: D, L: L, esc: esc, md: function (text) { return renderCommentText(text, true); } };
     if (!window.__ppPvBound) {
         window.__ppPvBound = true;
         (function () {
@@ -16,6 +17,7 @@
         var PV_MAX = 10 * 1024 * 1024;
         var PV_ROWS = 2000;
         var PV_COLS = 100;
+        var PV_MD_CARD = 20000;
         var PV_EXT = {
             image: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'],
             pdf: ['pdf'],
@@ -184,6 +186,16 @@
             return wrap;
         }
         function pvMd(text) { var d = document.createElement('div'); d.className = 'bl-md'; d.innerHTML = P().md(text); return d; }
+        // The start of a long Markdown file, for the card: it is drawn without a click, and a file of
+        // 1 MB holds the page for a second or more. Cut at the end of a line; a code block the cut
+        // leaves open is closed, so that it stays code.
+        function pvMdStart(text) {
+            if (text.length <= PV_MD_CARD) { return text; }
+            var s = text.slice(0, PV_MD_CARD);
+            var end = s.lastIndexOf('\n');
+            if (end > 0) { s = s.slice(0, end); }
+            return s + (s.split('```').length % 2 ? '' : '\n```') + '\n\n…';
+        }
         function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 
         // the file's bytes, once per page (the card and the window share them)
@@ -222,8 +234,8 @@
             } else if (kind === 'text') {
                 var text = pvText(buf);
                 var e = pvExt(name);
-                // all of it in the card too: cut at a line, a table or a code block would be left open
-                if (e === 'md' || e === 'markdown') { bd.appendChild(pvMd(text)); return; }
+                // the card: not the 10 lines of the others, which end inside a table or a code block
+                if (e === 'md' || e === 'markdown') { bd.appendChild(pvMd(rows ? pvMdStart(text) : text)); return; }
                 bd.appendChild(e === 'csv' || e === 'tsv' ? pvTable(pvCsv(text, e === 'tsv' ? '\t' : ','), cap) : pvPre(pvLines(text, rows)));
             } else if (kind === 'sheet') {
                 pvScript(window.XLSX ? null : P().D.urls.pv_xlsx, function () {
