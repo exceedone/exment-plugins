@@ -170,12 +170,25 @@ function smoke_plugin(array &$state, string $name, array $plugin, array $setting
         'deprecations' => 0,
     ];
 
-    // a plugin for a later Exment (config.json: "exment_requires": ">=8.0.0") is not installed on this one
+    // a plugin for a later Exment (config.json: "exment_requires": ">=8.0.0"): the installer of this one
+    // must refuse it, as an administrator who uploads it sees (not install it and fail later)
     $requires = trim(strval($json['exment_requires'] ?? ''));
     $have = strval(getenv('SMOKE_EXMENT_VERSION'));
     if ($have !== '' && preg_match('/^>=\s*([0-9.]+)$/', $requires, $m) === 1 && version_compare($have, $m[1], '<')) {
         $row['not_for'] = $requires;
-        echo "  not for this Exment (exment_requires $requires)\n";
+        echo "  not for this Exment (exment_requires $requires): the installer must refuse it\n";
+        $install = smoke_child($state, ['step' => 'install', 'zip' => $plugin['zip'], 'plugin' => $name, 'version' => $row['version']]);
+        smoke_note($row, 'install (refused)', $install, $state, $name);
+        if ($install['ok'] ?? false) {
+            $row['installed'] = true;
+            $row['id'] = $install['id'] ?? null;
+            $row['problems'][] = "install: installed on an Exment it is not for (exment_requires $requires)";
+        } elseif (strpos(strval($install['error'] ?? ''), 'the installer refused the zip: ') !== 0) {
+            $row['problems'][] = 'install: ' . strval($install['error'] ?? smoke_died($install));
+        } else {
+            $row['refused'] = substr(strval($install['error']), strlen('the installer refused the zip: '));
+            echo '  refused: ' . $row['refused'] . "\n";
+        }
 
         return $row;
     }
@@ -540,7 +553,8 @@ function smoke_summary(array $info, array $site, array $rows, array $known): str
         }
         $result = count($row['problems']) === 0 ? $ok : (isset($known[$name]) ? 'known failure' : $ng);
         if (isset($row['not_for'])) {
-            $lines[] = '| ' . implode(' | ', [$name, $row['version'], smoke_cell($row['types']), '-', '-', '-', '-', 'not for this Exment (needs ' . smoke_cell($row['not_for']) . ')']) . ' |';
+            $refused = count($row['problems']) === 0 ? 'refused: ' . smoke_cell(strval($row['refused'] ?? '')) : $result;
+            $lines[] = '| ' . implode(' | ', [$name, $row['version'], smoke_cell($row['types']), $row['installed'] ? $ng : '-', '-', '-', $log, 'not for this Exment (needs ' . smoke_cell($row['not_for']) . '), ' . $refused]) . ' |';
             continue;
         }
         $lines[] = '| ' . implode(' | ', [
