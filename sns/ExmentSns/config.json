@@ -17,6 +17,7 @@
     "description_zh_CN": "通过社交媒体账号向客户发送消息的 SNS 工具。目前支持 LINE 官方账号；Meta（Facebook、Instagram）、X 和 Google 正在准备中。账号列表、好友、标签、消息模板、发送给单个好友、按标签筛选的群发、分步消息、退订、发送记录和仪表板。需要 Exment 7.3.3 或更高版本。功能默认关闭（请在功能管理中开启）。",
     "author": "Exceedone",
     "version": "0.2.0",
+    "storage_column_ready": true,
     "exment_requires": ">=7.3.3",
     "plugin_type": "page,batch,dashboard,event",
     "uri": "exment_sns",

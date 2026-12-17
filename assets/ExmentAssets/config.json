@@ -12,6 +12,7 @@
     "description_en": "The asset app. On Exment's asset pack (assets, requests, stocktakes, lendings): a home (the numbers, the lendings, the late ones, maintenance dates), lending and returning, stocktakes (QR), and the page of an asset. The data stays in Exment's ordinary tables.",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_column_ready": true,
     "plugin_type": "page",
     "uri": "exment_assets",
     "exment_requires": ">=7.3.0",

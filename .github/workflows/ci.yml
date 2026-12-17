@@ -870,6 +870,18 @@ jobs:
             -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
             php php _smoke/smoke.php run _smoke/zips _smoke/out
 
+      # ExmentPM's data migration on the site the check left (ExmentPM set up): a project exported, then
+      # imported into the JSON tables, then - the tables emptied and put on typed columns (Exment 8.0) - imported
+      # again; each time Exment must read every row as before, and the typed columns must hold what Exment's
+      # own projection makes of the JSON. It removes the data of ExmentPM: the last step on this site.
+      - name: ExmentPM data migration (JSON tables and typed columns)
+        working-directory: docker-exment
+        run: |
+          for phase in prepare json check physical check; do
+            echo "== $phase"
+            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
+          done
+
       - name: The table of the plugins (job summary)
         if: ${{ !cancelled() }}
         run: |

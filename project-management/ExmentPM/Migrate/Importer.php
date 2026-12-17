@@ -18,7 +18,9 @@ use Illuminate\Support\Facades\Storage;
  *
  * Rows are inserted with the ids they had, straight into the tables, so no
  * Eloquent event, plugin validator, notification or auto number runs and every
- * created_at, revision and comment stays as it was. That only works on tables
+ * created_at, revision and comment stays as it was. On a table whose values are
+ * also kept in typed columns (Exment 8.0), each row gets them from its JSON
+ * through Exment's own projection, in the same INSERT (MigrateSchema::storageProjector). That only works on tables
  * that are empty, which is checked first; the one exception is the master
  * lists (status, issue type, priority, resolution), which the portal may have
  * seeded and which are compared with the bundle instead.
@@ -244,10 +246,12 @@ class Importer
             $this->tableMap[$name] = $name;
         }
 
-        // the rows are written as JSON: a table with typed columns (Exment 8.0) would keep them empty
+        // a table whose storage is being converted (Exment 8.0) takes no row until the conversion is done;
+        // a table on JSON or on typed columns does
         foreach (array_merge(array_values($this->roles), [MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE]) as $name) {
-            if (MigrateSchema::storesTypedColumns(intval($this->descs[$name]['id']))) {
-                $this->errors[] = PortalDefinition::trans('migrate.msg.typed_columns', ['table' => strval($name)]);
+            $refusal = MigrateSchema::storageRefusal(intval($this->descs[$name]['id']));
+            if ($refusal !== null) {
+                $this->errors[] = PortalDefinition::trans('migrate.msg.storage_busy', ['table' => strval($name), 'state' => $refusal]);
             }
         }
 
@@ -559,16 +563,19 @@ class Importer
             $desc = $this->descs[$this->roles[$role]];
             $plan = $this->masterPlan[$role] ?? 'insert';
             $skip = $this->masterSkip[$role] ?? [];
+            // first: the storage row of the table is locked before its rows are touched
+            $project = $write ? MigrateSchema::storageProjector(intval($desc['id'])) : null;
             if ($write && $plan === 'replace') {
                 DB::table($desc['physical'])->delete();
                 $this->deleteSatellites($desc['table_name']);
             }
-            $this->insertAll($role, $desc['physical'], $this->valueRows($role, $desc, $skip), $write);
+            $this->insertAll($role, $desc['physical'], $this->valueRows($role, $desc, $skip), $write, false, $project);
         }
 
         foreach ([MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE] as $name) {
             $desc = $this->descs[$name];
-            $this->insertAll($name, $desc['physical'], $this->valueRows($name, $desc, []), $write);
+            $project = $write ? MigrateSchema::storageProjector(intval($desc['id'])) : null;
+            $this->insertAll($name, $desc['physical'], $this->valueRows($name, $desc, []), $write, false, $project);
         }
 
         $this->insertAll('files', 'files', $this->fileRows(), $write);
@@ -615,9 +622,10 @@ class Importer
      * @param \Generator $rows
      * @param bool $write
      * @param bool $ignoreDuplicates
+     * @param \Closure|null $project adds the typed columns of a row (MigrateSchema::storageProjector)
      * @return void
      */
-    protected function insertAll(string $dataset, string $table, \Generator $rows, bool $write, bool $ignoreDuplicates = false): void
+    protected function insertAll(string $dataset, string $table, \Generator $rows, bool $write, bool $ignoreDuplicates = false, ?\Closure $project = null): void
     {
         $this->counts[$dataset] = 0;
         $chunk = [];
@@ -626,7 +634,7 @@ class Importer
             if (!$write) {
                 continue;
             }
-            $chunk[] = $row;
+            $chunk[] = $project === null ? $row : $project($row);
             if (count($chunk) >= static::CHUNK) {
                 $ignoreDuplicates ? DB::table($table)->insertOrIgnore($chunk) : DB::table($table)->insert($chunk);
                 $chunk = [];

@@ -12,6 +12,7 @@
     "description_en": "The HR app. On Exment's HR pack (staff list, joining and leaving procedures, tasks): your card, a directory (name, department, position, extension, place of work only), the page of an employee (personal fields only for the employee, their manager and HR), your tasks, and the numbers and procedures for HR.",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_column_ready": true,
     "plugin_type": "page",
     "uri": "exment_hr",
     "exment_requires": ">=7.3.0",

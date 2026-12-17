@@ -6,6 +6,10 @@
  * - uuid looks like a UUID and is unique in the repository
  * - version looks like 1.2.3
  * - plugin_name is unique in the repository
+ * - a plugin that creates custom tables (its code uses TemplateImporter, or "templates" is true) says
+ *   "storage_column_ready": true: Exment 8.0 then gives its tables the storage of the site (typed
+ *   columns), which needs every write of the plugin to go through Exment (no JSON "value" written
+ *   straight into a table without its typed columns). "storage_column_ready" is a boolean when given.
  * Exit code 1 when something is wrong.
  */
 $root = realpath(__DIR__ . '/../..');
@@ -57,8 +61,36 @@ foreach ($it as $file) {
         $errors[] = "$rel/config.json: \"plugin_name\" is the same as " . $names[strtolower($name)];
     }
     $names[strtolower($name)] = $rel;
+    if (array_key_exists('storage_column_ready', $config) && !is_bool($config['storage_column_ready'])) {
+        $errors[] = "$rel/config.json: \"storage_column_ready\" must be true or false";
+    }
+    if (plugin_creates_tables($dir, $config) && ($config['storage_column_ready'] ?? null) !== true) {
+        $errors[] = "$rel/config.json: the plugin creates tables: \"storage_column_ready\": true is missing (check that it writes its tables only through Exment, then add it)";
+    }
     echo "ok: $rel ($name $version)\n";
 }
+/**
+ * Whether a plugin creates custom tables: templates in its zip, or its code imports a template.
+ */
+function plugin_creates_tables(string $dir, array $config): bool
+{
+    if (!empty($config['templates'])) {
+        return true;
+    }
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($files as $file) {
+        $path = str_replace(DIRECTORY_SEPARATOR, '/', $file->getPathname());
+        if (substr($path, -4) !== '.php' || strpos($path, '/vendor/') !== false) {
+            continue;
+        }
+        if (strpos((string) file_get_contents($path), 'TemplateImporter') !== false) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 if ($errors) {
     fwrite(STDERR, implode("\n", $errors) . "\n");
     exit(1);
