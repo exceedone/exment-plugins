@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.2 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.3 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,15 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.15.3 / 1.15.3 で変わったこと**
+
+- An attached Markdown file (.md, .markdown) is shown formatted, as comments are, in the card under its link, in the "Open online" window and in the preview of the attachment's edit form. The card shows the first 20,000 characters or so; "Open" and the window show all of it. Images of other sites in the file are shown as links and not loaded. Links whose text is code, linked images and code in alt or title are now shown correctly in comments, descriptions and the wiki too.
+  添付した Markdown のファイル（.md・.markdown）を、コメントと同じように整えて表示します（リンクの下のカード・「オンラインで開く」のウィンドウ・添付の編集画面のプレビュー）。カードは初めの約 2 万文字、「▼ 開く」とウィンドウは全部です。ファイルの中の他のサイトの画像は読み込まず、リンクで出します。文字がコードのリンク・画像のリンク・alt や title の中のコードも、コメント・説明・Wiki で正しく出るようになりました。
+- Fixed: clicking a parent issue of another project in the trail above an issue closed the panel. It now opens that issue.
+  修正：課題の上のパンくずで、別のプロジェクトの親課題をクリックするとパネルが閉じる不具合を直しました。その課題が開きます。
+- No "Creation of dynamic property ... is deprecated" notice in the log from the sorted lists (PHP 8.2 and later).
+  並べかえた一覧で、ログに「Creation of dynamic property ... is deprecated」が出なくなりました（PHP 8.2 以降）。
 
 **Changed in 1.15.2 / 1.15.2 で変わったこと**
 
