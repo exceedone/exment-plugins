@@ -206,6 +206,12 @@ if ($phase === 'prepare') {
     $project->setValue(['name' => 'migrate check', 'project_code' => 'MIG', 'manager' => 1, 'members' => [1], 'archived' => 0, 'subtasking' => 1]);
     $project->save();
     ok(!empty($project->id), 'a project is saved');
+    if (pm_storage_installed()) {
+        $storageClass = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
+        foreach (pm_role_names() as $name) {
+            echo "  $name: " . ($storageClass::fresh(CustomTable::getEloquent($name))->isJson() ? 'JSON' : 'typed columns') . " after the setup\n";
+        }
+    }
 
     $own = function (string $role) use ($project) {
         $name = MigrateSchema::roles()[$role] ?? null;
@@ -293,8 +299,14 @@ if ($phase === 'json' || $phase === 'physical') {
         \Exceedone\Exment\Services\Features::save([\Exceedone\Exment\Services\Storage\ConversionSwitch::FEATURE => ['enabled' => true, 'role_groups' => null]]);
         $initializer = app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class);
         ok($initializer->isOffered(), 'the typed columns are offered');
+        $storageClass = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
         foreach (pm_role_names() as $name) {
             $table = CustomTable::getEloquent($name);
+            if (!$storageClass::fresh($table)->isJson()) {
+                // the setup already made it on typed columns (a plugin ready for them, the site's default)
+                ok(true, "$name is on typed columns (since the setup)");
+                continue;
+            }
             try {
                 $storage = $initializer->initialize($table, 1);
                 ok(!$storage->isJson(), "$name is on typed columns");
