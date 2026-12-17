@@ -295,7 +295,9 @@ if ($phase === 'json' || $phase === 'physical') {
     pm_wipe();
 
     if ($phase === 'physical') {
-        // the switch of the typed columns on, and every (empty) table of the portal put on them
+        // the switches of the typed columns on (the server's: on before 8.0 makes it the default of MySQL), and
+        // every (empty) table of the portal put on them
+        config(['exment.storage_conversion_enabled' => true]);
         \Exceedone\Exment\Services\Features::save([\Exceedone\Exment\Services\Storage\ConversionSwitch::FEATURE => ['enabled' => true, 'role_groups' => null]]);
         $initializer = app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class);
         ok($initializer->isOffered(), 'the typed columns are offered');
