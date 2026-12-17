@@ -1111,6 +1111,7 @@ return [
             'mysql_only' => 'この移行ツールは MySQL / MariaDB にのみ対応しています（現在のドライバー: :driver）。',
             'table_missing' => 'テーブル「:table」が見つかりません。プロジェクト管理のセットアップが済んでいるか確認してください。',
             'data_table_missing' => 'テーブル「:table」のデータテーブルがありません。',
+            'typed_columns' => 'テーブル「:table」は物理列で保存しています。データの移行は JSON のテーブルにだけ書けます。「物理列（保存方式の変換）」の画面で JSON に戻してから移行し、終わったら物理列に変換してください。',
             'user_map_line' => 'ユーザー対応表 :no 行目が「旧コード=新コード」の形式ではありません。',
         ],
         // What each dataset of a bundle is called in the count table.

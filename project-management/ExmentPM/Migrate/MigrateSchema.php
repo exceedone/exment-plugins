@@ -75,6 +75,24 @@ class MigrateSchema
     }
 
     /**
+     * Whether the table keeps its values in typed columns (Exment 8.0: the storage of a table is not plain JSON).
+     * The import writes the JSON "value" straight into the table: the typed columns would stay empty, so such a
+     * table is refused (it can be imported while it is JSON). False on an Exment without the typed columns.
+     */
+    public static function storesTypedColumns(int $tableId): bool
+    {
+        $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
+        if (!class_exists($storage) || !$storage::installed()) {
+            return false;
+        }
+        try {
+            return !$storage::fresh($tableId)->isJson();
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
      * role => the table_name this install uses.
      *
      * @return array<string, string>

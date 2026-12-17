@@ -1122,6 +1122,7 @@ return [
             'mysql_only' => 'Dieses Migrationstool unterstützt nur MySQL / MariaDB (aktueller Treiber: :driver).',
             'table_missing' => 'Die Tabelle ":table" wurde nicht gefunden. Prüfen Sie, ob das Projektmanagement eingerichtet ist.',
             'data_table_missing' => 'Für die Tabelle ":table" gibt es keine Datentabelle.',
+            'typed_columns' => 'Die Tabelle ":table" speichert ihre Werte in typisierten Spalten. Die Migration schreibt nur in JSON-Tabellen: Wandeln Sie sie auf der Seite „Typisierte Spalten (Speicherumwandlung)“ zurück in JSON, migrieren Sie und wandeln Sie sie danach wieder um.',
             'user_map_line' => 'Zeile :no der Benutzerzuordnung hat nicht das Format "alter Code=neuer Code".',
         ],
     ],
