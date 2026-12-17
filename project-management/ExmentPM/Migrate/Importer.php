@@ -244,6 +244,13 @@ class Importer
             $this->tableMap[$name] = $name;
         }
 
+        // the rows are written as JSON: a table with typed columns (Exment 8.0) would keep them empty
+        foreach (array_merge(array_values($this->roles), [MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE]) as $name) {
+            if (MigrateSchema::storesTypedColumns(intval($this->descs[$name]['id']))) {
+                $this->errors[] = PortalDefinition::trans('migrate.msg.typed_columns', ['table' => strval($name)]);
+            }
+        }
+
         // the two ends must define the same columns, or values would be dropped or left blank
         foreach ((array)$this->manifest['roles'] as $role => $spec) {
             $desc = $this->descs[$this->roles[$role]];

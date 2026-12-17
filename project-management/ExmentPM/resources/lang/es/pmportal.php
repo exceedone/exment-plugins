@@ -1122,6 +1122,7 @@ return [
             'mysql_only' => 'Esta herramienta de migración solo es compatible con MySQL / MariaDB (controlador actual: :driver).',
             'table_missing' => 'No se encontró la tabla ":table". Compruebe que Gestión de proyectos esté configurada.',
             'data_table_missing' => 'La tabla ":table" no tiene tabla de datos.',
+            'typed_columns' => 'La tabla ":table" guarda sus valores en columnas tipadas. La migración solo escribe en tablas JSON: vuelva a JSON en la página «Columnas tipadas (conversión de almacenamiento)», migre y conviértala de nuevo.',
             'user_map_line' => 'La línea :no de la correspondencia de usuarios no tiene el formato "código antiguo=código nuevo".',
         ],
     ],

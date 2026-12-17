@@ -1111,6 +1111,7 @@ return [
             'mysql_only' => 'This migration tool supports MySQL / MariaDB only (current driver: :driver).',
             'table_missing' => 'The table ":table" was not found. Check that Project Management has been set up.',
             'data_table_missing' => 'The table ":table" has no data table.',
+            'typed_columns' => 'The table ":table" stores its values in typed columns. The migration writes only into JSON tables: return it to JSON on the page "Typed columns (storage conversion)", migrate, then convert it again.',
             'user_map_line' => 'Line :no of the user mapping is not in the form "old code=new code".',
         ],
         // What each dataset of a bundle is called in the count table.

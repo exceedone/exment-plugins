@@ -1122,6 +1122,7 @@ return [
             'mysql_only' => '此迁移工具仅支持 MySQL / MariaDB（当前驱动：:driver）。',
             'table_missing' => '找不到表“:table”。请确认项目管理是否已完成设置。',
             'data_table_missing' => '表“:table”没有数据表。',
+            'typed_columns' => '表“:table”以物理列存储。数据迁移只能写入 JSON 表：请在“物理列（存储方式转换）”页面改回 JSON 后迁移，完成后再转换为物理列。',
             'user_map_line' => '用户对应表第 :no 行不是“旧代码=新代码”的格式。',
         ],
     ],
