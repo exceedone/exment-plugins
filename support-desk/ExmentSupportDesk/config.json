@@ -17,6 +17,7 @@
     "description_zh_CN": "支持服务台（IT 支持与咨询窗口）：邮件受理、无需登录即可共享进度、客户门户、SLA、知识库（FAQ）、IT 资产、根据错误日志自动创建工单、报表。构建在 Exment 的标准表之上，之后可以自由更改字段和画面。",
     "author": "Exceedone",
     "version": "1.3.6",
+    "storage_column_ready": true,
     "plugin_type": "page,batch,event",
     "uri": "exment_support_desk",
     "event_triggers": ["saving", "saved"],

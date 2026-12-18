@@ -75,21 +75,131 @@ class MigrateSchema
     }
 
     /**
-     * Whether the table keeps its values in typed columns (Exment 8.0: the storage of a table is not plain JSON).
-     * The import writes the JSON "value" straight into the table: the typed columns would stay empty, so such a
-     * table is refused (it can be imported while it is JSON). False on an Exment without the typed columns.
+     * Columns of a value table that Exment's storage keeps from the JSON "value" (Exment 8.0: the typed
+     * column of each column, pcol_<suuid>, and value_original). They are named after the column ids of the
+     * site, so they are neither exported nor read from a bundle: the import fills them from the JSON.
      */
-    public static function storesTypedColumns(int $tableId): bool
+    const STORAGE_COLUMN_PREFIX = 'pcol_';
+    const STORAGE_VALUE_ORIGINAL = 'value_original';
+
+    /**
+     * Why the rows of a table cannot be written now (Exment 8.0: its storage is being converted), or null.
+     * A table on JSON or on typed columns can be written. Null on an Exment without the typed columns.
+     *
+     * @param int $tableId
+     * @return string|null the storage mode and state of the table
+     */
+    public static function storageRefusal(int $tableId): ?string
     {
         $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
-        if (!class_exists($storage) || !$storage::installed()) {
-            return false;
+        $gate = '\\Exceedone\\Exment\\Services\\Storage\\StorageWriteGate';
+        if (!class_exists($storage) || !class_exists($gate) || !$storage::installed()) {
+            return null;
         }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableId);
+        if ($table === null) {
+            return null;
+        }
+        $fresh = $storage::fresh($tableId);
         try {
-            return !$storage::fresh($tableId)->isJson();
+            $gate::classify($fresh, $table);
         } catch (\Throwable $e) {
-            return false;
+            // StorageConversionException: a write is refused in this state
+            return $fresh->mode() . ' / ' . $fresh->state();
         }
+
+        return null;
+    }
+
+    /**
+     * How the rows written into a table get their typed columns, for a write inside the current transaction.
+     *
+     * The import writes the JSON "value" of each row straight into the table. On a table whose values are
+     * also kept in typed columns (Exment 8.0), the typed columns and value_original of each row are made
+     * from that JSON by Exment's own projection, the one a save and the conversion of a table use, and
+     * written in the same INSERT. The storage row of the table is locked as every write of Exment locks it,
+     * so its storage cannot change before the transaction ends.
+     *
+     * @param int $tableId
+     * @return \Closure|null (array $row): array the row with its typed columns; null: a JSON table (or an
+     *                       Exment without the typed columns), the row is written as it is
+     * @throws \Throwable when the table is being converted (the write is refused, the transaction undone)
+     */
+    public static function storageProjector(int $tableId): ?\Closure
+    {
+        $gate = '\\Exceedone\\Exment\\Services\\Storage\\StorageWriteGate';
+        $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
+        $converter = '\\Exceedone\\Exment\\Services\\Storage\\CellConverter';
+        if (!class_exists($gate) || !class_exists($storage) || !class_exists($converter) || !$storage::installed()) {
+            return null;
+        }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableId);
+        if ($table === null) {
+            return null;
+        }
+        // StorageWriteGate::DUAL_WRITE: the typed columns are written with the JSON
+        if ($gate::classify($gate::lock($table), $table) !== 'dual_write') {
+            return null;
+        }
+
+        return static::compiledProjector($table);
+    }
+
+    /**
+     * Exment's projection of a row (Projection::of: for each single-valued column with a typed column, the typed value
+     * of the JSON, and value_original for the cells the typed column cannot hold as they are), with what depends on
+     * the table only worked out once: which columns have a typed column, its name and its type. Projection::of works
+     * it out again for each row (the options of every column decoded, the name checked), which made an import of
+     * thousands of rows half again as slow as into a JSON table. Each cell is still converted by Exment
+     * (CellConverter::convertAs), so the values are the same; install-smoke compares them with Projection::of.
+     *
+     * @param \Exceedone\Exment\Model\CustomTable $table
+     * @return \Closure (array $row): array
+     */
+    protected static function compiledProjector($table): \Closure
+    {
+        $typeClass = '\\Exceedone\\Exment\\Services\\Storage\\PhysicalColumnType';
+        $naming = '\\Exceedone\\Exment\\Services\\Storage\\PhysicalNaming';
+        $converter = '\\Exceedone\\Exment\\Services\\Storage\\CellConverter';
+        $cells = [];
+        foreach ($table->custom_columns_cache as $column) {
+            $type = $typeClass::of($column);
+            if ($type !== null) {
+                $cells[] = [$naming::stagingColumn($column), strval($column->column_name), strval($type)];
+            }
+        }
+
+        return function (array $row) use ($cells, $converter): array {
+            $json = json_decode(strval($row['value'] ?? ''), true);
+            $json = is_array($json) ? $json : [];
+            $original = [];
+            foreach ($cells as [$pcol, $name, $type]) {
+                $value = $json[$name] ?? null;
+                if ($value === null) {
+                    $row[$pcol] = null;
+                    continue;
+                }
+                $cell = $converter::convertAs($type, $value);
+                $row[$pcol] = $cell->typed();
+                if (!$cell->isLossless()) {
+                    $original[$name] = $value;
+                }
+            }
+            $row[static::STORAGE_VALUE_ORIGINAL] = empty($original) ? null : json_encode($original);
+
+            return $row;
+        };
+    }
+
+    /**
+     * Whether a column of a value table is kept by Exment's storage from the JSON (see STORAGE_COLUMN_PREFIX).
+     *
+     * @param string $column lower case
+     * @return bool
+     */
+    public static function isStorageColumn(string $column): bool
+    {
+        return $column === static::STORAGE_VALUE_ORIGINAL || strpos($column, static::STORAGE_COLUMN_PREFIX) === 0;
     }
 
     /**
@@ -159,11 +269,13 @@ class MigrateSchema
             }
         }
 
-        // columns that can be written: the generated index columns cannot
+        // columns that can be written: the generated index columns cannot, and the typed columns of
+        // Exment 8.0 are made from the JSON by the import (storageProjector)
         $dataColumns = [];
         foreach (Schema::getColumnDefinitions($physical) as $definition) {
-            if (!boolval($definition['virtual'])) {
-                $dataColumns[] = strtolower($definition['column_name']);
+            $name = strtolower($definition['column_name']);
+            if (!boolval($definition['virtual']) && !static::isStorageColumn($name)) {
+                $dataColumns[] = $name;
             }
         }
 

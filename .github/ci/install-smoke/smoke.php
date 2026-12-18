@@ -88,6 +88,7 @@ function smoke_run(string $zipDir, string $outDir): int
     $info = smoke_child($state, ['step' => 'site']);
     smoke_note($site, 'site', $info, $state, null, false);
     echo "Exment " . ($info['exment_version'] ?? '?') . ', Laravel ' . ($info['laravel_version'] ?? '?') . ', PHP ' . PHP_VERSION . "\n";
+    echo '  new tables: ' . ($info['new_tables'] ?? '?') . "\n";
     foreach ((array) ($info['packs'] ?? []) as $key => $result) {
         echo "  pack $key: $result\n";
     }
@@ -762,6 +763,17 @@ function smoke_login(): void
  */
 function smoke_step_site(array $input): array
 {
+    // as on a new site of Exment 8.0 (exment:inittest leaves it out): new tables on typed columns where the database
+    // has them, so the tables the plugins ready for them create are made that way
+    $storage = 'JSON';
+    $defaults = '\\Exceedone\\Exment\\Services\\Storage\\StorageDefaults';
+    $newTables = '\\Exceedone\\Exment\\Services\\Storage\\NewTableStorage';
+    if (class_exists($defaults) && class_exists($newTables)) {
+        $defaults::apply(false);
+        \Exceedone\Exment\Model\System::clearCache();
+        $storage = $newTables::defaultMode();
+    }
+
     $packs = [];
     $packsClass = '\\Exceedone\\Exment\\Services\\FeaturePacks';
     if (class_exists($packsClass)) {
@@ -791,6 +803,7 @@ function smoke_step_site(array $input): array
         'ok' => true,
         'exment_version' => $version,
         'laravel_version' => app()->version(),
+        'new_tables' => $storage,
         'packs' => $packs,
         'urls' => [
             'the first page' => admin_url(''),

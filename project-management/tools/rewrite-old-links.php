@@ -42,6 +42,19 @@
  * What it touches: the "value" JSON of the rows that contain an old link, one
  * key at a time (JSON_SET), and nothing else. updated_at, the revisions (edit
  * history) and the operation log stay as they are.
+ *
+ * Tables on typed columns (Exment 8.0): such a table keeps each value also in a
+ * typed column, which a JSON_SET alone would leave with the old text. For them
+ * the script must run inside Exment:
+ *
+ *   php rewrite-old-links.php --exment=/path/to/exment --base=... [--apply --backup=... | --rollback=...]
+ *
+ * It then uses Exment's database connection (no DB_* needed), takes the storage
+ * lock of each such table as every write of Exment does, and after each JSON_SET
+ * writes the typed column from the JSON with Exment's own projection
+ * (StorageBulkWrite::projectKey), in the same transaction. Without --exment, a
+ * count still works and says which tables need it; --apply and --rollback stop.
+ * Tables in JSON are written as before.
  */
 
 const PM_UUID = '00da3e93-1a24-4f44-b993-d61367e43649';
@@ -62,6 +75,52 @@ function pm_links_options(array $argv): array
     }
 
     return $options;
+}
+
+/**
+ * Boot the Exment at $root and use its database connection (tables on typed columns).
+ */
+function pm_links_boot(string $root): PDO
+{
+    $root = rtrim($root, '/\\');
+    if (!is_file($root . '/vendor/autoload.php') || !is_file($root . '/bootstrap/app.php')) {
+        fwrite(STDERR, "--exment: $root is not the folder of an Exment (vendor/autoload.php, bootstrap/app.php).\n");
+        exit(2);
+    }
+    chdir($root);
+    require $root . '/vendor/autoload.php';
+    $app = require $root . '/bootstrap/app.php';
+    $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+    $pdo = \Illuminate\Support\Facades\DB::connection()->getPdo();
+    // rows as arrays, as the connection of the script gives them (Laravel sets the mode of its own statements)
+    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+
+    return $pdo;
+}
+
+/**
+ * Whether the values of an Exment table are kept in typed columns too (Exment 8.0: its storage is not plain
+ * JSON). False on an Exment without them.
+ */
+function pm_links_typed(PDO $db, string $name): bool
+{
+    static $hasStorage = null;
+    static $known = [];
+    if ($hasStorage === null) {
+        $hasStorage = (bool) $db->query("SHOW COLUMNS FROM custom_tables LIKE 'storage_mode'")->fetch();
+    }
+    if (!$hasStorage || $name === 'notify_navbars') {
+        return false;
+    }
+    if (!isset($known[$name])) {
+        $statement = $db->prepare('SELECT storage_mode, storage_state FROM custom_tables WHERE table_name = ?');
+        $statement->execute([$name]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        $known[$name] = is_array($row) && !($row['storage_mode'] === 'json' && $row['storage_state'] === 'json');
+    }
+
+    return $known[$name];
 }
 
 function pm_links_connect(): PDO
@@ -183,7 +242,7 @@ function pm_links_find(PDO $db, array $options, string $pattern): array
  *
  * @param array<string, mixed> $change
  */
-function pm_links_write(PDO $db, array $change, string $text, string $current): bool
+function pm_links_write(PDO $db, array $change, string $text, string $current, bool $typed = false): bool
 {
     $table = strval($change['table']);
     if (!preg_match('/\A(exm__[0-9a-f]+|notify_navbars)\z/', $table)) {
@@ -196,6 +255,15 @@ function pm_links_write(PDO $db, array $change, string $text, string $current): 
         $path = '$.' . strval($change['key']);
         $statement = $db->prepare("UPDATE `$table` SET value = JSON_SET(value, '$path', ?) WHERE id = ? AND JSON_UNQUOTE(JSON_EXTRACT(value, '$path')) = ?");
         $statement->execute([$text, $change['id'], $current]);
+        if ($typed && $statement->rowCount() === 1) {
+            // the typed column of the key, from the JSON just written (Exment's projection, as its own set-based writes)
+            $custom = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($change['name']));
+            // by name: the class is not there before Exment 8.0 (no table is on typed columns there)
+            $bulk = '\\Exceedone\\Exment\\Services\\Storage\\StorageBulkWrite';
+            $bulk::projectKey($custom, $table, $change['id'], strval($change['key']));
+
+            return true;
+        }
     }
 
     return $statement->rowCount() === 1;
@@ -205,32 +273,67 @@ function pm_links_write(PDO $db, array $change, string $text, string $current): 
  * @param array<int, array<string, mixed>> $changes
  * @param string $to 'new' to rewrite, 'old' to roll back
  */
-function pm_links_run(PDO $db, array $changes, string $to): int
+function pm_links_run(PDO $db, array $changes, string $to, bool $booted = false): int
 {
     $from = $to === 'new' ? 'old' : 'new';
     $done = 0;
-    $db->beginTransaction();
+    // inside Exment: its transaction (the storage lock needs it), on the same connection
+    $booted ? \Illuminate\Support\Facades\DB::beginTransaction() : $db->beginTransaction();
     try {
+        $typed = [];
         foreach ($changes as $change) {
-            if (pm_links_write($db, $change, strval($change[$to]), strval($change[$from]))) {
+            $name = strval($change['name']);
+            if (!isset($typed[$name])) {
+                $typed[$name] = pm_links_typed($db, $name);
+                if ($typed[$name]) {
+                    if (!$booted) {
+                        throw new RuntimeException("The table \"$name\" is on typed columns: run with --exment=<path of Exment>.");
+                    }
+                    // the storage lock of the table, as every write of Exment takes it; refused while it is converted
+                    $custom = \Exceedone\Exment\Model\CustomTable::getEloquent($name);
+                    $gate = '\\Exceedone\\Exment\\Services\\Storage\\StorageWriteGate';
+                    $gate::classify($gate::lock($custom), $custom);
+                }
+            }
+            if (pm_links_write($db, $change, strval($change[$to]), strval($change[$from]), $typed[$name])) {
                 $done++;
             } else {
                 echo "  skipped (changed since): {$change['name']} id {$change['id']} {$change['key']}\n";
             }
         }
-        $db->commit();
+        $booted ? \Illuminate\Support\Facades\DB::commit() : $db->commit();
     } catch (Throwable $e) {
-        $db->rollBack();
+        $booted ? \Illuminate\Support\Facades\DB::rollBack() : $db->rollBack();
         throw $e;
     }
 
     return $done;
 }
 
+/**
+ * The tables of the changes that are on typed columns (they need --exment).
+ *
+ * @param array<int, array<string, mixed>> $changes
+ * @return array<int, string>
+ */
+function pm_links_typed_names(PDO $db, array $changes): array
+{
+    $names = [];
+    foreach ($changes as $change) {
+        $name = strval($change['name']);
+        if (!isset($names[$name]) && pm_links_typed($db, $name)) {
+            $names[$name] = $name;
+        }
+    }
+
+    return array_values($names);
+}
+
 // the arguments of the command line (set by PHP on the command line; said so for PHPStan)
 $argv = $_SERVER['argv'] ?? [];
 $options = pm_links_options($argv);
-$db = pm_links_connect();
+$booted = isset($options['exment']) && is_string($options['exment']) && $options['exment'] !== '';
+$db = $booted ? pm_links_boot(strval($options['exment'])) : pm_links_connect();
 
 if (isset($options['rollback']) && is_string($options['rollback'])) {
     $changes = json_decode(strval(file_get_contents($options['rollback'])), true);
@@ -238,7 +341,12 @@ if (isset($options['rollback']) && is_string($options['rollback'])) {
         fwrite(STDERR, "Cannot read the backup file.\n");
         exit(1);
     }
-    echo 'restored ' . pm_links_run($db, $changes, 'old') . ' of ' . count($changes) . " text(s)\n";
+    $typedNames = pm_links_typed_names($db, $changes);
+    if (!$booted && !empty($typedNames)) {
+        fwrite(STDERR, 'On typed columns: ' . implode(', ', $typedNames) . ". Run with --exment=<path of Exment>; nothing was changed.\n");
+        exit(2);
+    }
+    echo 'restored ' . pm_links_run($db, $changes, 'old', $booted) . ' of ' . count($changes) . " text(s)\n";
     exit(0);
 }
 
@@ -258,10 +366,18 @@ foreach ($summary as $label => $count) {
     echo "$label: $count text(s) with an old link\n";
 }
 echo 'total: ' . count($changes) . " text(s)\n";
+$typedNames = pm_links_typed_names($db, $changes);
+if (!empty($typedNames)) {
+    echo 'on typed columns (Exment writes them too' . ($booted ? '' : '; needs --exment=<path of Exment>') . '): ' . implode(', ', $typedNames) . "\n";
+}
 
 if (empty($options['apply'])) {
     echo "Nothing was changed. Add --apply --backup=<file> to rewrite.\n";
     exit(0);
+}
+if (!$booted && !empty($typedNames)) {
+    fwrite(STDERR, "Run with --exment=<path of Exment> to rewrite tables on typed columns; nothing was changed.\n");
+    exit(2);
 }
 if (!isset($options['backup']) || !is_string($options['backup']) || $options['backup'] === '') {
     fwrite(STDERR, "--apply needs --backup=<file> (the old values are saved there for --rollback).\n");
@@ -275,4 +391,4 @@ if (file_put_contents($options['backup'], json_encode($changes, JSON_UNESCAPED_U
     fwrite(STDERR, "Cannot write the backup file.\n");
     exit(1);
 }
-echo 'rewrote ' . pm_links_run($db, $changes, 'new') . ' of ' . count($changes) . " text(s); backup: {$options['backup']}\n";
+echo 'rewrote ' . pm_links_run($db, $changes, 'new', $booted) . ' of ' . count($changes) . " text(s); backup: {$options['backup']}\n";

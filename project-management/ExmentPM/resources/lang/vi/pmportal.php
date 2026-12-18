@@ -1122,7 +1122,7 @@ return [
             'mysql_only' => 'Công cụ di chuyển này chỉ hỗ trợ MySQL / MariaDB (driver hiện tại: :driver).',
             'table_missing' => 'Không tìm thấy bảng ":table". Vui lòng kiểm tra xem Quản lý dự án đã được thiết lập chưa.',
             'data_table_missing' => 'Bảng ":table" không có bảng dữ liệu.',
-            'typed_columns' => 'Bảng ":table" đang lưu bằng cột vật lý. Việc chuyển dữ liệu chỉ ghi được vào bảng JSON: hãy chuyển về JSON ở trang "Cột vật lý (chuyển đổi cách lưu)", chuyển dữ liệu, rồi chuyển lại sang cột vật lý.',
+            'storage_busy' => 'Bảng ":table" đang được chuyển sang cách lưu khác (:state): hiện không thể chuyển dữ liệu vào bảng này. Hãy chuyển dữ liệu sau khi việc chuyển đổi xong hoặc đã hủy.',
             'user_map_line' => 'Dòng :no của ánh xạ người dùng không đúng định dạng "mã cũ=mã mới".',
         ],
     ],
