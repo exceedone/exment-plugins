@@ -14,6 +14,8 @@
  *                                          column holds what Exment's projection makes of the JSON)
  *   php pm-migrate.php physical <dir>      the data removed, the empty tables put on typed columns, the bundle
  *                                          imported again (skipped on an Exment without typed columns)
+ *   php pm-migrate.php links <dir>         rewrite-old-links.php (next to this file) rewrites an old link in an issue
+ *                                          and puts it back: the JSON, the typed column and what Exment reads
  *
  * Each phase runs in a PHP process of its own, so that no table is read from a cache of before.
  */
@@ -27,8 +29,8 @@ if (getenv('PM_MIGRATE_TEST') !== '1') {
 }
 $phase = strval($argv[1] ?? '');
 $dir = rtrim(strval($argv[2] ?? ''), '/');
-if (!in_array($phase, ['prepare', 'json', 'check', 'physical'], true) || $dir === '') {
-    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical <dir>\n");
+if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links'], true) || $dir === '') {
+    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links <dir>\n");
     exit(2);
 }
 if (!is_dir($dir)) {
@@ -370,6 +372,75 @@ if ($phase === 'check') {
         }
         echo "  typed cells with a value: $typed\n";
     }
+}
+
+if ($phase === 'links') {
+    $tool = __DIR__ . '/rewrite-old-links.php';
+    ok(is_file($tool), 'rewrite-old-links.php is there');
+    $issueName = MigrateSchema::roles()['issue_table'];
+    $issueTable = CustomTable::getEloquent($issueName);
+    $typedTable = pm_storage_installed() && !(\Exceedone\Exment\Services\Storage\TableStorage::fresh($issueTable))->isJson();
+    // a text column of the issue (with a typed column, on typed columns)
+    $textColumn = null;
+    foreach ($issueTable->custom_columns_cache as $column) {
+        if (in_array(strval($column->column_type), ['textarea', 'editor', 'text'], true) && !boolval(array_get($column->options, 'multiple_enabled'))
+            && (!$typedTable || \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column) !== null)) {
+            $textColumn = $column;
+            break;
+        }
+    }
+    ok($textColumn !== null, 'the issue has a text column', $issueName);
+    $base = rtrim(admin_url(''), '/');
+    $old = "see $base/plugins/pm_portal/MIG#issue-1 and " . strval(parse_url($base, PHP_URL_PATH)) . '/plugins/pm_portal';
+    $new = "see $base/plugins/exment_pm/MIG#issue-1 and " . strval(parse_url($base, PHP_URL_PATH)) . '/plugins/exment_pm';
+    $issue = $issueTable->getValueModel()->newQueryWithoutScopes()->orderBy('id')->first();
+    ok($issue !== null, 'an issue is there');
+    $issue->setValue($textColumn->column_name, $old)->save();
+
+    $run = function (string $args) use ($tool): string {
+        $out = [];
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($tool) . ' --exment=' . escapeshellarg(getcwd()) . ' --tables=' . escapeshellarg(MigrateSchema::roles()['issue_table']) . ' ' . $args . ' 2>&1', $out, $code);
+        $text = implode("\n", $out);
+        echo '  > ' . str_replace("\n", "\n  > ", $text) . "\n";
+
+        return $code . ':' . $text;
+    };
+    $read = function () use ($issueName, $issue, $textColumn): array {
+        $table = CustomTable::getEloquent($issueName);
+        $db = getDBTableName($table);
+        $row = (array) DB::table($db)->where('id', $issue->id)->first();
+        $json = json_decode(strval($row['value']), true);
+        $typed = null;
+        $projected = null;
+        if (pm_storage_installed() && !(\Exceedone\Exment\Services\Storage\TableStorage::fresh($table))->isJson()) {
+            $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($textColumn);
+            $typed = $row[$pcol] ?? null;
+            $projected = \Exceedone\Exment\Services\Storage\Projection::ofColumn($textColumn, $json)->typed()[$pcol] ?? null;
+        }
+        $model = $table->getValueModel()->newQueryWithoutScopes()->where('id', $issue->id)->first();
+
+        return ['json' => $json[$textColumn->column_name] ?? null, 'typed' => $typed, 'projected' => $projected, 'read' => $model ? strval($model->getValue($textColumn->column_name)) : null];
+    };
+
+    $count = $run('--base=' . escapeshellarg($base));
+    ok(strpos($count, 'total: 1 text(s)') !== false, 'the count finds the old link', $count);
+    ok(!$typedTable || strpos($count, 'on typed columns') !== false, 'and says the table is on typed columns', $count);
+    $backup = "$dir/links-backup-" . getmypid() . '.json';
+    $apply = $run('--base=' . escapeshellarg($base) . ' --apply --backup=' . escapeshellarg($backup));
+    ok(strpos($apply, 'rewrote 1 of 1') !== false, 'the link is rewritten', $apply);
+    \Exceedone\Exment\Model\System::clearCache();
+    $after = $read();
+    ok($after['json'] === $new, 'the JSON has the new link', json_encode($after));
+    ok(!$typedTable || ($after['typed'] === $after['projected'] && $after['typed'] !== null && strpos(strval($after['typed']), 'exment_pm') !== false), 'the typed column has it too', json_encode($after));
+    ok($after['read'] === $new, 'Exment reads the new link', json_encode($after));
+
+    $back = $run('--rollback=' . escapeshellarg($backup));
+    ok(strpos($back, 'restored 1 of 1') !== false, 'the rollback puts it back', $back);
+    \Exceedone\Exment\Model\System::clearCache();
+    $restored = $read();
+    ok($restored['json'] === $old && $restored['read'] === $old, 'the old text is back', json_encode($restored));
+    ok(!$typedTable || $restored['typed'] === $restored['projected'], 'in the typed column too', json_encode($restored));
+    echo '  the issue table is ' . ($typedTable ? 'on typed columns' : 'JSON') . "\n";
 }
 
 /**

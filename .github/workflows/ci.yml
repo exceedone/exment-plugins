@@ -767,6 +767,7 @@ jobs:
           smoke=docker-exment/exment-boilerplate/_smoke
           mkdir -p "$smoke/zips"
           cp plugins/.github/ci/install-smoke/*.php "$smoke/"
+          cp plugins/project-management/tools/rewrite-old-links.php "$smoke/"
           cd plugins
           count=0
           while IFS= read -r config; do
@@ -877,7 +878,7 @@ jobs:
       - name: ExmentPM data migration (JSON tables and typed columns)
         working-directory: docker-exment
         run: |
-          for phase in prepare json check physical check; do
+          for phase in prepare json check physical check links; do
             echo "== $phase"
             docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
           done
