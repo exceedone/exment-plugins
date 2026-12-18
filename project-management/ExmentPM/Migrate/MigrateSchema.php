@@ -129,8 +129,8 @@ class MigrateSchema
     {
         $gate = '\\Exceedone\\Exment\\Services\\Storage\\StorageWriteGate';
         $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
-        $projection = '\\Exceedone\\Exment\\Services\\Storage\\Projection';
-        if (!class_exists($gate) || !class_exists($storage) || !class_exists($projection) || !$storage::installed()) {
+        $converter = '\\Exceedone\\Exment\\Services\\Storage\\CellConverter';
+        if (!class_exists($gate) || !class_exists($storage) || !class_exists($converter) || !$storage::installed()) {
             return null;
         }
         $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableId);
@@ -142,11 +142,48 @@ class MigrateSchema
             return null;
         }
 
-        return function (array $row) use ($table, $projection): array {
-            $cells = $projection::of($table, $projection::decode($row['value'] ?? null));
-            $original = $cells->original();
-            foreach ($cells->typed() as $column => $typed) {
-                $row[$column] = $typed;
+        return static::compiledProjector($table);
+    }
+
+    /**
+     * Exment's projection of a row (Projection::of: for each single-valued column with a typed column, the typed value
+     * of the JSON, and value_original for the cells the typed column cannot hold as they are), with what depends on
+     * the table only worked out once: which columns have a typed column, its name and its type. Projection::of works
+     * it out again for each row (the options of every column decoded, the name checked), which made an import of
+     * thousands of rows half again as slow as into a JSON table. Each cell is still converted by Exment
+     * (CellConverter::convertAs), so the values are the same; install-smoke compares them with Projection::of.
+     *
+     * @param \Exceedone\Exment\Model\CustomTable $table
+     * @return \Closure (array $row): array
+     */
+    protected static function compiledProjector($table): \Closure
+    {
+        $typeClass = '\\Exceedone\\Exment\\Services\\Storage\\PhysicalColumnType';
+        $naming = '\\Exceedone\\Exment\\Services\\Storage\\PhysicalNaming';
+        $converter = '\\Exceedone\\Exment\\Services\\Storage\\CellConverter';
+        $cells = [];
+        foreach ($table->custom_columns_cache as $column) {
+            $type = $typeClass::of($column);
+            if ($type !== null) {
+                $cells[] = [$naming::stagingColumn($column), strval($column->column_name), strval($type)];
+            }
+        }
+
+        return function (array $row) use ($cells, $converter): array {
+            $json = json_decode(strval($row['value'] ?? ''), true);
+            $json = is_array($json) ? $json : [];
+            $original = [];
+            foreach ($cells as [$pcol, $name, $type]) {
+                $value = $json[$name] ?? null;
+                if ($value === null) {
+                    $row[$pcol] = null;
+                    continue;
+                }
+                $cell = $converter::convertAs($type, $value);
+                $row[$pcol] = $cell->typed();
+                if (!$cell->isLossless()) {
+                    $original[$name] = $value;
+                }
             }
             $row[static::STORAGE_VALUE_ORIGINAL] = empty($original) ? null : json_encode($original);
 

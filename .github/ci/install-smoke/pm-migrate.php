@@ -14,6 +14,9 @@
  *                                          column holds what Exment's projection makes of the JSON)
  *   php pm-migrate.php physical <dir>      the data removed, the empty tables put on typed columns, the bundle
  *                                          imported again (skipped on an Exment without typed columns)
+ *   php pm-migrate.php timing <dir>        3,000 rows of an issue: the time of Exment's projection row by row and of
+ *                                          the importer's, and of their INSERT with and without the typed columns
+ *                                          (printed, not checked; everything is rolled back)
  *   php pm-migrate.php links <dir>         rewrite-old-links.php (next to this file) rewrites an old link in an issue
  *                                          and puts it back: the JSON, the typed column and what Exment reads
  *
@@ -29,8 +32,8 @@ if (getenv('PM_MIGRATE_TEST') !== '1') {
 }
 $phase = strval($argv[1] ?? '');
 $dir = rtrim(strval($argv[2] ?? ''), '/');
-if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links'], true) || $dir === '') {
-    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links <dir>\n");
+if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links', 'timing'], true) || $dir === '') {
+    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links|timing <dir>\n");
     exit(2);
 }
 if (!is_dir($dir)) {
@@ -441,6 +444,72 @@ if ($phase === 'links') {
     ok($restored['json'] === $old && $restored['read'] === $old, 'the old text is back', json_encode($restored));
     ok(!$typedTable || $restored['typed'] === $restored['projected'], 'in the typed column too', json_encode($restored));
     echo '  the issue table is ' . ($typedTable ? 'on typed columns' : 'JSON') . "\n";
+}
+
+if ($phase === 'timing') {
+    if (!pm_storage_installed()) {
+        echo "skip: this Exment has no typed columns\n";
+        exit(0);
+    }
+    $issueTable = CustomTable::getEloquent(MigrateSchema::roles()['issue_table']);
+    if ((\Exceedone\Exment\Services\Storage\TableStorage::fresh($issueTable))->isJson()) {
+        echo "skip: the issue table is JSON\n";
+        exit(0);
+    }
+    $db = getDBTableName($issueTable);
+    $sample = (array) DB::table($db)->orderBy('id')->first(['value', 'parent_id', 'parent_type', 'created_at', 'updated_at', 'created_user_id', 'updated_user_id']);
+    $rows = [];
+    for ($i = 0; $i < 3000; $i++) {
+        $rows[] = ['id' => 50000000 + $i] + $sample;
+    }
+    $projection = '\\Exceedone\\Exment\\Services\\Storage\\Projection';
+    $byRow = function (array $row) use ($projection, $issueTable): array {
+        $cells = $projection::of($issueTable, $projection::decode($row['value']));
+        foreach ($cells->typed() as $column => $typed) {
+            $row[$column] = $typed;
+        }
+        $original = $cells->original();
+        $row['value_original'] = empty($original) ? null : json_encode($original);
+
+        return $row;
+    };
+    $insert = function (array $rows) use ($db): float {
+        $start = microtime(true);
+        foreach (array_chunk($rows, 200) as $chunk) {
+            DB::table($db)->insert($chunk);
+        }
+
+        return microtime(true) - $start;
+    };
+    $ms = function (float $seconds): string {
+        return number_format($seconds * 1000, 0) . ' ms';
+    };
+
+    DB::beginTransaction();
+    try {
+        $start = microtime(true);
+        $old = array_map($byRow, $rows);
+        $tOld = microtime(true) - $start;
+
+        $project = MigrateSchema::storageProjector(intval($issueTable->id));
+        ok($project !== null, 'the importer projects the issue table');
+        $start = microtime(true);
+        $new = array_map($project, $rows);
+        $tNew = microtime(true) - $start;
+        ok($new == $old, "the importer's projection is Exment's, row for row", json_encode([$old[0], $new[0]]));
+
+        $tJsonOnly = $insert($rows);
+        DB::rollBack();
+        DB::beginTransaction();
+        $tTyped = $insert($new);
+    } finally {
+        DB::rollBack();
+    }
+    echo '  3,000 rows of an issue (' . count(array_filter(array_keys($new[0]), fn ($k) => strpos($k, 'pcol_') === 0)) . " typed columns)\n";
+    echo '  projection, Projection::of row by row:  ' . $ms($tOld) . "\n";
+    echo '  projection, the importer (compiled):    ' . $ms($tNew) . "\n";
+    echo '  INSERT, the JSON only:                  ' . $ms($tJsonOnly) . "\n";
+    echo '  INSERT, with the typed columns:         ' . $ms($tTyped) . "\n";
 }
 
 /**
