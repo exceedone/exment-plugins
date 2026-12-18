@@ -17,6 +17,8 @@
  *   php pm-migrate.php timing <dir>        3,000 rows of an issue: the time of Exment's projection row by row and of
  *                                          the importer's, and of their INSERT with and without the typed columns
  *                                          (printed, not checked; everything is rolled back)
+ *   php pm-migrate.php queries <dir>       the statements of the import into JSON and into typed columns, by shape:
+ *                                          the shapes whose count differs (printed, not checked)
  *   php pm-migrate.php links <dir>         rewrite-old-links.php (next to this file) rewrites an old link in an issue
  *                                          and puts it back: the JSON, the typed column and what Exment reads
  *
@@ -32,8 +34,8 @@ if (getenv('PM_MIGRATE_TEST') !== '1') {
 }
 $phase = strval($argv[1] ?? '');
 $dir = rtrim(strval($argv[2] ?? ''), '/');
-if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links', 'timing'], true) || $dir === '') {
-    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links|timing <dir>\n");
+if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links', 'timing', 'queries'], true) || $dir === '') {
+    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links|timing|queries <dir>\n");
     exit(2);
 }
 if (!is_dir($dir)) {
@@ -323,11 +325,19 @@ if ($phase === 'json' || $phase === 'physical') {
         }
     }
 
+    // the statements of the two imports, by shape: "queries" compares the JSON and the typed run
+    $shapes = [];
+    DB::listen(function ($query) use (&$shapes) {
+        $sql = preg_replace(['/\s+/', '/`exm__[0-9a-f]+`/', '/\((\?, )*\?\)/', '/\d+/'], [' ', '`exm__*`', '(?)', 'N'], strval($query->sql));
+        $shapes[$sql] = ($shapes[$sql] ?? 0) + 1;
+    });
     $dry = pm_import($zip, false);
     ok(!empty($dry['ok']), "$phase: the dry run finds nothing wrong", pm_report($dry));
     $run = pm_import($zip, true);
     ok(!empty($run['ok']) && !empty($run['executed']), "$phase: the import is written", pm_report($run));
     ok(($run['counts'] ?? null) == ($dry['counts'] ?? null), "$phase: it wrote what the dry run counted", json_encode([$dry['counts'] ?? null, $run['counts'] ?? null]));
+    file_put_contents("$dir/queries-$phase.json", json_encode($shapes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    echo "  $phase: " . array_sum($shapes) . " statements (dry run and run)\n";
 }
 
 if ($phase === 'check') {
@@ -510,6 +520,23 @@ if ($phase === 'timing') {
     echo '  projection, the importer (compiled):    ' . $ms($tNew) . "\n";
     echo '  INSERT, the JSON only:                  ' . $ms($tJsonOnly) . "\n";
     echo '  INSERT, with the typed columns:         ' . $ms($tTyped) . "\n";
+}
+
+if ($phase === 'queries') {
+    $json = json_decode(strval(@file_get_contents("$dir/queries-json.json")), true);
+    $typed = json_decode(strval(@file_get_contents("$dir/queries-physical.json")), true);
+    if (!is_array($json) || !is_array($typed)) {
+        echo "skip: no statements of both imports\n";
+        exit(0);
+    }
+    echo '  JSON ' . array_sum($json) . ', typed columns ' . array_sum($typed) . " statements\n";
+    foreach (array_unique(array_merge(array_keys($json), array_keys($typed))) as $sql) {
+        $a = $json[$sql] ?? 0;
+        $b = $typed[$sql] ?? 0;
+        if ($a !== $b) {
+            echo sprintf("  %+d  (%d -> %d)  %s\n", $b - $a, $a, $b, mb_strimwidth($sql, 0, 300, '…'));
+        }
+    }
 }
 
 /**
