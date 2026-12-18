@@ -17,6 +17,9 @@
  *   php pm-migrate.php timing <dir>        3,000 rows of an issue: the time of Exment's projection row by row and of
  *                                          the importer's, and of their INSERT with and without the typed columns
  *                                          (printed, not checked; everything is rolled back)
+ *   php pm-migrate.php shared <dir>        a comment, an attachment and their history on a table that is not the
+ *                                          portal's (the comment with the id of the bundle's): the import still works,
+ *                                          renumbers the bundle's comment, and leaves the other table's rows alone
  *   php pm-migrate.php links <dir>         rewrite-old-links.php (next to this file) rewrites an old link in an issue
  *                                          and puts it back: the JSON, the typed column and what Exment reads
  *
@@ -32,8 +35,8 @@ if (getenv('PM_MIGRATE_TEST') !== '1') {
 }
 $phase = strval($argv[1] ?? '');
 $dir = rtrim(strval($argv[2] ?? ''), '/');
-if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links', 'timing'], true) || $dir === '') {
-    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links|timing <dir>\n");
+if (!in_array($phase, ['prepare', 'json', 'check', 'physical', 'links', 'timing', 'shared'], true) || $dir === '') {
+    fwrite(STDERR, "usage: php pm-migrate.php prepare|json|check|physical|links|timing|shared <dir>\n");
     exit(2);
 }
 if (!is_dir($dir)) {
@@ -510,6 +513,88 @@ if ($phase === 'timing') {
     echo '  projection, the importer (compiled):    ' . $ms($tNew) . "\n";
     echo '  INSERT, the JSON only:                  ' . $ms($tJsonOnly) . "\n";
     echo '  INSERT, with the typed columns:         ' . $ms($tTyped) . "\n";
+}
+
+if ($phase === 'shared') {
+    $zip = "$dir/bundle.zip";
+    ok(is_file($zip), 'the bundle of "prepare" is there');
+    pm_wipe();
+    $bundle = new \App\Plugins\ExmentPM\Migrate\Bundle("$dir/bundle");
+    $bundleComments = iterator_to_array($bundle->rows(MigrateSchema::COMMENT_TABLE), false);
+    ok(count($bundleComments) > 0, 'the bundle has a comment');
+    $roles = pm_role_names();
+
+    // a table that is not the portal's, with a row
+    $other = null;
+    $otherRow = null;
+    foreach (CustomTable::allRecords() as $table) {
+        if (in_array($table->table_name, $roles, true) || boolval($table->system_flg)) {
+            continue;
+        }
+        $row = $table->getValueModel()->newQueryWithoutScopes()->whereNull('deleted_at')->orderBy('id')->first();
+        if ($row) {
+            $other = $table;
+            $otherRow = $row;
+            break;
+        }
+    }
+    ok($other !== null, 'a table that is not the portal\'s, with a row');
+
+    $commentTable = CustomTable::getEloquent(MigrateSchema::COMMENT_TABLE);
+    $documentTable = CustomTable::getEloquent(MigrateSchema::DOCUMENT_TABLE);
+    $collide = intval($bundleComments[0]['id']);
+    $made = [];
+    // the comment of the other table takes the id of the bundle's comment
+    if (!DB::table(getDBTableName($commentTable))->where('id', $collide)->exists()) {
+        $comment = $commentTable->getValueModel();
+        $comment->id = $collide;
+        $comment->parent_type = $other->table_name;
+        $comment->parent_id = $otherRow->id;
+        $comment->setValue(['comment_detail' => 'a comment of another table'])->save();
+        $made[] = $comment;
+    }
+    try {
+        $document = $documentTable->getValueModel();
+        $document->parent_type = $other->table_name;
+        $document->parent_id = $otherRow->id;
+        $document->setValue(['document_name' => 'other.txt'])->save();
+        $made[] = $document;
+        // its history, as an attachment replaced on another table leaves it
+        $document->setValue(['document_name' => 'other-2.txt'])->save();
+    } catch (\Throwable $e) {
+        echo '  (no document: ' . $e->getMessage() . ")\n";
+    }
+    $otherRows = function () use ($commentTable, $documentTable, $roles): array {
+        $out = [];
+        foreach ([$commentTable, $documentTable] as $table) {
+            foreach (DB::table(getDBTableName($table))->whereNotIn('parent_type', $roles)->orderBy('id')->get(['id', 'value', 'parent_type', 'parent_id']) as $row) {
+                $out[$table->table_name][$row->id] = [pm_norm(json_decode(strval($row->value), true)), $row->parent_type, $row->parent_id];
+            }
+        }
+        $out['revisions'] = DB::table('revisions')->whereIn('revisionable_type', [MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE])->count();
+
+        return $out;
+    };
+    $before = $otherRows();
+    echo '  other tables: ' . count($before[MigrateSchema::COMMENT_TABLE] ?? []) . ' comments, ' . count($before[MigrateSchema::DOCUMENT_TABLE] ?? []) . ' documents, ' . $before['revisions'] . " revisions of comments and documents\n";
+
+    $dry = pm_import($zip, false);
+    ok(!empty($dry['ok']), 'shared: the dry run finds nothing wrong', pm_report($dry));
+    $run = pm_import($zip, true);
+    ok(!empty($run['ok']) && !empty($run['executed']), 'shared: the import is written', pm_report($run));
+    ok(strpos(json_encode($run['info'] ?? [], JSON_UNESCAPED_UNICODE), strval(\App\Plugins\ExmentPM\PortalDefinition::trans('migrate.msg.ids_renumbered', ['name' => MigrateSchema::COMMENT_TABLE, 'count' => '1']))) !== false, 'it says the comment got a new id', json_encode($run['info'] ?? [], JSON_UNESCAPED_UNICODE));
+
+    $after = $otherRows();
+    ok(array_diff_key($after, ['revisions' => 1]) == array_diff_key($before, ['revisions' => 1]), 'the comments and documents of the other table are as they were', json_encode([$before, $after], JSON_UNESCAPED_UNICODE));
+    $pmComments = DB::table(getDBTableName($commentTable))->whereIn('parent_type', $roles)->get(['id', 'value']);
+    ok(count($pmComments) === count($bundleComments), 'the comments of the portal are imported', strval(count($pmComments)));
+    $texts = array_map(fn ($r) => (json_decode(strval($r->value), true) ?? [])['comment_detail'] ?? null, $pmComments->all());
+    ok(in_array($bundleComments[0]['value'] ? (json_decode(strval($bundleComments[0]['value']), true)['comment_detail'] ?? null) : null, $texts, true), 'the renumbered comment has its text');
+    ok(!in_array($collide, array_map('intval', $pmComments->pluck('id')->all()), true), 'with another id than the other table\'s comment');
+
+    foreach (array_reverse($made) as $model) {
+        $model->forceDelete();
+    }
 }
 
 /**

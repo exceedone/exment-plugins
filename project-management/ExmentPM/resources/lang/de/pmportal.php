@@ -1100,6 +1100,7 @@ return [
             'authority_rows' => 'Die Berechtigungszeilen (:table) enthalten bereits Zeilen zu Daten des Projektmanagements.',
             'stars_table' => 'Die Tabelle für Sterne (:table) fehlt. Führen Sie ":action" des Projektmanagements aus.',
             'stars_rows' => 'Es gibt bereits Stern-Zeilen zu Daten des Projektmanagements.',
+            'ids_renumbered' => 'Einige IDs von :name im Paket werden hier bereits von Zeilen anderer Tabellen verwendet: :count Zeilen erhalten eine neue ID (Verlauf, Sterne und Berechtigungen folgen).',
             'master_identical' => '":name": Die :count vorhandenen Zeilen sind gleich wie in der Quelle, daher werden nur die fehlenden Zeilen hinzugefügt.',
             'master_replacing' => '":name": Die :count vorhandenen Zeilen im Ziel werden gelöscht und durch die Zeilen der Quelle ersetzt.',
             'master_conflict' => ':count vorhandene Zeilen von ":name" stimmen nicht mit der Quelle überein. Um sie zu ersetzen, wählen Sie ":option".',

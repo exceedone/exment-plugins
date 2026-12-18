@@ -878,7 +878,7 @@ jobs:
       - name: ExmentPM data migration (JSON tables and typed columns)
         working-directory: docker-exment
         run: |
-          for phase in prepare json check physical check timing links; do
+          for phase in prepare json check physical check timing links shared; do
             echo "== $phase"
             docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
           done

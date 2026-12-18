@@ -1089,6 +1089,7 @@ return [
             'authority_rows' => '権限の行(:table)にプロジェクト管理のデータの行が既にあります。',
             'stars_table' => 'スター用のテーブル(:table)がありません。プロジェクト管理の「:action」が必要です。',
             'stars_rows' => 'スターの行がプロジェクト管理のデータに対して既にあります。',
+            'ids_renumbered' => ':name の :count 件は、ID がこのサイトのほかのテーブルの行で使われているため、新しい ID で入れます（変更履歴・スター・権限も合わせます）。',
             'master_identical' => '「:name」: 既にある :count 件は移行元と同じなので、足りない行だけ追加します。',
             'master_replacing' => '「:name」: 移行先の既存 :count 件を削除し、移行元の行で置き換えます。',
             'master_conflict' => '「:name」の既存の行 :count 件が移行元と一致しません。置き換えてよければ「:option」を選んでください。',

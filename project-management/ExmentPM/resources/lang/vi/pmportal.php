@@ -1100,6 +1100,7 @@ return [
             'authority_rows' => 'Các hàng quyền (:table) đã có hàng của dữ liệu Quản lý dự án.',
             'stars_table' => 'Không có bảng dùng cho dấu sao (:table). Cần chạy ":action" của Quản lý dự án.',
             'stars_rows' => 'Đã có hàng dấu sao cho dữ liệu Quản lý dự án.',
+            'ids_renumbered' => 'Một số ID của :name trong gói đã được các hàng của bảng khác ở đây dùng: :count hàng được gán ID mới (lịch sử, dấu sao và quyền cũng đi theo).',
             'master_identical' => '":name": :count hàng hiện có giống với nguồn, nên chỉ thêm các hàng còn thiếu.',
             'master_replacing' => '":name": xóa :count hàng hiện có ở đích và thay bằng các hàng của nguồn.',
             'master_conflict' => ':count hàng hiện có của ":name" không khớp với nguồn. Nếu đồng ý thay thế, hãy chọn ":option".',

@@ -1089,6 +1089,7 @@ return [
             'authority_rows' => 'The permission rows (:table) already have rows for Project Management data.',
             'stars_table' => 'The table for stars (:table) is missing. Run ":action" of Project Management.',
             'stars_rows' => 'Star rows for Project Management data already exist.',
+            'ids_renumbered' => 'Some ids of :name in the bundle are already used here by rows of other tables: :count rows get a new id (their history, stars and permissions follow).',
             'master_identical' => '":name": the :count existing rows are the same as the source, so only the missing rows are added.',
             'master_replacing' => '":name": the :count existing rows on the destination are deleted and replaced with the rows of the source.',
             'master_conflict' => ':count existing rows of ":name" do not match the source. To replace them, choose ":option".',
