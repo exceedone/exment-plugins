@@ -115,6 +115,14 @@ class Importer
     protected $copiedPaths = [];
 
     /**
+     * Comments and documents of the bundle whose id is already used here by a row of another table (they are
+     * shared by every table of the site): dataset => [id in the bundle => new id here].
+     *
+     * @var array<string, array<string, int>>
+     */
+    protected $idMap = [];
+
+    /**
      * @param string $zipPath uploaded bundle
      * @param array<string, string> $userSpec old user_code => new user_code, "*" the fallback
      * @param string $masterMode MASTER_ABORT|MASTER_REPLACE
@@ -153,6 +161,7 @@ class Importer
             $this->checkManifest();
             $this->resolveTables();
             $this->checkTargetEmpty($masterMode);
+            $this->planSharedIds();
             $this->resolveUsers($userSpec);
             $this->checkFiles();
 
@@ -292,7 +301,6 @@ class Importer
             }
         }
         $names = array_values(array_diff($this->roles, $masterNames));
-        $ownedNames = array_merge($names, [MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE]);
 
         foreach ((array)$this->manifest['roles'] as $role => $spec) {
             $desc = $this->descs[$this->roles[$role]];
@@ -313,7 +321,10 @@ class Importer
             }
         }
 
-        $count = DB::table('revisions')->whereIn('revisionable_type', $ownedNames)->count();
+        // The comments and documents of the portal were checked above (linked_rows): their history goes with them.
+        // The comment and document tables are shared by every table of the site, so their history is not counted
+        // here as a whole: the comments and attachments of other tables are none of the migration's business.
+        $count = DB::table('revisions')->whereIn('revisionable_type', $names)->count();
         if ($count > 0) {
             $this->errors[] = PortalDefinition::trans('migrate.msg.revision_rows', ['count' => strval($count)]);
         }
@@ -326,10 +337,59 @@ class Importer
         if ($this->bundle->has('stars')) {
             if (!Schema::hasTable(MigrateSchema::STARS_TABLE)) {
                 $this->errors[] = PortalDefinition::trans('migrate.msg.stars_table', ['table' => MigrateSchema::STARS_TABLE, 'action' => strval(PortalDefinition::trans('upgrade.title'))]);
-            } elseif (DB::table(MigrateSchema::STARS_TABLE)->whereIn('target_type', $ownedNames)->count() > 0) {
+            } elseif (DB::table(MigrateSchema::STARS_TABLE)->whereIn('target_type', $names)->count() > 0) {
                 $this->errors[] = PortalDefinition::trans('migrate.msg.stars_rows');
             }
         }
+    }
+
+    /**
+     * The comments and documents keep the ids they had, but those tables are shared by every table of the site: a
+     * comment or an attachment of another table may already use an id of the bundle. Such rows of the bundle get a
+     * new id above every id there is, and their history, stars and permissions follow (mapSharedId()).
+     *
+     * @return void
+     */
+    protected function planSharedIds(): void
+    {
+        $this->idMap = [];
+        foreach ([MigrateSchema::COMMENT_TABLE, MigrateSchema::DOCUMENT_TABLE] as $name) {
+            $ids = [];
+            foreach ($this->bundle->rows($name) as $row) {
+                $ids[] = intval($row['id']);
+            }
+            if (empty($ids)) {
+                continue;
+            }
+            $physical = $this->descs[$name]['physical'];
+            $taken = [];
+            foreach (array_chunk($ids, static::CHUNK) as $chunk) {
+                foreach (DB::table($physical)->whereIn('id', $chunk)->pluck('id') as $id) {
+                    $taken[] = intval($id);
+                }
+            }
+            if (empty($taken)) {
+                continue;
+            }
+            sort($taken);
+            $next = max(intval(DB::table($physical)->max('id')), max($ids)) + 1;
+            foreach ($taken as $id) {
+                $this->idMap[$name][strval($id)] = $next++;
+            }
+            $this->info[] = PortalDefinition::trans('migrate.msg.ids_renumbered', ['name' => strval($name), 'count' => strval(count($taken))]);
+        }
+    }
+
+    /**
+     * The id here of a row of the bundle (a comment or a document renumbered by planSharedIds()).
+     *
+     * @param string $tableName table_name here
+     * @param mixed $id
+     * @return mixed
+     */
+    protected function mapSharedId(string $tableName, $id)
+    {
+        return $this->idMap[$tableName][strval($id)] ?? $id;
     }
 
     /**
@@ -674,6 +734,7 @@ class Importer
                 $this->noteMention($row);
             }
             $row['value'] = UserMap::rewriteValueJson($row['value'] ?? null, $desc['userColumns'], $map);
+            $row['id'] = $this->mapSharedId($dataset, $row['id']);
 
             yield $this->only($dataset, $row, $desc['dataColumns']);
         }
@@ -726,6 +787,7 @@ class Importer
             if ($this->isSkippedParent($type, $row['revisionable_id'])) {
                 continue;
             }
+            $row['revisionable_id'] = $this->mapSharedId($type, $row['revisionable_id']);
 
             foreach (['create_user_id', 'delete_user_id'] as $column) {
                 if (array_key_exists($column, $row)) {
@@ -756,6 +818,7 @@ class Importer
             if ($this->isSkippedParent($row['target_type'], $row['target_id'])) {
                 continue;
             }
+            $row['target_id'] = $this->mapSharedId($row['target_type'], $row['target_id']);
             foreach (['user_id', 'created_user_id', 'updated_user_id'] as $column) {
                 if (array_key_exists($column, $row)) {
                     $row[$column] = $this->mapUserOrNull($row[$column]);
@@ -792,6 +855,7 @@ class Importer
             if ($this->isSkippedParent($row['parent_type'], $row['parent_id'])) {
                 continue;
             }
+            $row['parent_id'] = $this->mapSharedId($row['parent_type'], $row['parent_id']);
             $row['authoritable_target_id'] = $this->mapUser($row['authoritable_target_id']);
             foreach (['created_user_id', 'updated_user_id'] as $column) {
                 if (array_key_exists($column, $row)) {

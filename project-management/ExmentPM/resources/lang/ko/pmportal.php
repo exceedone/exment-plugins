@@ -1100,6 +1100,7 @@ return [
             'authority_rows' => '권한 행(:table)에 프로젝트 관리 데이터의 행이 이미 있습니다.',
             'stars_table' => '별표용 테이블(:table)이 없습니다. 프로젝트 관리의 ":action"이 필요합니다.',
             'stars_rows' => '프로젝트 관리 데이터에 대한 별표 행이 이미 있습니다.',
+            'ids_renumbered' => '번들의 :name 중 :count건은 ID가 이 사이트의 다른 테이블 행에서 이미 쓰이고 있어 새 ID로 넣습니다(변경 이력·별표·권한도 맞춥니다).',
             'master_identical' => '":name": 기존 :count건이 원본과 같으므로 부족한 행만 추가합니다.',
             'master_replacing' => '":name": 대상의 기존 :count건을 삭제하고 원본의 행으로 대체합니다.',
             'master_conflict' => '":name"의 기존 행 :count건이 원본과 일치하지 않습니다. 대체해도 된다면 ":option"을 선택하십시오.',

@@ -1100,6 +1100,7 @@ return [
             'authority_rows' => 'Las filas de permisos (:table) ya tienen filas de datos de Gestión de proyectos.',
             'stars_table' => 'Falta la tabla de estrellas (:table). Ejecute ":action" de Gestión de proyectos.',
             'stars_rows' => 'Ya existen filas de estrellas para datos de Gestión de proyectos.',
+            'ids_renumbered' => 'Algunos id de :name del paquete ya los usan aquí filas de otras tablas: :count filas reciben un id nuevo (su historial, estrellas y permisos lo siguen).',
             'master_identical' => '":name": las :count filas existentes son iguales que en el origen, así que solo se agregan las filas que faltan.',
             'master_replacing' => '":name": se eliminan las :count filas existentes en el destino y se reemplazan por las filas del origen.',
             'master_conflict' => ':count filas existentes de ":name" no coinciden con el origen. Para reemplazarlas, elija ":option".',

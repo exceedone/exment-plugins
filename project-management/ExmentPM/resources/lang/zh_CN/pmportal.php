@@ -1100,6 +1100,7 @@ return [
             'authority_rows' => '权限行（:table）中已有项目管理数据的行。',
             'stars_table' => '没有星标用的表（:table）。需要执行项目管理的“:action”。',
             'stars_rows' => '已存在针对项目管理数据的星标行。',
+            'ids_renumbered' => '包中 :name 的 :count 行的 ID 已被本站其他表的行使用，将以新 ID 导入（更改历史、星标和权限也随之调整）。',
             'master_identical' => '“:name”：现有的 :count 行与迁移来源相同，因此只添加缺少的行。',
             'master_replacing' => '“:name”：删除迁移目标中现有的 :count 行，并用迁移来源的行替换。',
             'master_conflict' => '“:name”的 :count 行现有数据与迁移来源不一致。如果可以替换，请选择“:option”。',
