@@ -394,6 +394,40 @@ try {
     ksort($byStatus);
     ok($counts === $byStatus && count($byStatus) > 1, 'paged: the number of each status is that of all the rows (' . json_encode($counts) . ')',
         json_encode($counts) . ' / ' . json_encode($byStatus));
+    // and the quick chips, the open issues and the milestones' numbers, of all the rows (PortalIssueQuery::summary;
+    // tools/test-pm-paged-query.js compares it with the page's own counts)
+    $sum = (array) ($pg['sum'] ?? []);
+    $meId = strval($whole['me'] ?? '');
+    $doneSt = [];
+    foreach ((array) ($whole['statuses'] ?? []) as $st) {
+        if (!empty($st['done'])) {
+            $doneSt[strval($st['k'])] = true;
+        }
+    }
+    $want = ['mine' => 0, 'unread' => 0, 'watch' => 0, 'open' => 0, 'ms' => []];
+    foreach ((array) ($whole['issues'] ?? []) as $r) {
+        if ($meId !== '' && in_array($meId, array_map('strval', (array) ($r['as'] ?? [])), true)) {
+            $want['mine']++;
+        }
+        $want['unread'] += !empty($r['unread']) ? 1 : 0;
+        $want['watch'] += !empty($r['my_watch']) ? 1 : 0;
+        $isDone = isset($doneSt[strval($r['st'] ?? '')]);
+        $want['open'] += $isDone ? 0 : 1;
+        if (strval($r['ms'] ?? '') !== '') {
+            $want['ms'][strval($r['ms'])] = $want['ms'][strval($r['ms'])] ?? [0, 0];
+            $want['ms'][strval($r['ms'])][0]++;
+            $want['ms'][strval($r['ms'])][1] += $isDone ? 1 : 0;
+        }
+    }
+    $gotMs = array_map(function ($v) {
+        return array_map('intval', (array) $v);
+    }, (array) ($sum['ms'] ?? []));
+    ksort($gotMs);
+    ksort($want['ms']);
+    $got = ['mine' => intval($sum['chips']['mine'] ?? -1), 'unread' => intval($sum['chips']['unread'] ?? -1), 'watch' => intval($sum['chips']['watch'] ?? -1),
+        'open' => intval($sum['open'] ?? -1), 'ms' => $gotMs];
+    ok($got == $want && $want['open'] > 0 && $want['ms'] !== [], 'paged: the chips, the open issues and the milestones are counted over all the rows (' . json_encode(array_diff_key($got, ['ms' => 1])) . ')',
+        json_encode($got) . ' / ' . json_encode($want));
     $fewPage = json_decode(strval(pm_perf_open($few)['page']), true);
     ok(($fewPage['paged'] ?? null) === null && count((array) ($fewPage['issues'] ?? [])) === $a['rows'], 'by default a project of ' . $small . ' issues is not paged (every row with the page)');
     ok($a['page'] === pm_perf_open($few)['page'], 'by default the page of a project of ' . $small . ' issues is the same as with paged_issues 0');

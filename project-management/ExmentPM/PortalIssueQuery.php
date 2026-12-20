@@ -167,6 +167,62 @@ final class PortalIssueQuery
         return true;
     }
 
+    /** the quick chips counted for the page (list.js QCHIPS, but those of the due date: see summary) */
+    const CHIPS = ['mine', 'created', 'watch', 'unread', 'review'];
+
+    /**
+     * The numbers a paged page shows before its rows are all there (list.js pagedTally): the quick chips
+     * that do not depend on the time, the open issues, those due before today, the open issues due in the
+     * next days by date and time (the page tells overdue and soon from these with its own clock), and each
+     * milestone's issues and finished ones.
+     *
+     * @param array<int, array<string, mixed>> $rows the rows of the page (issueRowsWith)
+     * @param array<int, string> $done the statuses that are done (the page's statuses, "done")
+     * @return array<string, mixed>
+     */
+    public static function summary(array $rows, array $done, string $me, string $today): array
+    {
+        $done = array_flip(array_map('strval', $done));
+        $chips = array_fill_keys(self::CHIPS, 0);
+        $open = 0;
+        $past = 0;
+        $near = [];
+        $ms = [];
+        foreach ($rows as $row) {
+            foreach (self::CHIPS as $k) {
+                if (self::matches($row, ['q' => $k, 'me' => $me])) {
+                    $chips[$k]++;
+                }
+            }
+            $isDone = isset($done[strval($row['st'] ?? '')]);
+            $m = strval($row['ms'] ?? '');
+            if ($m !== '') {
+                $ms[$m] = $ms[$m] ?? [0, 0];
+                $ms[$m][0]++;
+                if ($isDone) {
+                    $ms[$m][1]++;
+                }
+            }
+            if ($isDone) {
+                continue;
+            }
+            $open++;
+            $dd = strval($row['dd'] ?? '');
+            $days = $dd !== '' ? self::daysTo($dd, $today) : null;
+            if ($days === null) {
+                continue;
+            }
+            if ($days < 0) {
+                $past++;
+            } elseif ($days <= 3) {
+                $key = $dd . '|' . strval($row['dt'] ?? '');
+                $near[$key] = ($near[$key] ?? 0) + 1;
+            }
+        }
+
+        return ['chips' => (object) $chips, 'open' => $open, 'past' => $past, 'near' => (object) $near, 'ms' => (object) $ms];
+    }
+
     /**
      * The list's order: the value of the column, an empty one last whichever way, then the id.
      *

@@ -5,7 +5,8 @@
 //   php project-management/tools/pm-paged-query-run.php < {"rows": [...], "prefix": "PRJ", "queries": [...]}
 //
 // Writes {"intl": bool, "results": [[id, ...], ...]}: the ids that match each query, in the list's order
-// (null for a query the server leaves to the page).
+// (null for a query the server leaves to the page); with "summary": {done, me, today}, the numbers of a
+// paged page (PortalIssueQuery::summary).
 require __DIR__ . '/../ExmentPM/PortalIssueQuery.php';
 
 $in = json_decode(strval(stream_get_contents(STDIN)), true);
@@ -23,4 +24,6 @@ foreach ((array) $in['queries'] as $q) {
         return intval($r['id']);
     }, \App\Plugins\ExmentPM\PortalIssueQuery::run((array) $in['rows'], (array) $q, strval($in['prefix'])));
 }
-echo json_encode(['intl' => class_exists('\Collator'), 'mbstring' => function_exists('mb_strtolower'), 'results' => $results]);
+$summary = isset($in['summary']) ? \App\Plugins\ExmentPM\PortalIssueQuery::summary((array) $in['rows'], (array) $in['summary']['done'],
+    strval($in['summary']['me']), strval($in['summary']['today'])) : null;
+echo json_encode(['intl' => class_exists('\Collator'), 'mbstring' => function_exists('mb_strtolower'), 'results' => $results, 'summary' => $summary]);

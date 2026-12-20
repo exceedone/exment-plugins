@@ -86,6 +86,7 @@ const STUBS = `
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function sortActive() { return SORT.by !== SORT_DEF.by || SORT.dir !== SORT_DEF.dir; }
     function arCount() { return 0; }
+    function pagedAll() { return (D.issues || []).length; }
     function anyFilter() { if (sortActive()) { return true; } return FILTER_FIELDS.some(function (k) { return FILTER[k] !== ''; }); }
     function atNumber(v) { return String(v); }
 `;

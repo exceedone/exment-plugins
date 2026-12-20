@@ -101,6 +101,14 @@
         var open = (D.issues || []).filter(function (i) { return !isDone(i.st); });
         var overdue = open.filter(function (i) { return dueOver(i); });
         var soon = open.filter(function (i) { return i.dd && !dueOver(i) && daysTo(i.dd) <= 3; });
+        // a paged project still being read: the numbers of all its issues (pagedTally, D.paged.counts)
+        var tally = pagedTally();
+        var pgc = tally ? (D.paged.counts || {}) : null;
+        if (tally) {
+            open = { length: tally.open };
+            overdue = { length: tally.overdue };
+            soon = { length: tally.soon };
+        }
         document.getElementById('pp-stats').innerHTML =
             '<div class="bl-stat"><div class="n">' + (pagedAll() + arCount()) + '</div><div class="l"><i class="fa fa-tasks"></i>' + L.stat_all + '</div></div>' +
             '<div class="bl-stat"><div class="n">' + open.length + '</div><div class="l"><i class="fa fa-folder-open-o"></i>' + L.stat_open + '</div></div>' +
@@ -109,7 +117,8 @@
 
         var stack = '', leg = '';
         stOwn().forEach(function (s) {
-            var n = D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length +
+            var n = (pgc ? stKeys(s.k).reduce(function (m, k) { return m + (Number(own(pgc, k)) || 0); }, 0)
+                : D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length) +
                 stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             if (n) { stack += '<i style="flex:' + n + ';background:' + ppColor(s.c) + '" title="' + esc(s.l) + ' ' + n + '"></i>'; }
             leg += '<span><span class="sw" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + ' <b>' + n + '</b>' + L.unit_cnt + '</span>';
@@ -123,8 +132,14 @@
             var all = D.issues.filter(function (i) { return i.ms === k; });
             // Archived issues are finished ones.
             var arN = arIn('by_ms', k);
-            if (!all.length && !arN) { return; }
             var done = all.filter(function (i) { return isDone(i.st); });
+            // a paged project still being read: of all its issues
+            var msN = tally ? own(tally.ms, k) : undefined;
+            if (tally) {
+                all = { length: msN ? Number(msN[0]) || 0 : 0 };
+                done = { length: msN ? Number(msN[1]) || 0 : 0 };
+            }
+            if (!all.length && !arN) { return; }
             done = { length: done.length + arN };
             all = { length: all.length + arN };
             var pct = Math.round(done.length * 100 / all.length);

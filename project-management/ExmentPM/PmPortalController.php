@@ -4043,6 +4043,14 @@ class PmPortalController extends AdminControllerBase
         $packed = $this->packRows($rows);
         // a project of many issues, paged (exment.pmportal.paged_issues): the first rows only
         $paged = $light === null ? $this->pagedFirst($project, $packed) : null;
+        if ($paged !== null) {
+            // the numbers of all the rows the page shows before they are all there (PortalIssueQuery::summary)
+            $paged['sum'] = PortalIssueQuery::summary($rows, array_values(array_map(function ($s) {
+                return strval($s['k']);
+            }, array_filter($statuses, function ($s) {
+                return !empty($s['done']);
+            }))), strval($me), strval(PortalTime::today()));
+        }
         PortalTiming::mark('payload-pack');
         $xkids = (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null);
         PortalTiming::mark('payload-xkids');

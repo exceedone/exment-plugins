@@ -79,12 +79,13 @@ function load(D) {
         varSource(list, 'SORT_DEF'), varSource(list, 'SORT'), varSource(list, 'COLL'),
         varSource(list, 'ST_NOT_DONE'),
         ['qchipTest', 'cmpText', 'metaRank', 'metaKeys', 'stRanks', 'msSortKey', 'difficulties', 'rlMatch', 'sortBlank', 'sortCmp',
-            'finalDoneStatus', 'stMatch', 'fHas', 'filteredIssues', 'pagedRanks', 'pagedQuery'].map((n) => functionSource(list, n)).join('\n'),
+            'finalDoneStatus', 'stMatch', 'fHas', 'filteredIssues', 'pagedRanks', 'pagedQuery', 'pagedOn', 'pagedTally'].map((n) => functionSource(list, n)).join('\n'),
         'var ST_RANK = stRanks();',
         varSource(list, 'SORT_COLS'),
         varSource(list, 'PAGED_SORTS'), varSource(list, 'PAGED_RANKED'), varSource(list, 'PAGED_NOBODY'), varSource(list, 'PAGED_PEOPLE'),
         'return { FILTER: FILTER, SORT: SORT, AR: AR, setTree: function (v) { TREE_ON = v; }, setAt: function (v) { AT_DEFS = v; },',
-        '  filteredIssues: filteredIssues, pagedQuery: pagedQuery, unpackRows: unpackRows, SORT_COLS: SORT_COLS };'
+        '  filteredIssues: filteredIssues, pagedQuery: pagedQuery, unpackRows: unpackRows, SORT_COLS: SORT_COLS,',
+        '  pagedTally: pagedTally, QCHIPS: QCHIPS, isDone: isDone, dueOver: dueOver, daysTo: daysTo };'
     ].join('\n');
     // eslint-disable-next-line no-new-func
     return new Function(body)(D);
@@ -245,7 +246,10 @@ let answer = null;
 try {
     const queries = combos.map(function (c) { setUp(c); return page.pagedQuery(); });
     const out = execFileSync(php, [path.join(__dirname, 'pm-paged-query-run.php')], {
-        input: JSON.stringify({ rows: serverRows, prefix: 'PRJ', queries: queries }), maxBuffer: 64 * 1024 * 1024
+        input: JSON.stringify({
+            rows: serverRows, prefix: 'PRJ', queries: queries,
+            summary: { done: statuses.filter((s) => s.done).map((s) => s.k), me: String(D.me), today: D.today }
+        }), maxBuffer: 64 * 1024 * 1024
     });
     answer = JSON.parse(String(out));
 } catch (e) {
@@ -282,6 +286,30 @@ if (answer) {
         });
         assert.ok(wrong.length === 0, wrong.length + ' differ:\n     ' + wrong.slice(0, 8).join('\n     '));
         assert.ok(nonEmpty > combos.length / 2, 'most conditions match some rows (' + nonEmpty + ' of ' + compared + ')');
+    });
+    test('the numbers shown while the rows are read (chips, open, overdue, soon, milestones) are those of all the rows', () => {
+        D.paged = { total: clientRows.length, first: 100, sum: answer.summary };
+        const tally = page.pagedTally();
+        assert.ok(tally, 'a tally');
+        const rows = clientRows;
+        const want = { chips: {} };
+        page.QCHIPS.forEach(function (c) { want.chips[c.k] = rows.filter(c.t).length; });
+        // as renderHome counts them (home.js)
+        const open = rows.filter((i) => !page.isDone(i.st));
+        want.open = open.length;
+        want.overdue = open.filter((i) => page.dueOver(i)).length;
+        want.soon = open.filter((i) => i.dd && !page.dueOver(i) && page.daysTo(i.dd) <= 3).length;
+        want.ms = {};
+        Object.keys(D.milestones).forEach(function (k) {
+            const all = rows.filter((i) => i.ms === k);
+            if (all.length) { want.ms[k] = [all.length, all.filter((i) => page.isDone(i.st)).length]; }
+        });
+        const got = { chips: tally.chips, open: tally.open, overdue: tally.overdue, soon: tally.soon, ms: {} };
+        Object.keys(D.milestones).forEach(function (k) { if (tally.ms[k]) { got.ms[k] = tally.ms[k]; } });
+        const norm = (o) => JSON.stringify(o, Object.keys(o).sort().concat(Object.keys(o.chips).sort(), Object.keys(o.ms).sort()));
+        assert.strictEqual(norm(got), norm(want));
+        assert.ok(want.overdue > 0 && want.soon > 0 && want.chips.soon > 0 && want.chips.mine > 0, 'the rows cover them: ' + JSON.stringify(want));
+        delete D.paged;
     });
 }
 

@@ -743,7 +743,11 @@
         // a count that moved with the other filters would make the row
         // read as a running total rather than as a set of shortcuts.
         QCHIP_COUNTS = {};
-        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // (a paged project still being read: of all its issues, pagedTally)
+        var tally = pagedTally();
+        QCHIPS.forEach(function (c) {
+            QCHIP_COUNTS[c.k] = tally && own(tally.chips, c.k) !== undefined ? tally.chips[c.k] : (D.issues || []).filter(c.t).length;
+        });
         // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
         var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
@@ -1713,6 +1717,32 @@
         if (!D.paged) { return; }
         D.paged.failed = true;
         renderArchiveNote();
+    }
+    /**
+     * The numbers of a paged project still being read, of all its issues (D.paged.sum, counted by the
+     * server: PortalIssueQuery::summary): the quick chips, the open ones, overdue and soon (told with this
+     * page's clock from the open issues due in the next days), each milestone's; null when every row is here.
+     * @return {any}
+     */
+    function pagedTally() {
+        if (!pagedOn() || !D.paged.sum) { return null; }
+        var sum = D.paged.sum;
+        /** @type {Object<string, number>} */
+        var chips = {};
+        Object.keys(sum.chips || {}).forEach(function (k) { chips[k] = Number(sum.chips[k]) || 0; });
+        var overdue = Number(sum.past) || 0, soon1 = 0, soon3 = 0;
+        Object.keys(sum.near || {}).forEach(function (key) {
+            var at = key.indexOf('|');
+            var n = Number(sum.near[key]) || 0;
+            var row = { dd: key.slice(0, at), dt: key.slice(at + 1) };
+            if (dueOver(row)) { overdue += n; return; }
+            var d = daysTo(row.dd);
+            if (d <= 3) { soon3 += n; }
+            if (d >= 0 && d <= 1) { soon1 += n; }
+        });
+        chips.overdue = overdue;
+        chips.soon = soon1;
+        return { chips: chips, open: Number(sum.open) || 0, overdue: overdue, soon: soon3, ms: sum.ms || {} };
     }
     // How many issues the list has: of a paged project still being read, the number of all of them.
     function pagedAll() {

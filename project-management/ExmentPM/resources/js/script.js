@@ -2151,6 +2151,14 @@ window.PmPortalBoot = function () {
         var open = (D.issues || []).filter(function (i) { return !isDone(i.st); });
         var overdue = open.filter(function (i) { return dueOver(i); });
         var soon = open.filter(function (i) { return i.dd && !dueOver(i) && daysTo(i.dd) <= 3; });
+        // a paged project still being read: the numbers of all its issues (pagedTally, D.paged.counts)
+        var tally = pagedTally();
+        var pgc = tally ? (D.paged.counts || {}) : null;
+        if (tally) {
+            open = { length: tally.open };
+            overdue = { length: tally.overdue };
+            soon = { length: tally.soon };
+        }
         document.getElementById('pp-stats').innerHTML =
             '<div class="bl-stat"><div class="n">' + (pagedAll() + arCount()) + '</div><div class="l"><i class="fa fa-tasks"></i>' + L.stat_all + '</div></div>' +
             '<div class="bl-stat"><div class="n">' + open.length + '</div><div class="l"><i class="fa fa-folder-open-o"></i>' + L.stat_open + '</div></div>' +
@@ -2159,7 +2167,8 @@ window.PmPortalBoot = function () {
 
         var stack = '', leg = '';
         stOwn().forEach(function (s) {
-            var n = D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length +
+            var n = (pgc ? stKeys(s.k).reduce(function (m, k) { return m + (Number(own(pgc, k)) || 0); }, 0)
+                : D.issues.filter(function (i) { return stSame(i.st) === String(s.k); }).length) +
                 stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             if (n) { stack += '<i style="flex:' + n + ';background:' + ppColor(s.c) + '" title="' + esc(s.l) + ' ' + n + '"></i>'; }
             leg += '<span><span class="sw" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + ' <b>' + n + '</b>' + L.unit_cnt + '</span>';
@@ -2173,8 +2182,14 @@ window.PmPortalBoot = function () {
             var all = D.issues.filter(function (i) { return i.ms === k; });
             // Archived issues are finished ones.
             var arN = arIn('by_ms', k);
-            if (!all.length && !arN) { return; }
             var done = all.filter(function (i) { return isDone(i.st); });
+            // a paged project still being read: of all its issues
+            var msN = tally ? own(tally.ms, k) : undefined;
+            if (tally) {
+                all = { length: msN ? Number(msN[0]) || 0 : 0 };
+                done = { length: msN ? Number(msN[1]) || 0 : 0 };
+            }
+            if (!all.length && !arN) { return; }
             done = { length: done.length + arN };
             all = { length: all.length + arN };
             var pct = Math.round(done.length * 100 / all.length);
@@ -3164,7 +3179,11 @@ window.PmPortalBoot = function () {
         // a count that moved with the other filters would make the row
         // read as a running total rather than as a set of shortcuts.
         QCHIP_COUNTS = {};
-        QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = (D.issues || []).filter(c.t).length; });
+        // (a paged project still being read: of all its issues, pagedTally)
+        var tally = pagedTally();
+        QCHIPS.forEach(function (c) {
+            QCHIP_COUNTS[c.k] = tally && own(tally.chips, c.k) !== undefined ? tally.chips[c.k] : (D.issues || []).filter(c.t).length;
+        });
         // one row: a chip with nothing to show is left out (the one on stays), 自分が作成 waits in ほか▾
         var plan = chipPlan(QCHIP_COUNTS, FILTER.q);
         QCHIPS.forEach(function (c) {
@@ -4135,6 +4154,32 @@ window.PmPortalBoot = function () {
         D.paged.failed = true;
         renderArchiveNote();
     }
+    /**
+     * The numbers of a paged project still being read, of all its issues (D.paged.sum, counted by the
+     * server: PortalIssueQuery::summary): the quick chips, the open ones, overdue and soon (told with this
+     * page's clock from the open issues due in the next days), each milestone's; null when every row is here.
+     * @return {any}
+     */
+    function pagedTally() {
+        if (!pagedOn() || !D.paged.sum) { return null; }
+        var sum = D.paged.sum;
+        /** @type {Object<string, number>} */
+        var chips = {};
+        Object.keys(sum.chips || {}).forEach(function (k) { chips[k] = Number(sum.chips[k]) || 0; });
+        var overdue = Number(sum.past) || 0, soon1 = 0, soon3 = 0;
+        Object.keys(sum.near || {}).forEach(function (key) {
+            var at = key.indexOf('|');
+            var n = Number(sum.near[key]) || 0;
+            var row = { dd: key.slice(0, at), dt: key.slice(at + 1) };
+            if (dueOver(row)) { overdue += n; return; }
+            var d = daysTo(row.dd);
+            if (d <= 3) { soon3 += n; }
+            if (d >= 0 && d <= 1) { soon1 += n; }
+        });
+        chips.overdue = overdue;
+        chips.soon = soon1;
+        return { chips: chips, open: Number(sum.open) || 0, overdue: overdue, soon: soon3, ms: sum.ms || {} };
+    }
     // How many issues the list has: of a paged project still being read, the number of all of them.
     function pagedAll() {
         return pagedOn() ? Math.max(Number(D.paged.total) || 0, (D.issues || []).length) : (D.issues || []).length;
@@ -4578,7 +4623,7 @@ window.PmPortalBoot = function () {
         var box = document.getElementById('pp-cond');
         if (!box) { return; }
         COND_TOKENS = condTokens();
-        var all = (D.issues || []).length + arCount();
+        var all = pagedAll() + arCount();
         var html = '<span class="pp-cond-n">' + esc(String(L.cond_cnt).replace(':n', String(matched)).replace(':all', String(all))) + '</span>';
         html += COND_TOKENS.map(function (t, n) {
             var rm = String(L.cond_rm).replace(':name', t.l);

@@ -223,7 +223,7 @@
         var box = document.getElementById('pp-cond');
         if (!box) { return; }
         COND_TOKENS = condTokens();
-        var all = (D.issues || []).length + arCount();
+        var all = pagedAll() + arCount();
         var html = '<span class="pp-cond-n">' + esc(String(L.cond_cnt).replace(':n', String(matched)).replace(':all', String(all))) + '</span>';
         html += COND_TOKENS.map(function (t, n) {
             var rm = String(L.cond_rm).replace(':name', t.l);
