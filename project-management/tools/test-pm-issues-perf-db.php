@@ -360,6 +360,83 @@ try {
     ok($l['bytes'] < $longCount * 1000, 'the descriptions do not travel with the page (' . $l['bytes'] . ' bytes for ' . $longCount . ' issues of ' . intdiv($longBytes, 1000) . ' KB)');
     ok($b['queries'] - $a['queries'] <= $extra, 'no query per issue: ' . $b['queries'] . ' queries for ' . $big . ' issues, ' . $a['queries'] . ' for ' . $small . ' (at most ' . $extra . ' more)',
         ($b['queries'] - $a['queries']) . ' more');
+
+    // The paged load (exment.pmportal.paged_issues, off by default): the page carries the first rows of the
+    // list, the others come in parts (projectIssues) - together the same rows as the whole page, each part
+    // with about the queries of a small one.
+    $whole = json_decode(strval($b['page']), true);
+    $wholeRows = [];
+    foreach ((array) ($whole['issues'] ?? []) as $r) {
+        ksort($r);
+        $wholeRows[strval($r['id'])] = json_encode($r, JSON_UNESCAPED_UNICODE);
+    }
+    ok(($whole['paged'] ?? null) === null, 'off by default: every row comes with the page');
+    config(['exment.pmportal.paged_issues' => 1000]);
+    pm_perf_open($many);
+    $p = pm_perf_open($many);
+    $paged = json_decode(strval($p['page']), true);
+    $pg = (array) ($paged['paged'] ?? []);
+    printf("     paged (exment.pmportal.paged_issues=1000) %5d issues: %7.0f ms  %4d queries  %8d bytes (the whole page: %d bytes)  %d rows of %d\n",
+        $big, $p['ms'], $p['queries'], $p['bytes'], $b['bytes'], $p['rows'], intval($pg['total'] ?? 0));
+    ok($p['rows'] === 100 && intval($pg['total'] ?? 0) === count($wholeRows) && intval($pg['first'] ?? 0) === 100,
+        'paged: the page carries the first 100 rows and the number of all', $p['rows'] . ' / ' . json_encode($pg));
+    ok(array_sum((array) ($pg['counts'] ?? [])) === count($wholeRows), 'paged: with the numbers of all the rows by status');
+    ok($p['bytes'] < $b['bytes'] / 3, 'paged: the page is lighter (' . $p['bytes'] . ' bytes, ' . $b['bytes'] . ' whole)');
+    ok($p['queries'] <= $b['queries'] + 2, 'paged: no more queries than the whole page', $p['queries'] . ' / ' . $b['queries']);
+    $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
+    $part = function (int $offset, int $limit) use ($controller, $many) {
+        \Illuminate\Support\Facades\Cache::flush();
+        $n = 0;
+        \DB::listen(function () use (&$n) {
+            $n++;
+        });
+        $t = microtime(true);
+        $res = $controller->projectIssues(\Illuminate\Http\Request::create('/', 'GET', ['offset' => $offset, 'limit' => $limit]), strval($many->id));
+        $ms = (microtime(true) - $t) * 1000;
+        $count = $n;
+        $n = -1000000;  // the listener stays: what comes after is not counted here
+
+        return [json_decode(strval($res->getContent()), true), $count, $ms, strlen(strval($res->getContent()))];
+    };
+    $got = [];
+    foreach ((array) ($paged['issues'] ?? []) as $r) {
+        ksort($r);
+        $got[strval($r['id'])] = json_encode($r, JSON_UNESCAPED_UNICODE);
+    }
+    $partQueries = [];
+    $partMs = 0.0;
+    $partBytes = 0;
+    for ($offset = 100; $offset < count($wholeRows) + 500; $offset += 500) {
+        [$body, $q, $ms, $bytes] = $part($offset, 500);
+        if (!($body['ok'] ?? false)) {
+            ok(false, 'paged: the part from ' . $offset . ' is read', substr(json_encode($body), 0, 200));
+            break;
+        }
+        $partQueries[] = $q;
+        $partMs += $ms;
+        $partBytes += $bytes;
+        foreach ((array) $body['issues'] as $r) {
+            ksort($r);
+            $got[strval($r['id'])] = json_encode($r, JSON_UNESCAPED_UNICODE);
+        }
+        if (count((array) $body['issues']) < 500) {
+            break;
+        }
+    }
+    printf("     paged: %d parts of 500 rows, %.0f ms, %s queries, %d bytes in all\n", count($partQueries), $partMs, implode('/', $partQueries), $partBytes);
+    $same = count($got) === count($wholeRows);
+    $differs = '';
+    foreach ($wholeRows as $id => $json) {
+        if (($got[$id] ?? null) !== $json) {
+            $same = false;
+            $differs = $id . ': ' . substr(strval($got[$id] ?? 'missing'), 0, 160) . ' / ' . substr($json, 0, 160);
+            break;
+        }
+    }
+    ok($same, 'paged: the first rows and the parts are the rows of the whole page, each the same', count($got) . ' / ' . count($wholeRows) . ' ' . $differs);
+    [, $smallQ] = $part(100, 10);
+    ok($partQueries !== [] && max($partQueries) - $smallQ <= $extra, 'paged: no query per issue in a part (' . max($partQueries ?: [0]) . ' for 500 rows, ' . $smallQ . ' for 10)');
+    config(['exment.pmportal.paged_issues' => 0]);
 } catch (\Throwable $e) {
     // an error is a failed check (the console would print it and end with 0)
     ok(false, 'the check ran to its end', get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');

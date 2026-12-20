@@ -470,6 +470,12 @@ class PluginPage extends PluginPageBase
     }
 
     // the attachments of a wiki page, the same way
+    // a wiki page's body, read when the page is opened
+    public function wikiPage($id, $page_id)
+    {
+        return $this->portal()->wikiPage(request(), $id, $page_id);
+    }
+
     public function wikiAttachVersions($id, $page_id, $doc)
     {
         return $this->portal()->attachVersions(request(), $id, $page_id, $doc, 'wiki');
@@ -705,6 +711,12 @@ class PluginPage extends PluginPageBase
     public function toggleStar($id)
     {
         return $this->portal()->toggleStar(request(), $id);
+    }
+
+    // a part of a paged project's list (exment.pmportal.paged_issues)
+    public function projectIssues($id)
+    {
+        return $this->portal()->projectIssues(request(), $id);
     }
 
     public function projectData($id)
