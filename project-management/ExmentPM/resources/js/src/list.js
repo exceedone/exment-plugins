@@ -1098,6 +1098,13 @@
     function renderArchiveNote() {
         var note = document.getElementById('pp-ar-note');
         if (!note) { return; }
+        // a paged project whose rows are still being read (pagedStart): how many are there
+        if (pagedOn()) {
+            var pgN = Math.min(Number(D.paged.loaded || D.paged.first) || 0, Number(D.paged.total) || 0);
+            note.innerHTML = (D.paged.failed ? '<i class="fa fa-exclamation-triangle"></i> ' + esc(L.post_fail)
+                : '<i class="fa fa-spinner fa-spin"></i> ' + esc(L.m_loading)) + ' (' + esc(pgN + ' / ' + D.paged.total) + ')';
+            return;
+        }
         var could = FILTER.st === '' || FILTER.st === ST_NOT_DONE || isDone(FILTER.st);
         if (!arOn() || !could) { note.innerHTML = ''; return; }
         note.innerHTML = AR.show
@@ -1633,6 +1640,69 @@
             if (id) { renderDetail(id); }
         }
         if (path === 'board' || path === 'gantt') { ensureEmbed(path); }
+        pagedStart();
+    }
+    // A project of many issues, paged (exment.pmportal.paged_issues, off by default): the page holds the
+    // first rows of the list (D.paged.first of D.paged.total); the others are read after the page has
+    // settled, a part (D.paged.chunk rows) at a time in the background line, and added to D.issues as the
+    // page's own rows are (the same shape, packed the same way). Until the last part is in, the list says
+    // so under it (renderArchiveNote); then every screen that reads the rows is drawn again, and from there
+    // on the list works on all of its rows as before. Data read again (adoptPayload) starts it over.
+    var PAGED = { seq: 0 };
+    function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
+    function pagedStart() {
+        if (!pagedOn()) { return; }
+        var seq = ++PAGED.seq;
+        var data = D;
+        var pg = D.paged;
+        var offset = Number(pg.first) || 0;
+        var chunk = Math.max(1, Number(pg.chunk) || 500);
+        var tries = 0;
+        function still() { return alive() && D === data && seq === PAGED.seq; }
+        function done() {
+            pg.done = true;
+            renderHome();
+            renderIssues();
+        }
+        function next() {
+            if (!still()) { return; }
+            if (offset >= Number(pg.total)) { done(); return; }
+            ppQueue(function () {
+                if (!still()) { return null; }
+                return $.getJSON(pg.url, { offset: offset, limit: chunk });
+            }, true).then(function (res) {
+                if (!still() || !res) { return; }
+                if (!res.ok) { pagedFailed(); return; }
+                var part = { issues: res.issues || [], row_pack: D.row_pack };
+                unpackRows(part);
+                $.extend(D.users, res.users || {});
+                var have = {};
+                (D.issues || []).forEach(function (r) { have['i' + r.id] = true; });
+                part.issues.forEach(function (r) {
+                    if (!have['i' + r.id]) { have['i' + r.id] = true; D.issues.push(r); }
+                });
+                // the list may have grown or shrunk since the page was built: the server's count stands
+                if (res.total !== undefined) { pg.total = Number(res.total); }
+                offset = part.issues.length ? offset + part.issues.length : Number(pg.total);
+                pg.loaded = offset;
+                tries = 0;
+                if (currentScreen === 'issues') { renderIssues(); } else { renderArchiveNote(); }
+                next();
+            }, function (e) {
+                // dropped from the line by a page that replaced this one, or a failed request: once more
+                if (!still()) { return; }
+                if (++tries <= 2) { setTimeout(next, 2000 * tries); return; }
+                pagedFailed();
+            });
+        }
+        // the parts wait for the page to be drawn and settled (the reader's own requests go first)
+        ppAfterSettle(next);
+    }
+    // A part could not be read: the list keeps what it has; the data read again (the refresh) tries again.
+    function pagedFailed() {
+        if (!D.paged) { return; }
+        D.paged.failed = true;
+        renderArchiveNote();
     }
     // The cheap half of the question. One aggregate on the server, with a
     // floor underneath it so a burst of navigation asks it once.

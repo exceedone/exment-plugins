@@ -3519,6 +3519,13 @@ window.PmPortalBoot = function () {
     function renderArchiveNote() {
         var note = document.getElementById('pp-ar-note');
         if (!note) { return; }
+        // a paged project whose rows are still being read (pagedStart): how many are there
+        if (pagedOn()) {
+            var pgN = Math.min(Number(D.paged.loaded || D.paged.first) || 0, Number(D.paged.total) || 0);
+            note.innerHTML = (D.paged.failed ? '<i class="fa fa-exclamation-triangle"></i> ' + esc(L.post_fail)
+                : '<i class="fa fa-spinner fa-spin"></i> ' + esc(L.m_loading)) + ' (' + esc(pgN + ' / ' + D.paged.total) + ')';
+            return;
+        }
         var could = FILTER.st === '' || FILTER.st === ST_NOT_DONE || isDone(FILTER.st);
         if (!arOn() || !could) { note.innerHTML = ''; return; }
         note.innerHTML = AR.show
@@ -4054,6 +4061,69 @@ window.PmPortalBoot = function () {
             if (id) { renderDetail(id); }
         }
         if (path === 'board' || path === 'gantt') { ensureEmbed(path); }
+        pagedStart();
+    }
+    // A project of many issues, paged (exment.pmportal.paged_issues, off by default): the page holds the
+    // first rows of the list (D.paged.first of D.paged.total); the others are read after the page has
+    // settled, a part (D.paged.chunk rows) at a time in the background line, and added to D.issues as the
+    // page's own rows are (the same shape, packed the same way). Until the last part is in, the list says
+    // so under it (renderArchiveNote); then every screen that reads the rows is drawn again, and from there
+    // on the list works on all of its rows as before. Data read again (adoptPayload) starts it over.
+    var PAGED = { seq: 0 };
+    function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
+    function pagedStart() {
+        if (!pagedOn()) { return; }
+        var seq = ++PAGED.seq;
+        var data = D;
+        var pg = D.paged;
+        var offset = Number(pg.first) || 0;
+        var chunk = Math.max(1, Number(pg.chunk) || 500);
+        var tries = 0;
+        function still() { return alive() && D === data && seq === PAGED.seq; }
+        function done() {
+            pg.done = true;
+            renderHome();
+            renderIssues();
+        }
+        function next() {
+            if (!still()) { return; }
+            if (offset >= Number(pg.total)) { done(); return; }
+            ppQueue(function () {
+                if (!still()) { return null; }
+                return $.getJSON(pg.url, { offset: offset, limit: chunk });
+            }, true).then(function (res) {
+                if (!still() || !res) { return; }
+                if (!res.ok) { pagedFailed(); return; }
+                var part = { issues: res.issues || [], row_pack: D.row_pack };
+                unpackRows(part);
+                $.extend(D.users, res.users || {});
+                var have = {};
+                (D.issues || []).forEach(function (r) { have['i' + r.id] = true; });
+                part.issues.forEach(function (r) {
+                    if (!have['i' + r.id]) { have['i' + r.id] = true; D.issues.push(r); }
+                });
+                // the list may have grown or shrunk since the page was built: the server's count stands
+                if (res.total !== undefined) { pg.total = Number(res.total); }
+                offset = part.issues.length ? offset + part.issues.length : Number(pg.total);
+                pg.loaded = offset;
+                tries = 0;
+                if (currentScreen === 'issues') { renderIssues(); } else { renderArchiveNote(); }
+                next();
+            }, function (e) {
+                // dropped from the line by a page that replaced this one, or a failed request: once more
+                if (!still()) { return; }
+                if (++tries <= 2) { setTimeout(next, 2000 * tries); return; }
+                pagedFailed();
+            });
+        }
+        // the parts wait for the page to be drawn and settled (the reader's own requests go first)
+        ppAfterSettle(next);
+    }
+    // A part could not be read: the list keeps what it has; the data read again (the refresh) tries again.
+    function pagedFailed() {
+        if (!D.paged) { return; }
+        D.paged.failed = true;
+        renderArchiveNote();
     }
     // The cheap half of the question. One aggregate on the server, with a
     // floor underneath it so a burst of navigation asks it once.
@@ -7690,6 +7760,43 @@ window.PmPortalBoot = function () {
         var again = focusId && document.querySelector('#pp-wtree .pp-wtgl[data-wtgl="' + String(focusId).replace(/[^0-9A-Za-z_-]/g, '') + '"]');
         if (again) { again.focus(); }
     }
+    // A page's body is not in the project's page (it came with it once: a wiki of long pages was most of
+    // the page's bytes): it is read when the page is opened, and kept for as long as the page is the same
+    // (its v, the time it was changed). A page whose body did come with the data (an older kept copy,
+    // exment.pmportal.wiki_bodies) is shown as it is.
+    var WIKI_BODY = {};
+    var WIKI_ASKED = {};
+    function wikiBodyOf(page) {
+        if (typeof page.content === 'string') { return page.content; }
+        var kept = WIKI_BODY['w' + page.id];
+        return kept && kept.v === String(page.v || '') ? kept.content : null;
+    }
+    function wikiLoad(page) {
+        var id = String(page.id);
+        var v = String(page.v || '');
+        if (WIKI_ASKED['w' + id] === v) { return; }
+        WIKI_ASKED['w' + id] = v;
+        ppQueue(function () {
+            if (!alive()) { return null; }
+            return $.getJSON(D.urls.base + '/wiki/' + encodeURIComponent(id));
+        }).then(function (res) {
+            delete WIKI_ASKED['w' + id];
+            if (!alive() || !res) { return; }
+            if (!res.ok || typeof res.content !== 'string') { wikiLoadFailed(id, null); return; }
+            // kept under the page's v as the list has it: the list read again brings the new v
+            WIKI_BODY['w' + id] = { v: v, content: res.content };
+            if (currentScreen === 'wiki' && String(currentWiki) === id) { renderWiki(id); }
+        }, function (xhr) {
+            delete WIKI_ASKED['w' + id];
+            if (alive()) { wikiLoadFailed(id, xhr); }
+        });
+    }
+    function wikiLoadFailed(id, xhr) {
+        var box = document.getElementById('pp-wtext');
+        if (box && box.getAttribute('data-wid') === id) {
+            box.innerHTML = '<span style="color:#c0392b;">' + esc(xhr ? xhrErr(xhr, L.post_fail) : L.post_fail) + '</span>';
+        }
+    }
     function renderWiki(selectId) {
         var wiki = D.wiki || { enabled: false, pages: [] };
         // With no page to show, the article card is an empty frame: it steps
@@ -7767,6 +7874,13 @@ window.PmPortalBoot = function () {
         if (!page) { page = wiki.pages[0]; }
         setTitle(page.title + ' | ' + L.tab_wiki);
         var files = page.files || [];
+        var body = wikiBodyOf(page);
+        // Read only for the wiki's own screen: the wiki drawn at the start of the page (or after the list
+        // is read again) while another screen shows asks nothing.
+        if (body === null && currentScreen === 'wiki') { wikiLoad(page); }
+        var wikiText = '<div id="pp-wtext" data-wid="' + esc(page.id) + '">' + (body === null
+            ? '<p style="color:var(--bl-faint);"><i class="fa fa-spinner fa-spin"></i></p>'
+            : (renderRichText(body) || '<p style="color:var(--bl-faint);">' + esc(L.empty) + '</p>')) + '</div>';
         // BACK-1: 「← Wiki 一覧」 on a phone, where the list of pages sits above the page
         var wtip = String(L.back_tip || '%s').replace('%s', L.back_wiki);
         document.getElementById('pp-whead').innerHTML =
@@ -7783,7 +7897,7 @@ window.PmPortalBoot = function () {
         document.getElementById('pp-wbody').innerHTML =
             '<div class="bl-wmeta"><span><i class="fa fa-pencil"></i> ' + esc(L.wiki_meta) + ': ' + esc(user(page.upby).n) + ' ' + esc(page.up) + '</span>' +
             (files.length ? '<span><i class="fa fa-paperclip"></i> ' + esc(L.wiki_files) + ' (' + files.length + ')</span>' : '') + '</div>' +
-            (renderRichText(page.content) || '<p style="color:var(--bl-faint);">' + esc(L.empty) + '</p>') +
+            wikiText +
             (files.length ? '<p>' + files.map(function (f) {
                 return '<a class="bl-file" data-nopjax target="_blank" rel="noopener" href="' + esc(linkUrl(f.url)) + '"><i class="fa fa-file-o"></i>' + esc(f.name) + '</a>' + officeViewBtn(f) + attachTools(f, { editable: page.editable }, 'wiki:' + page.id) + ' ';
             }).join('') + '</p>' : '');
@@ -17194,6 +17308,8 @@ window.PmPortalBoot = function () {
     if (!PP_FRAME) { ppQueue.dropLow(); }
     // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
     ppPhaseStart();
+    // a paged project (exment.pmportal.paged_issues): the rest of its list, once the page has settled
+    pagedStart();
     // Nothing is asked of the server on the chance that it will be wanted. Opening a
     // project used to queue, one after another, the screens of the issues around the open
     // one, the form for a new issue, the project's own form and the form of the issue the

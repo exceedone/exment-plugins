@@ -3635,9 +3635,10 @@ class PmPortalController extends AdminControllerBase
      * Light on MySQL / MariaDB with the json value: 5,000 issues took about 150 ms more as models.
      *
      * @param array<string, mixed>|null $archive see archiveScope
+     * @param int|null $offset with $limit: a part of them, in the order of the paged load (pagedOrder)
      * @return \Illuminate\Support\Collection
      */
-    protected function payloadIssues($project, ?array $archive)
+    protected function payloadIssues($project, ?array $archive, ?int $offset = null, ?int $limit = null)
     {
         $base = $this->projectIssueQuery($project);
         // (a table without the JSON copy too: its rows put together as Exment does, dashboardLeanReader)
@@ -3650,7 +3651,117 @@ class PmPortalController extends AdminControllerBase
         if ($archive !== null) {
             $query->whereRaw($archive['active_sql'], $archive['bindings']);
         }
+        if ($offset !== null || $this->pagedOver() > 0) {
+            $this->pagedOrder($query);
+        }
+        if ($offset !== null) {
+            $query->skip(max(0, $offset))->take(max(1, intval($limit)));
+        }
         return $light ? PortalLeanIssue::fromQuery($query, $reader) : $query->get();
+    }
+
+    /** The rows the page of a paged project carries; the others come in parts of PAGED_CHUNK (projectIssues). */
+    const PAGED_FIRST = 100;
+    const PAGED_CHUNK = 500;
+
+    /**
+     * exment.pmportal.paged_issues: a project of more open issues than this opens with the first
+     * PAGED_FIRST rows of its list only, the others read by the page in parts after it is shown
+     * (projectIssues). 0 (the default): every row comes with the page, as before.
+     */
+    protected function pagedOver(): int
+    {
+        return max(0, intval(config('exment.pmportal.paged_issues', 0)));
+    }
+
+    /**
+     * The order of the paged load: the issues changed last first (the ones a reader comes for), then by id,
+     * so that the parts follow one another.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     */
+    protected function pagedOrder($query): void
+    {
+        $table = $query->getModel()->getTable();
+        $query->orderBy($table . '.updated_at', 'desc')->orderBy($table . '.id', 'desc');
+    }
+
+    /**
+     * A paged project: the page keeps the first rows only and says how many there are and where the others
+     * are read; null when the project is not paged (its rows stay as they are).
+     *
+     * @param array<int, array<string, mixed>> $packed the rows of the page, cut to the first ones
+     * @return array<string, mixed>|null
+     */
+    protected function pagedFirst($project, array &$packed): ?array
+    {
+        $over = $this->pagedOver();
+        $total = count($packed);
+        if ($over <= 0 || $total <= max($over, self::PAGED_FIRST)) {
+            return null;
+        }
+        // the numbers of the whole list by status, for the screens that count before every row is there
+        $counts = [];
+        foreach ($packed as $row) {
+            $k = strval($row['st'] ?? '');
+            $counts[$k] = ($counts[$k] ?? 0) + 1;
+        }
+        $packed = array_slice($packed, 0, self::PAGED_FIRST);
+
+        return [
+            'total' => $total,
+            'first' => count($packed),
+            'chunk' => self::PAGED_CHUNK,
+            'counts' => (object) $counts,
+            'url' => PortalDefinition::url($project->id) . '/issues',
+        ];
+    }
+
+    /**
+     * A part of a paged project's list (exment.pmportal.paged_issues): its rows from offset, in the order
+     * of the paged load, as the page's own (the same shape, packed the same way), with the people they
+     * name. The issues are read as for the page (the reader's query of the issue table, this project's,
+     * not archived).
+     */
+    public function projectIssues(Request $request, $id)
+    {
+        if (PortalSetup::needsSetup()) {
+            return $this->messageError(409, 'setup_required');
+        }
+        PortalTiming::start();
+        $project = $this->findProject($id);
+        $offset = max(0, intval($request->query('offset', 0)));
+        $limit = min(self::PAGED_CHUNK, max(1, intval($request->query('limit', self::PAGED_CHUNK))));
+        $me = \Exment::getUserId();
+        $issue_name = $this->issue_table->table_name;
+        $archive = $this->archiveScope($project);
+        $issues = $this->payloadIssues($project, $archive, $offset, $limit);
+        PortalTiming::mark('issues');
+        $ids = $issues->pluck('id')->toArray();
+        $this->issue_table->setGridAuthoritable($issues);
+        $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        $rows = $this->issueRowsWith(
+            $project,
+            $issues,
+            Star::counts(Star::TYPE_STAR, $issue_name, $ids),
+            Star::mine(Star::TYPE_STAR, $issue_name, $ids, $me),
+            Star::mine(Star::TYPE_WATCH, $issue_name, $ids, $me),
+            $this->unreadIssues($issues, $me, $project),
+            true
+        );
+        PortalTiming::mark('rows');
+        $user_ids = collect($rows)->pluck('as')->flatten()->merge(collect($rows)->pluck('by'))->filter()->unique()->values()->toArray();
+        $count = $this->projectIssueQuery($project);
+        if ($archive !== null) {
+            $count->whereRaw($archive['active_sql'], $archive['bindings']);
+        }
+        $total = $count->count();
+        PortalTiming::mark('count');
+        $users = $this->usersFor($user_ids);
+        PortalTiming::send();
+
+        return response()->json(['ok' => true, 'offset' => $offset, 'total' => $total, 'issues' => $this->packRows($rows),
+            'users' => (object) $users], 200, ['Cache-Control' => 'private, no-cache']);
     }
 
     /**
@@ -3850,6 +3961,8 @@ class PmPortalController extends AdminControllerBase
         $notify_by = (object) PortalNotifyTo::channels($this->notifyPeopleIds($project), intval($project->id));
         PortalTiming::mark('payload-users');
         $packed = $this->packRows($rows);
+        // a project of many issues, paged (exment.pmportal.paged_issues): the first rows only
+        $paged = $light === null ? $this->pagedFirst($project, $packed) : null;
         PortalTiming::mark('payload-pack');
         $xkids = (object) $this->crossProjectChildren($project, $light !== null ? $issue_ids : null);
         PortalTiming::mark('payload-xkids');
@@ -3952,6 +4065,8 @@ class PmPortalController extends AdminControllerBase
             // the script before anything reads the rows. A project of 2,400
             // open issues sent 1.6MB of rows; this is under half of that.
             'issues' => $packed,
+            // a paged project: the rows above are the first ones (pagedFirst); null: every row is there
+            'paged' => $paged,
             // the children of this project's issues that are in other projects (cross_parent)
             // (a light page: of the issues it holds - the project's are not read for it)
             'xkids' => $xkids,
@@ -4990,20 +5105,25 @@ class PmPortalController extends AdminControllerBase
         $documents = $this->wikiLight ? $this->wikiDocuments($wiki_table, $project) : null;
         $numbers = isset($documents) ? $this->wikiDocumentNumbers($documents) : null;
         $titleKey = array_get($wk, 'title');
+        // The body of a page comes when the page is opened (wikiPage), not with the project's page: a wiki
+        // of long pages was most of the page's bytes, whatever screen was asked for.
+        // exment.pmportal.wiki_bodies puts the bodies back in the page.
+        $bodies = boolval(config('exment.pmportal.wiki_bodies', false));
 
         $out = [];
         foreach ($pages as $page) {
             $docs = isset($documents)
                 ? $this->wikiPageFiles($page, $documents[intval($page->id)] ?? [], $numbers)
                 : $this->wikiPageFiles($page);
-            $out[] = [
+            $row = [
                 'id' => $page->id,
                 'title' => strval($this->wikiLight && is_string($titleKey) && strpos($titleKey, '.') === false
                     ? (array_key_exists($titleKey, (array) $page->value) ? $page->value[$titleKey] : $page->getLabel())
                     : array_get($page->value, $titleKey, $page->getLabel())),
                 'parent' => intval(array_get($page->value, array_get($wk, 'parent'))) ?: null,
-                'content' => strval(array_get($page->value, array_get($wk, 'content'), '')),
                 'up' => $this->fmtAt($page->updated_at ?? $page->created_at),
+                // the version of the page: a body read before is shown again while it is the same
+                'v' => strval($page->updated_at ?? $page->created_at),
                 'upby' => intval($page->updated_user_id ?? $page->created_user_id),
                 'star' => intval(array_get($stars, strval($page->id), 0)),
                 'my_star' => in_array(strval($page->id), $my_stars),
@@ -5020,6 +5140,10 @@ class PmPortalController extends AdminControllerBase
                 // the 「編集」 of its attachments
                 'editable' => PortalDefinition::enableEdit($page, true) === true,
             ];
+            if ($bodies) {
+                $row['content'] = $this->wikiBody($page);
+            }
+            $out[] = $row;
         }
 
         return [
@@ -5031,6 +5155,48 @@ class PmPortalController extends AdminControllerBase
                 ? admin_url('data', [$wiki_table->table_name, 'create']) . '?select_parent=' . $project->id
                 : null,
         ];
+    }
+
+    /**
+     * The body of a wiki page (its text as stored: the page renders it).
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $page
+     */
+    protected function wikiBody($page): string
+    {
+        return strval(array_get($page->value, array_get($this->def['wiki'], 'content'), ''));
+    }
+
+    /**
+     * One wiki page's body, read when the page is opened. The page is found as the project's page lists
+     * it (buildWiki: the wiki table's query for the reader, the pages of this project) and must be open to
+     * the reader; anything else is "not found".
+     */
+    public function wikiPage(Request $request, $id, $page_id)
+    {
+        PortalTiming::start();
+        $project = $this->findProject($id);
+        $wiki_table = CustomTable::getEloquent(strval($this->def['wiki_table'] ?? ''));
+        if (!isset($wiki_table) || empty($this->projectFeatures($project)['wiki']) || !ctype_digit(strval($page_id))) {
+            abort(404);
+        }
+        $page = $wiki_table->getValueModel()
+            ->where('id', intval($page_id))
+            ->where('parent_id', $project->id)
+            ->where('parent_type', $this->project_table->table_name)
+            ->first();
+        if (!isset($page) || $page->enableAccess() !== true) {
+            abort(404);
+        }
+        PortalTiming::mark('page');
+        PortalTiming::send();
+
+        return response()->json([
+            'ok' => true,
+            'id' => intval($page->id),
+            'content' => $this->wikiBody($page),
+            'v' => strval($page->updated_at ?? $page->created_at),
+        ], 200, ['Cache-Control' => 'private, no-cache']);
     }
 
     /**

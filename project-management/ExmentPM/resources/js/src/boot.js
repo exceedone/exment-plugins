@@ -255,6 +255,8 @@
     if (!PP_FRAME) { ppQueue.dropLow(); }
     // The extras of this page wait for it to be drawn (ppAfterPaint): see core.js.
     ppPhaseStart();
+    // a paged project (exment.pmportal.paged_issues): the rest of its list, once the page has settled
+    pagedStart();
     // Nothing is asked of the server on the chance that it will be wanted. Opening a
     // project used to queue, one after another, the screens of the issues around the open
     // one, the form for a new issue, the project's own form and the form of the issue the
