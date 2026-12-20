@@ -527,7 +527,8 @@ trait PortalRankingTrait
             $keys = array_map('strval', array_keys($done));
             $in = implode(',', array_fill(0, count($keys), '?'));
             $then = $assigneeCol === '' ? 'NULL' : $json('r.new_value', $assigneeCol, false);
-            $current = $assigneeCol === '' ? 'NULL' : 'JSON_EXTRACT(' . $g->wrap('i.value') . ", '$.\"" . $assigneeCol . "\"')";
+            // the JSON value, or the typed column on a table without the JSON copy (Exment 8.0)
+            $current = $assigneeCol === '' ? 'NULL' : strval(PortalValueKey::sql($this->issue_table, $assigneeCol, 'i', false));
             $rows = $query
                 ->whereRaw('(' . $now . ') IN (' . $in . ')', $keys)
                 ->whereRaw('((' . $was . ') IS NULL OR (' . $was . ') NOT IN (' . $in . '))', $keys)
@@ -636,7 +637,7 @@ trait PortalRankingTrait
             ->whereNull('deleted_at')
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('parent_id', $projectIds)
-            ->get(['id', 'parent_id', 'created_user_id', 'created_at', 'value']);
+            ->get(array_merge(['id', 'parent_id', 'created_user_id', 'created_at', 'value'], PortalValueKey::valueSelect($this->issue_table)));
         $issueAuthor = [];
         $issueAssignees = [];
         foreach ($issues as $issue) {

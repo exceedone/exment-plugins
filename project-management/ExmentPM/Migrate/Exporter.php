@@ -88,7 +88,8 @@ class Exporter
         $desc = MigrateSchema::describe($roles['project_table']);
 
         $choices = [];
-        foreach (DB::table($desc['physical'])->whereNull('deleted_at')->orderBy('id')->get(['id', 'value']) as $row) {
+        foreach (DB::table($desc['physical'])->whereNull('deleted_at')->orderBy('id')->get(array_merge(['id'], $desc['valueColumns'])) as $row) {
+            $row = (object)MigrateSchema::completeRow($desc, $row);
             $value = json_decode(strval($row->value), true);
             $value = is_array($value) ? $value : [];
             $choices[] = [
@@ -185,14 +186,14 @@ class Exporter
     protected function readProjects(array $ids): array
     {
         $desc = $this->descs[$this->roles['project_table']];
-        $rows = DB::table($desc['physical'])->select($desc['dataColumns'])->whereIn('id', $ids)->orderBy('id')->get();
+        $rows = DB::table($desc['physical'])->select($desc['readColumns'])->whereIn('id', $ids)->orderBy('id')->get();
         if ($rows->count() !== count($ids)) {
             throw new MigrateException(PortalDefinition::trans('migrate.msg.projects_missing'));
         }
 
         $projects = [];
         foreach ($rows as $row) {
-            $row = (array)$row;
+            $row = MigrateSchema::completeRow($desc, $row);
             $value = json_decode(strval($row['value'] ?? ''), true);
             $value = is_array($value) ? $value : [];
             $projects[] = [
@@ -220,7 +221,7 @@ class Exporter
 
         if ($strategy === 'parent') {
             foreach (array_chunk($projectIds, static::CHUNK) as $chunk) {
-                $query = DB::table($desc['physical'])->select($desc['dataColumns'])->orderBy('id')
+                $query = DB::table($desc['physical'])->select($desc['readColumns'])->orderBy('id')
                     ->where(function ($q) use ($projectDesc, $chunk, $isMaster) {
                         $q->where(function ($q2) use ($projectDesc, $chunk) {
                             $q2->where('parent_type', $projectDesc['table_name'])->whereIn('parent_id', $chunk);
@@ -230,7 +231,7 @@ class Exporter
                         }
                     });
                 foreach ($query->get() as $row) {
-                    $this->emit($role, (array)$row);
+                    $this->emit($role, MigrateSchema::completeRow($desc, $row));
                 }
             }
 
@@ -247,9 +248,9 @@ class Exporter
         $issueIds = $this->selected[$issueDesc['table_name']] ?? [];
         $excluded = 0;
 
-        DB::table($desc['physical'])->select($desc['dataColumns'])->orderBy('id')->chunkById(static::CHUNK, function ($rows) use ($role, $strategy, $isMaster, $projectColumns, $issueColumns, $issueIds, $projectIds, &$excluded) {
+        DB::table($desc['physical'])->select($desc['readColumns'])->orderBy('id')->chunkById(static::CHUNK, function ($rows) use ($desc, $role, $strategy, $isMaster, $projectColumns, $issueColumns, $issueIds, $projectIds, &$excluded) {
             foreach ($rows as $row) {
-                $row = (array)$row;
+                $row = MigrateSchema::completeRow($desc, $row);
                 $value = json_decode(strval($row['value'] ?? ''), true);
                 $value = is_array($value) ? $value : [];
 
@@ -347,10 +348,10 @@ class Exporter
         $desc = $this->descs[$tableName];
         foreach ($this->parentTargets() as $parentName => $ids) {
             foreach (array_chunk($ids, static::CHUNK) as $chunk) {
-                $query = DB::table($desc['physical'])->select($desc['dataColumns'])->orderBy('id')
+                $query = DB::table($desc['physical'])->select($desc['readColumns'])->orderBy('id')
                     ->where('parent_type', $parentName)->whereIn('parent_id', $chunk);
                 foreach ($query->get() as $row) {
-                    $this->emit($dataset, (array)$row, $desc);
+                    $this->emit($dataset, MigrateSchema::completeRow($desc, $row), $desc);
                 }
             }
         }
@@ -373,8 +374,8 @@ class Exporter
         $documentDesc = $this->descs[MigrateSchema::DOCUMENT_TABLE];
         $uuids = [];
         foreach (array_chunk(array_keys($this->selected[MigrateSchema::DOCUMENT_TABLE] ?? []), static::CHUNK) as $chunk) {
-            foreach (DB::table($documentDesc['physical'])->whereIn('id', $chunk)->pluck('value') as $json) {
-                $value = json_decode(strval($json), true);
+            foreach (DB::table($documentDesc['physical'])->whereIn('id', $chunk)->get($documentDesc['valueColumns']) as $row) {
+                $value = json_decode(strval(MigrateSchema::completeRow($documentDesc, $row)['value'] ?? ''), true);
                 if (is_array($value) && !empty($value['file_uuid'])) {
                     $uuids[] = strval($value['file_uuid']);
                 }
@@ -727,7 +728,8 @@ class Exporter
         $users = [];
         $desc = $this->descs[MigrateSchema::USER_TABLE];
         foreach (array_chunk(array_keys($this->userIds), static::CHUNK) as $chunk) {
-            foreach (DB::table($desc['physical'])->whereIn('id', $chunk)->get(['id', 'value']) as $row) {
+            foreach (DB::table($desc['physical'])->whereIn('id', $chunk)->get(array_merge(['id'], $desc['valueColumns'])) as $row) {
+                $row = (object)MigrateSchema::completeRow($desc, $row);
                 $value = json_decode(strval($row->value), true);
                 $value = is_array($value) ? $value : [];
                 $users[strval($row->id)] = [

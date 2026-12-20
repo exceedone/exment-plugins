@@ -60,8 +60,8 @@ class ProjectCodes
             return;
         }
         $column = strval(array_get($def, 'project.key', 'project_code'));
-        $raw = $model->getRawOriginal('value');
-        $before = is_array($raw) ? $raw : (array) json_decode(strval($raw), true);
+        // the stored value (on a table without the JSON copy, Exment 8.0: with its typed columns)
+        $before = PortalValueKey::originalValue($model);
         $old = static::normal(array_get($before, $column));
         $new = static::normal(array_get((array) $model->value, $column));
         if ($old === '' || $old === $new) {

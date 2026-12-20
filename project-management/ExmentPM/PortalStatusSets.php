@@ -218,7 +218,7 @@ class PortalStatusSets
             // the issues of every row, the ones in the trash too
             $uses = [];
             $byRow = [];
-            $issueTable->getValueModel()->newQueryWithoutScopes()->select(['id', 'parent_id', 'value'])
+            $issueTable->getValueModel()->newQueryWithoutScopes()->select(array_merge(['id', 'parent_id', 'value'], PortalValueKey::valueSelect($issueTable)))
                 ->chunkById(500, function ($chunk) use (&$uses, &$byRow, $issueColumn) {
                     foreach ($chunk as $issue) {
                         $ref = array_get((array) $issue->value, $issueColumn);

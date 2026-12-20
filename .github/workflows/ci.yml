@@ -14,7 +14,8 @@ name: ci
 #
 # By hand (Actions -> ci -> Run workflow): "exment_ref" is the branch, tag or commit of exceedone/exment
 # that the Exment 8.0 jobs of install-smoke install, e.g. a release candidate branch (rc/8.0.0-rc14). The
-# other jobs run as on a pull request.
+# other jobs run as on a pull request. "physical_only": the Exment 8.0 jobs of install-smoke make every user table
+# physical-only (no JSON copy of the single-valued columns: EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 of exceedone/exment).
 on:
   pull_request:
   push:
@@ -25,6 +26,11 @@ on:
         description: 'install-smoke: the branch, tag or commit of exceedone/exment (8.x)'
         required: false
         default: 'develop/8.0.0'
+      physical_only:
+        description: 'install-smoke: Exment 8.0 makes every user table physical-only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1; an Exment that has it)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -720,6 +726,8 @@ jobs:
       EXMENT_REF: ${{ matrix.ref }}
       EXMENT_BOILERPLATE_REF: ${{ matrix.boilerplate }}
       EXMENT_ADMIN_CORE_REF: ${{ matrix.admin_core }}
+      # "Run workflow" with physical_only: every user table of the Exment 8.0 jobs is physical-only
+      PHYSONLY: ${{ (inputs.physical_only && matrix.exment == '8.0') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -857,7 +865,7 @@ jobs:
       - name: Install Exment (with its test data)
         working-directory: docker-exment
         run: |
-          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php composer show exceedone/exment | grep -E '^(versions|source|path)' || true
 
       # LOG_DEPRECATIONS_CHANNEL: Laravel writes PHP's deprecations to the log (it drops them otherwise)
@@ -866,6 +874,7 @@ jobs:
         run: |
           docker compose -f docker-compose.yml exec -T \
             -e LOG_DEPRECATIONS_CHANNEL=single \
+            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" \
             -e SMOKE_EXMENT_REF="$EXMENT_REF" \
             -e SMOKE_EXMENT_VERSION="${{ matrix.version }}" \
             -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
@@ -880,7 +889,7 @@ jobs:
         run: |
           for phase in prepare json check physical check timing links shared; do
             echo "== $phase"
-            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
+            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
           done
 
       - name: The table of the plugins (job summary)

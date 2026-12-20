@@ -218,8 +218,8 @@ trait PortalExportTrait
         $out = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $links = $table->getValueModel()->query()
-                ->where(function ($q) use ($from, $to, $chunk) {
-                    $q->whereIn('value->' . $from, $chunk)->orWhereIn('value->' . $to, $chunk);
+                ->where(function ($q) use ($table, $from, $to, $chunk) {
+                    $q->whereIn(PortalValueKey::key($table, $from), $chunk)->orWhereIn(PortalValueKey::key($table, $to), $chunk);
                 })->get();
             foreach ($links as $link) {
                 $a = intval(array_get($link->value, $from));

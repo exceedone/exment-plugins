@@ -91,6 +91,16 @@ function pm_storage_installed(): bool
 }
 
 /**
+ * Whether the rows of the table keep no JSON copy of their single-valued columns (Exment 8.0, physical-only).
+ */
+function pm_lacks_copy(CustomTable $table): bool
+{
+    $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+
+    return pm_storage_installed() && class_exists($rows) && $rows::lackCopy($table);
+}
+
+/**
  * Every row of the portal (and its comments, documents, history, stars, permissions, files) removed.
  *
  * @param bool $masters also the lists (status, issue type, priority, resolution) the setup seeded
@@ -361,6 +371,16 @@ if ($phase === 'check') {
             if ($storage::fresh($table)->isJson()) {
                 continue;
             }
+            if (pm_lacks_copy($table)) {
+                // no JSON copy (physical-only): the JSON keeps none of the columns with a typed column (what Exment
+                // reads is compared above)
+                $typedNames = array_map(fn ($cell) => strval($cell[1]), $projection::plan($table));
+                foreach (DB::table(getDBTableName($table))->orderBy('id')->get(['id', 'value']) as $row) {
+                    $kept = array_intersect(array_keys((array) $projection::decode($row->value)), $typedNames);
+                    ok(empty($kept), "$name #{$row->id}: no single value in the JSON (physical-only)", json_encode(array_values($kept)));
+                }
+                continue;
+            }
             foreach (DB::table(getDBTableName($table))->orderBy('id')->get() as $row) {
                 $row = (array) $row;
                 $cells = $projection::of($table, $projection::decode($row['value']));
@@ -422,6 +442,12 @@ if ($phase === 'links') {
             $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($textColumn);
             $typed = $row[$pcol] ?? null;
             $projected = \Exceedone\Exment\Services\Storage\Projection::ofColumn($textColumn, $json)->typed()[$pcol] ?? null;
+            if (pm_lacks_copy($table)) {
+                // no JSON copy (physical-only): the text is only in its typed column, the JSON has no key for it
+                ok(!is_array($json) || !array_key_exists($textColumn->column_name, $json), 'no copy of the text in the JSON (physical-only)', json_encode($json));
+                $json = [$textColumn->column_name => $typed];
+                $projected = $typed;
+            }
         }
         $model = $table->getValueModel()->newQueryWithoutScopes()->where('id', $issue->id)->first();
 
@@ -457,6 +483,10 @@ if ($phase === 'timing') {
     $issueTable = CustomTable::getEloquent(MigrateSchema::roles()['issue_table']);
     if ((\Exceedone\Exment\Services\Storage\TableStorage::fresh($issueTable))->isJson()) {
         echo "skip: the issue table is JSON\n";
+        exit(0);
+    }
+    if (pm_lacks_copy($issueTable)) {
+        echo "skip: the issue table keeps no JSON copy (physical-only); the timing is of tables with it\n";
         exit(0);
     }
     $db = getDBTableName($issueTable);

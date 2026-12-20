@@ -55,6 +55,11 @@
  * (StorageBulkWrite::projectKey), in the same transaction. Without --exment, a
  * count still works and says which tables need it; --apply and --rollback stop.
  * Tables in JSON are written as before.
+ *
+ * Tables without the JSON copy (Exment 8.0, physical-only: the single-valued columns only in their typed
+ * columns): their texts are read and written only with --exment. The rows are read with their typed columns
+ * (ShadowFreeRows), and a text of a single-valued column is written into its typed column by Exment
+ * (StorageBulkWrite::writeKey); a key that stays in the JSON is written with JSON_SET as before.
  */
 
 const PM_UUID = '00da3e93-1a24-4f44-b993-d61367e43649';
@@ -157,6 +162,48 @@ function pm_links_pattern(string $base, string $from): string
 }
 
 /**
+ * Whether the rows of an Exment table keep no JSON copy of their single-valued columns (Exment 8.0: storage
+ * cleaning or cleaned). Read from custom_tables, so a count without --exment can say so.
+ */
+function pm_links_shadow_free(PDO $db, string $name): bool
+{
+    static $known = [];
+    if (!pm_links_typed($db, $name)) {
+        return false;
+    }
+    if (!isset($known[$name])) {
+        $statement = $db->prepare('SELECT storage_mode, storage_state FROM custom_tables WHERE table_name = ?');
+        $statement->execute([$name]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        $known[$name] = is_array($row) && $row['storage_mode'] === 'physical' && in_array($row['storage_state'], ['cleaning', 'cleaned'], true);
+    }
+
+    return $known[$name];
+}
+
+/**
+ * The rows of a table without the JSON copy, each with its whole value (the typed columns put back into the JSON
+ * by Exment, in their stored form). Inside Exment only.
+ *
+ * @return \Generator<int, array{id: int, value: array<string, mixed>}>
+ */
+function pm_links_shadow_free_rows(string $name, string $physical): \Generator
+{
+    $custom = \Exceedone\Exment\Model\CustomTable::getEloquent($name);
+    // by name: the class is not there before Exment 8.0
+    $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+    $columns = array_merge(['id'], $rows::valueColumns($custom, $physical));
+    $last = 0;
+    do {
+        $chunk = \Illuminate\Support\Facades\DB::table($physical)->where('id', '>', $last)->orderBy('id')->limit(500)->get($columns);
+        foreach ($chunk as $row) {
+            $last = intval($row->id);
+            yield ['id' => $last, 'value' => (array) $rows::storedValue($custom, $row)];
+        }
+    } while (count($chunk) === 500);
+}
+
+/**
  * The physical tables (exm__...) to look in, keyed by Exment table name.
  *
  * @param array<string, string|bool> $options
@@ -205,10 +252,20 @@ function pm_links_find(PDO $db, array $options, string $pattern): array
     $changes = [];
 
     foreach (pm_links_tables($db, $options) as $name => $physical) {
-        $statement = $db->prepare("SELECT id, value FROM `$physical` WHERE value LIKE ?");
-        $statement->execute([$like]);
-        foreach ($statement as $row) {
-            $value = json_decode(strval($row['value']), true);
+        if (pm_links_shadow_free($db, $name)) {
+            // no JSON copy (Exment 8.0): the texts are in the typed columns, read through Exment
+            if (empty($options['booted'])) {
+                fwrite(STDERR, "The table \"$name\" keeps no JSON copy of its values: run with --exment=<path of Exment> to look in it; skipped.\n");
+                continue;
+            }
+            $rows = pm_links_shadow_free_rows($name, $physical);
+        } else {
+            $statement = $db->prepare("SELECT id, value FROM `$physical` WHERE value LIKE ?");
+            $statement->execute([$like]);
+            $rows = $statement;
+        }
+        foreach ($rows as $row) {
+            $value = is_array($row['value']) ? $row['value'] : json_decode(strval($row['value']), true);
             foreach (is_array($value) ? $value : [] as $key => $text) {
                 if (!is_string($text) || !preg_match('/\A[A-Za-z0-9_]+\z/', strval($key))) {
                     continue;
@@ -247,6 +304,22 @@ function pm_links_write(PDO $db, array $change, string $text, string $current, b
     $table = strval($change['table']);
     if (!preg_match('/\A(exm__[0-9a-f]+|notify_navbars)\z/', $table)) {
         throw new RuntimeException("Unexpected table $table");
+    }
+    if ($table !== 'notify_navbars' && $typed && pm_links_shadow_free($db, strval($change['name']))) {
+        // no JSON copy (Exment 8.0): the text as the row holds it now (its typed column), then written by Exment
+        $custom = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($change['name']));
+        $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+        $bulk = '\\Exceedone\\Exment\\Services\\Storage\\StorageBulkWrite';
+        $row = \Illuminate\Support\Facades\DB::table($table)->where('id', $change['id'])->lockForUpdate()
+            ->first(array_merge(['id'], $rows::valueColumns($custom, $table)));
+        $stored = $row ? (array) $rows::storedValue($custom, $row) : [];
+        if (!array_key_exists(strval($change['key']), $stored) || strval($stored[$change['key']]) !== $current) {
+            return false;
+        }
+        $path = '$.' . strval($change['key']);
+        return $bulk::writeKey($custom, $table, $change['id'], strval($change['key']), $text, function () use ($table, $path, $text, $change) {
+            return \Illuminate\Support\Facades\DB::update("UPDATE `$table` SET value = JSON_SET(value, '$path', ?) WHERE id = ?", [$text, $change['id']]);
+        }) === 1;
     }
     if ($table === 'notify_navbars') {
         $statement = $db->prepare('UPDATE notify_navbars SET notify_body = ? WHERE id = ? AND notify_body = ?');
@@ -334,6 +407,7 @@ $argv = $_SERVER['argv'] ?? [];
 $options = pm_links_options($argv);
 $booted = isset($options['exment']) && is_string($options['exment']) && $options['exment'] !== '';
 $db = $booted ? pm_links_boot(strval($options['exment'])) : pm_links_connect();
+$options['booted'] = $booted;
 
 if (isset($options['rollback']) && is_string($options['rollback'])) {
     $changes = json_decode(strval(file_get_contents($options['rollback'])), true);

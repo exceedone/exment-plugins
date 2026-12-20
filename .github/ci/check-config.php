@@ -64,6 +64,13 @@ foreach ($it as $file) {
     if (array_key_exists('storage_column_ready', $config) && !is_bool($config['storage_column_ready'])) {
         $errors[] = "$rel/config.json: \"storage_column_ready\" must be true or false";
     }
+    // "storage_physical_only_ready": true (Exment 8.0): its tables may keep no JSON copy of their single-valued columns
+    if (array_key_exists('storage_physical_only_ready', $config) && !is_bool($config['storage_physical_only_ready'])) {
+        $errors[] = "$rel/config.json: \"storage_physical_only_ready\" must be true or false";
+    }
+    if (($config['storage_physical_only_ready'] ?? false) === true && ($config['storage_column_ready'] ?? null) !== true) {
+        $errors[] = "$rel/config.json: \"storage_physical_only_ready\": true needs \"storage_column_ready\": true";
+    }
     if (plugin_creates_tables($dir, $config) && ($config['storage_column_ready'] ?? null) !== true) {
         $errors[] = "$rel/config.json: the plugin creates tables: \"storage_column_ready\": true is missing (check that it writes its tables only through Exment, then add it)";
     }

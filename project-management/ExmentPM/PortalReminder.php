@@ -261,8 +261,9 @@ class PortalReminder
             IssueAutofill::whereOpen($query, $statusColumn->getQueryKey(), $done);
         }
         if (CustomColumn::getEloquent('archived', $issueTable) !== null) {
-            $query->where(function ($q) {
-                $q->whereNull('value->archived')->orWhere('value->archived', '<>', '1');
+            $archived = PortalValueKey::key($issueTable, 'archived');
+            $query->where(function ($q) use ($archived) {
+                $q->whereNull($archived)->orWhere($archived, '<>', '1');
             });
         }
 
