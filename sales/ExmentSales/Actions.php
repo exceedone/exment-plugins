@@ -47,7 +47,7 @@ class Actions
             return [];
         }
         $query = $table->getValueModel()->query();
-        $dateKey = 'value->' . $kind['date'];
+        $dateKey = Sales::key($kind['table'], $kind['date']);
         if (isset($filters['from'])) {
             $query->where($dateKey, '>=', $filters['from']);
         }
@@ -55,8 +55,9 @@ class Actions
             $query->where($dateKey, '<=', $filters['to']);
         }
         if (isset($filters['customer'])) {
-            $query->where(function ($query) use ($filters) {
-                $query->where('value->customer', $filters['customer'])->orWhere('value->customer', strval($filters['customer']));
+            $customerKey = Sales::key($kind['table'], 'customer');
+            $query->where(function ($query) use ($filters, $customerKey) {
+                $query->where($customerKey, $filters['customer'])->orWhere($customerKey, strval($filters['customer']));
             });
         }
         $values = $query->orderByDesc($dateKey)->orderByDesc('id')->limit(Listing::MAX_ROWS)->get();
