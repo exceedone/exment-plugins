@@ -65,9 +65,9 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
     $project->setValue(['name' => $name, 'project_code' => 'PF' . strtoupper(substr(md5(microtime() . $name), 0, 6)), 'manager' => 1,
         'members' => $users, 'archived' => 0, 'subtasking' => 1]);
     $project->save();
-    $own = function (string $table) use ($project) {
+    $own = function (string $table) use ($project, $projectTable) {
         $t = CustomTable::getEloquent($table);
-        return $t ? $t->getValueModel()->newQueryWithoutScopes()->where('parent_type', $project->getCustomTable()->table_name)->where('parent_id', $project->id)
+        return $t ? $t->getValueModel()->newQueryWithoutScopes()->where('parent_type', $projectTable->table_name)->where('parent_id', $project->id)
             ->orderBy('id')->pluck('id')->map(function ($v) { return strval($v); })->all() : [];
     };
     $statuses = $own('pm_status');
@@ -101,7 +101,7 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
     $categories = $made(array_get($def, 'category_table'), 8, 'category');
 
     $first = $issueTable->getValueModel();
-    $first->parent_type = $project->getCustomTable()->table_name;
+    $first->parent_type = $projectTable->table_name;
     $first->parent_id = $project->id;
     $first->setValue(array_filter([array_get($is, 'subject') => 'issue 1', array_get($is, 'status') => $statuses[0] ?? null, array_get($is, 'type') => $types[0] ?? null]));
     $first->save();
@@ -166,7 +166,7 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
     if ($rows) {
         \DB::table($table)->insert($rows);
     }
-    $ids = $issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->where('parent_type', $project->getCustomTable()->table_name)->orderBy('id')->pluck('id')->all();
+    $ids = $issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->where('parent_type', $projectTable->table_name)->orderBy('id')->pluck('id')->all();
     ok(count($ids) === $count, $name . ': ' . $count . ' issues', strval(count($ids)));
     $marks = [];
     $now = date('Y-m-d H:i:s');
@@ -287,6 +287,9 @@ try {
     ok($runs['before'][$big]['page'] === $b['page'] && $runs['before'][$small]['page'] === $a['page'], 'the page is the same before and after (' . strlen(strval($b['page'])) . ' bytes)');
     ok($b['queries'] - $a['queries'] <= $extra, 'no query per issue: ' . $b['queries'] . ' queries for ' . $big . ' issues, ' . $a['queries'] . ' for ' . $small . ' (at most ' . $extra . ' more)',
         ($b['queries'] - $a['queries']) . ' more');
+} catch (\Throwable $e) {
+    // an error is a failed check (the console would print it and end with 0)
+    ok(false, 'the check ran to its end', get_class($e) . ': ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
 } finally {
     \DB::rollBack();
 }

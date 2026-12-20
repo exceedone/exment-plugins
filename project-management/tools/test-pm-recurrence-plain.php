@@ -167,8 +167,11 @@ ok(\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'value_original']), '
 ok(!\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'column_ab12cd34', 'parent_id']), 'a JSON table with index columns: not');
 $dash = file_get_contents(__DIR__ . '/../ExmentPM/PortalDashboardTrait.php');
 $lean = substr($dash, strpos($dash, 'protected function dashboardLean('), 2500);
-ok(strpos($lean, 'if (PlainColumns::has($this->dash_columns[$table])) {') !== false
-    && strpos($lean, 'PlainColumns::has') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table with plain columns is read whole, before any JSON_REMOVE');
+ok(strpos($lean, 'if (!$this->dashboardLeanTyped($query)) {') !== false
+    && strpos($lean, 'dashboardLeanTyped') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table with plain columns and no JSON copy is read whole, before any JSON_REMOVE');
+$typed = substr($dash, strpos($dash, 'protected function dashboardLeanTyped('), 2500);
+ok(strpos($typed, '!$state->readsPhysical() || $state->hasCompleteShadow()') !== false,
+    'dashboardLeanTyped: trimmed only where Exment reads the row from its whole JSON copy');
 
 echo "\n$pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);
