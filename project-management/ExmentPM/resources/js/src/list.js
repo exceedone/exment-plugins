@@ -1662,7 +1662,7 @@
     // so under it (renderArchiveNote); then every screen that reads the rows is drawn again, and from there
     // on the list works on all of its rows as before. Data read again (adoptPayload) starts it over.
     // (ans, want, timer, ask: the server's answer for the list's conditions, pagedListAnswer)
-    var PAGED = { seq: 0, ans: /** @type {any} */ (null), want: '', timer: /** @type {any} */ (0), ask: 0 };
+    var PAGED = { seq: 0, ans: /** @type {any} */ (null), want: '', timer: /** @type {any} */ (0), ask: 0, later: false };
     function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
     function pagedStart() {
         if (!pagedOn()) { return; }
@@ -1676,7 +1676,8 @@
         function done() {
             pg.done = true;
             renderHome();
-            renderIssues();
+            // (not under an open menu: drawn when it closes, pagedRedraw)
+            if (document.getElementById('pp-ctx')) { PAGED.later = true; } else { renderIssues(); }
         }
         function next() {
             if (!still()) { return; }
@@ -1700,7 +1701,7 @@
                 offset = part.issues.length ? offset + part.issues.length : Number(pg.total);
                 pg.loaded = offset;
                 tries = 0;
-                if (currentScreen === 'issues') { renderIssues(); } else { renderArchiveNote(); }
+                pagedRedraw(false);
                 next();
             }, function (e) {
                 // dropped from the line by a page that replaced this one, or a failed request: once more
@@ -1743,6 +1744,27 @@
         chips.overdue = overdue;
         chips.soon = soon1;
         return { chips: chips, open: Number(sum.open) || 0, overdue: overdue, soon: soon3, ms: sum.ms || {} };
+    }
+    /**
+     * The list drawn again for a paged project still being read: after a part (answered: false) or the
+     * server's answer (true). A part does not change a list the server answers (its note only). While a
+     * menu of the page is open (ほか▾ of the chips, pp-ctx) nothing is drawn: drawing the rows again moved
+     * the list's scroll, and a scroll closes the menu (ctxClose) - opened while the rows were read, it was
+     * gone before it was seen. It is drawn when the menu closes (pagedMenuClosed).
+     * @param {boolean} answered
+     */
+    function pagedRedraw(answered) {
+        if (currentScreen !== 'issues') { renderArchiveNote(); return; }
+        if (document.getElementById('pp-ctx')) { PAGED.later = true; renderArchiveNote(); return; }
+        if (!answered && pagedListAnswer()) { renderArchiveNote(); return; }
+        renderIssues();
+    }
+    function pagedMenuClosed() {
+        if (!PAGED.later) { return; }
+        PAGED.later = false;
+        setTimeout(function () {
+            if (alive() && currentScreen === 'issues' && !document.getElementById('pp-ctx')) { renderIssues(); }
+        }, 0);
     }
     // How many issues the list has: of a paged project still being read, the number of all of them.
     function pagedAll() {
@@ -1875,7 +1897,7 @@
         function settle(got) {
             if (!still()) { return; }
             PAGED.ans = got;
-            if (currentScreen === 'issues') { renderIssues(); }
+            pagedRedraw(true);
         }
         // a pause for the keys typed one after another
         PAGED.timer = setTimeout(function () {

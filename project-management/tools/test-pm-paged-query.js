@@ -240,6 +240,62 @@ test('the tree, the archive shown and a custom attribute\'s filter stay on the p
     assert.strictEqual(page.pagedQuery() === null || page.pagedQuery().by === 'dd', true, 'a column the server does not sort');
 });
 
+// ---- ほか▾ of the chips while the rows are read ----
+const listBar = read('list-bar.js');
+test('ほか▾ while the rows are read: its chips with the numbers of all the rows; the list is not drawn under the open menu', () => {
+    const calls = [];
+    let ctxOpen = false;
+    let answer = null;
+    const body = [
+        'var D = arguments[0], calls = arguments[1], ctx = arguments[2], ans = arguments[3];',
+        "var L = { f_mine: 'mine', q_created: 'created', q_overdue: 'overdue', q_soon: 'soon', q_watch: 'watch', q_unread: 'unread', q_review: 'review' };",
+        "var FILTER = { q: '' }; var currentScreen = 'issues';",
+        'var document = { getElementById: function (id) { return id === "pp-ctx" && ctx() ? {} : null; } };',
+        'var setTimeout = function (f) { f(); };',
+        'function alive() { return true; } function isDone() { return false; } function dueOver() { return false; } function daysTo() { return 9; }',
+        'function own(m, k) { return (m && Object.prototype.hasOwnProperty.call(m, k)) ? m[k] : undefined; }',
+        'function renderIssues() { calls.push("list"); } function renderArchiveNote() { calls.push("note"); }',
+        'function afterFilterChange() { calls.push("filter:" + FILTER.q); }',
+        'function pagedListAnswer() { return ans(); }',
+        'var PAGED = { later: false };',
+        varSource(list, 'QCHIPS'), varSource(listBar, 'QCHIP_MORE'), varSource(listBar, 'QCHIP_COUNTS'),
+        ['pagedOn', 'pagedTally', 'pagedRedraw', 'pagedMenuClosed'].map((n) => functionSource(list, n)).join('\n'),
+        ['chipPlan', 'qchipMoreItems'].map((n) => functionSource(listBar, n)).join('\n'),
+        // the chips' numbers as renderIssueFilters counts them
+        'function counts() { QCHIP_COUNTS = {}; var t = pagedTally(); QCHIPS.forEach(function (c) { QCHIP_COUNTS[c.k] = t && own(t.chips, c.k) !== undefined ? t.chips[c.k] : (D.issues || []).filter(c.t).length; }); }',
+        'return { counts: counts, more: qchipMoreItems, redraw: pagedRedraw, closed: pagedMenuClosed, FILTER: FILTER };'
+    ].join('\n');
+    // 3 rows here, of 3,000: 自分が作成 is 1 of them, 1,999 of all
+    const PD = { me: 3, light: false, issues: [{ id: 1, as: [], by: 3 }, { id: 2, as: [], by: 1 }, { id: 3, as: [], by: null }],
+        paged: { total: 3000, sum: { chips: { mine: 10, created: 1999, watch: 0, unread: 52, review: 0 }, open: 1800, past: 0, near: {}, ms: {} } } };
+    // eslint-disable-next-line no-new-func
+    const m = new Function(body)(PD, calls, () => ctxOpen, () => answer);
+    m.counts();
+    const items = m.more();
+    assert.strictEqual(items.length, 1, 'ほか▾ has 自分が作成');
+    assert.strictEqual(items[0].l, 'created 1999', 'with the number of all the rows');
+    // the menu open: a part and the server's answer do not draw the list (the note only)
+    ctxOpen = true;
+    m.redraw(false);
+    m.redraw(true);
+    assert.deepStrictEqual(calls, ['note', 'note']);
+    // closed: drawn once; a chip of the menu sets the filter (asked of the server by renderIssues)
+    ctxOpen = false;
+    m.closed();
+    assert.deepStrictEqual(calls, ['note', 'note', 'list']);
+    items[0].f();
+    assert.strictEqual(m.FILTER.q, 'created');
+    assert.deepStrictEqual(calls.slice(-1), ['filter:created']);
+    // a part under a list the server answers: the note only; the answer: the list
+    calls.length = 0;
+    answer = { rows: [] };
+    m.redraw(false);
+    m.redraw(true);
+    answer = null;
+    m.redraw(false);
+    assert.deepStrictEqual(calls, ['note', 'list', 'list']);
+});
+
 // ---- the server's answers ----
 const php = process.env.PHP || 'php';
 let answer = null;

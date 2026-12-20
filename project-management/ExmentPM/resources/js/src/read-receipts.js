@@ -231,7 +231,11 @@
     }
     function ctxClose() {
         var old = document.getElementById('pp-ctx');
-        if (old) { old.remove(); }
+        if (old) {
+            old.remove();
+            // a paged list not drawn while the menu was open (list.js pagedRedraw)
+            pagedMenuClosed();
+        }
     }
     function ctxOpen(x, y, items) {
         ctxClose();
