@@ -541,7 +541,7 @@ test('HINT-1: hints shown once, only where they fit', () => {
     f.done('saved');
     assert.ok(f.seen('saved'), 'once');
     assert.ok(/hintHome\(\);/.test(functionSource(homeSrc, 'renderHome')));
-    assert.ok(/hintList\(matched\.length, savedList\(\)\.length\);/.test(functionSource(listSrc, 'renderIssues')));
+    assert.ok(/hintList\(nMatched, savedList\(\)\.length\);/.test(functionSource(listSrc, 'renderIssues')));
     assert.ok(/data-reminder-url="\{\{ \$reminder_url \?\? '' \}\}"/.test(index));
     ['hint_remind', 'hint_remind_go', 'hint_saved', 'hint_saved_go'].forEach((k) => { assert.ok(ja(k), k); assert.ok(index.indexOf("'" + k + "'") > 0, k); });
     assert.ok(langJa.indexOf('// HINT-1') > 0);

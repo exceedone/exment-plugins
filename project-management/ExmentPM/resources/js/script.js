@@ -2152,7 +2152,7 @@ window.PmPortalBoot = function () {
         var overdue = open.filter(function (i) { return dueOver(i); });
         var soon = open.filter(function (i) { return i.dd && !dueOver(i) && daysTo(i.dd) <= 3; });
         document.getElementById('pp-stats').innerHTML =
-            '<div class="bl-stat"><div class="n">' + (D.issues.length + arCount()) + '</div><div class="l"><i class="fa fa-tasks"></i>' + L.stat_all + '</div></div>' +
+            '<div class="bl-stat"><div class="n">' + (pagedAll() + arCount()) + '</div><div class="l"><i class="fa fa-tasks"></i>' + L.stat_all + '</div></div>' +
             '<div class="bl-stat"><div class="n">' + open.length + '</div><div class="l"><i class="fa fa-folder-open-o"></i>' + L.stat_open + '</div></div>' +
             '<div class="bl-stat' + (overdue.length ? ' warn' : '') + '"><div class="n">' + overdue.length + '</div><div class="l"><i class="fa fa-exclamation-circle"></i>' + L.stat_overdue + '</div></div>' +
             '<div class="bl-stat"><div class="n">' + soon.length + '</div><div class="l"><i class="fa fa-clock-o"></i>' + L.stat_soon + '</div></div>';
@@ -3141,14 +3141,18 @@ window.PmPortalBoot = function () {
         try { localStorage.setItem('pmportal.edhint', '1'); } catch (e) { /* ignore */ }
     }
     function renderIssueFilters() {
+        // a paged project whose rows are still being read: the numbers of all of them, by status (D.paged.counts)
+        var pgc = pagedOn() ? (D.paged.counts || {}) : null;
         var tabs = '<button class="bl-sttab' + (FILTER.st === '' ? ' active' : '') + '" data-st="">' +
-            esc(L.f_all) + '<span class="ct">' + (D.issues.length + arCount()) + '</span></button>';
+            esc(L.f_all) + '<span class="ct">' + (pagedAll() + arCount()) + '</span></button>';
         tabs += '<button class="bl-sttab' + (FILTER.st === ST_NOT_DONE ? ' active' : '') + '" data-st="' + ST_NOT_DONE + '">' +
             esc(L.f_not_done || '終わっていないもの') + '<span class="ct">' +
-            (D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length +
+            ((pgc ? Object.keys(pgc).reduce(function (n, k) { return n + (stMatch(k, ST_NOT_DONE) ? Number(pgc[k]) || 0 : 0); }, 0)
+                : D.issues.filter(function (i) { return stMatch(i.st, ST_NOT_DONE); }).length) +
                 (D.statuses || []).reduce(function (n, s) { return n + (stMatch(s.k, ST_NOT_DONE) ? arIn('by_status', s.k) : 0); }, 0)) + '</span></button>';
         stOwn().forEach(function (s) {
-            var n = D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length +
+            var n = (pgc ? stKeys(s.k).reduce(function (m, k) { return m + (Number(own(pgc, k)) || 0); }, 0)
+                : D.issues.filter(function (i) { return stMatch(i.st, s.k); }).length) +
                 stKeys(s.k).reduce(function (m, k) { return m + arIn('by_status', k); }, 0);
             tabs += '<button class="bl-sttab' + (FILTER.st !== '' && FILTER.st !== ST_NOT_DONE && stSame(FILTER.st) === String(s.k) ? ' active' : '') + '" data-st="' + esc(s.k) + '">' +
                 '<span class="dot" style="background:' + ppColor(s.c) + '"></span>' + esc(s.l) + '<span class="ct">' + n + '</span></button>';
@@ -3327,7 +3331,11 @@ window.PmPortalBoot = function () {
         renderSortHead();
         var ocols = ocolsShown();
 
-        var matched = filteredIssues();
+        // a paged project whose rows are still being read: the server's answer for these conditions
+        // (pagedListAnswer: this page of the rows that match, and how many do); the rows here until it comes
+        var srv = pagedListAnswer();
+        var matched = srv ? srv.rows : filteredIssues();
+        var nMatched = srv ? srv.matched : matched.length;
         // Tree mode pages over the rows that are actually listed (folded
         // children are not), so the dom stays as bounded as in the flat list.
         var parents = 0;
@@ -3337,7 +3345,7 @@ window.PmPortalBoot = function () {
             all.forEach(function (e) { if (e.n > 0) { parents++; } });
         }
         syncTreeControls(parents);
-        var total = all.length;
+        var total = srv ? srv.matched : all.length;
         var size = PAGE.size > 0 ? PAGE.size : total;
         var pages = size > 0 ? Math.max(1, Math.ceil(total / size)) : 1;
         // Clamped rather than trusted: the page can be arrived at from a link,
@@ -3345,7 +3353,8 @@ window.PmPortalBoot = function () {
         if (PAGE.no > pages) { PAGE.no = pages; }
         if (PAGE.no < 1) { PAGE.no = 1; }
         var from = size > 0 ? (PAGE.no - 1) * size : 0;
-        var page = size > 0 ? all.slice(from, from + size) : all;
+        var page = srv ? srv.rows : (size > 0 ? all.slice(from, from + size) : all);
+        if (srv && from !== srv.offset) { pagedListAnswer(); }
 
         var head = document.getElementById('pp-chk-cell');
         if (head) { head.hidden = !BULK_ON; }
@@ -3423,13 +3432,13 @@ window.PmPortalBoot = function () {
         }
         document.getElementById('pp-issue-rows').innerHTML = rows;
         // the count and the conditions in use, right above the table
-        renderCond(matched.length);
+        renderCond(nMatched);
         // the screens of the rows now shown, for the reader who opens one (issue-detail.js)
         ppListWarm();
-        renderPager(total, from, shown, pages, matched.length);
+        renderPager(total, from, shown, pages, nMatched);
         syncBulkBar();
-        hintList(matched.length, savedList().length);
-        xpjHint(FILTER.kw, matched.length);
+        hintList(nMatched, savedList().length);
+        xpjHint(FILTER.kw, nMatched);
         ppListFit();
     }
     // The keyword in the other projects too: the issue asked for by its key when it is another
@@ -3493,7 +3502,7 @@ window.PmPortalBoot = function () {
     function renderPager(total, from, shown, pages, matched) {
         // Two different facts, and the reader wants both: where this page sits
         // inside the filtered list, and how much of the project that list is.
-        var count = fmt(L.cnt_line, typeof matched === 'number' ? matched : total, D.issues.length + arCount());
+        var count = fmt(L.cnt_line, typeof matched === 'number' ? matched : total, pagedAll() + arCount());
         renderArchiveNote();
         document.getElementById('pp-issue-count').textContent = (total === 0 || pages <= 1)
             ? count
@@ -4063,13 +4072,14 @@ window.PmPortalBoot = function () {
         if (path === 'board' || path === 'gantt') { ensureEmbed(path); }
         pagedStart();
     }
-    // A project of many issues, paged (exment.pmportal.paged_issues, off by default): the page holds the
+    // A project of many issues, paged (exment.pmportal.paged_issues: over 1,000 open issues by default, 0 off): the page holds the
     // first rows of the list (D.paged.first of D.paged.total); the others are read after the page has
     // settled, a part (D.paged.chunk rows) at a time in the background line, and added to D.issues as the
     // page's own rows are (the same shape, packed the same way). Until the last part is in, the list says
     // so under it (renderArchiveNote); then every screen that reads the rows is drawn again, and from there
     // on the list works on all of its rows as before. Data read again (adoptPayload) starts it over.
-    var PAGED = { seq: 0 };
+    // (ans, want, timer, ask: the server's answer for the list's conditions, pagedListAnswer)
+    var PAGED = { seq: 0, ans: /** @type {any} */ (null), want: '', timer: /** @type {any} */ (0), ask: 0 };
     function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
     function pagedStart() {
         if (!pagedOn()) { return; }
@@ -4124,6 +4134,169 @@ window.PmPortalBoot = function () {
         if (!D.paged) { return; }
         D.paged.failed = true;
         renderArchiveNote();
+    }
+    // How many issues the list has: of a paged project still being read, the number of all of them.
+    function pagedAll() {
+        return pagedOn() ? Math.max(Number(D.paged.total) || 0, (D.issues || []).length) : (D.issues || []).length;
+    }
+    // While the rows of a paged project are being read, the list's filters, sort and keyword are asked of
+    // the server (GET {id}/issues?query=...: PortalIssueQuery), which has all of them: the rows of this page
+    // of the list and how many match, the same as this page finds once every row is here (filteredIssues,
+    // sortCmp). The conditions go worked out here (pagedQuery), where the page's own lists and its order of
+    // the names are. Not asked: the tree, the archive shown, a custom attribute's filter or column (the rows
+    // here, with the note that more are coming). Once the last part is in, the list is this page's again.
+    var PAGED_SORTS = ['key', 'ty', 'pr', 'st', 'df', 'sd', 'dd', 'pg', 'up', 'as', 'sa', 'mg', 'rv', 'ms', 'cat', 'subject', 'al'];
+    // the columns whose value the server reads off a rank sent with the conditions: the values the page knows
+    var PAGED_RANKED = {
+        ty: function () { return Object.keys(D.types || {}); },
+        pr: function () { return Object.keys(D.priorities || {}); },
+        st: function () { return (D.statuses || []).map(function (s) { return String(s.k); }); },
+        df: function () { return difficulties(); },
+        ms: function () { return Object.keys(D.milestones || {}); },
+        cat: function () { return Object.keys(D.categories || {}); },
+        as: function () { return Object.keys(D.users || {}); },
+        sa: function () { return Object.keys(D.users || {}); },
+        mg: function () { return Object.keys(D.users || {}); },
+        rv: function () { return Object.keys(D.users || {}); }
+    };
+    // a person the page does not know (user(): "?")
+    var PAGED_NOBODY = '\u0000';
+    var PAGED_PEOPLE = ['as', 'sa', 'mg', 'rv'];
+    /**
+     * The rank of each value of the sorted column, as sortCmp orders them (SORT_COLS: the same reading of a
+     * row of that value); null for an empty one. A column of text: the order of its values by cmpText.
+     * @param {string} by
+     * @return {any} {rank: the rank of each value, unk: the rank of a person not known} or null
+     */
+    function pagedRanks(by) {
+        var list = own(PAGED_RANKED, by);
+        var col = own(SORT_COLS, by);
+        if (!list || !col) { return null; }
+        var person = PAGED_PEOPLE.indexOf(by) >= 0;
+        /** @param {string} k */
+        var valueOf = function (k) {
+            /** @type {Object<string, any>} */
+            var row = { id: 0 };
+            row[by] = (person || by === 'cat') ? [k] : k;
+            return col.v(row);
+        };
+        var keys = list().map(String);
+        /** @type {Object<string, any>} */
+        var vals = {};
+        keys.forEach(function (k) { vals[k] = valueOf(k); });
+        var unkVal = person ? valueOf(PAGED_NOBODY) : undefined;
+        /** @type {Object<string, (number|null)>} */
+        var rank = {};
+        /** @type {number|null|undefined} */
+        var unk;
+        if (col.t) {
+            var texts = keys.map(function (k) { return vals[k]; }).concat(person ? [unkVal] : [])
+                .filter(function (v) { return !sortBlank(v); }).map(String);
+            texts.sort(cmpText);
+            /** @type {Object<string, number>} */
+            var at = {};
+            var r = -1;
+            texts.forEach(function (t, n) {
+                if (n === 0 || cmpText(texts[n - 1], t) !== 0) { r++; }
+                at['s' + t] = r;
+            });
+            keys.forEach(function (k) { rank[k] = sortBlank(vals[k]) ? null : at['s' + String(vals[k])]; });
+            if (person) { unk = sortBlank(unkVal) ? null : at['s' + String(unkVal)]; }
+        } else {
+            keys.forEach(function (k) { rank[k] = sortBlank(vals[k]) ? null : Number(vals[k]); });
+        }
+        return { rank: rank, unk: unk };
+    }
+    /**
+     * The conditions of the list as the server reads them (PortalIssueQuery); null: not asked of it.
+     * @return {Object<string, any>|null}
+     */
+    function pagedQuery() {
+        if (TREE_ON || AR.show || (FILTER.at && atDefs().length)) { return null; }
+        var by = own(SORT_COLS, SORT.by) ? SORT.by : SORT_DEF.by;
+        if (PAGED_SORTS.indexOf(by) < 0) { return null; }
+        /** @type {Object<string, any>} */
+        var q = { by: by, dir: SORT.dir === 'desc' ? 'desc' : 'asc', me: String(D.me || '') };
+        ['q', 'as', 'ty', 'pr', 'ms', 'cat', 'rd', 'rl', 'df'].forEach(function (k) {
+            if (FILTER[k]) { q[k] = String(FILTER[k]); }
+        });
+        if (FILTER.kw) { q.kw = String(FILTER.kw).toLowerCase(); }
+        if (FILTER.st) {
+            // the statuses that match among those of the list (and the one asked for); one it does not
+            // know matches 完了以外 only
+            var want = String(FILTER.st);
+            var known = (D.statuses || []).map(function (s) { return String(s.k); });
+            if (want !== ST_NOT_DONE && known.indexOf(want) < 0) { known.push(want); }
+            q.st = { known: known, in: known.filter(function (k) { return stMatch(k, want); }), other: want === ST_NOT_DONE };
+        }
+        if (q.q === 'overdue' || q.q === 'soon') {
+            // the reader's day and time, and the statuses that are done
+            q.today = String(D.today || '');
+            q.now = nowHM();
+            q.done = (D.statuses || []).filter(function (s) { return isDone(s.k); }).map(function (s) { return String(s.k); });
+        }
+        var ranks = pagedRanks(by);
+        if (ranks) {
+            q.rank = ranks.rank;
+            if (ranks.unk !== undefined) { q.unk = ranks.unk; }
+        }
+        return q;
+    }
+    /**
+     * The server's answer for the list as it is asked for now, or null (the rows here): asked for when it
+     * is not there yet.
+     * @return {any} {rows: the rows of this page of the list, matched: how many match, offset} or null
+     */
+    function pagedListAnswer() {
+        if (!pagedOn()) { return null; }
+        var q = pagedQuery();
+        if (!q) { return null; }
+        var limit = PAGE.size > 0 ? PAGE.size : Math.max(1, Number(D.paged.chunk) || 500);
+        var offset = PAGE.size > 0 ? (Math.max(1, PAGE.no) - 1) * PAGE.size : 0;
+        var sig = JSON.stringify(q) + '|' + offset + '|' + limit;
+        var ans = PAGED.ans;
+        if (ans && ans.data === D && ans.sig === sig) { return ans.rows ? ans : null; }
+        if (PAGED.want === sig) { return null; }
+        PAGED.want = sig;
+        clearTimeout(PAGED.timer);
+        var data = D;
+        var seq = ++PAGED.ask;
+        function still() { return alive() && D === data && seq === PAGED.ask && pagedOn(); }
+        /** @param {any} got */
+        function settle(got) {
+            if (!still()) { return; }
+            PAGED.ans = got;
+            if (currentScreen === 'issues') { renderIssues(); }
+        }
+        // a pause for the keys typed one after another
+        PAGED.timer = setTimeout(function () {
+            if (!still()) { return; }
+            ppQueue(function () {
+                if (!still()) { return null; }
+                return $.getJSON(data.paged.url, { query: JSON.stringify(q), offset: offset, limit: limit });
+            }).then(function (res) {
+                if (!res) { return; }
+                if (!res.ok || !res.supported) { settle({ sig: sig, data: data, rows: null }); return; }
+                var part = { issues: res.issues || [], row_pack: data.row_pack };
+                unpackRows(part);
+                $.extend(data.users, res.users || {});
+                /** @type {Object<string, any>} */
+                var have = {};
+                (data.issues || []).forEach(function (r) { have['i' + r.id] = r; });
+                // the rows the page has already are the ones shown; the others are kept with them
+                var rows = part.issues.map(function (r) {
+                    var mine = own(have, 'i' + r.id);
+                    if (mine) { return mine; }
+                    data.issues.push(r);
+                    return r;
+                });
+                settle({ sig: sig, data: data, rows: rows, matched: Number(res.matched) || 0, offset: Number(res.offset) || 0 });
+            }, function () {
+                // the rows here, as before
+                settle({ sig: sig, data: data, rows: null });
+            });
+        }, 200);
+        return null;
     }
     // The cheap half of the question. One aggregate on the server, with a
     // floor underneath it so a burst of navigation asks it once.

@@ -314,7 +314,7 @@ test('the conditions line: right above the table; すべて外す is the reset o
     assert.ok(/if \(t\.closest\('\.pp-cond-clear'\)\) \{ filtersReset\(\); return; \}/.test(bar));
     assert.ok(/\.pp-empty-clear'\)\) \{[\s\S]{0,120}filtersReset\(\);/.test(list), 'the empty list\'s button too');
     // after drawing the rows, with the number of rows that passed the filters
-    assert.ok(/renderCond\(matched\.length\);/.test(list));
+    assert.ok(/renderCond\(nMatched\);/.test(list));
 });
 
 test('すべて外す: every filter (the hidden ones too), the sort and the saved default go', () => {

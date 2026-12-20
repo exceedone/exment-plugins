@@ -3651,7 +3651,8 @@ class PmPortalController extends AdminControllerBase
         if ($archive !== null) {
             $query->whereRaw($archive['active_sql'], $archive['bindings']);
         }
-        if ($offset !== null || $this->pagedOver() > 0) {
+        // (the page itself reads them as before: a paged one orders its rows the same way, pagedFirst)
+        if ($offset !== null) {
             $this->pagedOrder($query);
         }
         if ($offset !== null) {
@@ -3663,15 +3664,20 @@ class PmPortalController extends AdminControllerBase
     /** The rows the page of a paged project carries; the others come in parts of PAGED_CHUNK (projectIssues). */
     const PAGED_FIRST = 100;
     const PAGED_CHUNK = 500;
+    /** exment.pmportal.paged_issues when it is not set */
+    const PAGED_OVER = 1000;
 
     /**
      * exment.pmportal.paged_issues: a project of more open issues than this opens with the first
      * PAGED_FIRST rows of its list only, the others read by the page in parts after it is shown
-     * (projectIssues). 0 (the default): every row comes with the page, as before.
+     * (projectIssues). PAGED_OVER (1,000) by default; a project of fewer opens as before. 0: every row
+     * comes with the page whatever the project, as before.
      */
     protected function pagedOver(): int
     {
-        return max(0, intval(config('exment.pmportal.paged_issues', 0)));
+        $over = config('exment.pmportal.paged_issues');
+
+        return max(0, intval($over === null || $over === '' ? self::PAGED_OVER : $over));
     }
 
     /**
@@ -3706,6 +3712,19 @@ class PmPortalController extends AdminControllerBase
             $k = strval($row['st'] ?? '');
             $counts[$k] = ($counts[$k] ?? 0) + 1;
         }
+        // the first in the order of the parts (pagedOrder: changed last first, then by id)
+        usort($packed, function ($a, $b) {
+            $x = $a['ua'] ?? null;
+            $y = $b['ua'] ?? null;
+            if ($x !== $y) {
+                if ($x === null || $y === null) {
+                    return $x === null ? 1 : -1;
+                }
+                return strcmp(strval($y), strval($x));
+            }
+
+            return intval($b['id']) <=> intval($a['id']);
+        });
         $packed = array_slice($packed, 0, self::PAGED_FIRST);
 
         return [
@@ -3732,6 +3751,9 @@ class PmPortalController extends AdminControllerBase
         $project = $this->findProject($id);
         $offset = max(0, intval($request->query('offset', 0)));
         $limit = min(self::PAGED_CHUNK, max(1, intval($request->query('limit', self::PAGED_CHUNK))));
+        if ($request->query('query') !== null) {
+            return $this->projectIssuesQuery($request, $project, $offset, $limit);
+        }
         $me = \Exment::getUserId();
         $issue_name = $this->issue_table->table_name;
         $archive = $this->archiveScope($project);
@@ -3762,6 +3784,64 @@ class PmPortalController extends AdminControllerBase
 
         return response()->json(['ok' => true, 'offset' => $offset, 'total' => $total, 'issues' => $this->packRows($rows),
             'users' => (object) $users], 200, ['Cache-Control' => 'private, no-cache']);
+    }
+
+    /**
+     * The list of a paged project filtered and sorted while its rows are still being read: the rows the
+     * page would list among all of them (PortalIssueQuery, the conditions as the page worked them out:
+     * list.js pagedQuery), from offset, and how many match. The rows are the page's (the same query of the
+     * issues, the same rows, kept as the page's are: pmCached 'rows').
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function projectIssuesQuery(Request $request, $project, int $offset, int $limit)
+    {
+        $raw = strval($request->query('query', ''));
+        $q = strlen($raw) <= 65536 ? json_decode($raw, true) : null;
+        if (!is_array($q)) {
+            return $this->messageError(422, 'invalid');
+        }
+        if (!PortalIssueQuery::supported($q)) {
+            // the page keeps to the rows it has
+            return response()->json(['ok' => true, 'supported' => false], 200, ['Cache-Control' => 'private, no-cache']);
+        }
+        $me = \Exment::getUserId();
+        $issue_name = $this->issue_table->table_name;
+        $archive = $this->archiveScope($project);
+        $issues = $this->payloadIssues($project, $archive);
+        PortalTiming::mark('issues');
+        $ids = $issues->pluck('id')->toArray();
+        $this->issue_table->setGridAuthoritable($issues);
+        $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        $within = $this->payloadTargets ? $this->projectTargets($project, true) : null;
+        $rows = $this->issueRowsWith(
+            $project,
+            $issues,
+            Star::counts(Star::TYPE_STAR, $issue_name, $ids, $within),
+            Star::mine(Star::TYPE_STAR, $issue_name, $ids, $me, $within),
+            Star::mine(Star::TYPE_WATCH, $issue_name, $ids, $me, $within),
+            $this->unreadIssues($issues, $me, $project),
+            true
+        );
+        PortalTiming::mark('rows');
+        $prefix = strtoupper(strval(array_get($project->value, array_get($this->def['project'], 'key'), ''))) ?: '#';
+        $matched = PortalIssueQuery::run($rows, $q, $prefix);
+        PortalTiming::mark('query');
+        $byId = [];
+        foreach ($rows as $row) {
+            $byId[intval($row['id'])] = $row;
+        }
+        // the rows as the page has them (packed), not completed here
+        $part = [];
+        foreach (array_slice($matched, $offset, $limit) as $row) {
+            $part[] = $byId[intval($row['id'])];
+        }
+        $user_ids = collect($part)->pluck('as')->flatten()->merge(collect($part)->pluck('by'))->filter()->unique()->values()->toArray();
+        $users = $this->usersFor($user_ids);
+        PortalTiming::send();
+
+        return response()->json(['ok' => true, 'supported' => true, 'offset' => $offset, 'matched' => count($matched), 'total' => count($rows),
+            'issues' => $this->packRows($part), 'users' => (object) $users], 200, ['Cache-Control' => 'private, no-cache']);
     }
 
     /**

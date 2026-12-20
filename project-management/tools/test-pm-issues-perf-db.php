@@ -40,7 +40,8 @@ function ok($cond, $label, $detail = '')
     }
 }
 
-config(['cache.default' => 'array', 'exment.pmportal.server_timing' => true]);
+// the whole page first (paged_issues 0); the paged load is checked after it, its default (1,000) too
+config(['cache.default' => 'array', 'exment.pmportal.server_timing' => true, 'exment.pmportal.paged_issues' => 0]);
 $guard = strval(config('admin.auth.guard') ?: 'admin');
 $login = LoginUser::where('base_user_id', 1)->first();
 \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
@@ -361,7 +362,7 @@ try {
     ok($b['queries'] - $a['queries'] <= $extra, 'no query per issue: ' . $b['queries'] . ' queries for ' . $big . ' issues, ' . $a['queries'] . ' for ' . $small . ' (at most ' . $extra . ' more)',
         ($b['queries'] - $a['queries']) . ' more');
 
-    // The paged load (exment.pmportal.paged_issues, off by default): the page carries the first rows of the
+    // The paged load (exment.pmportal.paged_issues, over 1,000 open issues by default): the page carries the first rows of the
     // list, the others come in parts (projectIssues) - together the same rows as the whole page, each part
     // with about the queries of a small one.
     $whole = json_decode(strval($b['page']), true);
@@ -370,8 +371,9 @@ try {
         ksort($r);
         $wholeRows[strval($r['id'])] = json_encode($r, JSON_UNESCAPED_UNICODE);
     }
-    ok(($whole['paged'] ?? null) === null, 'off by default: every row comes with the page');
-    config(['exment.pmportal.paged_issues' => 1000]);
+    ok(($whole['paged'] ?? null) === null, 'paged_issues 0: every row comes with the page');
+    // not set: 1,000 (a project of more open issues is paged, a smaller one opens as before)
+    config(['exment.pmportal.paged_issues' => null]);
     pm_perf_open($many);
     $p = pm_perf_open($many);
     $paged = json_decode(strval($p['page']), true);
@@ -381,6 +383,20 @@ try {
     ok($p['rows'] === 100 && intval($pg['total'] ?? 0) === count($wholeRows) && intval($pg['first'] ?? 0) === 100,
         'paged: the page carries the first 100 rows and the number of all', $p['rows'] . ' / ' . json_encode($pg));
     ok(array_sum((array) ($pg['counts'] ?? [])) === count($wholeRows), 'paged: with the numbers of all the rows by status');
+    // the numbers the list shows while the rows are read: all of them, and by status (not of the first 100)
+    $byStatus = [];
+    foreach ((array) ($whole['issues'] ?? []) as $r) {
+        $k = strval($r['st'] ?? '');
+        $byStatus[$k] = ($byStatus[$k] ?? 0) + 1;
+    }
+    $counts = array_map('intval', (array) ($pg['counts'] ?? []));
+    ksort($counts);
+    ksort($byStatus);
+    ok($counts === $byStatus && count($byStatus) > 1, 'paged: the number of each status is that of all the rows (' . json_encode($counts) . ')',
+        json_encode($counts) . ' / ' . json_encode($byStatus));
+    $fewPage = json_decode(strval(pm_perf_open($few)['page']), true);
+    ok(($fewPage['paged'] ?? null) === null && count((array) ($fewPage['issues'] ?? [])) === $a['rows'], 'by default a project of ' . $small . ' issues is not paged (every row with the page)');
+    ok($a['page'] === pm_perf_open($few)['page'], 'by default the page of a project of ' . $small . ' issues is the same as with paged_issues 0');
     ok($p['bytes'] < $b['bytes'] / 3, 'paged: the page is lighter (' . $p['bytes'] . ' bytes, ' . $b['bytes'] . ' whole)');
     ok($p['queries'] <= $b['queries'] + 2, 'paged: no more queries than the whole page', $p['queries'] . ' / ' . $b['queries']);
     $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
@@ -436,6 +452,129 @@ try {
     ok($same, 'paged: the first rows and the parts are the rows of the whole page, each the same', count($got) . ' / ' . count($wholeRows) . ' ' . $differs);
     [, $smallQ] = $part(100, 10);
     ok($partQueries !== [] && max($partQueries) - $smallQ <= $extra, 'paged: no query per issue in a part (' . max($partQueries ?: [0]) . ' for 500 rows, ' . $smallQ . ' for 10)');
+
+    // While the rows are being read, the list's filters, sort and keyword are asked of the server
+    // (GET {id}/issues?query=...): the rows that match among all of them, in the list's order. Compared
+    // with the same conditions applied to every row of the whole page (PortalIssueQuery, which
+    // tools/test-pm-paged-query.js compares with the page's own filter and sort), page by page.
+    $fullRows = [];
+    $defaults = (array) array_get($whole, 'row_pack.defaults', []);
+    foreach ((array) ($whole['issues'] ?? []) as $r) {
+        foreach ($defaults as $k => $v) {
+            if (!array_key_exists($k, $r)) {
+                $r[$k] = $v;
+            }
+        }
+        $fullRows[] = $r;
+    }
+    $prefix = strval(array_get($whole, 'row_pack.key', '#'));
+    $stKeys = array_map(function ($st) {
+        return strval($st['k']);
+    }, (array) ($whole['statuses'] ?? []));
+    $stRank = array_flip($stKeys);
+    $typeRank = [];
+    foreach ((array) ($whole['types'] ?? []) as $k => $t) {
+        $typeRank[strval($k)] = isset($t['o']) ? $t['o'] : null;
+    }
+    $names = [];
+    foreach ((array) ($whole['users'] ?? []) as $k => $u) {
+        $names[strval($k)] = strval($u['n'] ?? '');
+    }
+    asort($names, SORT_STRING);
+    $userRank = array_flip(array_keys($names));
+    $msRank = array_flip(array_map('strval', array_keys((array) ($whole['milestones'] ?? []))));
+    $me = strval($whole['me'] ?? '');
+    $userIds = array_keys($names);
+    $doneKeys = array_values(array_map(function ($st) {
+        return strval($st['k']);
+    }, array_filter((array) ($whole['statuses'] ?? []), function ($st) {
+        return !empty($st['done']);
+    })));
+    $queries = [
+        ['by' => 'dd', 'dir' => 'asc'],
+        ['by' => 'dd', 'dir' => 'desc', 'st' => ['known' => $stKeys, 'in' => array_slice($stKeys, 0, 2), 'other' => false]],
+        ['by' => 'key', 'dir' => 'desc', 'kw' => 'issue 12'],
+        ['by' => 'subject', 'dir' => 'asc', 'kw' => 'xxxxx'],
+        ['by' => 'st', 'dir' => 'asc', 'rank' => $stRank, 'as' => implode(',', array_slice($userIds, 0, 2))],
+        ['by' => 'ty', 'dir' => 'desc', 'rank' => $typeRank, 'q' => 'mine', 'me' => $me],
+        ['by' => 'as', 'dir' => 'asc', 'rank' => $userRank, 'unk' => count($userRank)],
+        ['by' => 'ms', 'dir' => 'desc', 'rank' => $msRank, 'ms' => implode(',', array_slice(array_keys($msRank), 0, 3))],
+        ['by' => 'pg', 'dir' => 'asc', 'q' => 'unread'],
+        ['by' => 'up', 'dir' => 'desc', 'rd' => 'read', 'kw' => 'second line'],
+        ['by' => 'sd', 'dir' => 'asc', 'q' => 'overdue', 'today' => '2027-06-15', 'now' => '12:00', 'done' => $doneKeys],
+        ['by' => 'key', 'dir' => 'asc', 'rl' => 'mg:1', 'st' => ['known' => $stKeys, 'in' => array_slice($stKeys, 1), 'other' => true]],
+        ['by' => 'dd', 'dir' => 'asc', 'kw' => 'no issue is called this'],
+    ];
+    if (!class_exists('\Collator')) {
+        // the subjects are sorted with intl's collation; without it the page keeps to its rows
+        echo "     (no intl: the sort by subject is left to the page)\n";
+        $queries = array_values(array_filter($queries, function ($q) {
+            return $q['by'] !== 'subject';
+        }));
+    }
+    $ask = function ($project, array $q, int $offset, int $limit) use ($controller) {
+        \Illuminate\Support\Facades\Cache::flush();
+        $n = 0;
+        $on = true;
+        \DB::listen(function () use (&$n, &$on) {
+            if ($on) {
+                $n++;
+            }
+        });
+        $res = $controller->projectIssues(\Illuminate\Http\Request::create('/', 'GET', ['query' => json_encode($q), 'offset' => $offset, 'limit' => $limit]), strval($project->id));
+        $on = false;
+
+        return [json_decode(strval($res->getContent()), true), $n];
+    };
+    $same = 0;
+    $differs = [];
+    foreach ($queries as $n => $q) {
+        $want = array_map(function ($r) {
+            return intval($r['id']);
+        }, \App\Plugins\ExmentPM\PortalIssueQuery::run($fullRows, $q, $prefix));
+        $got = [];
+        $matched = null;
+        $all = null;
+        $wrongRow = '';
+        // pages of 500 (the first two of a long list, and the last one)
+        $pages = count($want) > 1000 ? [0, 500, intdiv(count($want) - 1, 500) * 500] : range(0, max(0, count($want) - 1), 500);
+        $wantPages = [];
+        foreach ($pages as $offset) {
+            [$body] = $ask($many, $q, $offset, 500);
+            if (!($body['ok'] ?? false) || !($body['supported'] ?? false)) {
+                $wrongRow = 'not answered: ' . substr(json_encode($body), 0, 200);
+                break;
+            }
+            $matched = intval($body['matched']);
+            $all = intval($body['total']);
+            foreach ((array) $body['issues'] as $r) {
+                $got[] = intval($r['id']);
+                ksort($r);
+                if (($wholeRows[strval($r['id'])] ?? null) !== json_encode($r, JSON_UNESCAPED_UNICODE)) {
+                    $wrongRow = 'row ' . $r['id'] . ' is not the page\'s';
+                }
+            }
+            $wantPages = array_merge($wantPages, array_slice($want, $offset, 500));
+        }
+        if ($wrongRow === '' && $got === $wantPages && $matched === count($want) && $all === count($wholeRows)) {
+            $same++;
+        } else {
+            $differs[] = '#' . $n . ' ' . json_encode(array_diff_key($q, ['rank' => 1, 'st' => 1, 'done' => 1])) . ': ' . $wrongRow . ' '
+                . count($got) . ' rows, ' . $matched . ' / ' . count($want) . ' match, first ' . implode(',', array_slice($got, 0, 5)) . ' / ' . implode(',', array_slice($wantPages, 0, 5));
+        }
+        printf("     query #%d %-60s %4d match\n", $n, substr(json_encode(array_diff_key($q, ['rank' => 1, 'st' => 1, 'done' => 1])), 0, 60), count($want));
+    }
+    ok($same === count($queries), 'paged: the server\'s filters and sort are those of all the rows (' . $same . ' of ' . count($queries) . ' conditions, page by page)', implode(' | ', $differs));
+    // no query per issue: the answer for the big project costs about the queries of the one for the small one
+    $q = ['by' => 'as', 'dir' => 'asc', 'rank' => $userRank, 'kw' => 'issue', 'q' => 'unread'];
+    $ask($few, $q, 0, 50);
+    [, $fewQ] = $ask($few, $q, 0, 50);
+    $ask($many, $q, 0, 50);
+    $t = microtime(true);
+    [$body, $manyQ] = $ask($many, $q, 0, 50);
+    $ms = (microtime(true) - $t) * 1000;
+    printf("     paged query: %d queries for %d issues (%.0f ms), %d for %d\n", $manyQ, $big, $ms, $fewQ, $small);
+    ok(($body['ok'] ?? false) && $manyQ - $fewQ <= $extra, 'paged: no query per issue in an answer to the list\'s conditions (' . $manyQ . ' for ' . $big . ' issues, ' . $fewQ . ' for ' . $small . ')');
     config(['exment.pmportal.paged_issues' => 0]);
 } catch (\Throwable $e) {
     // an error is a failed check (the console would print it and end with 0)
