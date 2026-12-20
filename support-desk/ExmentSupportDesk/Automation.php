@@ -44,7 +44,7 @@ class Automation
     public static function checkSla(): int
     {
         $changed = 0;
-        foreach (Tickets::query()->whereIn('value->status', Its::ACTIVE_STATUSES)->cursor() as $ticket) {
+        foreach (Tickets::query()->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->cursor() as $ticket) {
             $old = strval(array_get($ticket->value, 'sla_state'));
             $new = Sla::state($ticket);
             if ($old === $new) {
@@ -75,7 +75,7 @@ class Automation
         $resolveDays = intval(Its::setting('pending_resolve_days', 7));
         $reminded = 0;
         $resolved = 0;
-        foreach (Tickets::query()->where('value->status', 'pending')->cursor() as $ticket) {
+        foreach (Tickets::query()->where(Its::key(Its::T_TICKET, 'status'), 'pending')->cursor() as $ticket) {
             $since = array_get($ticket->value, 'last_agent_at') ?: $ticket->updated_at;
             if (empty($since)) {
                 continue;
@@ -115,7 +115,7 @@ class Automation
         }
         $closed = 0;
         $limit = Carbon::now()->subDays($days)->format('Y-m-d H:i:s');
-        foreach (Tickets::query()->where('value->status', 'resolved')->where('value->resolved_at', '<=', $limit)->cursor() as $ticket) {
+        foreach (Tickets::query()->where(Its::key(Its::T_TICKET, 'status'), 'resolved')->where(Its::key(Its::T_TICKET, 'resolved_at'), '<=', $limit)->cursor() as $ticket) {
             $ticket->setValue(['status' => 'closed']);
             $ticket->save();
             $closed++;
@@ -143,10 +143,10 @@ class Automation
         $made = 0;
         foreach (['warranty_end' => '保守・保証', 'expires_on' => 'ライセンス・ドメイン・証明書'] as $column => $label) {
             foreach ($assets->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-                ->whereNotNull('value->' . $column)->where('value->' . $column, '<=', $until)->where('value->' . $column, '>=', $today)->cursor() as $asset) {
+                ->whereNotNull(Its::key($assets, $column))->where(Its::key($assets, $column), '<=', $until)->where(Its::key($assets, $column), '>=', $today)->cursor() as $asset) {
                 $date = strval(array_get($asset->value, $column));
                 $fingerprint = 'asset:' . $asset->id . ':' . $column . ':' . $date;
-                if (Tickets::query()->where('value->fingerprint', $fingerprint)->exists()) {
+                if (Tickets::query()->where(Its::key(Its::T_TICKET, 'fingerprint'), $fingerprint)->exists()) {
                     continue;
                 }
                 Tickets::create([

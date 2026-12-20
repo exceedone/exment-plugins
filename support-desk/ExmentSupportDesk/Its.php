@@ -373,6 +373,81 @@ class Its
         return CustomTable::getEloquent($name);
     }
 
+    /**
+     * The SQL key of a column's single value in a where / order by on the rows of $table.
+     *
+     * Exment 8.0 may keep a table on its typed columns without the JSON copy of the
+     * single-valued columns (physical only): `value-><column>` is empty there, and
+     * Exment's ValueKey gives the typed column instead. Every other table, and an Exment
+     * without ValueKey (7.3, 8.0 before it): the JSON path, as before.
+     *
+     * @param CustomTable|string $table the table or its name
+     */
+    public static function key($table, string $column): string
+    {
+        $name = $table instanceof CustomTable ? strval($table->table_name) : strval($table);
+        $valueKey = '\\Exceedone\\Exment\\Services\\Storage\\ValueKey';
+        if ($name !== '' && class_exists($valueKey)) {
+            return $valueKey::of($name, $column);
+        }
+
+        return 'value->' . $column;
+    }
+
+    /**
+     * The columns of a select that reads `value` of a row (['id', 'value']): on a table
+     * without the JSON copy of the single-valued columns, Exment's `value` is made from the
+     * typed columns, so they are selected too. Every other table: as given.
+     *
+     * @param CustomTable|string $table the table or its name
+     * @param array<int, string> $columns
+     * @return array<int, string>
+     */
+    public static function valueSelect($table, array $columns): array
+    {
+        $shadowless = '\\Exceedone\\Exment\\Services\\Storage\\ShadowlessQuery';
+        if (!in_array('value', $columns, true) || !class_exists($shadowless)) {
+            return $columns;
+        }
+        $custom = $table instanceof CustomTable ? $table : static::table(strval($table));
+
+        return array_merge($columns, $shadowless::valueSelectColumns($custom));
+    }
+
+    /**
+     * The value a row was loaded with (before the changes of this save). Exment 8.0's
+     * loadedValue() completes it from the typed columns on a table without the JSON copy of
+     * the single-valued columns; an Exment without it: the original `value`, as before.
+     *
+     * @return array<string, mixed>
+     */
+    public static function loadedValue(\Exceedone\Exment\Model\CustomValue $row): array
+    {
+        if (method_exists($row, 'loadedValue')) {
+            return (array) ($row->loadedValue() ?? []);
+        }
+        $original = $row->getOriginal('value');
+
+        return is_string($original) ? (array) json_decode($original, true) : (array) ($original ?? []);
+    }
+
+    /**
+     * Whether the rows of $table keep no JSON copy of their single-valued columns (Exment
+     * 8.0, physical only). False on every other Exment and table.
+     *
+     * @param CustomTable|string $table the table or its name
+     */
+    public static function physicalOnly($table): bool
+    {
+        $shadowless = '\\Exceedone\\Exment\\Services\\Storage\\ShadowlessQuery';
+        if (!class_exists($shadowless)) {
+            return false;
+        }
+        $custom = $table instanceof CustomTable ? $table : static::table(strval($table));
+
+        return $shadowless::appliesTo($custom);
+    }
+
     public static function isInstalled(): bool
     {
         return boolval(array_get(static::state(), 'installed')) && static::table(static::T_TICKET) !== null;

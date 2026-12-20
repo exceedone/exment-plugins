@@ -51,7 +51,7 @@ class Tickets
 
     public static function findByNo(string $no): ?CustomValue
     {
-        return static::query()->where('value->ticket_no', $no)->first();
+        return static::query()->where(Its::key(Its::T_TICKET, 'ticket_no'), $no)->first();
     }
 
     // ---- create ----------------------------------------------------------
@@ -133,7 +133,7 @@ class Tickets
             return [null, null];
         }
 
-        $contact = $contacts->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->email', $email)->first();
+        $contact = $contacts->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key($contacts, 'email'), $email)->first();
         if (isset($contact)) {
             $cid = array_get($contact->value, 'customer');
             $customer = $cid ? $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->find($cid) : null;
@@ -284,7 +284,7 @@ class Tickets
         $q = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where('parent_type', Its::T_TICKET)->where('parent_id', $ticket->id)->orderBy('id');
         if ($customerOnly) {
-            $q->whereIn('value->kind', ['customer', 'reply']);
+            $q->whereIn(Its::key(Its::T_MESSAGE, 'kind'), ['customer', 'reply']);
         }
 
         return $q->get();
@@ -587,10 +587,7 @@ class Tickets
     public static function applyRules(CustomValue $ticket): void
     {
         $v = (array) $ticket->value;
-        $original = (array) ($ticket->getOriginal('value') ?? []);
-        if (is_string($ticket->getOriginal('value'))) {
-            $original = (array) json_decode($ticket->getOriginal('value'), true);
-        }
+        $original = Its::loadedValue($ticket);
         $isNew = !$ticket->exists;
         $now = Carbon::now()->format('Y-m-d H:i:s');
         static::applyStage($ticket, $original, $isNew);
@@ -674,7 +671,7 @@ class Tickets
             return null;
         }
         $load = array_fill_keys($agents, 0);
-        foreach (static::query()->whereIn('value->status', Its::ACTIVE_STATUSES)->get(['id', 'value']) as $t) {
+        foreach (static::query()->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->get(Its::valueSelect(Its::T_TICKET, ['id', 'value'])) as $t) {
             $a = strval(array_get($t->value, 'assignee'));
             if (isset($load[$a])) {
                 $load[$a]++;

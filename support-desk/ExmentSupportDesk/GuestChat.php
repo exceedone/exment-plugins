@@ -156,7 +156,7 @@ class GuestChat
         }
 
         return $t->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-            ->where('value->chat_key', $key)->first();
+            ->where(Its::key(Its::T_CATEGORY, 'chat_key'), $key)->first();
     }
 
     /** A box's key, made the first time (the 受付箱 page). */
@@ -224,7 +224,7 @@ class GuestChat
         }
         $n = 0;
         $rows = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-            ->where('value->kind', 'reply')->where('value->mail_status', 'window')
+            ->where(Its::key(Its::T_MESSAGE, 'kind'), 'reply')->where(Its::key(Its::T_MESSAGE, 'mail_status'), 'window')
             ->where('created_at', '<', now()->subMinutes(2))->orderBy('id')->limit(200)->get();
         foreach ($rows as $message) {
             $ticket = Tickets::find($message->parent_id);

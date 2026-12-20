@@ -169,7 +169,8 @@ class PmLink
         $q = $target->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where('parent_type', static::PROJECT_TABLE)->where('parent_id', $projectId);
         if (CustomColumn::getEloquent('display_order', $target) !== null) {
-            $q->orderByRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$.display_order')) AS UNSIGNED) asc");
+            // the typed column on a physical-only table (Exment 8.0), else the JSON value
+            $q->orderByRaw('CAST(' . $q->getQuery()->getGrammar()->wrap(Its::key($target, 'display_order')) . ' AS UNSIGNED) asc');
         }
         $row = $q->orderBy('id')->first();
 

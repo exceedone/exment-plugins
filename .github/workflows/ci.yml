@@ -14,8 +14,9 @@ name: ci
 #
 # By hand (Actions -> ci -> Run workflow): "exment_ref" is the branch, tag or commit of exceedone/exment
 # that the Exment 8.0 jobs of install-smoke install, e.g. a release candidate branch (rc/8.0.0-rc14). The
-# other jobs run as on a pull request. "physical_only": the Exment 8.0 jobs of install-smoke make every user table
-# physical-only (no JSON copy of the single-valued columns: EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 of exceedone/exment).
+# other jobs run as on a pull request. "physical_only": the Exment 8.0 jobs of install-smoke run with
+# EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 (every table keeps no JSON copy of its single-valued columns), to find the
+# plugins that still read or write the JSON `value` straight; the ExmentPM data migration checks those tables too.
 on:
   pull_request:
   push:
@@ -27,7 +28,7 @@ on:
         required: false
         default: 'develop/8.0.0'
       physical_only:
-        description: 'install-smoke: Exment 8.0 makes every user table physical-only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1; an Exment that has it)'
+        description: 'install-smoke: Exment 8.0 with every table physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1)'
         type: boolean
         required: false
         default: false
@@ -726,8 +727,7 @@ jobs:
       EXMENT_REF: ${{ matrix.ref }}
       EXMENT_BOILERPLATE_REF: ${{ matrix.boilerplate }}
       EXMENT_ADMIN_CORE_REF: ${{ matrix.admin_core }}
-      # "Run workflow" with physical_only: every user table of the Exment 8.0 jobs is physical-only
-      PHYSONLY: ${{ (inputs.physical_only && matrix.exment == '8.0') && '1' || '' }}
+      FORCE_PHYSICAL_ONLY: ${{ (inputs.physical_only && matrix.exment == '8.0') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -776,6 +776,7 @@ jobs:
           mkdir -p "$smoke/zips"
           cp plugins/.github/ci/install-smoke/*.php "$smoke/"
           cp plugins/project-management/tools/rewrite-old-links.php "$smoke/"
+          cp plugins/support-desk/tools/test-physical-only-db.php "$smoke/"
           cd plugins
           count=0
           while IFS= read -r config; do
@@ -865,7 +866,7 @@ jobs:
       - name: Install Exment (with its test data)
         working-directory: docker-exment
         run: |
-          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php composer show exceedone/exment | grep -E '^(versions|source|path)' || true
 
       # LOG_DEPRECATIONS_CHANNEL: Laravel writes PHP's deprecations to the log (it drops them otherwise)
@@ -874,11 +875,19 @@ jobs:
         run: |
           docker compose -f docker-compose.yml exec -T \
             -e LOG_DEPRECATIONS_CHANNEL=single \
-            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" \
+            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" \
             -e SMOKE_EXMENT_REF="$EXMENT_REF" \
             -e SMOKE_EXMENT_VERSION="${{ matrix.version }}" \
             -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
             php php _smoke/smoke.php run _smoke/zips _smoke/out
+
+      # ExmentSupportDesk on the site the check left (set up with its sample data): on an Exment whose new tables
+      # keep no JSON copy of the single values (physical only), a ticket is made, found, listed, filtered, sorted,
+      # changed and linked as the desk does (rolled back). An Exment without such tables: skipped.
+      - name: Support desk on physical-only tables
+        if: ${{ !cancelled() }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-physical-only-db.php
 
       # ExmentPM's data migration on the site the check left (ExmentPM set up): a project exported, then
       # imported into the JSON tables, then - the tables emptied and put on typed columns (Exment 8.0) - imported
@@ -889,7 +898,7 @@ jobs:
         run: |
           for phase in prepare json check physical check timing links shared; do
             echo "== $phase"
-            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$PHYSONLY" php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
+            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
           done
 
       - name: The table of the plugins (job summary)
