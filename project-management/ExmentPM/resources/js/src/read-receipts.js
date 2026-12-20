@@ -229,6 +229,30 @@
         var first = box.querySelector('.pp-mailbox-users input');
         if (first) { first.focus(); }
     }
+    // The boxes around the button that opened the menu, with how far each was scrolled down: the browser
+    // scrolls a row sideways to bring a button pressed at its edge into view (the chips' row at 1280-1400px,
+    // ほか▾ past its right edge), and that scroll closed the menu it had just opened.
+    var CTX_FROM = /** @type {Array<{el: Element, top: number}>} */ ([]);
+    /** @param {Element|null} from */
+    function ctxFrom(from) {
+        CTX_FROM = [];
+        for (var el = from ? from.parentElement : null; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+            CTX_FROM.push({ el: el, top: el.scrollTop });
+        }
+    }
+    // A scroll closes the menu, but the sideways one of a box around its button (its row brought into view)
+    /** @param {Event} ev */
+    function ctxScroll(ev) {
+        if (ctxKeeps(ev.target)) { return; }
+        ctxClose();
+    }
+    /** @param {any} target */
+    function ctxKeeps(target) {
+        for (var n = 0; n < CTX_FROM.length; n++) {
+            if (CTX_FROM[n].el === target) { return target.scrollTop === CTX_FROM[n].top; }
+        }
+        return false;
+    }
     function ctxClose() {
         var old = document.getElementById('pp-ctx');
         if (old) {
@@ -237,8 +261,15 @@
             pagedMenuClosed();
         }
     }
-    function ctxOpen(x, y, items) {
+    /**
+     * @param {number} x
+     * @param {number} y
+     * @param {Array<any>} items
+     * @param {Element} [from] the button that opened it (see ctxScroll)
+     */
+    function ctxOpen(x, y, items, from) {
         ctxClose();
+        ctxFrom(from || null);
         var menu = document.createElement('div');
         menu.id = 'pp-ctx';
         menu.className = 'pp-ctx';
@@ -263,6 +294,6 @@
         if (!ev.target.closest || !ev.target.closest('#pp-ctx')) { ctxClose(); }
     }, true);
     document.addEventListener('keydown', function (ev) { if (ppEscKey(ev)) { ctxClose(); } });
-    window.addEventListener('scroll', ctxClose, true);
+    window.addEventListener('scroll', ctxScroll, true);
     window.addEventListener('blur', ctxClose);
 

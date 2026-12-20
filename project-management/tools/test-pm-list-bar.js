@@ -346,7 +346,7 @@ test('the chips: one with nothing to show is left out, the one on always stands,
     assert.deepStrictEqual(f.chipPlan(counts, 'created'), { row: ['mine', 'soon', 'created'], more: [] }, 'on: out of ほか');
     assert.deepStrictEqual(f.chipPlan({ mine: 1, created: 0 }, ''), { row: ['mine'], more: [] }, 'nothing for ほか: no ほか');
     assert.ok(/class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true"/.test(list), 'ほか▾ among the chips');
-    assert.ok(/data-qmore'\)\) \{[\s\S]{0,200}ctxOpen\(r\.left, r\.bottom \+ 2, qchipMoreItems\(\)\);/.test(read('events.js')), 'opens as a menu');
+    assert.ok(/data-qmore'\)\) \{[\s\S]{0,200}ctxOpen\(r\.left, r\.bottom \+ 2, qchipMoreItems\(\)(, b)?\);/.test(read('events.js')), 'opens as a menu');
 });
 
 /* ---------------------------------------------- saved conditions --------- */

@@ -296,6 +296,41 @@ test('ほか▾ while the rows are read: its chips with the numbers of all the r
     assert.deepStrictEqual(calls, ['note', 'list', 'list']);
 });
 
+test('a menu stays open when the row of its button is scrolled sideways to bring the button into view; other scrolls close it', () => {
+    const rr = read('read-receipts.js');
+    let closed = 0;
+    const body = [
+        'var document = arguments[0]; var onClose = arguments[1];',
+        'function ctxClose() { onClose(); }',
+        rr.match(/    var CTX_FROM = [^\n]*\n/)[0],
+        ['ctxFrom', 'ctxScroll', 'ctxKeeps'].map((n) => functionSource(rr, n)).join('\n'),
+        'return { from: ctxFrom, scroll: ctxScroll };'
+    ].join('\n');
+    const html = { scrollTop: 0, parentElement: null };
+    const bodyEl = { scrollTop: 0, parentElement: html };
+    const page = { scrollTop: 40, parentElement: bodyEl };
+    const row = { scrollTop: 0, scrollLeft: 0, parentElement: page };
+    const button = { parentElement: row };
+    const list = { scrollTop: 0, parentElement: page };
+    const doc = { body: bodyEl, documentElement: html };
+    // eslint-disable-next-line no-new-func
+    const m = new Function(body)(doc, () => { closed++; });
+    m.from(button);
+    row.scrollLeft = 369;
+    m.scroll({ target: row });
+    assert.strictEqual(closed, 0, 'the row brought into view sideways: open');
+    m.scroll({ target: list });
+    assert.strictEqual(closed, 1, 'the list scrolled: closed');
+    m.scroll({ target: doc });
+    assert.strictEqual(closed, 2, 'the page scrolled: closed');
+    page.scrollTop = 80;
+    m.scroll({ target: page });
+    assert.strictEqual(closed, 3, 'a box around the button scrolled down: closed');
+    m.from(null);
+    m.scroll({ target: row });
+    assert.strictEqual(closed, 4, 'a menu opened without its button: every scroll closes it');
+});
+
 // ---- the server's answers ----
 const php = process.env.PHP || 'php';
 let answer = null;
