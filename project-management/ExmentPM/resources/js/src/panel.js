@@ -53,8 +53,15 @@
         var up = function (p) { return p.slice(0, p.lastIndexOf('/') + 1); };
         return there !== here && up(there) === up(here);
     }
+    // st, as: the status and the assignees as the list shows them, said by the panel while the
+    // issue's page is on its way (issue-panel.js)
     function ppPanelItem(i) {
-        return { url: pageUrl() + '#issue-' + keyRef(i), key: String(i.key || ''), subject: String(i.subject || '') };
+        var st = own(ST, stSame(i.st));
+        return {
+            url: pageUrl() + '#issue-' + keyRef(i), key: String(i.key || ''), subject: String(i.subject || ''),
+            st: st ? String(st.l || '') : '',
+            as: (Array.isArray(i.as) ? i.as : []).map(function (u) { return String(user(u).n || ''); }).filter(function (n) { return n !== '' && n !== '?'; }).join(', ')
+        };
     }
     // The issues of the list as it is on the screen: filtered and sorted,
     // every page of it (the order ‹ › of the issue's own page follows too).

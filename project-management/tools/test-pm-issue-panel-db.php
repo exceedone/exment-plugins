@@ -94,7 +94,7 @@ function pm_panel_measure(\Closure $run): array
         $listening = false;
         $body = is_object($response) && method_exists($response, 'getContent') ? strval($response->getContent()) : strval($response);
         arsort($sql);
-        $best = ['ms' => $ms, 'queries' => $count, 'bytes' => strlen($body), 'body' => $body, 'sql' => $sql, 'timing' => PortalTiming::header()];
+        $best = ['ms' => $ms, 'queries' => $count, 'bytes' => strlen($body), 'body' => $body, 'sql' => $sql, 'timing' => PortalTiming::lastHeader() ?: PortalTiming::header()];
     }
 
     return $best;
@@ -172,6 +172,15 @@ try {
             printf("     %2d comments  %-8s %7.1f ms  %4d queries  %8d bytes\n", $comments, $kind, $r['ms'], $r['queries'], $r['bytes']);
         }
     }
+    // what the light page's inside is made of: the data of the page, the words of the screen, the rest (markup)
+    $partBody = $runs[5]['part']['body'];
+    $sizeOf = function (string $id) use ($partBody) {
+        return preg_match('~<script type="application/json" id="' . $id . '"[^>]*>(.*?)</script>~s', $partBody, $m) ? strlen($m[1]) : 0;
+    };
+    $dataBytes = $sizeOf('pmportal-data');
+    $langBytes = $sizeOf('pmportal-lang');
+    printf("     the light page's inside, 5 comments: %d bytes = data %d + words %d + markup and the rest %d (the issue's details alone: %d)\n",
+        strlen($partBody), $dataBytes, $langBytes, strlen($partBody) - $dataBytes - $langBytes, $runs[5]['details']['bytes']);
     echo "     the parts of the time of the light page's inside, 5 comments (Server-Timing):\n";
     foreach (explode(', ', $runs[5]['part']['timing']) as $part) {
         if (preg_match('/^pm-([a-z0-9_-]+);dur=([0-9.]+);desc="(\d+) queries"/', $part, $m)) {
@@ -208,7 +217,10 @@ try {
     \DB::table('exment_stars')->where('star_type', 'read')->where('target_type', $issueTable->table_name)->where('target_id', strval($issueId))->delete();
     $pre = pm_panel_measure($light(true, true));
     ok($readMarks() === 0, 'a light page read ahead (pp_pre=1) marks nothing as read', strval($readMarks()));
-    ok(strpos($pre['body'], '"read":true') === false, 'a light page read ahead does not say it marked the issue as read');
+    $saysRead = function (string $body) {
+        return preg_match('/"light":\{"id":\d+,"read":true/', $body) === 1;
+    };
+    ok($saysRead($runs[20]['part']['body']) && !$saysRead($pre['body']), 'a light page read ahead does not say it marked the issue as read (the page then marks it)');
     ok(strpos($pre['body'], 'a long issue') !== false, 'a light page read ahead carries the issue');
     pm_panel_measure($light(true));
     ok($readMarks() === 1, 'the light page asked for when it is shown marks the issue as read', strval($readMarks()));

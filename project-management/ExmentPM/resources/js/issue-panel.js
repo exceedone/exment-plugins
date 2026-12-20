@@ -6,8 +6,10 @@
 // the same script, the same requests and the same checks on the server as when the issue is
 // opened by its address. Nothing about an issue is drawn a second time here. The frame reads the
 // light page of the issue (<project page>?pp_issue=<key>): that page with one issue alone, as a
-// plain document without the admin's menu, header and scripts. One request for each issue shown,
-// asked for when the issue is clicked - never when the page loads, and nothing read ahead.
+// plain document without the admin's menu, header and scripts. One request for each issue shown -
+// never when the page loads. A pointer resting on an issue (or the focus on its link) reads that
+// issue ahead, one at a time and kept for a short while, and makes the frame (an empty light page)
+// if there is none yet, so the click finds both ready (see "read ahead" below).
 //
 // A list opens it in one of two ways:
 //   - a plain click on a link to an issue (<project page>#issue-<key>) is caught here; the other
@@ -183,7 +185,9 @@
             }
             var h = it && parseIssueUrl(it.url, base, origin);
             if (!h) { return; }
-            out.push({ url: h.url, page: h.page, ref: h.ref, hash: h.hash, key: String(it.key || ''), subject: String(it.subject || ''), el: it.el || null });
+            out.push({ url: h.url, page: h.page, ref: h.ref, hash: h.hash, key: String(it.key || ''), subject: String(it.subject || ''), el: it.el || null,
+                // what the list knows of it besides (its status, its assignees): said while its page is on its way
+                st: String(it.st || ''), as: String(it.as || '') });
         });
         return out;
     }
@@ -205,10 +209,17 @@
     };
     var resolvers = [];
 
+    // read once for each top bar (a page loaded through pjax brings its own): asked on every
+    // movement of the pointer over a link (read ahead)
+    var PAGE_DATA = { el: /** @type {any} */ (null), data: /** @type {any} */ ({}) };
     function pageData() {
+        var el = document.getElementById('pp-topbar-data');
+        if (el && el === PAGE_DATA.el) { return PAGE_DATA.data; }
         var data = {};
-        try { data = JSON.parse(document.getElementById('pp-topbar-data').textContent || '{}'); } catch (e) { data = {}; }
-        return data.panel || {};
+        try { data = JSON.parse((el && el.textContent) || '{}'); } catch (e) { data = {}; }
+        PAGE_DATA.el = el;
+        PAGE_DATA.data = data.panel || {};
+        return PAGE_DATA.data;
     }
     // The user's choice: a click on an issue of a list opens it in the panel ('panel', the
     // default) or on the issue's own page as before the panel ('page'). Kept with the user's
@@ -299,7 +310,7 @@
                     '<button type="button" class="pp-ipanel-btn pp-ipanel-x" data-act="close"><i class="fa fa-times" aria-hidden="true"></i></button>' +
                 '</div>' +
                 '<div class="pp-ipanel-body">' +
-                    '<div class="pp-ipanel-load" role="status"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> <span></span></div>' +
+                    '<div class="pp-ipanel-load" role="status"><i class="fa fa-spinner fa-spin" aria-hidden="true"></i> <span></span><div class="pp-ipanel-pre" hidden></div></div>' +
                     '<div class="pp-ipanel-msg" role="alert" hidden></div>' +
                 '</div>' +
             '</div>' +
@@ -367,6 +378,11 @@
         pos.textContent = many ? fmt(t.pos, S.index + 1, S.items.length) : '';
         S.el.querySelector('.pp-ipanel-title .k').textContent = it.key || '';
         S.el.querySelector('.pp-ipanel-title .s').textContent = it.subject || '';
+        // while the issue's page is on its way: its status and assignees as the list has them
+        var pre = S.el.querySelector('.pp-ipanel-pre');
+        var line = [it.st || '', it.as || ''].filter(function (v) { return v !== ''; }).join(' \u30fb ');
+        pre.textContent = line;
+        pre.hidden = line === '';
         S.el.querySelector('.pp-ipanel-own').href = it.url;
     }
     function loading(on) {
@@ -450,6 +466,8 @@
             var doc = null;
             try { doc = f.contentDocument; } catch (e) { doc = null; }
             dress(doc);
+            // the frame made ahead (an empty light page): nothing to show until an issue comes into it
+            try { if (doc && doc.documentElement.hasAttribute('data-pp-shell')) { return; } } catch (e) { /* as below */ }
             // Not a project's page (not found, no right, the login): what the server says is
             // shown as it is - the same words the issue's own page gives.
             var portal = false;
@@ -584,6 +602,11 @@
             message('');
             reveal();
             emit('shown', { page: hit.page, ref: hit.ref, id: data.id === undefined ? null : data.id });
+            // the next issue of the list, for ‹ › and ] (one request, after this one is on the screen)
+            var after = S.items[at + 1];
+            if (after && after.page) {
+                setTimeout(function () { if (S.open && S.items[S.index + 1] === after) { prefetch(after); } }, 400);
+            }
             return;
         }
         if (type === 'missing') {
@@ -593,6 +616,8 @@
             return;
         }
         if (type === 'changed') {
+            // what was read ahead may be older than the save
+            PRE.cache = {};
             // something was saved in the issue's page: the page under the panel may draw its
             // list again now, so it is right by the time the panel closes
             emit('changed', { page: String(data.page || '') });
@@ -626,6 +651,124 @@
     }
     function ours() {
         try { return !!(history.state && history.state[STATE_KEY]); } catch (e) { return false; }
+    }
+
+    /* ------------------------------------------------ read ahead --------- */
+    // A click on an issue waits for the inside of its light page (one request) and, at the first
+    // issue of the page, for the frame's document too. Both are asked for a moment before: when a
+    // pointer moves onto an issue's link or row and rests there (PRE_DWELL; not when it only passes
+    // over it, nor for a row drawn under a pointer that stands still: a move arms it, as the hover
+    // cards of the page do), or the focus comes to the link. The inside is read with pp_pre=1 (nothing marked as read: the page
+    // marks it when it is shown), one request at a time (the latest wish waits, older ones are
+    // dropped), kept PRE_TTL and taken once (ppLightGo of the frame, takeLight). The frame made
+    // ahead is the empty light page (pp_shell=1): its styles and the portal's script are read, and
+    // the issue clicked comes into it as an issue of an open panel does. After an issue is shown
+    // the next one of the list is read ahead too (‹ › and ]).
+    var PRE_DWELL = 120;
+    var PRE_TTL = 20000;
+    var PRE_KEEP = 8;
+    var PRE = { cache: {}, busy: false, wait: null, timer: null, el: null };
+    // The address the frame asks for an item's inside (light.blade.php, ppLightGo): the key of the copy.
+    function partUrl(item) {
+        if (!item || !item.page || !window.URL) { return ''; }
+        try {
+            var u = new URL(lightUrl(item), location.href);
+            u.hash = '';
+            u.searchParams.set('pp_part', '1');
+            return u.href;
+        } catch (e) { return ''; }
+    }
+    function preDrop(key, entry) {
+        if (PRE.cache[key] === entry) { delete PRE.cache[key]; }
+    }
+    function prefetch(item) {
+        if (mode() !== 'panel' || !window.fetch) { return; }
+        var key = partUrl(item);
+        if (!key) { return; }
+        // the issue the frame shows already needs nothing
+        if (S.frame && S.frame._shown && sameIssue(S.frame._shown, item)) { return; }
+        var held = PRE.cache[key];
+        if (held && Date.now() - held.at < PRE_TTL) { return; }
+        if (PRE.busy) { PRE.wait = item; return; }
+        PRE.busy = true;
+        var ask = new URL(key);
+        ask.searchParams.set('pp_pre', '1');
+        var entry = { at: Date.now(), p: /** @type {any} */ (null) };
+        entry.p = fetch(ask.href, { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' } }).then(function (res) {
+            if (!res.ok || res.headers.get('X-PP-Light') !== '1') { throw new Error('light ' + res.status); }
+            return res.text();
+        });
+        PRE.cache[key] = entry;
+        var keys = Object.keys(PRE.cache);
+        if (keys.length > PRE_KEEP) {
+            keys.sort(function (a, b) { return PRE.cache[a].at - PRE.cache[b].at; });
+            keys.slice(0, keys.length - PRE_KEEP).forEach(function (k) { delete PRE.cache[k]; });
+        }
+        entry.p.then(null, function () { preDrop(key, entry); }).then(function () {
+            PRE.busy = false;
+            var next = PRE.wait;
+            PRE.wait = null;
+            if (next) { prefetch(next); }
+        });
+    }
+    // For the frame (light.blade.php): the copy read ahead for this address, once; null when there
+    // is none (or it is too old) - the frame then asks itself.
+    function takeLight(href) {
+        var entry = PRE.cache[String(href || '')];
+        if (!entry) { return null; }
+        delete PRE.cache[String(href)];
+        return Date.now() - entry.at < PRE_TTL ? entry.p : null;
+    }
+    // The empty light page of the item's project, the frame to come (none yet, the panel closed).
+    function warmFrame(item) {
+        if (S.frame || S.open || !item || !item.page || !document.body) { return; }
+        build();
+        newFrame(item.page + '?pp_shell=1');
+        // let go after a while, as the frame of a closed panel is
+        if (S.idleTimer) { clearTimeout(S.idleTimer); }
+        S.idleTimer = setTimeout(function () { S.idleTimer = null; if (!S.open) { dropFrame(); } }, FRAME_IDLE_MS);
+    }
+    // The issue a link (or a row of a list, by its link) names, as the panel would open it; null else.
+    function intentItem(target) {
+        if (!target || !target.closest) { return null; }
+        var a = target.closest('a[href]');
+        if (!a) {
+            var row = target.closest('tr[data-issue],li[data-issue],.kb-card');
+            a = row ? row.querySelector('a.bl-key[href*="#issue-"],a[href*="#issue-"]:not([data-pp-aside])') : null;
+        }
+        if (!a || String(a.href || '').indexOf('#issue-') < 0 || mode() !== 'panel') { return null; }
+        if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download') || a.closest('[data-pp-panel="off"]')) { return null; }
+        if (S.el && S.el.contains(a)) { return null; }
+        var hit = parseIssueUrl(a.href, portalBase(), location.origin);
+        return hit ? { url: hit.url, page: hit.page, ref: hit.ref, hash: hit.hash, el: a } : null;
+    }
+    function preCancel() {
+        if (PRE.timer) { clearTimeout(PRE.timer); PRE.timer = null; }
+        PRE.el = null;
+    }
+    function preIntent(ev) {
+        // the pointer moving inside what is already armed: nothing to look up
+        if (ev.type === 'mousemove' && PRE.el && ev.target && PRE.el.contains && (PRE.el === ev.target || PRE.el.contains(ev.target))) { return; }
+        var item = intentItem(ev.target);
+        if (!item) { if (ev.type === 'focusin') { preCancel(); } return; }
+        if (PRE.el === item.el) { return; }
+        preCancel();
+        PRE.el = item.el;
+        PRE.timer = setTimeout(function () {
+            PRE.timer = null;
+            if (PRE.el !== item.el || S.open) { return; }
+            warmFrame(item);
+            prefetch(item);
+        }, PRE_DWELL);
+    }
+    function preLeave(ev) {
+        if (!PRE.el) { return; }
+        var to = ev.relatedTarget;
+        // still on the same row or link
+        var row = PRE.el.closest ? PRE.el.closest('tr[data-issue],li[data-issue],.kb-card') : null;
+        var box = row || PRE.el;
+        if (to && box.contains && box.contains(to)) { return; }
+        preCancel();
     }
 
     /* ------------------------------------------------ open, step, close -- */
@@ -888,6 +1031,9 @@
         if (t && t.classList && t.classList.contains('pp-issue-open-check')) { setMode(t.checked ? 'panel' : 'page'); }
     });
     document.addEventListener('click', onClick, true);
+    document.addEventListener('mousemove', preIntent);
+    document.addEventListener('mouseout', preLeave);
+    document.addEventListener('focusin', preIntent);
     document.addEventListener('keydown', onKey);
     document.addEventListener('focusin', onFocusIn);
     window.addEventListener('popstate', onPop);
@@ -902,6 +1048,8 @@
             window.ppPrevPm = !!document.getElementById('pp-top');
             if (S.open) { finish('keep'); }
             dropFrame();
+            preCancel();
+            PRE.cache = {};
         }).on('pjax:end.ppipanel', function () { setTimeout(openFromAddress, 0); })
             .on('pjax:beforeSend.ppipanel', function (ev, xhr, options) { sendFirst(xhr, options); });
     }
@@ -926,6 +1074,9 @@
         // for the page in the frame: whether it is on the screen (a closed panel's asks nothing)
         frameIsCurrent: function (win) { return S.open && frameWindow() === win; },
         dress: dress,
+        // for the frame: the inside of a light page read ahead (once)
+        takeLight: takeLight,
+        prefetch: function (item) { var n = normalize([item], portalBase(), location.origin); if (n.length) { prefetch(n[0]); } },
         EVENT: EVENT,
         // for the tests
         _parse: parseIssueUrl,

@@ -115,9 +115,12 @@ function makeBrowser(opts) {
     const data = el('script');
     data.textContent = JSON.stringify({ panel: { pos: '%s / %s', missing: 'not found', mode: opts.mode || 'panel', mode_url: ORIGIN + BASE + '/issue-open' } });
     const posted = [];
+    const fetched = [];
     const timers = [];
     // what waits for a moment (reading ahead waits, then waits for a quiet one): run when a test says so
     const runTimers = () => { for (let n = 0; n < 3; n++) { timers.splice(0).forEach((fn) => { if (fn) { fn(); } }); } };
+    // the timers set so far, once (what they set waits: a frame let go after ten minutes)
+    const runOnce = () => { timers.splice(0).forEach((fn) => { if (fn) { fn(); } }); };
     const ids = { 'pp-top': bar, 'pp-topbar-data': data };
     if (opts.portal) { ids.pmportal = el('div'); }
     const events = [];
@@ -139,7 +142,14 @@ function makeBrowser(opts) {
         setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) { timers[id - 1] = null; } },
         CustomEvent: function (type, init) { this.type = type; this.detail = init.detail; },
         HashChangeEvent: function (type) { this.type = type; },
-        fetch: (url, init) => { posted.push([url, JSON.parse(init.body)]); return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true }); },
+        fetch: (url, init) => {
+            // a GET: the inside of a light page read ahead
+            if (!init || !init.body) {
+                fetched.push(String(url));
+                return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true, headers: { get: (k) => (k === 'X-PP-Light' ? '1' : null) }, text: () => Promise.resolve('part ' + url) });
+            }
+            posted.push([url, JSON.parse(init.body)]); return opts.fetchFails ? Promise.reject(new Error('x')) : Promise.resolve({ ok: true });
+        },
     };
     win.window = win;
     const pjaxOn = {};
@@ -148,7 +158,7 @@ function makeBrowser(opts) {
         win.jQuery = () => chain;
     }
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, posted, runTimers, pjax: (type, ...args) => (pjaxOn[type] || []).forEach((fn) => fn({ type }, ...args)), api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, fetched, runTimers, runOnce, move: (ev) => fire(listeners.document, 'mousemove', ev), out: (ev) => fire(listeners.document, 'mouseout', ev), focus: (ev) => fire(listeners.document, 'focusin', ev), pjax: (type, ...args) => (pjaxOn[type] || []).forEach((fn) => fn({ type }, ...args)), api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -493,6 +503,10 @@ test('the issue list hands the panel its whole order (filtered, sorted, the tree
         function keyRef(i) { return i.ik || i.key; }
         function resolveIssueRef() { return null; }
         function ppPanelHook() {}
+        var ST = {};
+        function own(o, k) { return o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined; }
+        function stSame(k) { return String(k); }
+        function user() { return { n: '?' }; }
         var document = { querySelector: function () { return null; } };
         ${['ppPanelApi', 'ppPanelItem', 'ppPanelListOrder', 'ppPanelOpen', 'ppPanelListRow', 'ppPanelOpenFromList'].map((n) => functionSource(panel, n)).join('\n')}
         return { open: ppPanelOpenFromList, tree: function (on) { TREE_ON = on; }, none: function () { window.PmIssuePanel = null; }, framed: function () { window.PmIssuePanel = { framed: true, open: function () { return true; } }; } };`);
@@ -747,7 +761,7 @@ test('opened from the address (no entry of its own in the history): closing does
     assert.ok(c.history.length === 1 && c.loc.hash === '');
 });
 
-test('the light page: one request for each issue shown, nothing read ahead; the next issue is swapped into the page in the frame', async () => {
+test('the light page: one request for each issue shown; the next of the list read ahead; the next issue is swapped into the page in the frame', async () => {
     const b = makeBrowser();
     const links = makeList(b, [U('WEB', 'TK00001'), U('OPS', 'TK00002'), U('WEB', 'TK00003')]);
     b.click(clickEvent(links[0]));
@@ -762,7 +776,9 @@ test('the light page: one request for each issue shown, nothing read ahead; the 
     b.api.fromFrame(w, 'shown', { url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One' });
     b.runTimers();
     assert.strictEqual(b.doc.body.children.length, 1);
-    assert.strictEqual(s.el.querySelector('.pp-ipanel-body').children.length, 1, 'one frame, nothing read ahead');
+    assert.strictEqual(s.el.querySelector('.pp-ipanel-body').children.length, 1, 'one frame');
+    // the next of the list, its inside alone, marked as read ahead (the server marks nothing as read)
+    assert.deepStrictEqual(b.fetched, [ORIGIN + BASE + '/OPS?pp_issue=TK00002&pp_part=1&pp_pre=1']);
     // next (another project): asked of the page in the frame; the head and the turning mark at once
     b.key({ key: ']', target: {}, preventDefault() {} });
     assert.deepStrictEqual(went, [LU('OPS', 'TK00002')]);
@@ -790,6 +806,99 @@ test('the light page: one request for each issue shown, nothing read ahead; the 
     b.click(clickEvent(links[2]));
     assert.ok(woke === 1 && went.length === 0 && w.replaced.length === 1);
     assert.strictEqual(s.el.querySelector('.pp-ipanel-title .s').textContent, 'Three');
+});
+
+test('while the issue\'s page is on its way: its key and subject in the head, its status and assignees from the list in the body', () => {
+    const b = makeBrowser();
+    b.api.open({ items: [{ url: U('WEB', 'TK00001'), key: 'WEB-1', subject: 'One', st: '処理中', as: '山田, 鈴木' }, { url: U('WEB', 'TK00002'), key: 'WEB-2', subject: 'Two' }], index: 0 });
+    const el = b.api._state.el;
+    assert.strictEqual(el.querySelector('.pp-ipanel-title .k').textContent, 'WEB-1');
+    assert.strictEqual(el.querySelector('.pp-ipanel-title .s').textContent, 'One');
+    assert.strictEqual(el.querySelector('.pp-ipanel-pre').textContent, '処理中 \u30fb 山田, 鈴木');
+    assert.strictEqual(el.querySelector('.pp-ipanel-pre').hidden, false);
+    assert.strictEqual(el.querySelector('.pp-ipanel-load').hidden, false, 'on its way');
+    b.key({ key: ']', target: {}, preventDefault() {} });
+    assert.strictEqual(el.querySelector('.pp-ipanel-pre').hidden, true, 'nothing known of the next: nothing said');
+    // the project page's list hands them (panel.js)
+    const item = new Function('ST', 'D', 'pageUrl', 'keyRef', 'own', 'user', functionSource(src('core.js'), 'stSame') + functionSource(src('panel.js'), 'ppPanelItem') + 'return ppPanelItem;')(
+        { s1: { k: 's1', l: '処理中' } }, {}, () => ORIGIN + BASE + '/WEB', (i) => i.key, (o, k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined),
+        (u) => ({ 1: { n: '山田' }, 2: { n: '鈴木' } })[u] || { n: '?' });
+    assert.deepStrictEqual(item({ key: 'TK00001', subject: 'One', st: 's1', as: [1, 2, 9] }),
+        { url: ORIGIN + BASE + '/WEB#issue-TK00001', key: 'TK00001', subject: 'One', st: '処理中', as: '山田, 鈴木' });
+});
+
+test('read ahead: a pointer resting on an issue reads its light page\'s inside and makes the frame; the click takes both', async () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    const s = b.api._state;
+    // passing over a link: nothing
+    b.move({ type: 'mousemove', target: links[0] });
+    b.out({ type: 'mouseout', target: links[0], relatedTarget: null });
+    b.runOnce();
+    assert.deepStrictEqual(b.fetched, []);
+    assert.strictEqual(s.frame, null);
+    // resting on it: the inside of its light page (pp_pre=1) and the frame, an empty light page
+    b.move({ type: 'mousemove', target: links[0] });
+    b.move({ type: 'mousemove', target: links[0] });
+    b.runOnce();
+    const part = ORIGIN + BASE + '/WEB?pp_issue=TK00001&pp_part=1';
+    assert.deepStrictEqual(b.fetched, [part + '&pp_pre=1']);
+    assert.ok(s.frame && s.frame.src === ORIGIN + BASE + '/WEB?pp_shell=1', 'the frame made ahead');
+    assert.strictEqual(s.open, false, 'nothing is shown');
+    // resting on it again: no second request
+    b.out({ type: 'mouseout', target: links[0], relatedTarget: null });
+    b.move({ type: 'mousemove', target: links[0] });
+    b.runOnce();
+    assert.strictEqual(b.fetched.length, 1);
+    // the click: the frame made ahead takes the issue (ppLightGo), no new frame
+    const first = s.frame;
+    const went = [];
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    w.ppLightGo = (url) => { went.push(url); return Promise.resolve(); };
+    b.click(clickEvent(links[0]));
+    assert.strictEqual(s.frame, first);
+    assert.deepStrictEqual(went, [LU('WEB', 'TK00001')]);
+    // what the frame asks for that address: the copy read ahead, once
+    const copy = b.api.takeLight(part);
+    assert.ok(copy && typeof copy.then === 'function');
+    assert.strictEqual(await copy, 'part ' + part + '&pp_pre=1');
+    assert.strictEqual(b.api.takeLight(part), null, 'taken once');
+    assert.strictEqual(b.api.takeLight(ORIGIN + BASE + '/WEB?pp_issue=TK00002&pp_part=1'), null, 'nothing for an issue not read ahead');
+});
+
+test('read ahead: one request at a time, the latest wish next; the focus on a link too; a save lets the copies go', async () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002'), U('WEB', 'TK00003')]);
+    b.focus({ type: 'focusin', target: links[0] });
+    b.runTimers();
+    b.focus({ type: 'focusin', target: links[1] });
+    b.runTimers();
+    b.focus({ type: 'focusin', target: links[2] });
+    b.runTimers();
+    const P = (key) => ORIGIN + BASE + '/WEB?pp_issue=' + key + '&pp_part=1&pp_pre=1';
+    assert.deepStrictEqual(b.fetched, [P('TK00001')], 'one at a time');
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    assert.deepStrictEqual(b.fetched, [P('TK00001'), P('TK00003')], 'then the latest wish; the one in between is dropped');
+    // a save in the panel: what was read ahead may be older than it
+    b.click(clickEvent(links[0]));
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    b.api.fromFrame(w, 'changed', { page: ORIGIN + BASE + '/WEB' });
+    assert.strictEqual(b.api.takeLight(ORIGIN + BASE + '/WEB?pp_issue=TK00003&pp_part=1'), null);
+});
+
+test('read ahead: nothing with the panel off, nothing for a link that leaves the panel out', () => {
+    const b = makeBrowser({ mode: 'page' });
+    const links = makeList(b, [U('WEB', 'TK00001')]);
+    b.move({ type: 'mousemove', target: links[0] });
+    b.runTimers();
+    assert.deepStrictEqual(b.fetched, []);
+    assert.strictEqual(b.api._state.frame, null);
+    const c = makeBrowser();
+    const off = makeList(c, [U('WEB', 'TK00001')], [{ closest: function (sel) { return sel === 'a[href]' ? this : (sel === '[data-pp-panel="off"]' ? {} : null); } }]);
+    c.move({ type: 'mousemove', target: off[0] });
+    c.runTimers();
+    assert.deepStrictEqual(c.fetched, []);
 });
 
 test('a link inside the issue to one its light page does not hold: that issue is read as the next of the list', () => {
@@ -859,6 +968,12 @@ test('the light page on the server: one issue and the ones it names, a plain doc
     const view = read(path.join(PM, 'resources', 'views', 'light.blade.php'));
     assert.ok(view.indexOf('{!! Admin::css() !!}') > 0 && view.indexOf('<script src="{{ Admin::jQuery() }}"></script>') > 0 && view.indexOf('{!! Admin::js() !!}') < 0, 'the admin\'s styles and jQuery, not its scripts');
     assert.ok(view.indexOf('window.ppLightGo = function (url) {') > 0 && view.indexOf("ask.searchParams.set('pp_part', '1');") > 0 && view.indexOf("history.replaceState(null, '', to.pathname + to.search + hash);") > 0);
+    // the copy the page above read ahead, once; the frame made ahead says it is empty until an issue comes
+    assert.ok(view.indexOf("panel.takeLight(ask.href)") > 0 && view.indexOf('(ahead ? ahead.then(null, read) : read())') > 0, 'the copy read ahead, else the request');
+    assert.ok(view.indexOf('data-pp-shell="1"') > 0 && view.indexOf("document.documentElement.removeAttribute('data-pp-shell');") > 0);
+    assert.ok(ctl.indexOf("if ($request->query('pp_shell') === '1') {") > 0 && ctl.indexOf('protected function lightShellPage($project)') > 0, 'the empty light page');
+    const lightPage = ctl.slice(ctl.indexOf('protected function lightIssuePage('), ctl.indexOf('protected function lightShellPage('));
+    assert.ok(lightPage.indexOf("$ahead = $part && request()->query('pp_pre') === '1';") > 0 && lightPage.indexOf('if (isset($issue) && !$ahead) {') > 0, 'read ahead: nothing marked as read');
     // the script of the swap reads as JavaScript
     const js = view.slice(view.lastIndexOf('<script>') + 8, view.lastIndexOf('</script>'));
     new vm.Script(js, { filename: 'light.blade.php (script)' });

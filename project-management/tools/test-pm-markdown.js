@@ -353,6 +353,38 @@ test('the window wears the classes its styles hang on', () => {
     ['pmportal', 'pp-aed', 'pp-pv'].forEach((name) => assert.ok(names.indexOf(name) >= 0, name + ' is not in ' + names.join(' ')));
 });
 
+// ---- a long issue: the time of the description and its comments ------------
+// An issue of 15-20 KB (headings, tables, lists, quotes, links) and five comments is drawn in a few
+// milliseconds, and twice the text takes about twice the time (no rule that reads the text over and
+// over). The budget is wide (a busy CI machine): what it catches is a rule gone quadratic.
+test('a description of 20 KB with tables and lists, and five comments: drawn within the budget, in a time that grows with the text', () => {
+    let body = '';
+    for (let n = 1; body.length < 18000; n++) {
+        body += '## 項目 ' + n + ' の確認\n\n説明の文です。**大事なところ**と `code` と https://example.com/path/' + n + ' があります。\n\n';
+        body += '| 項目 | 状態 | 担当 | メモ |\n|---|:-:|--:|---|\n';
+        for (let r = 0; r < 6; r++) { body += '| 行' + r + ' | 完了 | 山田 | [リンク](https://example.com/' + r + ') と *強調* |\n'; }
+        body += '\n- 箇条書き 1\n  - 入れ子 a\n  - 入れ子 b\n- [ ] やること\n- [x] 済み\n1. 番号 1\n2. 番号 2\n\n> 引用の行\n> 二行目\n\n';
+    }
+    const comments = [0, 1, 2, 3, 4].map((c) => body.slice(0, 1500 + c * 300));
+    const bytes = Buffer.byteLength(body);
+    assert.ok(bytes >= 15000, bytes + ' bytes');
+    const html = md(body);
+    has(html, '<table>');
+    has(html, '<ul><li>箇条書き 1<ul><li>入れ子 a</li>');
+    const time = (fn, runs) => {
+        fn();
+        const start = process.hrtime.bigint();
+        for (let k = 0; k < runs; k++) { fn(); }
+        return Number(process.hrtime.bigint() - start) / 1e6 / runs;
+    };
+    const one = time(() => { md(body); comments.forEach((c) => md(c)); }, 20);
+    const four = time(() => md(body + body + body + body), 5);
+    const single = time(() => md(body), 20);
+    console.log('     ' + bytes + ' bytes: ' + single.toFixed(2) + ' ms; with five comments ' + one.toFixed(2) + ' ms; four times the text ' + four.toFixed(2) + ' ms');
+    assert.ok(one < 60, 'the description and five comments in ' + one.toFixed(1) + ' ms (budget 60 ms)');
+    assert.ok(four < single * 4 * 3 + 5, 'four times the text in ' + four.toFixed(1) + ' ms, one in ' + single.toFixed(1) + ' ms: not linear');
+});
+
 if (failed) {
     console.log('\n' + failed + ' failed');
     process.exit(1);

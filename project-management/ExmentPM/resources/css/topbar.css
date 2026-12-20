@@ -365,6 +365,8 @@
 .pp-ipanel-load{top:18%;font-size:15px;}
 .pp-ipanel-load .fa{display:block;margin:0 auto 12px;font-size:34px;color:var(--bl-accent,var(--exm-ui-accent,#2563eb));}
 .pp-ipanel-load[hidden],.pp-ipanel-msg[hidden]{display:none;}
+.pp-ipanel-pre{margin-top:14px;font-size:13px;color:var(--bl-sub,#6b7a88);overflow-wrap:anywhere;}
+.pp-ipanel-pre[hidden]{display:none;}
 .pp-ipanel-msg{color:var(--bl-ink,#33434f);}
 @media (max-width:760px){
     .pp-ipanel-box{width:100vw;box-shadow:none;}
