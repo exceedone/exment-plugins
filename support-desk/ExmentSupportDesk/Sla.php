@@ -158,7 +158,7 @@ class Sla
             }
         }
 
-        return $slas->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->is_default', '1')->first();
+        return $slas->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key($slas, 'is_default'), '1')->first();
     }
 
     /**

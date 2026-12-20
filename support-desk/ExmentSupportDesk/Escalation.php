@@ -68,7 +68,7 @@ class Escalation
         $sent = 0;
         $percent = intval(Its::setting('esc_warn_percent', '75'));
         $after = intval(Its::setting('esc_manager_after', '60'));
-        foreach (Tickets::query()->whereIn('value->status', Its::ACTIVE_STATUSES)->cursor() as $ticket) {
+        foreach (Tickets::query()->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->cursor() as $ticket) {
             /** @var CustomValue $ticket */
             $v = (array) $ticket->value;
             if (in_array(strval($v['status'] ?? ''), Its::PAUSED_STATUSES, true)) {

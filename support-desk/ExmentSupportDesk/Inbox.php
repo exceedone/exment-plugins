@@ -271,8 +271,8 @@ class Inbox
 
         return $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where('parent_type', Its::T_TICKET)->where('parent_id', $ticket->id)
-            ->where('created_at', '>=', Carbon::today())->where('value->kind', 'note')
-            ->where('value->body', 'like', static::UNPROVEN_MARK . '%')->count();
+            ->where('created_at', '>=', Carbon::today())->where(Its::key(Its::T_MESSAGE, 'kind'), 'note')
+            ->where(Its::key(Its::T_MESSAGE, 'body'), 'like', static::UNPROVEN_MARK . '%')->count();
     }
 
     public static function senderUnproven(array $mail): bool
@@ -380,11 +380,11 @@ class Inbox
         $now = Carbon::now();
         $stamp = $now->format('Y-m-d H:i:s');
 
-        $open = Tickets::query()->where('value->fingerprint', $fingerprint)->whereIn('value->status', Its::ACTIVE_STATUSES)->orderByDesc('id')->first();
+        $open = Tickets::query()->where(Its::key(Its::T_TICKET, 'fingerprint'), $fingerprint)->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->orderByDesc('id')->first();
         $ended = null;
         $endedAt = null;
         if (!isset($open) && $event['status'] === 'firing' && $options['flap_minutes'] > 0) {
-            $ended = Tickets::query()->where('value->fingerprint', $fingerprint)->whereIn('value->status', ['resolved', 'closed'])->orderByDesc('id')->first();
+            $ended = Tickets::query()->where(Its::key(Its::T_TICKET, 'fingerprint'), $fingerprint)->whereIn(Its::key(Its::T_TICKET, 'status'), ['resolved', 'closed'])->orderByDesc('id')->first();
             $at = isset($ended) ? (array_get($ended->value, 'resolved_at') ?: array_get($ended->value, 'closed_at')) : null;
             $endedAt = !empty($at) ? Carbon::parse($at)->getTimestamp() : null;
         }
@@ -520,10 +520,10 @@ class Inbox
         $query = $assets->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where(function ($q) use ($names, $ip, $host) {
                 foreach ($names as $name) {
-                    $q->orWhere('value->name', $name)->orWhere('value->name', strtoupper($name));
+                    $q->orWhere(Its::key(Its::T_ASSET, 'name'), $name)->orWhere(Its::key(Its::T_ASSET, 'name'), strtoupper($name));
                 }
                 foreach (array_filter([$ip, $host]) as $word) {
-                    $q->orWhere('value->location', 'like', '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $word) . '%');
+                    $q->orWhere(Its::key(Its::T_ASSET, 'location'), 'like', '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $word) . '%');
                 }
             })->orderBy('id')->limit(20);
         foreach ($query->get() as $asset) {
@@ -554,8 +554,8 @@ class Inbox
         }
         $code = trim(strval($data['customer'] ?? $data['customer_code'] ?? ''));
         if ($code !== '') {
-            $hit = $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->code', $code)->first()
-                ?? $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->name', $code)->first();
+            $hit = $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key(Its::T_CUSTOMER, 'code'), $code)->first()
+                ?? $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key(Its::T_CUSTOMER, 'name'), $code)->first();
             if (isset($hit)) {
                 return $hit;
             }

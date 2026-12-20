@@ -379,7 +379,7 @@ class Schema
         }
         $n = 0;
         foreach (static::inquiryBoxes() as $row) {
-            if ($table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->kind', $row['kind'])->exists()) {
+            if ($table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key($table, 'kind'), $row['kind'])->exists()) {
                 continue;
             }
             $row = SdSeeds::row('box', $row);
@@ -908,8 +908,8 @@ class Schema
         }
         $scope = \Exceedone\Exment\Model\CustomValueModelScope::class;
         $ticketIds = $messages->getValueModel()->query()->withoutGlobalScope($scope)
-            ->where('parent_type', Its::T_TICKET)->whereIn('value->kind', ['customer', 'reply'])
-            ->whereNotNull('value->attachments')->where('value->attachments', '<>', '')
+            ->where('parent_type', Its::T_TICKET)->whereIn(Its::key(Its::T_MESSAGE, 'kind'), ['customer', 'reply'])
+            ->whereNotNull(Its::key(Its::T_MESSAGE, 'attachments'))->where(Its::key(Its::T_MESSAGE, 'attachments'), '<>', '')
             ->distinct()->pluck('parent_id')->all();
 
         $names = function ($m) {

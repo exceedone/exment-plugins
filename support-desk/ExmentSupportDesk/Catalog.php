@@ -50,7 +50,7 @@ class Catalog
             return [];
         }
         $out = [];
-        foreach (static::query()->where('value->public', '1')->get()->sortBy(function ($row) {
+        foreach (static::query()->where(Its::key(Its::T_CATALOG, 'public'), '1')->get()->sortBy(function ($row) {
             return intval(array_get($row->value, 'display_order', 0)) * 100000 + intval($row->id);
         }) as $row) {
             $out[] = [

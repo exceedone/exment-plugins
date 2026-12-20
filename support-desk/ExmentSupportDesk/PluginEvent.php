@@ -48,8 +48,7 @@ class PluginEvent extends PluginEventBase
             if ($event === PluginEventTrigger::SAVING || $event === null) {
                 // After the save the model's original is the new value, so
                 // the status it had is noted here for afterSave().
-                $original = $model->getOriginal('value');
-                $original = is_string($original) ? (array) json_decode($original, true) : (array) $original;
+                $original = Its::loadedValue($model);
                 static::$before[spl_object_id($model)] = $model->exists ? strval($original['status'] ?? '') : '';
                 static::$chat[spl_object_id($model)] = ['new' => !$model->exists, 'stage' => strval($original['stage'] ?? '')];
                 Tickets::applyRules($model);
