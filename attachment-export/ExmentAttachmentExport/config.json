@@ -12,6 +12,7 @@
     "description": "データの一覧から、表示しているデータの添付ファイル（データの添付・ファイル列・画像列）を、データごとのフォルダーにまとめて 1 つの zip でダウンロードします。",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_column_ready": true,
     "storage_physical_only_ready": true,
     "plugin_type": "export",
     "uri": "exment_attachment_export",
