@@ -3640,15 +3640,17 @@ class PmPortalController extends AdminControllerBase
     protected function payloadIssues($project, ?array $archive)
     {
         $base = $this->projectIssueQuery($project);
-        $light = $this->payloadLight && $this->dashboardLeanApplies($base);
+        // (a table without the JSON copy too: its rows put together as Exment does, dashboardLeanReader)
+        $light = $this->payloadLight && $this->dashboardLeanApplies($base, true);
+        $reader = $light ? $this->dashboardLeanReader($base, true) : null;
         $also = $light ? array_values(array_filter(array_map(function ($key) {
             return PortalSchema::ISSUE_COLUMNS[$key] ?? null;
         }, self::PAYLOAD_UNREAD))) : [];
-        $query = $this->dashboardLean($base, $also);
+        $query = $light ? $this->dashboardLean($base, $also, true) : $this->dashboardLean($base);
         if ($archive !== null) {
             $query->whereRaw($archive['active_sql'], $archive['bindings']);
         }
-        return $light ? PortalLeanIssue::fromQuery($query) : $query->get();
+        return $light ? PortalLeanIssue::fromQuery($query, $reader) : $query->get();
     }
 
     /**

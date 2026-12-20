@@ -5,7 +5,8 @@
 // gone: after any change of an issue) and the top bar are built for each. Printed: the time, the queries,
 // the bytes of the data, the parts of the time (Server-Timing) and the statements run most often.
 // Each is built twice: "before", a table with typed columns (Exment 8.0) read whole as ExmentPM did
-// before, and "after", read light from its JSON copy (PortalDashboardTrait::$leanTyped; the same on a
+// before, and "after", read light: from its JSON copy, or without the copy from its typed columns as
+// Exment puts a row together, the description left out (PortalDashboardTrait::$leanTyped; the same on a
 // JSON table). Checked: the page is the same both ways, and the project of many issues runs at most
 // PM_PERF_EXTRA (default 10) queries more than the one of few (no query per issue).
 //

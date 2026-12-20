@@ -15,8 +15,9 @@ namespace App\Plugins\ExmentPM;
  * - a method of the model (anything else the page might ask of an issue): the model itself,
  *   made the first time it is asked for.
  *
- * Only for a table whose values are the json column (not the plain columns of Exment 7.4/8.0,
- * which the model puts together itself): see PmPortalController::payloadIssues().
+ * For a table whose values are the json column, or (Exment 8.0) the JSON copy of a table with typed
+ * columns; on a table without the copy the value is put together from the typed columns as Exment
+ * does (the reader): see PmPortalController::payloadIssues().
  */
 final class PortalLeanIssue
 {
@@ -35,25 +36,32 @@ final class PortalLeanIssue
     /** @var \Illuminate\Database\Eloquent\Model|null */
     protected $model;
 
+    /** @var (callable(array<string, mixed>): mixed)|null how the value is read from the row; null: the json decoded */
+    protected $reader;
+
     /**
      * @param array<string, mixed> $attributes
+     * @param (callable(array<string, mixed>): mixed)|null $reader
      */
-    public function __construct(array $attributes, \Illuminate\Database\Eloquent\Model $proto)
+    public function __construct(array $attributes, \Illuminate\Database\Eloquent\Model $proto, ?callable $reader = null)
     {
         $this->attributes = $attributes;
         $this->proto = $proto;
+        $this->reader = $reader;
     }
 
     /**
      * The rows of a query, light: the query keeps its select and its scopes.
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
+     * @param (callable(array<string, mixed>): mixed)|null $reader how the value is read from a row (a table
+     *     without the JSON copy, Exment 8.0: from its typed columns); null: the json decoded
      */
-    public static function fromQuery($query): \Illuminate\Support\Collection
+    public static function fromQuery($query, ?callable $reader = null): \Illuminate\Support\Collection
     {
         $proto = $query->getModel()->newInstance([], true);
-        return $query->toBase()->get()->map(function ($row) use ($proto) {
-            return new self((array) $row, $proto);
+        return $query->toBase()->get()->map(function ($row) use ($proto, $reader) {
+            return new self((array) $row, $proto, $reader);
         })->values();
     }
 
@@ -72,7 +80,8 @@ final class PortalLeanIssue
         if ($name === 'value') {
             if (!$this->isDecoded) {
                 $raw = $this->attributes['value'] ?? null;
-                $this->decoded = is_string($raw) ? json_decode($raw, true) : $raw;
+                $this->decoded = $this->reader !== null ? ($this->reader)($this->attributes)
+                    : (is_string($raw) ? json_decode($raw, true) : $raw);
                 $this->isDecoded = true;
             }
             return $this->decoded;
