@@ -273,10 +273,34 @@ try {
         }
     }
     ok($same, 'the payload is the same (' . strlen($a) . ' bytes)');
-    $lists = array_keys(array_filter((array) $new, function ($v) use ($count) {
-        return is_array($v) && count($v) === $count;
-    }));
-    ok(count($lists) > 0, 'the page lists the ' . $count . ' issues (' . implode(', ', $lists) . ')');
+    $paged = array_get((array) $new, 'paged');
+    if ($paged === null) {
+        $lists = array_keys(array_filter((array) $new, function ($v) use ($count) {
+            return is_array($v) && count($v) === $count;
+        }));
+        ok(count($lists) > 0, 'the page lists the ' . $count . ' issues (' . implode(', ', $lists) . ')');
+    } else {
+        // a project over exment.pmportal.paged_issues (1,000 by default): the page carries the first rows
+        // and the number of all; the others come in parts (GET {id}/issues?offset&limit)
+        $first = count((array) array_get((array) $new, 'issues', []));
+        ok(intval(array_get($paged, 'total')) === $count && $first === min(100, $count),
+            'the page (paged) carries the first ' . $first . ' of the ' . $count . ' issues', json_encode(array_diff_key((array) $paged, ['sum' => 1])) . ', ' . $first . ' rows');
+        $ids = [];
+        foreach ((array) array_get((array) $new, 'issues', []) as $r) {
+            $ids[intval($r['id'])] = true;
+        }
+        $chunk = max(1, intval(array_get($paged, 'chunk', 500)));
+        for ($offset = $first; $offset < $count + $chunk; $offset += $chunk) {
+            $res = json_decode(strval($controller->projectIssues(\Illuminate\Http\Request::create('/', 'GET', ['offset' => $offset, 'limit' => $chunk]), strval($project->id))->getContent()), true);
+            foreach ((array) ($res['issues'] ?? []) as $r) {
+                $ids[intval($r['id'])] = true;
+            }
+            if (count((array) ($res['issues'] ?? [])) < $chunk) {
+                break;
+            }
+        }
+        ok(count($ids) === $count, 'the first rows and the parts are the ' . $count . ' issues', strval(count($ids)));
+    }
 } finally {
     if (getenv('PM_KEEP') && isset($project->id)) {
         // kept for PM_PROJECT (a test site only: the project and its issues stay)
