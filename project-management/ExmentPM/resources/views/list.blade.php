@@ -271,14 +271,21 @@
     .pp-dash .pp-row .sts{order:2;width:auto;}
     .pp-dash .pp-row .due{order:3;width:auto;}
     .pp-dash .pp-row .sub{order:4;flex:1 1 100%;}
-    .pp-dash .pp-row .pa{order:4;flex:1 1 100%;max-width:none;}
 }
-/* the parent issue beside the subject (above it on a narrow panel); 「親ごと」 puts the rows of
-   each parent under a line of its own */
+/* the parent issue at the start of the second line, small and grey (the subject keeps its place
+   in the first line); 「親ごと」 puts the rows of each parent under a line of its own instead */
 .pp-dash .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
-.pp-dash .pp-row .pa{flex:0 1 auto;max-width:32%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--d-mute);}
-.pp-dash .pp-row .pa .k,.pp-dash .pp-pah .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
-.pp-dash.pp-bypa-on .pp-row .pa{display:none;}
+.pp-dash .pp-prow{border-bottom:1px solid var(--d-line2);}
+.pp-dash .pp-prow:last-child{border-bottom:0;}
+.pp-dash .pp-prow .pp-row{border-bottom:0;}
+.pp-dash .pp-prow:hover{background:var(--d-hover);}
+.pp-dash .pp-pline{display:flex;align-items:center;padding:0 16px 7px;margin-top:-4px;font-size:11.5px;min-width:0;}
+.pp-dash .pp-uline .pa,.pp-dash .pp-pline .pa{flex:0 1 auto;max-width:45%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--d-mute);}
+.pp-dash .pp-pline .pa{max-width:100%;}
+.pp-dash .pp-uline .pa:hover,.pp-dash .pp-pline .pa:hover,.pp-dash .pp-uline .pa:focus-visible,.pp-dash .pp-pline .pa:focus-visible{color:var(--d-text);text-decoration:underline;}
+.pp-dash .pa .k,.pp-dash .pp-pah .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
+.pp-dash.pp-bypa-on .pp-uline .pa,.pp-dash.pp-bypa-on .pp-pline{display:none;}
+@container ppl (max-width:420px){.pp-dash .pp-pline{padding:0 12px 7px;margin-top:0;}}
 .pp-dash .pp-pah{display:flex;align-items:baseline;gap:6px;padding:6px 16px 4px;font-size:12px;font-weight:700;background:#fbfcfd;border-bottom:1px solid var(--d-line2);}
 .pp-dash .pp-pah a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit;}
 .pp-dash .pp-pah a:hover{text-decoration:underline;}
@@ -480,27 +487,33 @@
                     <div class="pp-ubar"><a href="javascript:void(0);" id="pp-unread-all"><i class="fa fa-check"></i> {{ $t('read_all') }}</a></div>
                     @endif
                     @forelse($tabs[$key] as $row)
+                    @php $pa = $row['pa'] ?? null; @endphp
                     @if($key === 'unread')
                     <div class="pp-urow" data-id="{{ $row['id'] }}" data-read="{{ $row['read_url'] }}" data-reads="{{ $row['reads_url'] }}">
+                    @elseif($pa)
+                    {{-- a row with a parent issue: the row, then the parent on a line of its own under it --}}
+                    <div class="pp-prow">
                     @endif
-                    @php $pa = $row['pa'] ?? null; @endphp
                     <a class="pp-row" href="{{ $row['url'] }}" @if($pa) data-pa-id="{{ $pa['id'] }}" data-pa-k="{{ $pa['k'] }}" data-pa-s="{{ $pa['s'] }}" data-pa-u="{{ $pa['u'] }}" @endif>
                         <span class="pj" title="{{ $row['project'] }}">{{ $row['project'] }}</span>
                         <span class="key" title="{{ $row['key'] }}">{{ $row['key'] }}</span>
-                        {{-- the parent issue: its key and a short subject --}}
-                        @if($pa)<span class="pa" title="{{ PortalDefinition::trans('all.parent') }}: {{ $pa['k'] }} {{ $pa['s'] }}"><span class="pp-sr">{{ PortalDefinition::trans('all.parent') }}: </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">{{ $pa['k'] }}</span>{{ $pa['s'] }}</span>@endif
                         <span class="sub" title="{{ $row['subject'] }}">{{ $row['subject'] }}</span>
                         {{-- slots, filled or not, so the columns hold --}}
                         <span class="prs">@if($row['priority'])<span class="pr" style="background:{{ $row['priority']['c'] }}">{{ $row['priority']['l'] }}</span>@endif</span>
                         <span class="sts">@if($row['status'])<span class="st" style="background:{{ $row['status']['c'] }}">{{ $row['status']['l'] }}</span>@endif</span>
                         <span class="due {{ $row['late'] ? 'late' : ($row['soon'] ? 'soon' : '') }}">{{ $row['due_label'] }}</span>
                     </a>
-                    @if($key === 'unread')
-                        {{-- what happened since the last visit: who, when, what --}}
-                        <div class="pp-uline">
+                    @if($key === 'unread' || $pa)
+                        {{-- the second line, small and grey: first the parent issue (its key and subject, a
+                             link to it), so the subject above starts at one place in every row; then, in 未読,
+                             what happened since the last visit: who, when, what --}}
+                        <div class="{{ $key === 'unread' ? 'pp-uline' : 'pp-pline' }}">
+                            @if($pa)<a class="pa" href="{{ $pa['u'] }}" data-pp-aside data-pp-subject="{{ $pa['s'] }}" title="{{ PortalDefinition::trans('all.parent') }}: {{ $pa['k'] }} {{ $pa['s'] }}"><span class="pp-sr">{{ PortalDefinition::trans('all.parent') }}: </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">{{ $pa['k'] }}</span>{{ $pa['s'] }}</a>@endif
+                            @if($key === 'unread')
                             <span class="w">{{ $row['who'] }}</span><span class="at">{{ $row['at'] }}</span>
                             @if($row['chg'] !== '')<span class="chg" title="{{ $row['chg'] }}">{{ $row['chg'] }}</span>@endif
                             <button type="button" class="pp-uread" title="{{ $t('read_one') }}"><i class="fa fa-check"></i> {{ $t('read_one') }}</button>
+                            @endif
                         </div>
                     </div>
                     @endif
@@ -1292,15 +1305,23 @@
             sub.className = 'sub';
             sub.textContent = String(e.s || '');
             sub.title = sub.textContent;
-            a.appendChild(pj); a.appendChild(key);
-            // the parent issue, when the issue screen knew it (recentPush: pk, ps, pu)
+            a.appendChild(pj); a.appendChild(key); a.appendChild(sub);
+            // the parent issue, when the issue screen knew it (recentPush: pk, ps, pu): on a line
+            // of its own under the row, as in the other tabs
             if (e.pu && e.pk) {
                 a.setAttribute('data-pa-id', String(e.pu));
                 a.setAttribute('data-pa-k', String(e.pk));
                 a.setAttribute('data-pa-s', String(e.ps || ''));
                 a.setAttribute('data-pa-u', String(e.pu));
-                var pa = document.createElement('span');
+                var wrap = document.createElement('div');
+                wrap.className = 'pp-prow';
+                var line = document.createElement('div');
+                line.className = 'pp-pline';
+                var pa = document.createElement('a');
                 pa.className = 'pa';
+                pa.href = String(e.pu);
+                pa.setAttribute('data-pp-aside', '');
+                pa.setAttribute('data-pp-subject', String(e.ps || ''));
                 var paWord = document.getElementById('pp-bypa');
                 paWord = paWord ? String(paWord.getAttribute('data-parent') || '') : '';
                 pa.title = paWord + ': ' + String(e.pk) + ' ' + String(e.ps || '');
@@ -1315,9 +1336,11 @@
                 pk.textContent = String(e.pk);
                 pa.appendChild(sr); pa.appendChild(ic); pa.appendChild(document.createTextNode(' ')); pa.appendChild(pk);
                 pa.appendChild(document.createTextNode(String(e.ps || '')));
-                a.appendChild(pa);
+                line.appendChild(pa);
+                wrap.appendChild(a); wrap.appendChild(line);
+                body.appendChild(wrap);
+                return;
             }
-            a.appendChild(sub);
             body.appendChild(a);
         });
         count.textContent = String(body.children.length);
@@ -1337,11 +1360,11 @@
         var WORD = String(btn.getAttribute('data-parent') || '');
         function itemsOf(body) {
             return Array.prototype.filter.call(body.children, function (c) {
-                return c.classList.contains('pp-urow') || (c.tagName === 'A' && c.classList.contains('pp-row'));
+                return c.classList.contains('pp-urow') || c.classList.contains('pp-prow') || (c.tagName === 'A' && c.classList.contains('pp-row'));
             });
         }
         function paOf(item) {
-            var a = item.classList.contains('pp-urow') ? item.querySelector('a.pp-row') : item;
+            var a = item.classList.contains('pp-urow') || item.classList.contains('pp-prow') ? item.querySelector('a.pp-row') : item;
             return a && a.getAttribute('data-pa-id') ? { id: a.getAttribute('data-pa-id'), k: a.getAttribute('data-pa-k') || '', s: a.getAttribute('data-pa-s') || '', u: a.getAttribute('data-pa-u') || '' } : null;
         }
         function head(pa, n) {

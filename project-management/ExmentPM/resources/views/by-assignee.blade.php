@@ -61,7 +61,7 @@
 .pp-asg td.due .w{font-size:11px;color:var(--g-mute);}
 .pp-asg tr.late td.due .d,.pp-asg tr.late td.due .w{color:var(--g-red);font-weight:700;}
 .pp-asg td.up{white-space:nowrap;color:var(--g-mute);}
-/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+/* the parent issue, small under the subject (the subject keeps its place at the top); with 「親ごと」 a line of its own over its rows */
 .pp-asg .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 .pp-asg td.sub .pa{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--g-mute);}
 .pp-asg td.sub a.pa{color:var(--g-mute);}
@@ -234,7 +234,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
             if (home) { home.appendChild(openPop); } else { openPop = null; }
         }
     }
-    // The parent issue of a row, small above its subject: its key and a short subject, a link to it.
+    // The parent issue of a row, small under its subject: its key and a short subject, a link to it.
     function paLine(r) {
         if (!r.pa || !r.pa.u) { return ''; }
         return '<a class="pa" href="' + esc(r.pa.u) + '" data-pp-aside data-pp-subject="' + esc(r.pa.s) + '" title="' + esc(L.a_parent + ': ' + r.pa.k + ' ' + r.pa.s) + '">' +
@@ -284,7 +284,7 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
         function rowHtml(r) {
             return '<tr class="' + (r.late ? 'late' : '') + '">' + (withPj ? '<td class="pj">' + esc(r.project) + '</td>' : '') +
                 '<td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
-                '<td class="sub">' + (S.byPa ? '' : paLine(r)) + '<a href="' + esc(r.url) + '">' + esc(r.subject) + '</a></td>' +
+                '<td class="sub"><a href="' + esc(r.url) + '">' + esc(r.subject) + '</a>' + (S.byPa ? '' : paLine(r)) + '</td>' +
                 (withAs ? '<td class="as">' + esc((r.as || []).map(nameOf).join(', ')) + '</td>' : '') +
                 '<td>' + chip(r.status) + '</td>' +
                 '<td class="due"><span class="d">' + esc(r.due || '') + '</span>' + (r.due_label ? ' <span class="w">' + (r.late ? '<i class="fa fa-exclamation-circle"></i> ' : '') + esc(r.due_label) + '</span>' : '') + '</td>' +
