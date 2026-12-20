@@ -11,6 +11,8 @@
     "uri": "exment_pm_backlog",
     "batch_cron": "*/5 * * * *",
     "templates": false,
+    "storage_column_ready": true,
+    "storage_physical_only_ready": true,
     "route": [
         { "method": "get", "uri": "", "function": "index" },
         { "method": "get", "uri": "new", "function": "create" },
