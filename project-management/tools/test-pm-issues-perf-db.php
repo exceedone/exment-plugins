@@ -8,7 +8,10 @@
 // before, and "after", read light: from its JSON copy, or without the copy from its typed columns as
 // Exment puts a row together, the description left out (PortalDashboardTrait::$leanTyped; the same on a
 // JSON table). Checked: the page is the same both ways, and the project of many issues runs at most
-// PM_PERF_EXTRA (default 10) queries more than the one of few (no query per issue).
+// PM_PERF_EXTRA (default 10) queries more than the one of few (no query per issue), and an issue costs the
+// page at most PM_PERF_BYTES (default 400) bytes whatever its description (a project of PM_LONG_ISSUES,
+// default 1,000, issues of 15 KB descriptions). The page no longer carries the screens of the ten issues
+// changed last (their description and comments): those are left out of the comparison.
 //
 // Run inside a test Exment that has ExmentPM set up (install-smoke, docker-exment):
 //   cd /path/to/exment && php /path/to/project-management/tools/test-pm-issues-perf-db.php
@@ -46,6 +49,10 @@ $login = LoginUser::where('base_user_id', 1)->first();
 $big = max(100, intval(getenv('PM_ISSUES') ?: 3000));
 $small = 30;
 $extra = intval(getenv('PM_PERF_EXTRA') ?: 10);
+$longCount = max(10, intval(getenv('PM_LONG_ISSUES') ?: 1000));
+$longBytes = 15000;
+// the bytes of the page an issue may cost (a row of the list: the description does not travel)
+$perIssue = intval(getenv('PM_PERF_BYTES') ?: 400);
 $def = PortalDefinition::config();
 $is = $def['issue'];
 $issueTable = CustomTable::getEloquent(strval(array_get($def, 'issue_table')));
@@ -59,7 +66,7 @@ if (empty($users)) {
 }
 
 /** A project of $count issues (statuses, types, priorities, assignees, parents, milestones, categories, stars). */
-function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\CustomValue
+function pm_perf_project(int $count, string $name, int $descBytes = 0): \Exceedone\Exment\Model\CustomValue
 {
     global $projectTable, $issueTable, $is, $cols, $users, $def;
     $project = $projectTable->getValueModel();
@@ -133,7 +140,9 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
             array_get($is, 'parent') => ($i % 10 === 0) ? strval($base) : null,
             array_get($is, 'milestone') => ($milestones && $i % 2) ? $milestones[$i % count($milestones)] : null,
             array_get($is, 'category') => ($categories && $i % 3 === 0) ? [$categories[$i % count($categories)]] : null,
-            array_get($is, 'description') => str_repeat('A long description of the issue. ', 20 + $i % 30),
+            // about 1 KB, or $descBytes (a project of long issues)
+            array_get($is, 'description') => $descBytes > 0 ? substr(str_repeat('A long description of the issue, line ' . $i . ". ", intdiv($descBytes, 30) + 2), 0, $descBytes)
+                : str_repeat('A long description of the issue. ', 20 + $i % 30),
             $cols['subject_sub'] => ($i % 6 === 0) ? 'second line ' . $i : null,
             $cols['managers'] => ($i % 5 === 0) ? [1] : null,
         ], function ($v) { return $v !== null && $v !== '' && $v !== []; });
@@ -159,7 +168,7 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
         }
         $row['updated_at'] = date('Y-m-d H:i:s', strtotime('2026-12-01 00:00:00') + $i * 60);
         $rows[] = $row;
-        if (count($rows) === 500) {
+        if (count($rows) === ($descBytes > 0 ? 100 : 500)) {
             \DB::table($table)->insert($rows);
             $rows = [];
         }
@@ -212,8 +221,10 @@ function pm_perf_open($project, bool $old = false): array
     PortalTiming::start();
     $start = microtime(true);
     $out = (function ($project, $old) {
-        // old: a table with typed columns read whole, as before (PortalDashboardTrait::$leanTyped)
+        // old: a table with typed columns read whole, and the screens of the ten issues changed last
+        // in the page, as before (PortalDashboardTrait::$leanTyped, exment.pmportal.embed_details)
         $this->leanTyped = !$old;
+        config(['exment.pmportal.embed_details' => $old ? 10 : null]);
         list($payload, $json) = $this->wholePayload($project, true);
         $topbar = $this->topbarData(strval($project->id));
 
@@ -224,7 +235,8 @@ function pm_perf_open($project, bool $old = false): array
     arsort($sql);
 
     $page = $out[0];
-    unset($page['now']); // the time of building
+    // the time of building; the issue screens the old page carried (the same data, asked for by the list)
+    unset($page['now'], $page['details'], $page['features']['embedded']);
 
     return ['ms' => $ms, 'queries' => $count, 'bytes' => strlen($out[1]), 'timing' => PortalTiming::header(), 'sql' => $sql,
         'rows' => count((array) array_get($out[0], 'issues', [])), 'page' => json_encode($page, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)];
@@ -234,6 +246,7 @@ function pm_perf_open($project, bool $old = false): array
 try {
     $few = pm_perf_project($small, 'perf few');
     $many = pm_perf_project($big, 'perf many');
+    $long = pm_perf_project($longCount, 'perf long', $longBytes);
 
     $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
     $typed = class_exists($storage) && $storage::installed() && !$storage::fresh($issueTable)->isJson();
@@ -247,10 +260,12 @@ try {
         $runs[$label][$small] = pm_perf_open($few, $old);
         pm_perf_open($many, $old);
         $runs[$label][$big] = pm_perf_open($many, $old);
+        $runs[$label]['long'] = pm_perf_open($long, $old);
     }
     foreach ($runs as $label => $byCount) {
         foreach ($byCount as $n => $r) {
-            printf("     %-6s %5d issues: %7.0f ms  %4d queries  %8d bytes  %d rows\n", $label, $n, $r['ms'], $r['queries'], $r['bytes'], $r['rows']);
+            printf("     %-6s %5d issues%s: %7.0f ms  %4d queries  %8d bytes (%d a row)  %d rows\n", $label, $n === 'long' ? $longCount : $n,
+                $n === 'long' ? ' of ' . intdiv($longBytes, 1000) . ' KB' : '', $r['ms'], $r['queries'], $r['bytes'], intdiv($r['bytes'], max(1, $r['rows'])), $r['rows']);
         }
     }
     $parts = function (string $header) {
@@ -262,11 +277,13 @@ try {
         }
         return $out;
     };
-    $tb = $parts($runs['before'][$big]['timing']);
-    $ta = $parts($runs['after'][$big]['timing']);
-    echo "     the parts of the time for {$big} issues (Server-Timing):  before | after\n";
-    foreach (array_unique(array_merge(array_keys($tb), array_keys($ta))) as $k) {
-        printf("       %-18s %s | %s\n", $k, $tb[$k] ?? '-', $ta[$k] ?? '-');
+    foreach ([$big => $big . ' issues', 'long' => $longCount . ' issues of ' . intdiv($longBytes, 1000) . ' KB'] as $key => $what) {
+        $tb = $parts($runs['before'][$key]['timing']);
+        $ta = $parts($runs['after'][$key]['timing']);
+        echo "     the parts of the time for {$what} (Server-Timing):  before | after\n";
+        foreach (array_unique(array_merge(array_keys($tb), array_keys($ta))) as $k) {
+            printf("       %-18s %s | %s\n", $k, $tb[$k] ?? '-', $ta[$k] ?? '-');
+        }
     }
     $a = $runs['after'][$small];
     $b = $runs['after'][$big];
@@ -285,7 +302,15 @@ try {
         echo "       (none)\n";
     }
     ok($b['rows'] >= $big - 1, 'the page lists the ' . $big . ' issues', strval($b['rows']));
-    ok($runs['before'][$big]['page'] === $b['page'] && $runs['before'][$small]['page'] === $a['page'], 'the page is the same before and after (' . strlen(strval($b['page'])) . ' bytes)');
+    $l = $runs['after']['long'];
+    ok($runs['before'][$big]['page'] === $b['page'] && $runs['before'][$small]['page'] === $a['page'] && $runs['before']['long']['page'] === $l['page'],
+        'the page is the same before and after, but the issue screens it no longer carries (' . strlen(strval($b['page'])) . ' bytes)');
+    $rowOf = function (array $r) {
+        return intdiv($r['bytes'], max(1, $r['rows']));
+    };
+    ok($rowOf($l) <= $perIssue && $rowOf($b) <= $perIssue, 'an issue costs the page at most ' . $perIssue . ' bytes, whatever its description: '
+        . $rowOf($b) . ' (1 KB), ' . $rowOf($l) . ' (' . intdiv($longBytes, 1000) . ' KB)', $rowOf($b) . ' / ' . $rowOf($l));
+    ok($l['bytes'] < $longCount * 1000, 'the descriptions do not travel with the page (' . $l['bytes'] . ' bytes for ' . $longCount . ' issues of ' . intdiv($longBytes, 1000) . ' KB)');
     ok($b['queries'] - $a['queries'] <= $extra, 'no query per issue: ' . $b['queries'] . ' queries for ' . $big . ' issues, ' . $a['queries'] . ' for ' . $small . ' (at most ' . $extra . ' more)',
         ($b['queries'] - $a['queries']) . ' more');
 } catch (\Throwable $e) {

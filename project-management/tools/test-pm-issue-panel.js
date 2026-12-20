@@ -1184,7 +1184,7 @@ test('what a request costs before its own work is in the Server-Timing header; t
     const names = i18n.slice(i18n.indexOf('public static function masterNames(): array'), i18n.indexOf('protected static function readMasterNames(): array'));
     assert.ok(names.indexOf('strval(\\Exment::getUserId())') > 0 && names.indexOf('static::locale()') > 0, 'a reader\'s own copy, for a language');
     assert.ok(names.indexOf("selectRaw('count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')") > 0 && names.indexOf('addMinutes(10)') > 0, 'a change of a master table is seen at once');
-    assert.ok(ctl.indexOf("config('exment.pmportal.embed_details', 10)") > 0, 'the page carries the screens of the ten issues changed last');
+    assert.ok(ctl.indexOf("config('exment.pmportal.embed_details', 0)") > 0, 'the page carries no issue screen (description, comments): the list asks for those of its rows');
 });
 
 test('the script is one of the portal\'s assets, read by the top bar before its own; the words in every language', () => {
