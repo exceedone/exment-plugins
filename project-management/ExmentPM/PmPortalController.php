@@ -5429,7 +5429,10 @@ class PmPortalController extends AdminControllerBase
             ->select($key . ' as pp_ref')
             ->distinct()
             ->pluck('pp_ref')
-            ->map('strval')
+            // not map('strval'): map() passes the key too, and strval() takes one argument (ArgumentCountError)
+            ->map(function ($v) {
+                return strval($v);
+            })
             ->all();
 
         return $rows->filter(function ($row) use ($used) {
@@ -5612,7 +5615,9 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $used = $issues->flatMap(function ($issue) use ($issue_column) {
-            return collect((array) array_get($issue->value, $issue_column, []))->map('strval');
+            return collect((array) array_get($issue->value, $issue_column, []))->map(function ($v) {
+                return strval($v);
+            });
         })->unique();
 
         // $used was computed and then ignored: every row of the table was
