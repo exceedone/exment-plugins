@@ -24,8 +24,8 @@ class Report
         $to = $end->format('Y-m-d H:i:s');
 
         $created = Tickets::query()->whereBetween('created_at', [$from, $to])->get();
-        $resolved = Tickets::query()->whereBetween('value->resolved_at', [$from, $to])->get();
-        $open = Tickets::query()->whereIn('value->status', Its::ACTIVE_STATUSES)->get();
+        $resolved = Tickets::query()->whereBetween(Its::key(Its::T_TICKET, 'resolved_at'), [$from, $to])->get();
+        $open = Tickets::query()->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->get();
         // IT support or the inquiries only; a ticket of no box is IT
         if (isset(Queue::GROUPS[$group])) {
             $in = function ($t) use ($group) {
@@ -66,12 +66,12 @@ class Report
         // Work time by customer from the messages of the month.
         $minutesByTicket = [];
         foreach (Its::table(Its::T_MESSAGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-            ->where('parent_type', Its::T_TICKET)->whereBetween('created_at', [$from, $to])->get(['parent_id', 'value']) as $m) {
+            ->where('parent_type', Its::T_TICKET)->whereBetween('created_at', [$from, $to])->get(Its::valueSelect(Its::T_MESSAGE, ['parent_id', 'value'])) as $m) {
             $minutesByTicket[$m->parent_id] = ($minutesByTicket[$m->parent_id] ?? 0) + intval(array_get($m->value, 'time_spent', 0));
         }
         $ticketCustomer = [];
         if (!empty($minutesByTicket)) {
-            foreach (Tickets::query()->whereIn('id', array_keys($minutesByTicket))->get(['id', 'value']) as $t) {
+            foreach (Tickets::query()->whereIn('id', array_keys($minutesByTicket))->get(Its::valueSelect(Its::T_TICKET, ['id', 'value'])) as $t) {
                 $ticketCustomer[$t->id] = strval(array_get($t->value, 'customer'));
             }
         }
@@ -167,7 +167,7 @@ class Report
         }
         arsort($byAgent);
 
-        $deflect = Its::table(Its::T_KNOWLEDGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->public', '1')->get();
+        $deflect = Its::table(Its::T_KNOWLEDGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key(Its::T_KNOWLEDGE, 'public'), '1')->get();
 
         return [
             'kpi' => [

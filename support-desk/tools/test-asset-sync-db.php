@@ -85,7 +85,7 @@ try {
         && array_get($web->value, 'source') === 'mackerel:' . $conn->id && array_get($web->value, 'external_id') === '2eQGEaLxibb' && array_get($web->value, 'sync_state') === 'active');
     $check('the people\'s fields kept', array_get($web->value, 'note') === 'keep me' && array_get($web->value, 'name') === 'web01');
     $check('link only: no asset made for db01', $results['3fRHFbMyjcc']->kind === 'skipped' && count($results['3fRHFbMyjcc']->notes) === 1
-        && $q()->where('value->external_id', '3fRHFbMyjcc')->count() === 0);
+        && $q()->where($I::key($I::T_ASSET, 'external_id'), '3fRHFbMyjcc')->count() === 0);
     $check('the same values again: nothing written', $mk->write($mapping, $page->items[0], false)->kind === 'unchanged');
     $check('the messages hold no key', strpos(json_encode(array_map(function ($r) { return $r->notes; }, $results)), 'SECRET') === false);
 
@@ -97,7 +97,7 @@ try {
     $mapping->options = ['connector' => ['asset_mode' => 'create', 'asset_customers' => 'Shop=C-SHOP']];
     $mapping->save();
     $dry = $mk->write($mapping, $page->items[1], true);
-    $check('a dry run makes nothing', $dry->kind === 'created' && $q()->where('value->external_id', '3fRHFbMyjcc')->count() === 0);
+    $check('a dry run makes nothing', $dry->kind === 'created' && $q()->where($I::key($I::T_ASSET, 'external_id'), '3fRHFbMyjcc')->count() === 0);
     $made = $mk->write($mapping, $page->items[1], false);
     $db = $q()->find($made->customValueId);
     $check('create: a new asset, its customer by the service', $made->kind === 'created' && isset($db) && array_get($db->value, 'name') === 'db01.example.invalid'
