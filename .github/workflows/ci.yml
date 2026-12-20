@@ -16,7 +16,7 @@ name: ci
 # that the Exment 8.0 jobs of install-smoke install, e.g. a release candidate branch (rc/8.0.0-rc14). The
 # other jobs run as on a pull request. "physical_only": the Exment 8.0 jobs of install-smoke run with
 # EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 (every table keeps no JSON copy of its single-valued columns), to find the
-# plugins that still read or write the JSON `value` straight; the ExmentPM data migration step is left out then.
+# plugins that still read or write the JSON `value` straight; the ExmentPM data migration checks those tables too.
 on:
   pull_request:
   push:
@@ -894,12 +894,11 @@ jobs:
       # again; each time Exment must read every row as before, and the typed columns must hold what Exment's
       # own projection makes of the JSON. It removes the data of ExmentPM: the last step on this site.
       - name: ExmentPM data migration (JSON tables and typed columns)
-        if: ${{ env.FORCE_PHYSICAL_ONLY != '1' }}
         working-directory: docker-exment
         run: |
           for phase in prepare json check physical check timing links shared; do
             echo "== $phase"
-            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
+            docker compose -f docker-compose.yml exec -T -e PM_MIGRATE_TEST=1 -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" php php _smoke/pm-migrate.php "$phase" _smoke/out/pm-migrate
           done
 
       - name: The table of the plugins (job summary)

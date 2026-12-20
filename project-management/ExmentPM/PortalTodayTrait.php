@@ -595,7 +595,7 @@ trait PortalTodayTrait
             for ($try = 1; $try <= 5; $try++) {
                 $code = PortalInbox::code($me, $try);
                 $taken = $this->project_table->getValueModel()->newQueryWithoutScopes()
-                    ->where('value->' . $keyColumn, $code)->exists();
+                    ->where(PortalValueKey::key($this->project_table, $keyColumn), $code)->exists();
                 if ($taken) {
                     continue;
                 }

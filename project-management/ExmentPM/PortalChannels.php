@@ -432,7 +432,7 @@ class PortalChannels
             return;
         }
         $statusColumn = strval(array_get(PortalDefinition::config(), 'issue.status', 'status'));
-        $old = $issue->exists ? (array) $issue->getOriginal('value') : [];
+        $old = $issue->exists ? PortalValueKey::originalValue($issue) : [];
         static::$before[spl_object_id($issue)] = [
             'new' => !$issue->exists,
             'status' => $issue->exists ? strval(array_get($old, $statusColumn, '')) : null,

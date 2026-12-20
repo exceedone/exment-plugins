@@ -292,7 +292,7 @@ trait PortalDashboardTrait
         // list), so that the 40 shown do not depend on how the database reads them.
         $byDue = function ($query) use ($due_key) {
             // sorted over the ids: a row with a body of 150,000 characters does not fit MySQL's sort buffer
-            return static::takeSorted($query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc'), static::$dash_list_limit);
+            return static::takeSorted($query->orderByRaw('CASE WHEN ' . PortalValueKey::emptySql($due_key) . " THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc'), static::$dash_list_limit);
         };
 
         // Both filter every open issue on columns computed from its JSON;

@@ -304,10 +304,14 @@ class LightApiController
         // flag rather than on the method: getIndexColumnName() adds the
         // column to the table when it is missing, so asking an unindexed
         // column for its name alters the schema as a side effect.
-        $index = $column->index_enabled ? $column->getIndexColumnName() : null;
+        $index = PortalValueKey::indexKey($column);
         if ($index) {
             $model->where(function ($w) use ($index) {
-                $w->whereNull($index)->orWhere($index, '');
+                $w->whereNull($index);
+                // a typed column (Exment 8.0) holds NULL for nothing; a date there cannot be compared with ''
+                if (!PortalValueKey::isTypedKey($index)) {
+                    $w->orWhere($index, '');
+                }
             });
 
             return;
@@ -316,6 +320,16 @@ class LightApiController
         // JSON_UNQUOTE answers SQL NULL for a key that was never written and
         // the four letter string "null" for one written as json null, so both
         // have to be named.
+        // On a table without the JSON copy (Exment 8.0) the value is only in its typed column.
+        $typed = PortalValueKey::typed($column->custom_table_cache, strval($column->column_name));
+        if ($typed !== null) {
+            $sql = strval(PortalValueKey::sql($column->custom_table_cache, strval($column->column_name)));
+            $model->where(function ($w) use ($sql) {
+                $w->whereRaw($sql . ' IS NULL')->orWhereRaw('CAST(' . $sql . " AS CHAR) IN ('', 'null')");
+            });
+
+            return;
+        }
         $path = '$."' . $column->column_name . '"';
         $model->where(function ($w) use ($path) {
             $w->whereRaw('JSON_UNQUOTE(JSON_EXTRACT(value, ?)) IS NULL', [$path])
@@ -340,7 +354,7 @@ class LightApiController
 
         if (CustomColumn::getEloquent('display_order', $table) !== null) {
             return $model
-                ->orderByRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$.display_order')) AS UNSIGNED) asc")
+                ->orderByRaw('CAST(' . PortalValueKey::sql($table, 'display_order') . ' AS UNSIGNED) asc')
                 ->orderBy('id');
         }
 
@@ -1379,7 +1393,10 @@ class LightApiController
             // the index name regardless produces SQL against a column that
             // was never created, which used to abort the whole delete.
             if ($column->index_enabled) {
-                $query->where($column->getIndexColumnName(), strval($row->id));
+                $query->where(PortalValueKey::indexKey($column), strval($row->id));
+            } elseif (!$column->isMultipleEnabled() && PortalValueKey::typed($owner, strval($column->column_name)) !== null) {
+                // a single value on a table without the JSON copy (Exment 8.0): its typed column
+                $query->where(PortalValueKey::key($owner, strval($column->column_name)), strval($row->id));
             } else {
                 $query->whereJsonContains("value->{$column->column_name}", strval($row->id));
             }
@@ -1601,7 +1618,7 @@ class LightApiController
         $key = $column->getQueryKey();
         $ids = array_map('strval', $projects);
         $model->where(function ($w) use ($key, $ids) {
-            $w->whereNull($key)->orWhere($key, '')->orWhereIn($key, $ids);
+            PortalValueKey::whereBlank($w, $key)->orWhereIn($key, $ids);
         });
     }
 
@@ -2003,6 +2020,10 @@ class LightApiController
             $idx = $this->indexColumn($c);
             if ($idx) {
                 is_array($val) ? $model->whereIn($idx, $val) : $model->where($idx, $val);
+            } elseif (!$c->isMultipleEnabled() && PortalValueKey::typed($table, strval($c->column_name)) !== null) {
+                // a single value on a table without the JSON copy (Exment 8.0): its typed column
+                $key = PortalValueKey::key($table, strval($c->column_name));
+                is_array($val) ? $model->whereIn($key, $val) : $model->where($key, $val);
             } else {
                 $model->whereJsonContains("value->{$c->column_name}", $val);
             }
@@ -2077,12 +2098,7 @@ class LightApiController
      */
     protected function indexColumn(CustomColumn $column): ?string
     {
-        if (!$column->index_enabled) {
-            return null;
-        }
-        $name = $column->getIndexColumnName();
-
-        return is_string($name) && $name !== '' ? $name : null;
+        return PortalValueKey::indexKey($column);
     }
 
     /**

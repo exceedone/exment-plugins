@@ -137,12 +137,122 @@ class MigrateSchema
         if ($table === null) {
             return null;
         }
-        // StorageWriteGate::DUAL_WRITE: the typed columns are written with the JSON
-        if ($gate::classify($gate::lock($table), $table) !== 'dual_write') {
+        // StorageWriteGate::DUAL_WRITE: the typed columns are written with the JSON;
+        // StorageWriteGate::SHADOW_FREE: the typed columns are written and the JSON keeps no copy of them
+        $mode = $gate::classify($gate::lock($table), $table);
+        if ($mode === 'shadow_free') {
+            return static::shadowFreeProjector($table);
+        }
+        if ($mode !== 'dual_write') {
             return null;
         }
 
         return static::compiledProjector($table);
+    }
+
+    /**
+     * The row as Exment writes it into a table whose JSON "value" keeps no copy of the single-valued columns (Exment
+     * 8.0, physical-only: StorageBulkWrite::insertRows): the typed columns and value_original made by Exment's own
+     * projection, and the JSON without the single-valued columns that have a typed column. Written as the JSON of the
+     * bundle, every value of such a row would be left out of its typed columns, and the reads of Exment (which read
+     * the typed columns of such a table) would see the row empty.
+     *
+     * Projection::of for each row (not the compiled projector): on a table without the copy the typed columns are the
+     * only place of a value, so each cell goes through exactly what a save of Exment does with it (a text whose JSON is
+     * null included).
+     *
+     * @param \Exceedone\Exment\Model\CustomTable $table
+     * @return \Closure (array $row): array
+     */
+    protected static function shadowFreeProjector($table): \Closure
+    {
+        $projection = '\\Exceedone\\Exment\\Services\\Storage\\Projection';
+        if (!class_exists($projection) || !method_exists($projection, 'withoutTyped') || !method_exists($projection, 'encodeObject')) {
+            // an Exment that writes rows without the copy has these; without them nothing could be written right
+            throw new MigrateException('The table ' . strval($table->table_name) . ' keeps no JSON copy of its values and this Exment cannot write such rows.');
+        }
+
+        return function (array $row) use ($table, $projection): array {
+            $json = $projection::decode($row['value'] ?? null);
+            $projected = $projection::of($table, $json);
+            foreach ($projected->typed() as $pcol => $typed) {
+                $row[$pcol] = $typed;
+            }
+            $original = $projected->original();
+            $row[static::STORAGE_VALUE_ORIGINAL] = empty($original) ? null : json_encode($original);
+            $row['value'] = $projection::encodeObject($projection::withoutTyped($table, $json));
+
+            return $row;
+        };
+    }
+
+    /**
+     * Whether the rows of a table may have no JSON copy of the single-valued columns (Exment 8.0: a table on typed
+     * columns only, or one whose copy is being taken out). Their "value" then has to be completed from the typed
+     * columns before it is read (completeRow). False on an Exment without the typed columns.
+     *
+     * @param int $tableId
+     * @return bool
+     */
+    public static function lacksCopy(int $tableId): bool
+    {
+        $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+        if (!class_exists($rows) || !method_exists($rows, 'lackCopy')) {
+            return false;
+        }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableId);
+
+        return $table !== null && $rows::lackCopy($table);
+    }
+
+    /**
+     * A row read with the readColumns (or valueColumns) of describe(), as it would be on a table that keeps the JSON
+     * copy: on a table without the copy its "value" completed from its typed columns and value_original (in their
+     * stored form: an encrypted column stays encrypted, as in the copy), and those columns taken out of the row (they
+     * are made again by the import, from the JSON, on the site it goes to). Every other row as it is.
+     *
+     * @param array<string, mixed> $desc describe()
+     * @param array<string, mixed>|object $row
+     * @return array<string, mixed>
+     */
+    public static function completeRow(array $desc, $row): array
+    {
+        $row = (array)$row;
+        if (empty($desc['lacksCopy'])) {
+            return $row;
+        }
+        $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(intval($desc['id']));
+        if ($table !== null && array_key_exists(static::STORAGE_VALUE_ORIGINAL, $row)) {
+            $value = $rows::storedValue($table, $row);
+            $row['value'] = $value === null ? null : json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+        foreach (array_keys($row) as $column) {
+            if (static::isStorageColumn(strtolower(strval($column)))) {
+                unset($row[$column]);
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * The key of one column of a table in a query on its value table (DB::table(...)->where($key, ...)): Exment's
+     * ValueKey where there is one (the typed column on a table without the JSON copy, the JSON path otherwise), the JSON
+     * path on an older Exment.
+     *
+     * @param string $tableName
+     * @param string $column
+     * @return string|\Illuminate\Database\Query\Expression
+     */
+    public static function valueKey(string $tableName, string $column)
+    {
+        $valueKey = '\\Exceedone\\Exment\\Services\\Storage\\ValueKey';
+        if (class_exists($valueKey)) {
+            return $valueKey::of($tableName, $column);
+        }
+
+        return DB::raw("json_unquote(json_extract(`value`, '$.\"" . str_replace(['\\', '"', "'"], '', $column) . "\"'))");
     }
 
     /**
@@ -279,6 +389,16 @@ class MigrateSchema
             }
         }
 
+        // what is read with "value": on a table without the JSON copy of the single-valued columns (Exment 8.0) also
+        // its typed columns and value_original, from which completeRow() makes the whole "value" again
+        $lacksCopy = static::lacksCopy(intval($table->id));
+        $valueColumns = ['value'];
+        if ($lacksCopy) {
+            $rows = '\\Exceedone\\Exment\\Services\\Storage\\ShadowFreeRows';
+            $valueColumns = $rows::valueColumns(\Exceedone\Exment\Model\CustomTable::getEloquent(intval($table->id)), $physical);
+        }
+        $readColumns = array_values(array_unique(array_merge($dataColumns, array_diff($valueColumns, ['value']))));
+
         return static::$described[$tableName] = [
             'id' => intval($table->id),
             'table_name' => $tableName,
@@ -286,6 +406,11 @@ class MigrateSchema
             'physical' => $physical,
             'columns' => $columns,
             'dataColumns' => $dataColumns,
+            // the columns to read a whole row with (dataColumns, and the typed columns when the table lacks the copy),
+            // and those to read its "value" with; the rows read go through completeRow()
+            'lacksCopy' => $lacksCopy,
+            'readColumns' => $readColumns,
+            'valueColumns' => $valueColumns,
             'userColumns' => $userColumns,
             'orgColumns' => $orgColumns,
             // column_name => id of the table it points to

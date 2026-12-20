@@ -20,7 +20,9 @@ use Illuminate\Support\Facades\Storage;
  * Eloquent event, plugin validator, notification or auto number runs and every
  * created_at, revision and comment stays as it was. On a table whose values are
  * also kept in typed columns (Exment 8.0), each row gets them from its JSON
- * through Exment's own projection, in the same INSERT (MigrateSchema::storageProjector). That only works on tables
+ * through Exment's own projection, in the same INSERT (MigrateSchema::storageProjector); on a table that keeps no
+ * JSON copy of its single-valued columns (Exment 8.0, physical-only) they are then left out of the JSON written,
+ * as Exment writes such a row. That only works on tables
  * that are empty, which is checked first; the one exception is the master
  * lists (status, issue type, priority, resolution), which the portal may have
  * seeded and which are compared with the bundle instead.
@@ -403,7 +405,10 @@ class Importer
     protected function planMaster(string $role, array $desc, string $masterMode): void
     {
         $name = $desc['table_name'];
-        $here = DB::table($desc['physical'])->select($desc['dataColumns'])->get();
+        // read as a table with the JSON copy reads (a table on typed columns only: its "value" completed)
+        $here = DB::table($desc['physical'])->select($desc['readColumns'])->get()->map(function ($row) use ($desc) {
+            return (object)MigrateSchema::completeRow($desc, $row);
+        });
         if ($here->isEmpty()) {
             $this->masterPlan[$role] = 'insert';
 
@@ -476,10 +481,10 @@ class Importer
         foreach (array_chunk($codes, static::CHUNK) as $chunk) {
             $rows = DB::table($desc['physical'])
                 ->whereNull('deleted_at')
-                ->whereIn(DB::raw("json_unquote(json_extract(`value`, '$.\"user_code\"'))"), $chunk)
-                ->get(['id', 'value']);
+                ->whereIn(MigrateSchema::valueKey(MigrateSchema::USER_TABLE, 'user_code'), $chunk)
+                ->get(array_merge(['id'], $desc['valueColumns']));
             foreach ($rows as $row) {
-                $value = json_decode(strval($row->value), true);
+                $value = json_decode(strval(MigrateSchema::completeRow($desc, $row)['value'] ?? ''), true);
                 if (is_array($value) && isset($value['user_code'])) {
                     $found[strval($value['user_code'])] = intval($row->id);
                 }

@@ -618,7 +618,7 @@ class PortalUpgrade
         }
         $template = CustomTable::getEloquent('mail_template');
         $mail = isset($template)
-            ? $template->getValueModel()->where('value->mail_key_name', 'data_saved_notify')->first()
+            ? $template->getValueModel()->where(PortalValueKey::key($template, 'mail_key_name'), 'data_saved_notify')->first()
             : null;
 
         $created = 0;
@@ -849,7 +849,7 @@ class PortalUpgrade
 
         $order = array_get(PortalSchema::COLUMNS, 'status.order');
         if (isset($order) && CustomColumn::getEloquent($order, $target) !== null) {
-            $query->orderByRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$." . $order . "')) AS UNSIGNED) asc");
+            $query->orderByRaw('CAST(' . PortalValueKey::sql($target, $order) . ' AS UNSIGNED) asc');
         }
 
         $row = $query->orderBy('id')->first();
@@ -2545,14 +2545,16 @@ class PortalUpgrade
         // An indexed column is a real database column, so prefer it; a table
         // whose index has not been built yet still matches through the JSON.
         $custom_column = CustomColumn::getEloquent($column, $table);
-        $index = isset($custom_column) && method_exists($custom_column, 'getIndexColumnName')
+        // A table without the JSON copy (Exment 8.0): its index column is empty, the value is in its typed column.
+        $typed = PortalValueKey::typed($table, $column);
+        $index = $typed === null && isset($custom_column) && method_exists($custom_column, 'getIndexColumnName')
             ? $custom_column->getIndexColumnName()
             : null;
 
         if ($index) {
             $query->where($index, $name);
         } else {
-            $query->where('value->' . $column, $name);
+            $query->where(PortalValueKey::key($table, $column), $name);
         }
 
         if (isset($parent)) {

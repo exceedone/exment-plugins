@@ -300,7 +300,7 @@ class PortalDealProject
         for ($i = 2; $i < 100; $i++) {
             // every project, deleted ones too (without the scopes: the permission and the trash)
             $taken = $projects->getValueModel()->newQueryWithoutScopes()
-                ->where('value->' . $column, $code)->exists();
+                ->where(PortalValueKey::key($projects, $column), $code)->exists();
             if (!$taken) {
                 return $code;
             }

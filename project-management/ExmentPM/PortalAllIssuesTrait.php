@@ -254,7 +254,7 @@ trait PortalAllIssuesTrait
         $due = strval($request->query('due', ''));
         $week = \Carbon\Carbon::parse($today)->addDays(6)->format('Y-m-d');
         if ($due === 'overdue') {
-            $query->whereNotNull($due_key)->where($due_key, '<>', '')->where($due_key, '<', $today);
+            PortalValueKey::whereFilled($query, $due_key)->where($due_key, '<', $today);
             if (!empty($done_ids)) {
                 $this->dashboardWhereOpen($query, $status_key, $done_ids);
             }
@@ -264,7 +264,7 @@ trait PortalAllIssuesTrait
             $query->where($due_key, '>=', $today)->where($due_key, '<=', $week);
         } elseif ($due === 'none') {
             $query->where(function ($q) use ($due_key) {
-                $q->whereNull($due_key)->orWhere($due_key, '');
+                PortalValueKey::whereBlank($q, $due_key);
             });
         }
 
@@ -320,7 +320,7 @@ trait PortalAllIssuesTrait
                 break;
             default:
                 // no due date last, whichever way
-                $query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key $dir")->orderBy('id', 'desc');
+                $query->orderByRaw('CASE WHEN ' . PortalValueKey::emptySql($due_key) . " THEN 1 ELSE 0 END, $due_key $dir")->orderBy('id', 'desc');
         }
 
         if ($forExport) {

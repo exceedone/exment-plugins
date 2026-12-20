@@ -555,7 +555,7 @@ class PmPortalController extends AdminControllerBase
         }
 
         return $this->project_table->getValueModel()
-            ->whereIn('value->' . $column, array_unique([$code, strtoupper($code), strtolower($code)]))
+            ->whereIn(PortalValueKey::key($this->project_table, $column), array_unique([$code, strtoupper($code), strtolower($code)]))
             ->get()
             ->first(function ($row) {
                 return $row->enableAccess() === true;
@@ -2461,7 +2461,7 @@ class PmPortalController extends AdminControllerBase
                     continue;
                 }
                 $hit = $this->issue_table->getValueModel()->query()->withoutGlobalScopes()
-                    ->whereIn('value->' . $column, array_unique([$alias, strtoupper($alias), strtolower($alias)]))
+                    ->whereIn(PortalValueKey::key($this->issue_table, $column), array_unique([$alias, strtoupper($alias), strtolower($alias)]))
                     ->where('id', '<>', $issue->id)->exists();
                 if ($hit) {
                     return $this->messageError(422, 'alias_taken');
@@ -4261,13 +4261,13 @@ class PmPortalController extends AdminControllerBase
             return null;
         }
         if ($column->index_enabled) {
-            return '`' . $column->getIndexColumnName() . '`';
-        }
-        if (!preg_match('/^[A-Za-z0-9_]+$/', $name)) {
-            return null;
+            // the index column, or the typed column on a table without the JSON copy (Exment 8.0)
+            $key = strval(PortalValueKey::indexKey($column));
+            return $key === '' ? null : PortalValueKey::wrap($key);
         }
 
-        return "JSON_UNQUOTE(JSON_EXTRACT(`value`, '$.\"" . $name . "\"'))";
+        // the JSON path, or the typed column on a table without the JSON copy (Exment 8.0)
+        return PortalValueKey::sql($this->issue_table, $name);
     }
 
     /**
@@ -5429,7 +5429,10 @@ class PmPortalController extends AdminControllerBase
             ->select($key . ' as pp_ref')
             ->distinct()
             ->pluck('pp_ref')
-            ->map('strval')
+            // not map('strval'): map() passes the key too, and strval() takes one argument (ArgumentCountError)
+            ->map(function ($v) {
+                return strval($v);
+            })
             ->all();
 
         return $rows->filter(function ($row) use ($used) {
@@ -5612,7 +5615,9 @@ class PmPortalController extends AdminControllerBase
             return [];
         }
         $used = $issues->flatMap(function ($issue) use ($issue_column) {
-            return collect((array) array_get($issue->value, $issue_column, []))->map('strval');
+            return collect((array) array_get($issue->value, $issue_column, []))->map(function ($v) {
+                return strval($v);
+            });
         })->unique();
 
         // $used was computed and then ignored: every row of the table was
@@ -5657,9 +5662,9 @@ class PmPortalController extends AdminControllerBase
 
         return $query->where(function ($w) use ($column, $projectId, $ids) {
             if ($column->index_enabled) {
-                $w->where($column->getIndexColumnName(), strval($projectId));
+                $w->where(PortalValueKey::indexKey($column), strval($projectId));
             } else {
-                $w->where('value->' . $column->column_name, strval($projectId));
+                $w->where(PortalValueKey::key($column->custom_table_cache, strval($column->column_name)), strval($projectId));
             }
             if ($ids) {
                 $w->orWhereIn('id', $ids);

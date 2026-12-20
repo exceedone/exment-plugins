@@ -569,7 +569,7 @@ class PortalAttributes
         if (empty($defs)) {
             return;
         }
-        $stored = $issue->exists ? array_get((array) $issue->getOriginal('value'), $column) : '';
+        $stored = $issue->exists ? array_get(PortalValueKey::originalValue($issue), $column) : '';
         [$json, $errors] = static::check($defs, $value[$column], $stored, null, (bool) $issue->exists);
         $now = is_array($value[$column]) ? strval(json_encode($value[$column], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : strval($value[$column]);
         if (empty($errors) && $json !== $now) {

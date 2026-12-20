@@ -347,7 +347,7 @@ class PortalRules
         try {
             $query = $table->getValueModel()->newQuery()
                 ->withoutGlobalScope(CustomValueModelScope::class)
-                ->selectRaw('id, JSON_UNQUOTE(JSON_EXTRACT(value, ?)) as pm_parent', ['$."' . $column . '"']);
+                ->selectRaw('id, ' . (PortalValueKey::sql($table, $column) ?? 'NULL') . ' as pm_parent');
             if (!is_nullorempty($projectId)) {
                 $query->where('parent_type', strval(array_get($def, 'project_table')))->where('parent_id', $projectId);
             }
@@ -1536,9 +1536,10 @@ class PortalRules
         try {
             return $table->getValueModel()->newQuery()
                 ->withoutGlobalScope(CustomValueModelScope::class)
-                ->where(function ($query) use ($column, $ids) {
+                ->where(function ($query) use ($table, $column, $ids) {
+                    $key = PortalValueKey::key($table, $column);
                     foreach ($ids as $id) {
-                        $query->orWhere('value->' . $column, strval($id));
+                        $query->orWhere($key, strval($id));
                     }
                 })
                 ->pluck('id')->map(function ($v) {
@@ -1560,7 +1561,7 @@ class PortalRules
         try {
             return intval($table->getValueModel()->newQuery()
                 ->withoutGlobalScope(CustomValueModelScope::class)
-                ->where('value->' . $column, strval($id))
+                ->where(PortalValueKey::key($table, $column), strval($id))
                 ->count());
         } catch (\Throwable $e) {
             \Log::warning('PmPortal reference count failed: ' . $e->getMessage());
@@ -1657,14 +1658,14 @@ class PortalRules
             // the json would not.
             $custom = CustomColumn::getEloquent($column, $table);
             if (isset($custom) && $custom->index_enabled
-                && $base()->where($custom->getIndexColumnName(), $code)->sharedLock()->value('id') !== null) {
+                && $base()->where(PortalValueKey::indexKey($custom), $code)->sharedLock()->value('id') !== null) {
                 return true;
             }
 
             // Then by the stored value itself, which also finds keys written
             // in lower case before the format rule existed.
             return $base()
-                ->whereRaw('UPPER(JSON_UNQUOTE(JSON_EXTRACT(value, ?))) = ?', ['$."' . $column . '"', mb_strtoupper($code)])
+                ->whereRaw('UPPER(' . (PortalValueKey::sql($table, $column) ?? 'NULL') . ') = ?', [mb_strtoupper($code)])
                 ->exists();
         } catch (\Throwable $e) {
             \Log::warning('PmPortal project code check failed: ' . $e->getMessage());

@@ -90,11 +90,14 @@ class PortalRecurrence
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
         $query = $issue_table->getValueModel()->newQuery()
             ->where('parent_type', $project_table->table_name);
-        $index = $column->index_enabled ? $column->getIndexColumnName() : null;
+        $index = PortalValueKey::indexKey($column);
         if ($index) {
-            $query->whereNotNull($index)->where($index, '<>', '');
+            $query->whereNotNull($index);
+            if (!PortalValueKey::isTypedKey($index)) {
+                $query->where($index, '<>', '');
+            }
         } else {
-            $query->whereNotNull('value->' . static::columnName());
+            $query->whereNotNull(PortalValueKey::key($issue_table, static::columnName()));
         }
 
         $out = [];
@@ -507,7 +510,7 @@ class PortalRecurrence
         $srcCol = strval(array_get($def, 'issue_extra.source_key', PortalSchema::ISSUE_COLUMNS['source_key']));
         $rows = [];
         $query = $issueTable->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class);
-        $query->select(['id', 'parent_id', 'value'])->chunkById(500, function ($chunk) use (&$rows, $keyCol, $srcCol) {
+        $query->select(array_merge(['id', 'parent_id', 'value'], PortalValueKey::valueSelect($issueTable)))->chunkById(500, function ($chunk) use (&$rows, $keyCol, $srcCol) {
             foreach ($chunk as $issue) {
                 $v = (array) $issue->value;
                 $rows[] = [
@@ -598,7 +601,7 @@ class PortalRecurrence
                 ->where('parent_type', $project->custom_table->table_name)
                 ->where('parent_id', $project->id);
             if (isset($order) && CustomColumn::getEloquent($order, $status_table) !== null) {
-                $q->orderByRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(value, '$." . $order . "')) AS UNSIGNED) asc");
+                $q->orderByRaw('CAST(' . PortalValueKey::sql($status_table, $order) . ' AS UNSIGNED) asc');
             }
             $first = $q->orderBy('id')->first();
             if (isset($first)) {

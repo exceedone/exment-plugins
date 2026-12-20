@@ -267,7 +267,8 @@ class PortalGitHooks
             if (!empty($words)) {
                 $rows = $issues->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
                     ->where('parent_type', $projects->table_name)->where('parent_id', $project->id)
-                    ->whereIn('value->' . $keyCol, $words)->limit(100)->get(['id', 'value']);
+                    ->whereIn(PortalValueKey::key($issues, $keyCol), $words)->limit(100)
+                    ->get(array_merge(['id', 'value'], PortalValueKey::valueSelect($issues)));
                 foreach ($rows as $row) {
                     $byWord[strval(array_get($row->value, $keyCol))] = intval($row->id);
                 }

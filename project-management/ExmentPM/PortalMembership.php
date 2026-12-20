@@ -435,12 +435,8 @@ class PortalMembership
      */
     public static function storedValue(CustomValue $row): array
     {
-        $raw = $row->getOriginal('value');
-        if (is_string($raw)) {
-            $raw = json_decode($raw, true);
-        }
-
-        return is_array($raw) ? $raw : [];
+        // on a table without the JSON copy (Exment 8.0) with the typed columns the row was loaded with
+        return PortalValueKey::originalValue($row);
     }
 
     /**
