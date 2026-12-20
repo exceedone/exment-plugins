@@ -49,7 +49,7 @@ $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
 \DB::beginTransaction();
 try {
     $project = $projectTable->getValueModel();
-    $project->setValue(['name' => 'wiki test', 'project_code' => 'WK' . strtoupper(substr(md5(microtime()), 0, 6)), 'manager' => 1, 'members' => [1], 'archived' => 0]);
+    $project->setValue(['name' => 'wiki test', 'project_code' => 'WK' . strtoupper(substr(md5(microtime()), 0, 6)), 'manager' => 1, 'members' => [1], 'archived' => 0, 'use_wiki' => 1]);
     $project->save();
     $docModel = getModelName(SystemTableName::DOCUMENT);
     $docs = 0;
@@ -172,10 +172,15 @@ try {
         ok(isset($body['v']) && $body['v'] !== '', 'with the version of the page');
     }
     $other = $projectTable->getValueModel();
-    $other->setValue(['name' => 'wiki test 2', 'project_code' => 'WK' . strtoupper(substr(md5(microtime() . '2'), 0, 6)), 'manager' => 1, 'members' => [1], 'archived' => 0]);
+    $other->setValue(['name' => 'wiki test 2', 'project_code' => 'WK' . strtoupper(substr(md5(microtime() . '2'), 0, 6)), 'manager' => 1, 'members' => [1], 'archived' => 0, 'use_wiki' => 1]);
     $other->save();
     [$status] = $open($other->id, $pageIds[0]);
     ok($status === 404, 'a page of another project is not found', strval($status));
+    // the wiki switched off for the project (a new project starts without it): its pages are not read
+    $project->setValue('use_wiki', 0);
+    $project->save();
+    [$status] = $open($project->id, $pageIds[0]);
+    ok($status === 404, 'nor a page of a project whose wiki is off', strval($status));
     [$status] = $open($project->id, 'x1');
     ok($status === 404, 'nor a page that is no number', strval($status));
 } catch (\Throwable $e) {
