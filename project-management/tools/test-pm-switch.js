@@ -153,7 +153,13 @@ test('boot: nothing is asked of the server ahead of the reader (no warm-ups when
     const warm = detail.slice(detail.indexOf('function ppListWarm() {'), detail.indexOf('function buildDetail(res) {'));
     assert.ok(/if \(PP_FRAME \|\| D\.light \|\| !\(D\.features && D\.features\.prefetch\)\) \{ return; \}/.test(warm), 'not in the panel, not on a light page, not when switched off');
     assert.ok(/String\(currentScreen\) !== 'issues'/.test(warm) && /document\.hidden/.test(warm) && /#pp-issue-rows tr\[data-issue\]/.test(warm) && /ids\.length >= LIST_WARM_MAX/.test(warm), 'the rows on the screen, at most thirty');
-    assert.ok(/fetchDetails\(ids\[0\], true, undefined, ids\.slice\(1\)\);/.test(warm) && /own\(listWarmAsked, id\)/.test(warm), 'one request in the background, a row asked for once');
+    assert.ok(/fetchDetails\(ids\[0\], true, undefined, ids\.slice\(1\)\);/.test(warm) && /own\(listWarmAsked, listWarmKey\(id\)\)/.test(warm), 'one request in the background, a row asked for once (again once it changed)');
+    // not with the panel on (its frame reads the issue's light page), only the rows within the window
+    assert.ok(/panel\.mode\(\) === 'panel'\) \{ return; \}/.test(warm) && /box\.bottom < 0 \|\| box\.top > high/.test(warm), 'not with the panel on; the rows within the window');
+    // the panel off: the row a pointer rests on (a move arms it) or the focus is on, one issue in the background line
+    const rowWarm = functionSource(detail, 'ppRowWarmOn');
+    assert.ok(/fetchDetails\(id, true\);/.test(rowWarm) && /panel\.mode\(\) === 'panel'\) \{ return; \}/.test(rowWarm) && /ROW_WARM_WAIT/.test(rowWarm));
+    assert.ok(/root\.addEventListener\('mousemove', ppRowWarmOn\);/.test(detail) && /root\.addEventListener\('focusin', ppRowWarmOn\);/.test(detail));
     assert.ok(/ppListWarm\(\);/.test(read('list.js')) && /if \(scr === 'issues'\) \{ ppListWarm\(\); \}/.test(read('routing.js')));
     assert.ok(/function nedWarmNewOn\(ev\) \{/.test(read('events.js')) && (read('events.js').match(/if \(nedWarmNewOn\(ev\)\) \{ return; \}/g) || []).length === 2, 'the form for a new issue: when its button is pointed at or pressed');
     // a form is read when its button is pointed at or pressed

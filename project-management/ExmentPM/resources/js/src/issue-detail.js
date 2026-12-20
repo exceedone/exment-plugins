@@ -192,26 +192,70 @@
     // the list's own screen; not in the panel's frame, not on a light page, and not with
     // exment.pmportal.prefetch switched off. A row opened before the answer is there is
     // read on its own, as always.
+    // With the panel on (the default) a click opens the issue's light page in the panel's frame,
+    // which brings the issue's screen itself (issue-panel.js reads it ahead): the screens of this
+    // page are then not what is shown, and reading them - up to thirty issues with their
+    // descriptions and comments - only stood beside the request the reader waits for. Only the
+    // rows within the window: those are the ones a reader opens next. A row is asked for again
+    // once it changed (its time, "ua"): the copies of the page are let go when it reads its data
+    // again (seedDetails).
     var LIST_WARM_MAX = 30;
     var listWarmTimer = null;
     var listWarmAsked = {};
+    function listWarmKey(id) {
+        var row = issueById(id);
+        return String(id) + '@' + String((row && row.ua) || '');
+    }
     function ppListWarm() {
         if (listWarmTimer) { clearTimeout(listWarmTimer); listWarmTimer = null; }
         if (PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
         listWarmTimer = setTimeout(function () {
             listWarmTimer = null;
             if (!alive() || document.hidden || String(currentScreen) !== 'issues') { return; }
+            var panel = ppPanelApi();
+            if (panel && typeof panel.mode === 'function' && panel.mode() === 'panel') { return; }
+            var high = window.innerHeight || document.documentElement.clientHeight || 0;
             var ids = [];
             Array.prototype.forEach.call(document.querySelectorAll('#pp-issue-rows tr[data-issue]'), function (tr) {
                 var id = String(tr.getAttribute('data-issue') || '');
-                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, id) || !issueById(id)) { return; }
+                if (!/^\d+$/.test(id) || ids.length >= LIST_WARM_MAX || own(DET, id) || own(listWarmAsked, listWarmKey(id)) || !issueById(id)) { return; }
+                var box = tr.getBoundingClientRect ? tr.getBoundingClientRect() : null;
+                if (box && high > 0 && (box.bottom < 0 || box.top > high)) { return; }
                 ids.push(id);
             });
             if (!ids.length) { return; }
-            ids.forEach(function (id) { listWarmAsked[id] = true; });
+            ids.forEach(function (id) { listWarmAsked[listWarmKey(id)] = true; });
             fetchDetails(ids[0], true, undefined, ids.slice(1));
         }, 700);
     }
+    // The panel off (the issue's own screen on this page): the row a pointer rests on, or the
+    // focus is on, is read ahead the same way (one issue, in the background line), unless its
+    // screen is here already. With the panel on, issue-panel.js reads the light page ahead.
+    var ROW_WARM_WAIT = 150;
+    var rowWarm = { tr: /** @type {any} */ (null), timer: /** @type {any} */ (null) };
+    function ppRowWarmOn(ev) {
+        var tr = ev.target && ev.target.closest ? ev.target.closest('#pp-issue-rows tr[data-issue]') : null;
+        if (tr === rowWarm.tr) { return; }
+        if (rowWarm.timer) { clearTimeout(rowWarm.timer); rowWarm.timer = null; }
+        rowWarm.tr = tr;
+        if (!tr || PP_FRAME || D.light || !(D.features && D.features.prefetch)) { return; }
+        var panel = ppPanelApi();
+        if (panel && typeof panel.mode === 'function' && panel.mode() === 'panel') { return; }
+        var id = String(tr.getAttribute('data-issue') || '');
+        if (!/^\d+$/.test(id) || own(DET, id) || own(listWarmAsked, listWarmKey(id)) || !issueById(id)) { return; }
+        rowWarm.timer = setTimeout(function () {
+            rowWarm.timer = null;
+            if (!alive() || rowWarm.tr !== tr || own(DET, id) || own(listWarmAsked, listWarmKey(id))) { return; }
+            listWarmAsked[listWarmKey(id)] = true;
+            fetchDetails(id, true);
+        }, ROW_WARM_WAIT);
+    }
+    root.addEventListener('mousemove', ppRowWarmOn);
+    root.addEventListener('focusin', ppRowWarmOn);
+    root.addEventListener('mouseleave', function () {
+        if (rowWarm.timer) { clearTimeout(rowWarm.timer); rowWarm.timer = null; }
+        rowWarm.tr = null;
+    });
     function buildDetail(res) {
         var i = res.issue;
         var local = issueById(i.id) || i;

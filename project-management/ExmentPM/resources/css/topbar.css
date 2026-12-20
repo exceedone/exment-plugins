@@ -331,6 +331,8 @@
     background:var(--bl-box,#fff);color:var(--bl-ink,#33434f);box-shadow:-12px 0 36px rgba(23,31,37,.28);outline:0;
     transform:translateX(24px);opacity:0;transition:transform .18s ease,opacity .18s ease;}
 .pp-ipanel.on .pp-ipanel-box{transform:none;opacity:1;}
+/* an issue read ahead: the panel is there at once (its page comes sooner than the slide) */
+.pp-ipanel.pp-ipanel-now .pp-ipanel-box,.pp-ipanel.pp-ipanel-now .pp-ipanel-back{transition:none;}
 .pp-ipanel-head{flex:none;display:flex;align-items:center;gap:6px;height:46px;padding:0 8px 0 10px;
     border-bottom:1px solid var(--bl-line,#dfe5ea);font-size:13px;}
 .pp-ipanel-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid var(--bl-line,#dfe5ea);
@@ -365,6 +367,8 @@
 .pp-ipanel-load{top:18%;font-size:15px;}
 .pp-ipanel-load .fa{display:block;margin:0 auto 12px;font-size:34px;color:var(--bl-accent,var(--exm-ui-accent,#2563eb));}
 .pp-ipanel-load[hidden],.pp-ipanel-msg[hidden]{display:none;}
+.pp-ipanel-pre{margin-top:14px;font-size:13px;color:var(--bl-sub,#6b7a88);overflow-wrap:anywhere;}
+.pp-ipanel-pre[hidden]{display:none;}
 .pp-ipanel-msg{color:var(--bl-ink,#33434f);}
 @media (max-width:760px){
     .pp-ipanel-box{width:100vw;box-shadow:none;}

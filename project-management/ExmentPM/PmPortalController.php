@@ -642,6 +642,11 @@ class PmPortalController extends AdminControllerBase
 
             return redirect(PortalDefinition::projectUrl($project) . ($query !== '' ? '?' . $query : ''));
         }
+        // The panel's frame made before an issue is opened (issue-panel.js, a pointer resting on an
+        // issue of a list): the light page without an issue, which takes the first one it is given.
+        if ($request->query('pp_shell') === '1') {
+            return $this->lightShellPage($project);
+        }
         // One issue alone, for the panel an issue opens in (issue-panel.js): the light page.
         $lightRef = $request->query('pp_issue');
         if (is_scalar($lightRef) && trim(strval($lightRef)) !== '') {
@@ -3372,11 +3377,14 @@ class PmPortalController extends AdminControllerBase
     {
         PortalTiming::start();
         $issue = $this->lightIssue($project, $ref);
-        if (isset($issue)) {
+        // read ahead (pp_pre=1: the panel asks for the issue a pointer rests on, before the click):
+        // nothing is marked as read; the page marks it itself when it is shown (read-receipts.js)
+        $ahead = $part && request()->query('pp_pre') === '1';
+        if (isset($issue) && !$ahead) {
             $this->markLightRead(intval($issue->id));
         }
         $payload = $this->buildPayload($project, isset($issue) ? intval($issue->id) : 0);
-        if (isset($issue)) {
+        if (isset($issue) && !$ahead) {
             $payload['light']['read'] = true;
         }
         PortalTiming::mark('payload');
@@ -3405,6 +3413,28 @@ class PmPortalController extends AdminControllerBase
         ])->render();
         PortalTiming::mark('render');
         PortalTiming::send();
+
+        return response($page, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
+    }
+
+    /**
+     * The light page without an issue (pp_shell=1): the document the panel's frame is made with
+     * while a pointer rests on an issue of a list, before anything is clicked. Its styles and
+     * scripts (the portal's among them) are read then; the issue clicked comes into it as the
+     * inside of its light page (ppLightGo), as the next issue of an open panel does. Nothing of
+     * the project is read and nothing is marked: the project was already found readable.
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     */
+    protected function lightShellPage($project)
+    {
+        $page = view(PortalDefinition::view('light'), [
+            'body' => '',
+            'title' => strval($project->getLabel()),
+            'scripts' => array_merge(static::lightScripts(), [PortalDefinition::assetUrl('script')]),
+            'styles' => [PortalDefinition::assetUrl('style')],
+            'shell' => true,
+        ])->render();
 
         return response($page, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Light' => '1']);
     }

@@ -3,7 +3,7 @@
      admin (by the addresses the browser already keeps), jQuery and the date picker - and none
      of the admin's menu, header or its other scripts, which the issue's screen does not use. --}}
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="pp-in-panel pp-light">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="pp-in-panel pp-light"@if(!empty($shell)) data-pp-shell="1"@endif>
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -23,6 +23,9 @@
     html.pp-light section.content{padding:8px 10px !important;}
     html.pp-light #pp-projhead,html.pp-light #pp-tabs,html.pp-light .pp-backrow .pp-back,html.pp-light .bl-inav,html.pp-light .pp-dbar .pp-dbar-back{display:none !important;}
     </style>
+    @foreach(($styles ?? []) as $href)
+    <link rel="stylesheet" href="{{ $href }}">
+    @endforeach
     <script src="{{ Admin::jQuery() }}"></script>
     @foreach($scripts as $src)
     <script src="{{ $src }}"></script>
@@ -39,10 +42,20 @@
         to.hash = '';
         var ask = new URL(to.href);
         ask.searchParams.set('pp_part', '1');
-        return fetch(ask.href, { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' } }).then(function (res) {
-            if (!res.ok || res.headers.get('X-PP-Light') !== '1') { throw new Error('light ' + res.status); }
-            return res.text();
-        }).then(function (html) {
+        var read = function () {
+            return fetch(ask.href, { credentials: 'same-origin', headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' } }).then(function (res) {
+                if (!res.ok || res.headers.get('X-PP-Light') !== '1') { throw new Error('light ' + res.status); }
+                return res.text();
+            });
+        };
+        // The page that holds the panel may have read it ahead (a pointer resting on the issue's row,
+        // issue-panel.js): that copy, once, else (gone, failed) the request as before.
+        var ahead = null;
+        try {
+            var panel = window.parent && window.parent !== window ? window.parent.PmIssuePanel : null;
+            ahead = panel && typeof panel.takeLight === 'function' ? panel.takeLight(ask.href) : null;
+        } catch (e) { ahead = null; }
+        return (ahead ? ahead.then(null, read) : read()).then(function (html) {
             var box = document.querySelector('section.content');
             if (!box) { throw new Error('light: no place'); }
             // the script files this document has read (the portal's script among them): not read again
@@ -50,6 +63,8 @@
             Array.prototype.forEach.call(document.querySelectorAll('script[src]'), function (el) { seen[el.src] = true; });
             history.replaceState(null, '', to.pathname + to.search + hash);
             box.innerHTML = html;
+            // the frame made before an issue was asked for has one now
+            document.documentElement.removeAttribute('data-pp-shell');
             // markup put in as text does not run its scripts: each is made again, in order
             Array.prototype.forEach.call(box.querySelectorAll('script'), function (old) {
                 // a file already read is not read again (the view's own inline call starts the script)
