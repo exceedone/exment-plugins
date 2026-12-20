@@ -91,6 +91,11 @@ try {
         return $c !== 'id' && strpos($c, 'column_') !== 0;
     }));
 
+    // an Exment 8.0 table on typed columns: the row as Exment writes it (the typed columns and value_original
+    // from Exment's projection, the importer's; without the JSON copy, the single values out of the JSON).
+    // Copied as it is, every row kept issue 1's typed columns, and on a table without the copy its JSON held
+    // single values Exment then refuses to save.
+    $projector = \App\Plugins\ExmentPM\Migrate\MigrateSchema::storageProjector(intval($issueTable->id));
     $rows = [];
     $base = intval($first->id);
     for ($i = 2; $i <= $count; $i++) {
@@ -124,6 +129,14 @@ try {
             $row[$c] = $template[$c];
         }
         $row['value'] = json_encode($value, JSON_UNESCAPED_UNICODE);
+        if ($projector !== null) {
+            foreach (array_keys($row) as $c) {
+                if ($c === 'value_original' || strpos($c, 'pcol_') === 0) {
+                    $row[$c] = null;
+                }
+            }
+            $row = array_intersect_key($projector($row), array_flip($keep));
+        }
         if (array_key_exists('suuid', $row)) {
             $row['suuid'] = substr(md5($i . microtime()), 0, 20);
         }
@@ -138,6 +151,23 @@ try {
         \DB::table($table)->insert($rows);
     }
     ok($issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->count() === $count, 'the project has ' . $count . ' issues');
+    // Exment reads each row's own values (the typed columns too), and saves a row made here
+    $made = $issueTable->getValueModel()->newQueryWithoutScopes()->where('parent_id', $project->id)->orderBy('id')->limit(3)->pluck('id')->all();
+    $subjectOf = function ($id) use ($issueTable, $is) {
+        \Exceedone\Exment\Model\System::clearCache();
+        $model = $issueTable->getValueModel()->newQueryWithoutScopes()->find($id);
+        return $model === null ? '' : strval($model->getValue(array_get($is, 'subject')));
+    };
+    ok(count($made) === 3 && strpos($subjectOf($made[1]), 'issue 2 ') === 0 && strpos($subjectOf($made[2]), 'issue 3 ') === 0,
+        'Exment reads each row\'s own values', count($made) === 3 ? $subjectOf($made[1]) . ' / ' . $subjectOf($made[2]) : '');
+    try {
+        $saved = $issueTable->getValueModel()->newQueryWithoutScopes()->find($made[1]);
+        $saved->setValue(array_get($is, 'subject'), 'issue 2 saved');
+        $saved->save();
+        ok($subjectOf($made[1]) === 'issue 2 saved', 'a row made here is saved through Exment', $subjectOf($made[1]));
+    } catch (\Throwable $e) {
+        ok(false, 'a row made here is saved through Exment', $e->getMessage());
+    }
 
     // stars, watches and reads (the reader's and another person's) and comments by another person:
     // what the list marks (star, my star, watching, unread)
