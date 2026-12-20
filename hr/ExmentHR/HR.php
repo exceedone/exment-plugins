@@ -53,6 +53,21 @@ class HR
         return $table instanceof CustomTable ? $table : null;
     }
 
+    /**
+     * The SQL key of a single-valued column of a table, for where and order by. Exment 8.0: the
+     * typed column when the table keeps no JSON copy of the single values (physical-only), else
+     * the JSON path. Older versions: the JSON path, as before. The rows are read whole (not
+     * ['id', 'value']) so that the value of a row is complete on such a table.
+     */
+    public static function key(string $table, string $column): string
+    {
+        if (class_exists(\Exceedone\Exment\Services\Storage\ValueKey::class)) {
+            return \Exceedone\Exment\Services\Storage\ValueKey::of($table, $column);
+        }
+
+        return 'value->' . $column;
+    }
+
     /** The user id of the person (0: none). */
     public static function me(): int
     {

@@ -46,7 +46,7 @@ class HRData
             return [];
         }
         $out = [];
-        foreach ($table->getValueModel()->query()->withoutGlobalScopes()->whereNull('deleted_at')->orderBy('id')->limit(300)->get(['id', 'value']) as $row) {
+        foreach ($table->getValueModel()->query()->withoutGlobalScopes()->whereNull('deleted_at')->orderBy('id')->limit(300)->get() as $row) {
             $out[intval($row->id)] = strval(array_get((array) $row->value, 'organization_name', ''));
         }
 
@@ -66,7 +66,7 @@ class HRData
             return [];
         }
         $rows = [];
-        foreach ($table->getValueModel()->query()->where('value->assignee', $me)->orderBy('id')->limit(static::LIMIT)->get() as $row) {
+        foreach ($table->getValueModel()->query()->where(HR::key(HR::T_TASK, 'assignee'), $me)->orderBy('id')->limit(static::LIMIT)->get() as $row) {
             $v = (array) $row->value;
             $rows[] = [
                 'id' => intval($row->id),
@@ -93,7 +93,7 @@ class HRData
         $byStatus = [];
         if (isset($employees)) {
             foreach (['active', 'leave', 'retired'] as $status) {
-                $byStatus[$status] = intval($employees->getValueModel()->query()->where('value->status', $status)->count());
+                $byStatus[$status] = intval($employees->getValueModel()->query()->where(HR::key(HR::T_EMPLOYEE, 'status'), $status)->count());
             }
         }
         $from = now()->startOfMonth()->format('Y-m-d');
@@ -178,7 +178,7 @@ class HRData
             return [];
         }
         $out = [];
-        foreach ($table->getValueModel()->query()->where('value->employee', $employeeId)->orderByDesc('id')->limit(50)->get() as $row) {
+        foreach ($table->getValueModel()->query()->where(HR::key(HR::T_PROCEDURE, 'employee'), $employeeId)->orderByDesc('id')->limit(50)->get() as $row) {
             $v = (array) $row->value;
             $out[] = ['title' => strval($v['title'] ?? ''), 'type' => strval($v['procedure_type'] ?? ''), 'date' => $v['scheduled_date'] ?? null, 'status' => strval($v['status'] ?? ''), 'url' => strval($row->getUrl())];
         }

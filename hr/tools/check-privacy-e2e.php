@@ -25,7 +25,7 @@ $check = function (string $name, bool $ok, $extra = null) use (&$bad) {
     if (!$ok) { $bad++; }
 };
 $as = function (string $code) {
-    $base = CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where('value->user_code', $code)->first();
+    $base = CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where(\App\Plugins\ExmentHR\HR::key('user', 'user_code'), $code)->first();
     \Illuminate\Support\Facades\Auth::guard('admin')->logout(); System::clearRequestSession();
     \Illuminate\Support\Facades\Auth::guard('admin')->login(LoginUser::where('base_user_id', $base->id)->first());
 };
