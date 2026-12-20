@@ -309,7 +309,7 @@ class Schema
         foreach ($names as $name) {
             $id = CustomTable::query()->where('table_name', $name)->value('id');
             $existing[$name] = isset($id)
-                ? CustomColumn::query()->where('custom_table_id', $id)->pluck('column_name')->map('strval')->all()
+                ? array_map('strval', CustomColumn::query()->where('custom_table_id', $id)->pluck('column_name')->all())
                 : null;
         }
 

@@ -105,7 +105,7 @@ class ActualsData
                 return [];
             }
 
-            return \DB::table($pivot)->whereIn('child_id', $people)->distinct()->pluck('parent_id')->map('strval')->all();
+            return array_map('strval', \DB::table($pivot)->whereIn('child_id', $people)->distinct()->pluck('parent_id')->all());
         } catch (\Throwable $e) {
             return [];
         }

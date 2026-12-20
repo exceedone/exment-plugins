@@ -61,7 +61,7 @@ class HomeData
                 return [];
             }
 
-            return \DB::table($pivot)->where('child_id', $userId)->pluck('parent_id')->map('strval')->all();
+            return array_map('strval', \DB::table($pivot)->where('child_id', $userId)->pluck('parent_id')->all());
         } catch (\Throwable $e) {
             return [];
         }
@@ -76,7 +76,7 @@ class HomeData
         }
         try {
             $pivot = CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER);
-            $team = array_merge($team, \DB::table($pivot)->whereIn('parent_id', $organizations)->pluck('child_id')->map('strval')->all());
+            $team = array_merge($team, array_map('strval', \DB::table($pivot)->whereIn('parent_id', $organizations)->pluck('child_id')->all()));
         } catch (\Throwable $e) {
         }
 
