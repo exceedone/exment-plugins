@@ -3,6 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Calendar;
 
 use App\Plugins\ExmentGroupware\FeatureGate;
+use App\Plugins\ExmentGroupware\ValueKeys;
 use Exceedone\Exment\Enums\SystemTableName;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -341,7 +342,9 @@ class CalendarPage
             } elseif ($q !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q) . '%';
                 $query->where(function ($w) use ($like) {
-                    $w->where('value->user_name', 'like', $like)->orWhere('value->user_code', 'like', $like)->orWhere('value->email', 'like', $like);
+                    $user = SystemTableName::USER;
+                    $w->where(ValueKeys::key($user, 'user_name'), 'like', $like)->orWhere(ValueKeys::key($user, 'user_code'), 'like', $like)
+                        ->orWhere(ValueKeys::key($user, 'email'), 'like', $like);
                 });
             }
             $out = [];

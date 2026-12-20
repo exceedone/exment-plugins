@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\ValueKeys;
 use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -413,26 +414,29 @@ class PmLayer
 
     /**
      * The window's condition on two date columns of the values: a date in it, or a span over it.
+     * The keys of the columns come from ValueKeys (the typed columns on a physical-only table).
      *
      * @param \Illuminate\Database\Eloquent\Builder $q
      */
-    protected static function whereDates($q, string $start, string $due, string $from, string $to): void
+    protected static function whereDates($q, CustomTable $table, string $start, string $due, string $from, string $to): void
     {
         $last = static::next($to, -1);
+        $start = $start !== '' ? ValueKeys::key($table, $start) : '';
+        $due = $due !== '' ? ValueKeys::key($table, $due) : '';
         $q->where(function ($w) use ($start, $due, $from, $last) {
             if ($due !== '') {
                 $w->orWhere(function ($a) use ($due, $from, $last) {
-                    $a->where('value->' . $due, '>=', $from)->where('value->' . $due, '<=', $last);
+                    $a->where($due, '>=', $from)->where($due, '<=', $last);
                 });
             }
             if ($start !== '') {
                 $w->orWhere(function ($b) use ($start, $from, $last) {
-                    $b->where('value->' . $start, '>=', $from)->where('value->' . $start, '<=', $last);
+                    $b->where($start, '>=', $from)->where($start, '<=', $last);
                 });
             }
             if ($start !== '' && $due !== '') {
                 $w->orWhere(function ($c) use ($start, $due, $from, $last) {
-                    $c->where('value->' . $start, '<', $from)->where('value->' . $due, '>', $last);
+                    $c->where($start, '<', $from)->where($due, '>', $last);
                 });
             }
         });
@@ -477,7 +481,7 @@ class PmLayer
             $q = $t->getValueModel()->query()
                 ->where('parent_type', strval(static::def()['project_table']))
                 ->whereIn('parent_id', array_keys($projects));
-            static::whereDates($q, $start, $due, $from, $to);
+            static::whereDates($q, $t, $start, $due, $from, $to);
             $doneIds = static::doneIds();
             foreach ($q->orderBy('id')->limit(static::MAX_ISSUES)->get() as $row) {
                 $v = (array) $row->value;
@@ -527,7 +531,7 @@ class PmLayer
         try {
             $q = $t->getValueModel()->query();
             // a milestone is a day: its due date (or its start when it has none)
-            static::whereDates($q, '', $due !== '' ? $due : $start, $from, $to);
+            static::whereDates($q, $t, '', $due !== '' ? $due : $start, $from, $to);
             foreach ($q->orderBy('id')->limit(static::MAX_MILESTONES)->get() as $row) {
                 $v = (array) $row->value;
                 $pid = $v[$c['project'] ?? ''] ?? null;
