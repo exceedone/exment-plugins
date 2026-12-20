@@ -220,7 +220,7 @@ class Desk
         if ($tickets->isNotEmpty()) {
             foreach (Its::table(Its::T_MESSAGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
                 ->where('parent_type', Its::T_TICKET)->whereIn('parent_id', $tickets->pluck('id')->all())
-                ->where('value->kind', '<>', 'system')->orderByDesc('id')->limit(1000)->get(['id', 'parent_id', 'value']) as $m) {
+                ->where(Its::key(Its::T_MESSAGE, 'kind'), '<>', 'system')->orderByDesc('id')->limit(1000)->get(Its::valueSelect(Its::T_MESSAGE, ['id', 'parent_id', 'value'])) as $m) {
                 if (!isset($last[$m->parent_id])) {
                     $last[$m->parent_id] = $m;
                 }
@@ -305,9 +305,9 @@ class Desk
         $asset = !empty($assetId) ? Its::table(Its::T_ASSET)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->find($assetId) : null;
         $related = [];
         if (!empty($customerId)) {
-            $related = Tickets::query()->where('value->customer', strval($customerId))->where('id', '<>', $ticket->id)->orderByDesc('id')->limit(6)->get();
+            $related = Tickets::query()->where(Its::key(Its::T_TICKET, 'customer'), strval($customerId))->where('id', '<>', $ticket->id)->orderByDesc('id')->limit(6)->get();
         } elseif (!empty($v['requester_email'])) {
-            $related = Tickets::query()->where('value->requester_email', $v['requester_email'])->where('id', '<>', $ticket->id)->orderByDesc('id')->limit(6)->get();
+            $related = Tickets::query()->where(Its::key(Its::T_TICKET, 'requester_email'), $v['requester_email'])->where('id', '<>', $ticket->id)->orderByDesc('id')->limit(6)->get();
         }
         $messages = Tickets::messages($ticket);
         $first = $messages->first();
@@ -478,48 +478,48 @@ class Desk
             }
             $group = $this->group;
             $q->where(function ($w) use ($ids, $group) {
-                $w->whereIn('value->category', $ids ?: ['-1']);
+                $w->whereIn(Its::key(Its::T_TICKET, 'category'), $ids ?: ['-1']);
                 if ($group === 'it') {
                     // a ticket of no box is IT inside
-                    $w->orWhereNull('value->category')->orWhere('value->category', '');
+                    $w->orWhereNull(Its::key(Its::T_TICKET, 'category'))->orWhere(Its::key(Its::T_TICKET, 'category'), '');
                 }
             });
         }
         $me = strval(optional(\Exment::user())->getUserId());
         switch ($queue) {
             case 'todo':
-                $q->whereIn('value->status', ['new', 'open']);
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), ['new', 'open']);
                 break;
             case 'mine':
-                $q->whereIn('value->status', Its::ACTIVE_STATUSES)->where('value->assignee', $me);
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->where(Its::key(Its::T_TICKET, 'assignee'), $me);
                 break;
             case 'unassigned':
-                $q->whereIn('value->status', Its::ACTIVE_STATUSES)->where(function ($w) {
-                    $w->whereNull('value->assignee')->orWhere('value->assignee', '');
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->where(function ($w) {
+                    $w->whereNull(Its::key(Its::T_TICKET, 'assignee'))->orWhere(Its::key(Its::T_TICKET, 'assignee'), '');
                 });
                 break;
             case 'replied':
                 // The customer wrote after our last answer.
-                $q->whereIn('value->status', ['new', 'open'])->whereNotNull('value->last_customer_at')
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), ['new', 'open'])->whereNotNull(Its::key(Its::T_TICKET, 'last_customer_at'))
                     ->where(function ($w) {
-                        $w->whereNull('value->last_agent_at')->orWhereColumn('value->last_customer_at', '>', 'value->last_agent_at');
-                    })->whereNotNull('value->last_agent_at');
+                        $w->whereNull(Its::key(Its::T_TICKET, 'last_agent_at'))->orWhereColumn(Its::key(Its::T_TICKET, 'last_customer_at'), '>', Its::key(Its::T_TICKET, 'last_agent_at'));
+                    })->whereNotNull(Its::key(Its::T_TICKET, 'last_agent_at'));
                 break;
             case 'sla':
-                $q->whereIn('value->status', Its::ACTIVE_STATUSES)->whereIn('value->sla_state', ['warning', 'breached']);
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->whereIn(Its::key(Its::T_TICKET, 'sla_state'), ['warning', 'breached']);
                 break;
             case 'pending':
             case 'on_hold':
             case 'resolved':
             case 'closed':
-                $q->where('value->status', $queue);
+                $q->where(Its::key(Its::T_TICKET, 'status'), $queue);
                 break;
             case 'alerts':
-                $q->whereIn('value->status', Its::ACTIVE_STATUSES)->where('value->channel', 'monitor');
+                $q->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->where(Its::key(Its::T_TICKET, 'channel'), 'monitor');
                 break;
         }
         $q->where(function ($w) {
-            $w->whereNull('value->merged_into')->orWhere('value->merged_into', '');
+            $w->whereNull(Its::key(Its::T_TICKET, 'merged_into'))->orWhere(Its::key(Its::T_TICKET, 'merged_into'), '');
         });
 
         return $q;
@@ -538,10 +538,10 @@ class Desk
             }
             $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $word) . '%';
             $messageTicketIds = Its::table(Its::T_MESSAGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-                ->where('parent_type', Its::T_TICKET)->where('value->body', 'like', $like)->limit(2000)->pluck('parent_id')->all();
+                ->where('parent_type', Its::T_TICKET)->where(Its::key(Its::T_MESSAGE, 'body'), 'like', $like)->limit(2000)->pluck('parent_id')->all();
             $q->where(function ($w) use ($like, $messageTicketIds) {
                 foreach (['ticket_no', 'subject', 'description', 'requester_name', 'requester_email', 'tags'] as $col) {
-                    $w->orWhere('value->' . $col, 'like', $like);
+                    $w->orWhere(Its::key(Its::T_TICKET, $col), 'like', $like);
                 }
                 if (!empty($messageTicketIds)) {
                     $w->orWhereIn('id', $messageTicketIds);
@@ -550,27 +550,27 @@ class Desk
         }
         foreach (['status', 'priority', 'channel'] as $col) {
             if (!empty($f[$col])) {
-                $q->whereIn('value->' . $col, $f[$col]);
+                $q->whereIn(Its::key(Its::T_TICKET, $col), $f[$col]);
             }
         }
         foreach (['category', 'customer'] as $col) {
             if ($f[$col] !== '' && ctype_digit($f[$col])) {
-                $q->where('value->' . $col, $f[$col]);
+                $q->where(Its::key(Its::T_TICKET, $col), $f[$col]);
             }
         }
         if ($f['assignee'] === 'none') {
             $q->where(function ($w) {
-                $w->whereNull('value->assignee')->orWhere('value->assignee', '');
+                $w->whereNull(Its::key(Its::T_TICKET, 'assignee'))->orWhere(Its::key(Its::T_TICKET, 'assignee'), '');
             });
         } elseif ($f['assignee'] !== '' && ctype_digit($f['assignee'])) {
-            $q->where('value->assignee', $f['assignee']);
+            $q->where(Its::key(Its::T_TICKET, 'assignee'), $f['assignee']);
         }
         $tags = array_values(array_filter(array_map('trim', preg_split('/[,、\s]+/u', $f['tags']))));
         if (!empty($tags)) {
             $q->where(function ($w) use ($tags, $f) {
                 foreach ($tags as $tag) {
                     $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $tag) . '%';
-                    $f['tag_mode'] === 'or' ? $w->orWhere('value->tags', 'like', $like) : $w->where('value->tags', 'like', $like);
+                    $f['tag_mode'] === 'or' ? $w->orWhere(Its::key(Its::T_TICKET, 'tags'), 'like', $like) : $w->where(Its::key(Its::T_TICKET, 'tags'), 'like', $like);
                 }
             });
         }
@@ -600,16 +600,16 @@ class Desk
             default:
                 // Soonest limit first; tickets without one after them.
                 $q->orderByRaw('CASE WHEN ' . $this->jsonText('resolve_due') . ' IS NULL THEN 1 ELSE 0 END')
-                    ->orderBy('value->resolve_due')->orderBy('id');
+                    ->orderBy(Its::key(Its::T_TICKET, 'resolve_due'))->orderBy('id');
         }
     }
 
-    /** A JSON value as text, in this database's dialect. */
+    /** A ticket's value as text, in this database's dialect (its typed column on a physical-only table). */
     protected function jsonText(string $column): string
     {
         $grammar = DB::connection()->getQueryGrammar();
 
-        return $grammar->wrap('value->' . $column);
+        return $grammar->wrap(Its::key(Its::T_TICKET, $column));
     }
 
     // ---- one ticket --------------------------------------------------------
@@ -638,14 +638,14 @@ class Desk
     protected function minutesThisMonth(int $customerId): int
     {
         $start = Carbon::now()->startOfMonth()->format('Y-m-d H:i:s');
-        $ticketIds = Tickets::query()->where('value->customer', strval($customerId))->pluck('id')->all();
+        $ticketIds = Tickets::query()->where(Its::key(Its::T_TICKET, 'customer'), strval($customerId))->pluck('id')->all();
         if (empty($ticketIds)) {
             return 0;
         }
 
         return intval(Its::table(Its::T_MESSAGE)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where('parent_type', Its::T_TICKET)->whereIn('parent_id', $ticketIds)->where('created_at', '>=', $start)
-            ->get(['value'])->sum(function ($m) {
+            ->get(Its::valueSelect(Its::T_MESSAGE, ['value']))->sum(function ($m) {
                 return intval(array_get($m->value, 'time_spent', 0));
             }));
     }
@@ -1292,9 +1292,9 @@ class Desk
         $email = Its::normalizeEmail(strval(optional($user->base_user)->getValue('email')));
         $contacts = Its::table(Its::T_CONTACT)->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
             ->where(function ($w) use ($user, $email) {
-                $w->where('value->user', strval($user->getUserId()));
+                $w->where(Its::key(Its::T_CONTACT, 'user'), strval($user->getUserId()));
                 if ($email !== '') {
-                    $w->orWhere('value->email', $email);
+                    $w->orWhere(Its::key(Its::T_CONTACT, 'email'), $email);
                 }
             })->get();
 
@@ -1306,16 +1306,16 @@ class Desk
                 $adminOf[] = strval($cid);
             }
         }
-        $q = Tickets::query()->where('value->customer_visible', '1')->where(function ($w) use ($email, $contactIds, $adminOf) {
+        $q = Tickets::query()->where(Its::key(Its::T_TICKET, 'customer_visible'), '1')->where(function ($w) use ($email, $contactIds, $adminOf) {
             $w->whereRaw('1 = 0');
             if ($email !== '') {
-                $w->orWhere('value->requester_email', $email);
+                $w->orWhere(Its::key(Its::T_TICKET, 'requester_email'), $email);
             }
             if (!empty($contactIds)) {
-                $w->orWhereIn('value->contact', $contactIds);
+                $w->orWhereIn(Its::key(Its::T_TICKET, 'contact'), $contactIds);
             }
             if (!empty($adminOf)) {
-                $w->orWhereIn('value->customer', $adminOf);
+                $w->orWhereIn(Its::key(Its::T_TICKET, 'customer'), $adminOf);
             }
         });
         $tickets = $q->orderByDesc('id')->limit(200)->get();

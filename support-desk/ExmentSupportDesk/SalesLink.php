@@ -131,7 +131,7 @@ class SalesLink
         if ($email === '' || !isset($table)) {
             return null;
         }
-        $row = $table->getValueModel()->query()->where('value->email', $email)->first();
+        $row = $table->getValueModel()->query()->where(Its::key($table, 'email'), $email)->first();
 
         return isset($row) ? strval($row->id) : null;
     }
