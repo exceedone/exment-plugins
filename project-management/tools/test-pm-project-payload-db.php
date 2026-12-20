@@ -77,6 +77,9 @@ try {
     $statuses = $own('pm_status');
     $types = $own('pm_issue_type');
     $priorities = $own('pm_priority');
+    // the resolution is a row of the resolution table (shared by the space): the column holds its id
+    $resolutionTable = CustomTable::getEloquent(strval(array_get($def, 'resolution_table') ?: 'pm_resolution'));
+    $resolutions = $resolutionTable ? $resolutionTable->getValueModel()->newQueryWithoutScopes()->orderBy('id')->pluck('id')->map(function ($v) { return strval($v); })->all() : [];
 
     // one issue through Exment: the row the others are copied from
     $first = $issueTable->getValueModel();
@@ -122,7 +125,7 @@ try {
             $cols['source_created_by'] => ($i % 2) ? 'someone ' . ($i % 17) : null,
             $cols['source_created_at'] => ($i % 2) ? '2020-01-01 10:00:00' : null,
             $cols['custom_fields'] => ($i % 2) ? json_encode(array_fill(0, 12, ['name' => 'field of the old tracker', 'value' => str_repeat('v', 30)])) : null,
-            $cols['resolution'] => ($i % 4 === 0) ? 'fixed' : null,
+            $cols['resolution'] => ($i % 4 === 0 && $resolutions) ? $resolutions[$i % count($resolutions)] : null,
         ], function ($v) { return $v !== null && $v !== ''; });
         $row = [];
         foreach ($keep as $c) {
