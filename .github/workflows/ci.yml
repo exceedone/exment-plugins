@@ -14,7 +14,9 @@ name: ci
 #
 # By hand (Actions -> ci -> Run workflow): "exment_ref" is the branch, tag or commit of exceedone/exment
 # that the Exment 8.0 jobs of install-smoke install, e.g. a release candidate branch (rc/8.0.0-rc14). The
-# other jobs run as on a pull request.
+# other jobs run as on a pull request. "physical_only": the Exment 8.0 jobs of install-smoke run with
+# EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 (every table keeps no JSON copy of its single-valued columns), to find the
+# plugins that still read or write the JSON `value` straight; the ExmentPM data migration step is left out then.
 on:
   pull_request:
   push:
@@ -25,6 +27,11 @@ on:
         description: 'install-smoke: the branch, tag or commit of exceedone/exment (8.x)'
         required: false
         default: 'develop/8.0.0'
+      physical_only:
+        description: 'install-smoke: Exment 8.0 with every table physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -720,6 +727,7 @@ jobs:
       EXMENT_REF: ${{ matrix.ref }}
       EXMENT_BOILERPLATE_REF: ${{ matrix.boilerplate }}
       EXMENT_ADMIN_CORE_REF: ${{ matrix.admin_core }}
+      FORCE_PHYSICAL_ONLY: ${{ (inputs.physical_only && matrix.exment == '8.0') && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -857,7 +865,7 @@ jobs:
       - name: Install Exment (with its test data)
         working-directory: docker-exment
         run: |
-          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php composer show exceedone/exment | grep -E '^(versions|source|path)' || true
 
       # LOG_DEPRECATIONS_CHANNEL: Laravel writes PHP's deprecations to the log (it drops them otherwise)
@@ -866,6 +874,7 @@ jobs:
         run: |
           docker compose -f docker-compose.yml exec -T \
             -e LOG_DEPRECATIONS_CHANNEL=single \
+            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY="$FORCE_PHYSICAL_ONLY" \
             -e SMOKE_EXMENT_REF="$EXMENT_REF" \
             -e SMOKE_EXMENT_VERSION="${{ matrix.version }}" \
             -e SMOKE_EXMENT_SHA="${{ steps.exment.outputs.sha }}" \
@@ -876,6 +885,7 @@ jobs:
       # again; each time Exment must read every row as before, and the typed columns must hold what Exment's
       # own projection makes of the JSON. It removes the data of ExmentPM: the last step on this site.
       - name: ExmentPM data migration (JSON tables and typed columns)
+        if: ${{ env.FORCE_PHYSICAL_ONLY != '1' }}
         working-directory: docker-exment
         run: |
           for phase in prepare json check physical check timing links shared; do

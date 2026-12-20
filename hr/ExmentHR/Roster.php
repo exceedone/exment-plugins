@@ -44,24 +44,24 @@ class Roster
         }
         $query = static::query();
         if (isset($search['department'])) {
-            $query->where('value->department', $search['department']);
+            $query->where(HR::key(HR::T_EMPLOYEE, 'department'), $search['department']);
         }
         $q = $search['q'];
         if ($q !== '') {
             $like = '%' . addcslashes($q, '%_\\') . '%';
             $userIds = static::usersNamed($like);
             $query->where(function ($w) use ($like, $userIds) {
-                $w->where('value->position', 'like', $like)->orWhere('value->work_location', 'like', $like);
+                $w->where(HR::key(HR::T_EMPLOYEE, 'position'), 'like', $like)->orWhere(HR::key(HR::T_EMPLOYEE, 'work_location'), 'like', $like);
                 if (count($userIds) > 0) {
-                    $w->orWhereIn('value->user', $userIds);
+                    $w->orWhereIn(HR::key(HR::T_EMPLOYEE, 'user'), $userIds);
                 }
             });
         }
         $query->where(function ($w) {
-            $w->whereNull('value->status')->orWhere('value->status', '<>', 'retired');
+            $w->whereNull(HR::key(HR::T_EMPLOYEE, 'status'))->orWhere(HR::key(HR::T_EMPLOYEE, 'status'), '<>', 'retired');
         });
         $rows = [];
-        foreach ($query->orderBy('id')->limit(static::LIMIT)->get(['id', 'value']) as $row) {
+        foreach ($query->orderBy('id')->limit(static::LIMIT)->get() as $row) {
             $rows[] = Privacy::fields(static::row($row), 'directory');
         }
 
@@ -78,7 +78,7 @@ class Roster
         if (!ctype_digit(strval($id)) || !HR::hasPackRole() || HR::table(HR::T_EMPLOYEE) === null) {
             return null;
         }
-        $row = static::query()->whereKey(intval($id))->first(['id', 'value']);
+        $row = static::query()->whereKey(intval($id))->first();
         if (!isset($row)) {
             return null;
         }
@@ -99,7 +99,7 @@ class Roster
         if ($me <= 0 || !HR::hasPackRole() || HR::table(HR::T_EMPLOYEE) === null) {
             return null;
         }
-        $row = static::query()->where('value->user', $me)->orderBy('id')->first(['id', 'value']);
+        $row = static::query()->where(HR::key(HR::T_EMPLOYEE, 'user'), $me)->orderBy('id')->first();
 
         return isset($row) ? static::named([Privacy::fields(static::row($row), 'full')])[0] : null;
     }
@@ -116,7 +116,7 @@ class Roster
             return [];
         }
         $rows = [];
-        foreach (static::query()->where('value->manager', $me)->orderBy('id')->limit(static::REPORTS_LIMIT)->get(['id', 'value']) as $row) {
+        foreach (static::query()->where(HR::key(HR::T_EMPLOYEE, 'manager'), $me)->orderBy('id')->limit(static::REPORTS_LIMIT)->get() as $row) {
             $rows[] = Privacy::fields(static::row($row), 'full');
         }
 
@@ -188,7 +188,7 @@ class Roster
         }
         $ids = array_column($rows, 'id');
         $raw = [];
-        foreach (static::query()->whereIn('id', $ids)->get(['id', 'value']) as $row) {
+        foreach (static::query()->whereIn('id', $ids)->get() as $row) {
             $v = (array) $row->value;
             $raw[intval($row->id)] = ['user' => intval($v['user'] ?? 0), 'department' => intval($v['department'] ?? 0), 'manager' => intval($v['manager'] ?? 0)];
         }
@@ -222,7 +222,7 @@ class Roster
             return [];
         }
         $out = [];
-        foreach ($model->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $ids)->get(['id', 'value']) as $row) {
+        foreach ($model->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $ids)->get() as $row) {
             $out[intval($row->id)] = strval(array_get((array) $row->value, $column, ''));
         }
 
@@ -241,6 +241,6 @@ class Roster
             return [];
         }
 
-        return array_map('intval', $model->getValueModel()->query()->withoutGlobalScopes()->where('value->user_name', 'like', $like)->limit(200)->pluck('id')->all());
+        return array_map('intval', $model->getValueModel()->query()->withoutGlobalScopes()->where(HR::key(SystemTableName::USER, 'user_name'), 'like', $like)->limit(200)->pluck('id')->all());
     }
 }

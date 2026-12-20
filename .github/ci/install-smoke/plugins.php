@@ -52,6 +52,12 @@ return [
                 'chat/call/new' => [404, 'a call is started from an event of the calendar (?event=): none here'],
             ],
         ],
+        'ExmentHR' => [
+            // the home with a search of the directory (a text and a department): every column it filters on
+            'query' => [
+                '' => ['q' => 'a', 'department' => '1'],
+            ],
+        ],
         'ExmentMisoca' => [
             'skip' => [
                 'oauth/callback' => 'the return address of the sign-in at Misoca',
