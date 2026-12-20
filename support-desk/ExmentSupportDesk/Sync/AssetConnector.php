@@ -139,20 +139,20 @@ abstract class AssetConnector implements SyncConnector, SyncWriter, SyncMappingF
         // the assets that could be it
         $q = $query()->where(function ($w) use ($host, $source) {
             $w->where(function ($x) use ($host, $source) {
-                $x->where('value->source', $source)->where('value->external_id', strval($host['external_id']));
+                $x->where(Its::key(Its::T_ASSET, 'source'), $source)->where(Its::key(Its::T_ASSET, 'external_id'), strval($host['external_id']));
             });
             foreach (['serial', 'asset_tag'] as $k) {
                 if (strval($host[$k] ?? '') !== '') {
-                    $w->orWhere('value->' . $k, strval($host[$k]));
+                    $w->orWhere(Its::key(Its::T_ASSET, $k), strval($host[$k]));
                 }
             }
             $fqdn = strval($host['hostname'] ?? '');
             foreach (array_unique(array_filter([$fqdn, strval($host['name'] ?? ''), strpos($fqdn, '.') !== false ? explode('.', $fqdn)[0] : ''])) as $name) {
-                $w->orWhere('value->name', $name)->orWhere('value->name', strtoupper($name));
+                $w->orWhere(Its::key(Its::T_ASSET, 'name'), $name)->orWhere(Its::key(Its::T_ASSET, 'name'), strtoupper($name));
             }
             foreach ((array) ($host['ips'] ?? []) as $ip) {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $ip) . '%';
-                $w->orWhere('value->location', 'like', $like)->orWhere('value->ip_addresses', 'like', $like);
+                $w->orWhere(Its::key(Its::T_ASSET, 'location'), 'like', $like)->orWhere(Its::key(Its::T_ASSET, 'ip_addresses'), 'like', $like);
             }
         })->limit(50)->get();
         $candidates = [];
@@ -215,7 +215,7 @@ abstract class AssetConnector implements SyncConnector, SyncWriter, SyncMappingF
         if (!isset($code, $customers)) {
             return null;
         }
-        $row = $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->code', $code)->first();
+        $row = $customers->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key($customers, 'code'), $code)->first();
 
         return isset($row) ? intval($row->id) : null;
     }
@@ -240,7 +240,7 @@ abstract class AssetConnector implements SyncConnector, SyncWriter, SyncMappingF
         }
         $n = 0;
         $rows = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-            ->where('value->source', $this->source($connection))->get();
+            ->where(Its::key($table, 'source'), $this->source($connection))->get();
         foreach ($rows as $asset) {
             if (strval(array_get($asset->value, 'sync_state')) === 'retired' || isset($ids[strval(array_get($asset->value, 'external_id'))])) {
                 continue;

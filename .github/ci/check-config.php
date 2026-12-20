@@ -10,6 +10,7 @@
  *   "storage_column_ready": true: Exment 8.0 then gives its tables the storage of the site (typed
  *   columns), which needs every write of the plugin to go through Exment (no JSON "value" written
  *   straight into a table without its typed columns). "storage_column_ready" is a boolean when given.
+ * - "storage_physical_only_ready" is a boolean when given, and true only with "storage_column_ready": true
  * Exit code 1 when something is wrong.
  */
 $root = realpath(__DIR__ . '/../..');
@@ -63,6 +64,15 @@ foreach ($it as $file) {
     $names[strtolower($name)] = $rel;
     if (array_key_exists('storage_column_ready', $config) && !is_bool($config['storage_column_ready'])) {
         $errors[] = "$rel/config.json: \"storage_column_ready\" must be true or false";
+    }
+    // "storage_physical_only_ready": true (Exment 8.0): the plugin reads and writes the single values only through
+    // Exment, so its tables may keep no JSON copy of them (physical only); it needs "storage_column_ready"
+    if (array_key_exists('storage_physical_only_ready', $config)) {
+        if (!is_bool($config['storage_physical_only_ready'])) {
+            $errors[] = "$rel/config.json: \"storage_physical_only_ready\" must be true or false";
+        } elseif ($config['storage_physical_only_ready'] && ($config['storage_column_ready'] ?? null) !== true) {
+            $errors[] = "$rel/config.json: \"storage_physical_only_ready\" needs \"storage_column_ready\": true";
+        }
     }
     if (plugin_creates_tables($dir, $config) && ($config['storage_column_ready'] ?? null) !== true) {
         $errors[] = "$rel/config.json: the plugin creates tables: \"storage_column_ready\": true is missing (check that it writes its tables only through Exment, then add it)";

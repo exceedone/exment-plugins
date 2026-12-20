@@ -331,7 +331,7 @@ class PublicController extends Controller
         }
         $email = Its::normalizeEmail(strval($request->get('email', '')));
         if (Its::isEmail($email)) {
-            $ticket = Tickets::query()->where('value->requester_email', $email)->where('value->customer_visible', '1')->orderByDesc('id')->first();
+            $ticket = Tickets::query()->where(Its::key(Its::T_TICKET, 'requester_email'), $email)->where(Its::key(Its::T_TICKET, 'customer_visible'), '1')->orderByDesc('id')->first();
             if (isset($ticket)) {
                 $link = Its::publicUrl('mine', Tokens::forMine($email));
                 $text = "ご依頼の一覧は、次のリンクから確認できます（" . Tokens::MINE_DAYS . " 日間有効・ログインは不要です）。\n\n{$link}\n\nこのメールに心当たりがないときは、何もしないでください。";
@@ -367,7 +367,7 @@ class PublicController extends Controller
             return $this->notFound();
         }
         Tokens::touch($row, 'mine_open');
-        $tickets = Tickets::query()->where('value->requester_email', $row->email)->where('value->customer_visible', '1')
+        $tickets = Tickets::query()->where(Its::key(Its::T_TICKET, 'requester_email'), $row->email)->where(Its::key(Its::T_TICKET, 'customer_visible'), '1')
             ->orderByDesc('id')->limit(100)->get();
         $links = [];
         foreach ($tickets as $t) {

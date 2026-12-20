@@ -42,7 +42,7 @@ class Problems
             $no = 'PRB-' . str_pad($no, 5, '0', STR_PAD_LEFT);
         }
 
-        return $no === '' ? null : static::query()->where('value->problem_no', $no)->first();
+        return $no === '' ? null : static::query()->where(Its::key(Its::T_PROBLEM, 'problem_no'), $no)->first();
     }
 
     /**
@@ -81,7 +81,7 @@ class Problems
      */
     public static function tickets(CustomValue $problem)
     {
-        return Tickets::query()->where('value->problem', strval($problem->id))->orderBy('id')->get();
+        return Tickets::query()->where(Its::key(Its::T_TICKET, 'problem'), strval($problem->id))->orderBy('id')->get();
     }
 
     /**
@@ -159,12 +159,12 @@ class Problems
     {
         $q = static::query()->orderByDesc('id')->limit(200);
         if (!$all) {
-            $q->whereIn('value->status', ['open', 'known_error']);
+            $q->whereIn(Its::key(Its::T_PROBLEM, 'status'), ['open', 'known_error']);
         }
         $rows = [];
         foreach ($q->get() as $p) {
-            $count = Tickets::query()->where('value->problem', strval($p->id))->count();
-            $open = Tickets::query()->where('value->problem', strval($p->id))->whereIn('value->status', Its::ACTIVE_STATUSES)->count();
+            $count = Tickets::query()->where(Its::key(Its::T_TICKET, 'problem'), strval($p->id))->count();
+            $open = Tickets::query()->where(Its::key(Its::T_TICKET, 'problem'), strval($p->id))->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->count();
             $rows[] = [
                 'id' => intval($p->id),
                 'no' => strval(array_get($p->value, 'problem_no')),

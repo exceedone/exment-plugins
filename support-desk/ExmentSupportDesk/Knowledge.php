@@ -29,15 +29,15 @@ class Knowledge
 
         $query = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class);
         if ($publicOnly) {
-            $query->where('value->public', '1');
+            $query->where(Its::key(Its::T_KNOWLEDGE, 'public'), '1');
         }
         // Any word may match; the ranking below prefers rows that match all.
         $query->where(function ($w) use ($words) {
             foreach ($words as $word) {
                 $like = '%' . static::escapeLike($word) . '%';
-                $w->orWhere('value->title', 'like', $like)
-                    ->orWhere('value->keywords', 'like', $like)
-                    ->orWhere('value->body', 'like', $like);
+                $w->orWhere(Its::key(Its::T_KNOWLEDGE, 'title'), 'like', $like)
+                    ->orWhere(Its::key(Its::T_KNOWLEDGE, 'keywords'), 'like', $like)
+                    ->orWhere(Its::key(Its::T_KNOWLEDGE, 'body'), 'like', $like);
             }
         });
 
@@ -151,7 +151,7 @@ class Knowledge
         }
         $q = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class);
         if ($publicOnly) {
-            $q->where('value->public', '1');
+            $q->where(Its::key(Its::T_KNOWLEDGE, 'public'), '1');
         }
 
         return $q->find(intval($id));
@@ -169,7 +169,7 @@ class Knowledge
 
         // Sorted here rather than in SQL: Exment runs on MySQL, MariaDB and
         // SQL Server, which disagree on how to cast a JSON value.
-        return $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where('value->public', '1')
+        return $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->where(Its::key(Its::T_KNOWLEDGE, 'public'), '1')
             ->orderByDesc('id')->limit(300)->get()
             ->sortByDesc(function ($row) {
                 return intval(array_get($row->value, 'views', 0)) * 2 + intval(array_get($row->value, 'helpful', 0)) * 5;
