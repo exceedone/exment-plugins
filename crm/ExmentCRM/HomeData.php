@@ -190,7 +190,7 @@ class HomeData
         $owners = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             $rows = $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)
-                ->whereIn('id', $chunk)->get(['id', 'value']);
+                ->whereIn('id', $chunk)->get();
             foreach ($rows as $row) {
                 $owner = array_get((array) $row->value, 'owner');
                 if (trim(strval($owner ?? '')) !== '') {

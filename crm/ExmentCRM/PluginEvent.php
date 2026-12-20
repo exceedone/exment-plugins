@@ -35,8 +35,8 @@ class PluginEvent extends PluginEventBase
         $event = optional($this->pluginOptions)->event_type;
         try {
             if ($event === PluginEventTrigger::SAVING) {
-                $original = $model->getOriginal('value');
-                $original = is_string($original) ? (array) json_decode($original, true) : (array) $original;
+                // the value before this save (on Exment 8.0 also the typed columns of a table without the JSON copy)
+                $original = $model->exists ? Crm::loadedValue($model) : [];
                 static::$before[spl_object_id($model)] = ['new' => !$model->exists, 'stage' => $model->exists ? strval($original['stage'] ?? '') : ''];
                 $values = static::onSaving((array) $model->value, $original, $model->exists, now()->format('Y-m-d'), $model->custom_table->custom_columns()->pluck('column_name')->all());
                 if (count($values) > 0) {
