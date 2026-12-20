@@ -18,6 +18,7 @@
     "description_zh_CN": "制作报价单、订单确认书、送货单、请求书、收据的画面。左边输入，右边即时显示 A4。明细的数量×单价、按税率的消费税和合计即时计算。数据仍保存在 Exment 营业包的表中。列表（按状态、期间、客户筛选，合计，批量 PDF·发送）、送货单合并、复制到下一个单据、每月自动生成的预约。",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_physical_only_ready": true,
     "plugin_type": "page",
     "uri": "exment_sales",
     "route": [

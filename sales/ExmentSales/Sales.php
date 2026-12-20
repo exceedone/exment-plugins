@@ -52,6 +52,20 @@ class Sales
         return self::KINDS[$kind] ?? null;
     }
 
+    /**
+     * The SQL key of a single-valued column of a table, for where and order by. Exment 8.0: the
+     * typed column when the table keeps no JSON copy of the single values (physical-only), else
+     * the JSON path. Older versions: the JSON path, as before.
+     */
+    public static function key(string $table, string $column): string
+    {
+        if (class_exists(\Exceedone\Exment\Services\Storage\ValueKey::class)) {
+            return \Exceedone\Exment\Services\Storage\ValueKey::of($table, $column);
+        }
+
+        return 'value->' . $column;
+    }
+
     public static function url(string ...$parts): string
     {
         $plugin = \Exceedone\Exment\Model\Plugin::where('plugin_name', self::PLUGIN_NAME)->first();
