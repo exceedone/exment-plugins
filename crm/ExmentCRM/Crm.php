@@ -91,6 +91,37 @@ class Crm
         return static::table(static::T_DEAL) !== null && static::table(static::T_CUSTOMER) !== null;
     }
 
+    /**
+     * The key to filter $column of $table by. Exment 8.0: ValueKey::of (the typed column of a
+     * table without the JSON copy of the single-valued columns); an Exment without it: the JSON
+     * path, as before.
+     */
+    public static function key(string $table, string $column): string
+    {
+        if (class_exists(\Exceedone\Exment\Services\Storage\ValueKey::class)) {
+            return \Exceedone\Exment\Services\Storage\ValueKey::of($table, $column);
+        }
+
+        return 'value->' . $column;
+    }
+
+    /**
+     * The value a row was loaded with (before the changes of this save). Exment 8.0's
+     * loadedValue() completes it from the typed columns on a table without the JSON copy of
+     * the single-valued columns; an Exment without it: the original `value`, as before.
+     *
+     * @return array<string, mixed>
+     */
+    public static function loadedValue(\Exceedone\Exment\Model\CustomValue $row): array
+    {
+        if (method_exists($row, 'loadedValue')) {
+            return (array) ($row->loadedValue() ?? []);
+        }
+        $original = $row->getOriginal('value');
+
+        return is_string($original) ? (array) json_decode($original, true) : (array) ($original ?? []);
+    }
+
     public static function table(string $name): ?CustomTable
     {
         $table = CustomTable::getEloquent($name);

@@ -31,7 +31,7 @@ $login = function (LoginUser $login) {
     \Illuminate\Support\Facades\Auth::guard('admin')->login($login);
 };
 $userOf = function (string $code) {
-    return CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where('value->user_code', $code)->first();
+    return CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where(\App\Plugins\ExmentCRM\Crm::key('user', 'user_code'), $code)->first();
 };
 $admin = LoginUser::findOrFail(1);
 $login($admin);

@@ -67,7 +67,7 @@ try {
         && CustomTable::getEloquent('sales_deal')->getValueModel($none->id)->getValue('next_action_date') === null);
 
     // a user without a role on the sales tables
-    $base = CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where('value->user_code', 'dev0-userB')->first();
+    $base = CustomTable::getEloquent('user')->getValueModel()->query()->withoutGlobalScopes()->where(\App\Plugins\ExmentCRM\Crm::key('user', 'user_code'), 'dev0-userB')->first();
     $login(LoginUser::where('base_user_id', $base->id)->firstOrFail());
     $other = TodayData::load('mine');
     $check('another user without a role: nothing of the administrator listed', !in_array($late->id, array_merge(array_column($other['overdue'], 'id'), array_column($other['no_next'], 'id'))) && $other['planned'] === []);
