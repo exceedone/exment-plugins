@@ -117,7 +117,14 @@ test('担当者別: 「親ごと」 draws again without asking the server; a gro
 test('ダッシュボード: rows carry their parent; 「親ごと」 moves the rows and puts them back', () => {
     const src = view('list.blade.php');
     assert.ok(src.indexOf('data-pa-id="{{ $pa[\'id\'] }}" data-pa-k="{{ $pa[\'k\'] }}" data-pa-s="{{ $pa[\'s\'] }}" data-pa-u="{{ $pa[\'u\'] }}"') >= 0);
-    assert.ok(src.indexOf('<span class="k">{{ $pa[\'k\'] }}</span>{{ $pa[\'s\'] }}</span>') >= 0, 'escaped by Blade');
+    assert.ok(src.indexOf('<span class="k">{{ $pa[\'k\'] }}</span>{{ $pa[\'s\'] }}</a>') >= 0, 'escaped by Blade');
+    // line 1 the project, the key and the subject only (the subject starts at one place in every
+    // row); the parent a link of its own at the start of line 2, cut with … (the whole on hover)
+    const rowAt = src.indexOf('<a class="pp-row"');
+    assert.ok(src.slice(rowAt, src.indexOf('</a>', rowAt)).indexOf('class="pa"') < 0, 'no parent inside the row');
+    assert.ok(src.indexOf('<div class="{{ $key === \'unread\' ? \'pp-uline\' : \'pp-pline\' }}">') >= 0, 'line 2: 未読 its meta line, the other tabs a line of their own');
+    assert.ok(src.indexOf('@if($pa)<a class="pa" href="{{ $pa[\'u\'] }}" data-pp-aside data-pp-subject="{{ $pa[\'s\'] }}" title=') >= 0, 'the parent first on line 2, beside the rows');
+    assert.ok(src.indexOf('.pp-dash .pp-uline .pa,.pp-dash .pp-pline .pa{flex:0 1 auto;max-width:45%;min-width:0;overflow:hidden;text-overflow:ellipsis;') >= 0, 'cut with …');
     const all = scripts(src);
     all.forEach((s, i) => new vm.Script(s, { filename: 'list.blade.php (script ' + i + ')' }));
     const main = all.filter((s) => s.indexOf("getElementById('pp-bypa')") >= 0)[0];
@@ -125,6 +132,8 @@ test('ダッシュボード: rows carry their parent; 「親ごと」 moves the 
     assert.ok(main.indexOf("it.setAttribute('data-pp-i', String(i))") >= 0, 'the order they came in is kept');
     // the 最近見た tab: the parent from the entry
     assert.ok(main.indexOf("a.setAttribute('data-pa-u', String(e.pu));") >= 0 && main.indexOf('pk.textContent = String(e.pk);') >= 0);
+    assert.ok(main.indexOf("wrap.className = 'pp-prow';") >= 0 && main.indexOf("line.className = 'pp-pline';") >= 0, '最近見た: the parent on line 2 too');
+    assert.ok(main.indexOf("c.classList.contains('pp-prow')") >= 0, '「親ごと」 moves a row with its parent line');
 });
 
 test('ダッシュボード: grouping run on a small DOM (order kept, 「親なし」 last, back again)', () => {

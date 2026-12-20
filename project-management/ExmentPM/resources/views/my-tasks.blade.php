@@ -53,7 +53,7 @@
 .pp-my .pp-my-row .mv{flex:none;border:1px solid var(--d-line);background:#fff;border-radius:5px;padding:2px 9px;font:inherit;font-size:12px;cursor:pointer;color:inherit;}
 .pp-my .pp-my-row .mvbox{display:flex;gap:6px;align-items:center;}
 .pp-my .pp-my-row .mvbox select{max-width:220px;padding:2px 4px;border:1px solid var(--d-line);border-radius:5px;}
-/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+/* the parent issue, small under the subject (the subject keeps its place at the top); with 「親ごと」 a line of its own over its rows */
 .pp-my .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 .pp-my .pp-my-row .sj .pa{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--d-sub);}
 .pp-my .pp-my-row .sj .pa .k,.pp-my .pp-my-pah .k{font-family:Menlo,Consolas,monospace;font-weight:700;margin-right:4px;}
@@ -142,12 +142,12 @@
             : '';
         var inboxDue = B.view === 'inbox' && r.due ? '<span class="meta">' + h(dayTitle(r.due)) + '</span>' : '';
         var mv = B.view === 'inbox' && r.can_edit && B.move_base ? '<button type="button" class="mv"><i class="fa fa-share"></i> ' + h(L.move) + '</button>' : '';
-        // the parent issue, small above the subject (with 「親ごと」 it heads the rows instead)
+        // the parent issue, small under the subject (with 「親ごと」 it heads the rows instead)
         var pa = !byPa && r.pa && r.pa.u
             ? '<a class="pa" href="' + h(r.pa.u) + '" data-pp-aside data-pp-subject="' + h(r.pa.s) + '" title="' + h(L.parent + ': ' + r.pa.k + ' ' + r.pa.s) + '"><span class="pp-sr">' + h(L.parent) + ': </span><i class="fa fa-level-up" aria-hidden="true"></i> <span class="k">' + h(r.pa.k) + '</span>' + h(r.pa.s) + '</a>'
             : '';
         return '<div class="pp-my-row" data-id="' + h(r.id) + '"' + (drag ? ' draggable="true"' : '') + '>' + pr +
-            '<span class="sj">' + pa + '<a href="' + h(r.url) + '">' + h(r.subject) + '</a></span>' +
+            '<span class="sj"><a href="' + h(r.url) + '">' + h(r.subject) + '</a>' + pa + '</span>' +
             (r.time ? '<span class="tm">' + h(r.time) + '</span>' : '') + late + inboxDue +
             '<span class="meta">' + h(r.key) + (B.view !== 'inbox' ? ' · ' + h(r.project) : '') + '</span>' + st + date + mv + '</div>';
     }

@@ -46,7 +46,7 @@
 .pp-all tr:hover td{background:#f2f8f5;}
 .pp-all td.key a{font-family:Menlo,Consolas,monospace;font-weight:700;color:#3c8dbc;white-space:nowrap;}
 .pp-all td.sub a{color:var(--a-text);}
-/* the parent issue, small above the subject; with 「親ごと」 a line of its own over its rows */
+/* the parent issue, small beside (a phone: under) the subject; with 「親ごと」 a line of its own over its rows */
 .pp-all .pp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 .pp-all td.sub .pa{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--a-mute);}
 .pp-all td.sub a.pa{color:var(--a-mute);}
@@ -141,9 +141,8 @@
   .pp-all .pp-a-head .pg button{min-width:44px;min-height:44px;}
   .pp-all #pp-a-fav{width:20px;height:20px;}
   .pp-all .pp-a-pop label{min-height:40px;}
-  /* the parent above the subject, as before */
+  /* the parent under the subject, so the subject keeps its place at the top */
   .pp-all td.sub .sl{display:flex;flex-direction:column;}
-  .pp-all td.sub .sl > .pa{order:-1;}
 }
 </style>
 
@@ -417,7 +416,7 @@
         var rk = /^(.*)-\d+$/.exec(String(r.key || ''));
         return String(L.parent_pfx || ':n').replace(':n', pk && rk && pk[1] === rk[1] ? pk[2] : String(r.pa.k || ''));
     }
-    // the parent issue of a row, small beside (a phone: above) its subject: 「親 425 › its subject」, a link to it
+    // the parent issue of a row, small beside (a phone: under) its subject: 「親 425 › its subject」, a link to it
     function paLine(r) {
         if (byPa || !r.pa || !r.pa.u) { return ''; }
         return '<a class="pa" href="' + esc(r.pa.u) + '" data-pp-aside data-pp-subject="' + esc(r.pa.s) + '" title="' + esc(L.parent + ': ' + r.pa.k + ' ' + r.pa.s) + '">' +
@@ -455,7 +454,7 @@
             th('pr', L.col_priority, 'c-pr') + th('', L.col_as) + th('due', L.col_due) + th('up', L.col_up) + '</tr></thead><tbody>' +
             (byPa ? byParent(res.rows) : [{ rows: res.rows, flat: true }]).map(function (g) { return (g.flat ? '' : paHead(g)) + g.rows.map(function (r) {
                 return '<tr' + (r.late ? ' class="is-late"' : '') + '><td class="key"><a href="' + esc(r.url) + '">' + esc(r.key) + '</a></td>' +
-                    // the subject, then its parent right of it (one line on a desktop, the parent above on a phone)
+                    // the subject, then its parent right of it (one line on a desktop, the parent under it on a phone)
                     '<td class="sub"><div class="sl"><a class="s" href="' + esc(r.url) + '" title="' + esc(r.subject) + '">' + esc(r.subject) + '</a>' + paLine(r) + '</div></td>' +
                     '<td class="c-pj">' + esc(r.project) + '</td><td>' + chip(r.type, true) + '</td><td>' + chip(r.status) + '</td><td>' + chip(r.priority) + '</td>' +
                     '<td>' + esc((r.as || []).join(', ')) + '</td>' +
