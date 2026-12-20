@@ -4,8 +4,10 @@
 // one of few issues and one of many, and the page's data (buildPayload, as on a page whose kept copy is
 // gone: after any change of an issue) and the top bar are built for each. Printed: the time, the queries,
 // the bytes of the data, the parts of the time (Server-Timing) and the statements run most often.
-// Checked: the project of many issues runs at most PM_PERF_EXTRA (default 10) queries more than the
-// one of few (no query per issue).
+// Each is built twice: "before", a table with typed columns (Exment 8.0) read whole as ExmentPM did
+// before, and "after", read light from its JSON copy (PortalDashboardTrait::$leanTyped; the same on a
+// JSON table). Checked: the page is the same both ways, and the project of many issues runs at most
+// PM_PERF_EXTRA (default 10) queries more than the one of few (no query per issue).
 //
 // Run inside a test Exment that has ExmentPM set up (install-smoke, docker-exment):
 //   cd /path/to/exment && php /path/to/project-management/tools/test-pm-issues-perf-db.php
@@ -48,7 +50,7 @@ $is = $def['issue'];
 $issueTable = CustomTable::getEloquent(strval(array_get($def, 'issue_table')));
 $projectTable = CustomTable::getEloquent(strval(array_get($def, 'project_table', 'project')));
 $cols = PortalSchema::ISSUE_COLUMNS;
-$users = \DB::table(CustomTable::getEloquent('user')->getDBTableName())->orderBy('id')->limit(8)->pluck('id')->map(function ($v) {
+$users = \DB::table(getDBTableName(CustomTable::getEloquent('user')))->orderBy('id')->limit(8)->pluck('id')->map(function ($v) {
     return intval($v);
 })->all();
 if (empty($users)) {
@@ -72,7 +74,7 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
     $types = $own('pm_issue_type');
     $priorities = $own('pm_priority');
     // milestones and categories of the project: the list names them in each row
-    $made = function (?string $table, int $n, string $label) use ($project) {
+    $made = function (?string $table, int $n, string $label) use ($project, $def) {
         $t = $table ? CustomTable::getEloquent($table) : null;
         if (!$t) {
             return [];
@@ -186,9 +188,9 @@ function pm_perf_project(int $count, string $name): \Exceedone\Exment\Model\Cust
 /**
  * The page of the project as a switch opens it, its kept copy gone: the time, the queries, the bytes.
  *
- * @return array{ms: float, queries: int, bytes: int, timing: string, sql: array<string, int>, rows: int}
+ * @return array{ms: float, queries: int, bytes: int, timing: string, sql: array<string, int>, rows: int, page: string|false}
  */
-function pm_perf_open($project): array
+function pm_perf_open($project, bool $old = false): array
 {
     $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
     $sql = [];
@@ -208,18 +210,23 @@ function pm_perf_open($project): array
     \Exceedone\Exment\Model\System::clearCache();
     PortalTiming::start();
     $start = microtime(true);
-    $out = (function ($project) {
+    $out = (function ($project, $old) {
+        // old: a table with typed columns read whole, as before (PortalDashboardTrait::$leanTyped)
+        $this->leanTyped = !$old;
         list($payload, $json) = $this->wholePayload($project, true);
         $topbar = $this->topbarData(strval($project->id));
 
         return [$payload, strval($json), $topbar];
-    })->call($controller, $project);
+    })->call($controller, $project, $old);
     $ms = (microtime(true) - $start) * 1000;
     $listening = false;
     arsort($sql);
 
+    $page = $out[0];
+    unset($page['now']); // the time of building
+
     return ['ms' => $ms, 'queries' => $count, 'bytes' => strlen($out[1]), 'timing' => PortalTiming::header(), 'sql' => $sql,
-        'rows' => count((array) array_get($out[0], 'issues', []))];
+        'rows' => count((array) array_get($out[0], 'issues', [])), 'page' => json_encode($page, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)];
 }
 
 \DB::beginTransaction();
@@ -227,30 +234,41 @@ try {
     $few = pm_perf_project($small, 'perf few');
     $many = pm_perf_project($big, 'perf many');
 
-    // twice each, the second counts (the first fills what PHP and the database keep)
-    pm_perf_open($few);
-    $a = pm_perf_open($few);
-    pm_perf_open($many);
-    $b = pm_perf_open($many);
+    $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
+    $typed = class_exists($storage) && $storage::installed() && !$storage::fresh($issueTable)->isJson();
+    echo '     the issue table: ' . ($typed ? (\App\Plugins\ExmentPM\PortalValueKey::lacksCopy($issueTable) ? 'typed columns without the JSON copy' : 'typed columns and the JSON copy') : 'JSON') . "\n";
 
-    foreach ([[$small, $a], [$big, $b]] as list($n, $r)) {
-        printf("     %5d issues: %7.0f ms  %4d queries  %8d bytes  %d rows\n", $n, $r['ms'], $r['queries'], $r['bytes'], $r['rows']);
+    // twice each, the second counts (the first fills what PHP and the database keep); "before" reads a
+    // table with typed columns whole, as ExmentPM did before (the same on a JSON table)
+    $runs = [];
+    foreach (['before' => true, 'after' => false] as $label => $old) {
+        pm_perf_open($few, $old);
+        $runs[$label][$small] = pm_perf_open($few, $old);
+        pm_perf_open($many, $old);
+        $runs[$label][$big] = pm_perf_open($many, $old);
+    }
+    foreach ($runs as $label => $byCount) {
+        foreach ($byCount as $n => $r) {
+            printf("     %-6s %5d issues: %7.0f ms  %4d queries  %8d bytes  %d rows\n", $label, $n, $r['ms'], $r['queries'], $r['bytes'], $r['rows']);
+        }
     }
     $parts = function (string $header) {
         $out = [];
         foreach (explode(', ', $header) as $part) {
-            if (preg_match('/^pm-([a-z0-9_-]+);dur=([0-9.]+)/', $part, $m)) {
-                $out[$m[1]] = floatval($m[2]);
+            if (preg_match('/^pm-([a-z0-9_-]+);dur=([0-9.]+);desc="(\d+) queries"/', $part, $m)) {
+                $out[$m[1]] = sprintf('%7.1f ms %4d q', floatval($m[2]), intval($m[3]));
             }
         }
         return $out;
     };
-    $ta = $parts($a['timing']);
-    $tb = $parts($b['timing']);
-    echo "     the parts of the time (Server-Timing, ms):\n";
-    foreach (array_unique(array_merge(array_keys($ta), array_keys($tb))) as $k) {
-        printf("       %-18s %5d issues %7.1f   %5d issues %7.1f\n", $k, $small, $ta[$k] ?? 0, $big, $tb[$k] ?? 0);
+    $tb = $parts($runs['before'][$big]['timing']);
+    $ta = $parts($runs['after'][$big]['timing']);
+    echo "     the parts of the time for {$big} issues (Server-Timing):  before | after\n";
+    foreach (array_unique(array_merge(array_keys($tb), array_keys($ta))) as $k) {
+        printf("       %-18s %s | %s\n", $k, $tb[$k] ?? '-', $ta[$k] ?? '-');
     }
+    $a = $runs['after'][$small];
+    $b = $runs['after'][$big];
     echo "     the statements run more often on the big project:\n";
     $shown = 0;
     foreach ($b['sql'] as $norm => $times) {
@@ -266,6 +284,7 @@ try {
         echo "       (none)\n";
     }
     ok($b['rows'] >= $big - 1, 'the page lists the ' . $big . ' issues', strval($b['rows']));
+    ok($runs['before'][$big]['page'] === $b['page'] && $runs['before'][$small]['page'] === $a['page'], 'the page is the same before and after (' . strlen(strval($b['page'])) . ' bytes)');
     ok($b['queries'] - $a['queries'] <= $extra, 'no query per issue: ' . $b['queries'] . ' queries for ' . $big . ' issues, ' . $a['queries'] . ' for ' . $small . ' (at most ' . $extra . ' more)',
         ($b['queries'] - $a['queries']) . ' more');
 } finally {

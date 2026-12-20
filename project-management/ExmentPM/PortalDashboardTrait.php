@@ -951,18 +951,21 @@ trait PortalDashboardTrait
         if (!in_array('value', $this->dash_columns[$table], true)) {
             return $query; // no value column: nothing to trim
         }
-        if (PlainColumns::has($this->dash_columns[$table])) {
-            // A table with plain columns (Exment 7.4): the issue is read from its typed columns,
-            // the description's among them, so a JSON without it would save nothing, and how
-            // Exment reads such a row is left to Exment. The whole row, as on other databases.
+        if (!$this->dashboardLeanTyped($query)) {
+            // A table without the JSON copy (Exment 8.0, physical only): the issue is read from its
+            // typed columns, the description's among them, and how Exment reads such a row is left
+            // to Exment. The whole row, as on other databases.
             return $query;
         }
         // Nor the index columns (column_<hash>): generated from value, each
         // up to 768 characters, and never read - the model reads value. A
         // list of 363 issues out of 2,400 took 1.6s with the 20 of them in
         // the select and 0.11s without (MariaDB, a large site).
+        // Nor the typed columns (pcol_<suuid>, value_original) of a table that keeps the JSON copy
+        // (Exment 8.0): its value is the whole copy, and Exment reads a row selected without them
+        // from that copy (PublicValueResolver), as on a JSON table.
         $columns = array_values(array_filter($this->dash_columns[$table], function ($c) {
-            return $c !== 'value' && strpos($c, 'column_') !== 0;
+            return $c !== 'value' && strpos($c, 'column_') !== 0 && !PlainColumns::has([$c]);
         }));
         $grammar = $query->getQuery()->getGrammar();
 
@@ -977,8 +980,8 @@ trait PortalDashboardTrait
     }
 
     /**
-     * Whether dashboardLean trims the value of this query (MySQL / MariaDB, a value column, no plain
-     * columns): then the value the rows give is the json, and a row of the base query can stand for
+     * Whether dashboardLean trims the value of this query (MySQL / MariaDB, a value column, the JSON copy
+     * of a table with typed columns): then the value the rows give is the json, and a row of the base query can stand for
      * the model (PortalLeanIssue).
      *
      * @param \Illuminate\Database\Eloquent\Builder $query
@@ -994,6 +997,53 @@ trait PortalDashboardTrait
         if (!isset($this->dash_columns[$table])) {
             $this->dash_columns[$table] = \Illuminate\Support\Facades\Schema::connection($connection->getName())->getColumnListing($table);
         }
-        return in_array('value', $this->dash_columns[$table], true) && !PlainColumns::has($this->dash_columns[$table]);
+        return in_array('value', $this->dash_columns[$table], true) && $this->dashboardLeanTyped($query);
     }
+
+    /**
+     * Whether the rows of the query's table can be read from their JSON value alone: a table without
+     * typed columns, or one with them that keeps the JSON copy (Exment 8.0). Not a table without the
+     * copy (physical only), whose values are in the typed columns only.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query
+     */
+    protected function dashboardLeanTyped($query): bool
+    {
+        $table = $query->getModel()->getTable();
+        if (!PlainColumns::has($this->dash_columns[$table] ?? [])) {
+            return true;
+        }
+        if (!$this->leanTyped) {
+            return false;
+        }
+
+        // as Exment decides it (PublicValueResolver::resolveWith): a row selected without its typed
+        // columns is read from the JSON copy when the table keeps it whole, else refused
+        // (once per request and table)
+        if (!array_key_exists($table, $this->dash_typed)) {
+            $this->dash_typed[$table] = false;
+            $storage = '\\Exceedone\\Exment\\Services\\Storage\\TableStorage';
+            if (class_exists($storage) && isset($this->issue_table) && getDBTableName($this->issue_table, false) === $table) {
+                try {
+                    $state = $storage::installed() ? $storage::fresh($this->issue_table) : null;
+                    $this->dash_typed[$table] = $state === null || !$state->readsPhysical() || $state->hasCompleteShadow();
+                } catch (\Throwable $e) {
+                    $this->dash_typed[$table] = false;
+                }
+            }
+        }
+
+        return $this->dash_typed[$table];
+    }
+
+    /** @var array<string, bool> dashboardLeanTyped of each table */
+    protected $dash_typed = [];
+
+    /**
+     * Whether a table with typed columns that keeps the JSON copy is read light too. false: the whole
+     * row, as before (tools/test-pm-issues-perf-db.php compares the two pages).
+     *
+     * @var bool
+     */
+    protected $leanTyped = true;
 }

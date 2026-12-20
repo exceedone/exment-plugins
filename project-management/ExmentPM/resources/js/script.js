@@ -1996,10 +1996,28 @@ window.PmPortalBoot = function () {
             '<i class="fa ' + (on ? 'fa-star' : 'fa-star-o') + '"></i> <span class="lb">' + esc(on ? L.star_on : L.star_label) + '</span>' +
             ' <span class="ct">' + esc(count || 0) + '</span></a>';
     }
+    // The rows by id, made once per list: the list asks for the parent of each row it draws, and a
+    // walk over 3,000 rows for each of them made drawing the list quadratic. A row replaced in
+    // place (D.issues[n] = ..., always by a row of the same id) is read from its place; another
+    // list or another length is indexed again. Kept on the function (the tests take it alone).
     function issueById(id) {
-        var found = null;
-        (D.issues || []).forEach(function (i) { if (String(i.id) === String(id)) { found = i; } });
-        return found;
+        var list = D.issues || [];
+        var key = 'i' + String(id);
+        /** @type {any} */
+        var self = issueById;
+        for (var pass = 0; pass < 2; pass++) {
+            var at = self.at;
+            if (!at || at.list !== list || at.len !== list.length || pass === 1) {
+                var pos = {};
+                // the last row of an id, as the walk over the list found it
+                for (var n = 0; n < list.length; n++) { if (list[n]) { pos['i' + String(list[n].id)] = n; } }
+                at = self.at = { list: list, len: list.length, pos: pos };
+            }
+            var p = Object.prototype.hasOwnProperty.call(at.pos, key) ? at.pos[key] : -1;
+            if (p < 0) { return null; }
+            if (list[p] && String(list[p].id) === String(id)) { return list[p]; }
+        }
+        return null;
     }
     var toastTimer = null;
     // action: { label, run } - one button in the toast (元に戻す after an
@@ -3298,7 +3316,9 @@ window.PmPortalBoot = function () {
     function renderIssues() {
         dropCarriedFilterIfEmpty();
         var alHead = document.getElementById('pp-al-head');
-        if (alHead) { alHead.hidden = !aliasOn(); }
+        // once for the list, not for each row (it walks every issue)
+        var alOn = aliasOn();
+        if (alHead) { alHead.hidden = !alOn; }
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
@@ -3376,7 +3396,7 @@ window.PmPortalBoot = function () {
                 '<td>' + starBtn('star', D.issue_table, i.id, i.star, i.my_star) + '</td>' +
                 '<td class="c-ty"' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
                 '<td><a class="bl-key" href="#issue-' + esc(keyRef(i)) + '" title="' + esc(i.key) + '">' + esc(keyNum(i)) + '</a>' + ikCopyButton(i) + '</td>' +
-                (aliasOn() ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
+                (alOn ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
                 // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
                 // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
                 '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +

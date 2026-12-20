@@ -895,7 +895,9 @@
     function renderIssues() {
         dropCarriedFilterIfEmpty();
         var alHead = document.getElementById('pp-al-head');
-        if (alHead) { alHead.hidden = !aliasOn(); }
+        // once for the list, not for each row (it walks every issue)
+        var alOn = aliasOn();
+        if (alHead) { alHead.hidden = !alOn; }
         renderOcols();
         renderIssueFilters();
         renderAtFilters();
@@ -973,7 +975,7 @@
                 '<td>' + starBtn('star', D.issue_table, i.id, i.star, i.my_star) + '</td>' +
                 '<td class="c-ty"' + edAttr('ty') + '>' + tag(i.ty) + edPen() + '</td>' +
                 '<td><a class="bl-key" href="#issue-' + esc(keyRef(i)) + '" title="' + esc(i.key) + '">' + esc(keyNum(i)) + '</a>' + ikCopyButton(i) + '</td>' +
-                (aliasOn() ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
+                (alOn ? '<td class="pp-al">' + (i.al ? '<a href="#issue-' + esc(i.al) + '">' + esc(i.al) + '</a>' : '') + '</td>' : '') +
                 // the indent and ▼/▶ first, then the subject and, right of it and lighter, 件名サブ:
                 // one line, cut with … (the whole of both on hover); wrapped with 件名を折り返す
                 '<td class="sub"><div class="pp-sline" title="' + esc(i.subject + (i.sub ? ' / ' + i.sub : '')) + '">' + ind +
