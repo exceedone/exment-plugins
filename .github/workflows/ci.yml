@@ -219,6 +219,19 @@ jobs:
           npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.json
           npx -y -p typescript@5.6.3 tsc -p project-management/tools/typecheck/tsconfig.sw.json
 
+      # A paged project's list asked of the server while its rows are read: PortalIssueQuery (PHP) finds the
+      # rows of the page's own filter and sort (list.js), in its order, for every filter and sort
+      - name: Setup PHP (ExmentPM paged list)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: intl, mbstring
+          tools: none
+      - name: ExmentPM paged list, the server's filters and sort (the script of the page and PHP)
+        env:
+          CI: "1"
+        run: node project-management/tools/test-pm-paged-query.js
+
       # The list after a refresh and after a save in the form (packed rows).
       - name: Refresh check (ExmentPM list rows)
         run: node project-management/tools/test-pm-refresh.js

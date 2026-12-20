@@ -714,7 +714,7 @@
             ev.preventDefault();
             ev.stopPropagation();
             var r = b.getBoundingClientRect();
-            ctxOpen(r.left, r.bottom + 2, qchipMoreItems());
+            ctxOpen(r.left, r.bottom + 2, qchipMoreItems(), b);
             return;
         }
         // Clicking the chip that is already on turns it off - a chip row with

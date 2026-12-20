@@ -86,6 +86,7 @@ const STUBS = `
     function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function sortActive() { return SORT.by !== SORT_DEF.by || SORT.dir !== SORT_DEF.dir; }
     function arCount() { return 0; }
+    function pagedAll() { return (D.issues || []).length; }
     function anyFilter() { if (sortActive()) { return true; } return FILTER_FIELDS.some(function (k) { return FILTER[k] !== ''; }); }
     function atNumber(v) { return String(v); }
 `;
@@ -314,7 +315,7 @@ test('the conditions line: right above the table; すべて外す is the reset o
     assert.ok(/if \(t\.closest\('\.pp-cond-clear'\)\) \{ filtersReset\(\); return; \}/.test(bar));
     assert.ok(/\.pp-empty-clear'\)\) \{[\s\S]{0,120}filtersReset\(\);/.test(list), 'the empty list\'s button too');
     // after drawing the rows, with the number of rows that passed the filters
-    assert.ok(/renderCond\(matched\.length\);/.test(list));
+    assert.ok(/renderCond\(nMatched\);/.test(list));
 });
 
 test('すべて外す: every filter (the hidden ones too), the sort and the saved default go', () => {
@@ -345,7 +346,7 @@ test('the chips: one with nothing to show is left out, the one on always stands,
     assert.deepStrictEqual(f.chipPlan(counts, 'created'), { row: ['mine', 'soon', 'created'], more: [] }, 'on: out of ほか');
     assert.deepStrictEqual(f.chipPlan({ mine: 1, created: 0 }, ''), { row: ['mine'], more: [] }, 'nothing for ほか: no ほか');
     assert.ok(/class="bl-qchip pp-qmore" data-qmore="1" aria-haspopup="true"/.test(list), 'ほか▾ among the chips');
-    assert.ok(/data-qmore'\)\) \{[\s\S]{0,200}ctxOpen\(r\.left, r\.bottom \+ 2, qchipMoreItems\(\)\);/.test(read('events.js')), 'opens as a menu');
+    assert.ok(/data-qmore'\)\) \{[\s\S]{0,200}ctxOpen\(r\.left, r\.bottom \+ 2, qchipMoreItems\(\)(, b)?\);/.test(read('events.js')), 'opens as a menu');
 });
 
 /* ---------------------------------------------- saved conditions --------- */
