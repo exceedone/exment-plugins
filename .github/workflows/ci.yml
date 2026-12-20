@@ -777,6 +777,7 @@ jobs:
           cp plugins/.github/ci/install-smoke/*.php "$smoke/"
           cp plugins/project-management/tools/rewrite-old-links.php "$smoke/"
           cp plugins/support-desk/tools/test-physical-only-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-issues-perf-db.php "$smoke/"
           cd plugins
           count=0
           while IFS= read -r config; do
@@ -889,11 +890,20 @@ jobs:
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-physical-only-db.php
 
+      # ExmentPM: a project of 3,000 issues opens with about the queries of one of 30 (no query per issue);
+      # the time, the queries and the bytes are printed (made in a transaction and rolled back)
+      - name: ExmentPM opening a project of many issues
+        id: pmperf
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issues-perf-db.php
+
       # ExmentPM's data migration on the site the check left (ExmentPM set up): a project exported, then
       # imported into the JSON tables, then - the tables emptied and put on typed columns (Exment 8.0) - imported
       # again; each time Exment must read every row as before, and the typed columns must hold what Exment's
       # own projection makes of the JSON. It removes the data of ExmentPM: the last step on this site.
       - name: ExmentPM data migration (JSON tables and typed columns)
+        # (also after a failed check of the step before: it rolled back what it made)
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure') }}
         working-directory: docker-exment
         run: |
           for phase in prepare json check physical check timing links shared; do

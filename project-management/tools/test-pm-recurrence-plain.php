@@ -167,8 +167,12 @@ ok(\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'value_original']), '
 ok(!\App\Plugins\ExmentPM\PlainColumns::has(['id', 'value', 'column_ab12cd34', 'parent_id']), 'a JSON table with index columns: not');
 $dash = file_get_contents(__DIR__ . '/../ExmentPM/PortalDashboardTrait.php');
 $lean = substr($dash, strpos($dash, 'protected function dashboardLean('), 2500);
-ok(strpos($lean, 'if (PlainColumns::has($this->dash_columns[$table])) {') !== false
-    && strpos($lean, 'PlainColumns::has') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table with plain columns is read whole, before any JSON_REMOVE');
+ok(strpos($lean, '$mode = $this->dashboardLeanMode($query, $stored);') !== false && strpos($lean, 'if ($mode === null) {') !== false
+    && strpos($lean, 'dashboardLeanMode') < strpos($lean, 'JSON_REMOVE('), 'dashboardLean: a table Exment reads in another way is read whole, before any JSON_REMOVE');
+$mode = substr($dash, strpos($dash, 'protected function dashboardLeanMode('), 4000);
+ok(strpos($mode, '!$state->readsPhysical() || $state->hasCompleteShadow()') !== false
+    && strpos($mode, "return (\$mode === 'stored' && !\$stored) ? null : \$mode;") !== false,
+    'dashboardLeanMode: the JSON copy where Exment reads the row from it; a table without the copy only for rows put together as Exment does');
 
 echo "\n$pass passed, $fail failed\n";
 exit($fail > 0 ? 1 : 0);

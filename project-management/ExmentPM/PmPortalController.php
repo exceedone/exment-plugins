@@ -3640,15 +3640,44 @@ class PmPortalController extends AdminControllerBase
     protected function payloadIssues($project, ?array $archive)
     {
         $base = $this->projectIssueQuery($project);
-        $light = $this->payloadLight && $this->dashboardLeanApplies($base);
-        $also = $light ? array_values(array_filter(array_map(function ($key) {
+        // (a table without the JSON copy too: its rows put together as Exment does, dashboardLeanReader)
+        $light = $this->payloadLight && $this->dashboardLeanApplies($base, true);
+        $reader = $light ? $this->dashboardLeanReader($base, true) : null;
+        $also = $light ? array_values(array_unique(array_merge(array_filter(array_map(function ($key) {
             return PortalSchema::ISSUE_COLUMNS[$key] ?? null;
-        }, self::PAYLOAD_UNREAD))) : [];
-        $query = $this->dashboardLean($base, $also);
+        }, self::PAYLOAD_UNREAD)), $this->payloadLongColumns()))) : [];
+        $query = $light ? $this->dashboardLean($base, $also, true) : $this->dashboardLean($base);
         if ($archive !== null) {
             $query->whereRaw($archive['active_sql'], $archive['bindings']);
         }
-        return $light ? PortalLeanIssue::fromQuery($query) : $query->get();
+        return $light ? PortalLeanIssue::fromQuery($query, $reader) : $query->get();
+    }
+
+    /**
+     * The long text columns of the issue table (multiple lines, the editor) the list never reads: left out
+     * of its rows as the description is, so a column of notes added to the table does not travel with
+     * every issue of the project. The columns a row reads (issueRowPlan: the custom attributes among
+     * them) stay.
+     *
+     * @return array<int, string>
+     */
+    protected function payloadLongColumns(): array
+    {
+        $read = [];
+        foreach ($this->issueRowPlan() as $name) {
+            if (is_string($name) && $name !== '') {
+                $read[$name] = true;
+            }
+        }
+        $out = [];
+        foreach ($this->issue_table->custom_columns_cache as $column) {
+            $name = strval($column->column_name);
+            if (in_array($column->column_type, [ColumnType::TEXTAREA, ColumnType::EDITOR], true) && !isset($read[$name])) {
+                $out[] = $name;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -3755,7 +3784,11 @@ class PmPortalController extends AdminControllerBase
         // project, whatever screen was asked for. The list asks for the screens of the rows
         // it shows once it is on the screen (issue-detail.js, ppListWarm), and any other
         // issue is read when it is opened.
-        $embed_limit = intval(config('exment.pmportal.embed_details', 10));
+        // None by default: an issue's screen carries its description and its comments (17 KB an
+        // issue on a live project), and they came with every opening of the project whatever
+        // screen was asked for. The list's own request (ppListWarm) brings the screens of the
+        // rows on the screen; exment.pmportal.embed_details puts the ten back.
+        $embed_limit = intval(config('exment.pmportal.embed_details', 0));
         if ($light !== null) {
             // the one issue of the page; the others are fetched when one is opened
             $embedded = $issues->filter(function ($issue) use ($light) {
