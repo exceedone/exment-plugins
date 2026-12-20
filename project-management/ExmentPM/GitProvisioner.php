@@ -35,9 +35,10 @@ use Illuminate\Support\Facades\Log;
  *     survives it. A deployment that caches its config and wants the values
  *     fixed has to use this one.
  *  2. env(). The names are PMPORTAL_GIT_* , plus GITEA_ORG for the
- *     organisation, which is the name a deployment declares it under. Note
- *     the cliff: after "artisan config:cache" Laravel stops reading .env and
- *     env() answers null for everything, which is why layer 3 exists.
+ *     organisation, which is the name a deployment declares it under. After
+ *     "artisan config:cache" Laravel stops reading .env and env() answers
+ *     null, so on a cached installation the site's .env is read directly
+ *     (Exment's EnvService::getEnv) for these names.
  *  3. The plugin's custom options, in the plugins table. Nothing writes them
  *     from a browser now - storage/app/pmportal-dev/git-apply-env.php copies
  *     .env into them, and it parses .env itself for the same reason. So this
@@ -291,12 +292,67 @@ class GitProvisioner
     {
         foreach (array_get(static::ENV_KEYS, $short, []) as $name) {
             $value = env($name);
+            if (is_nullorempty($value)) {
+                $value = static::fromEnvFile($name);
+            }
             if (!is_nullorempty($value)) {
                 return strval($value);
             }
         }
 
         return null;
+    }
+
+    /**
+     * One name from the site's .env, for an installation whose config is
+     * cached (env() answers null there). Without a config cache env() has
+     * already read .env, so this answers null and nothing changes.
+     *
+     * @param string $name
+     * @return string|null
+     */
+    protected static function fromEnvFile(string $name): ?string
+    {
+        try {
+            $app = app();
+            if (!method_exists($app, 'configurationIsCached') || !$app->configurationIsCached()) {
+                return null;
+            }
+            if (!method_exists(\Exceedone\Exment\Services\EnvService::class, 'getEnv')) {
+                return null;
+            }
+
+            $entries = \Exceedone\Exment\Services\EnvService::getEnv($name);
+            if (!is_array($entries) || empty($entries)) {
+                return null;
+            }
+
+            // The first definition wins, as with phpdotenv.
+            $entry = reset($entries);
+            $value = is_array($entry) ? trim(strval($entry[1] ?? '')) : '';
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        if ($value === '') {
+            return null;
+        }
+
+        // Quoted value: take what is between the quotes.
+        $quote = $value[0];
+        if ($quote === '"' || $quote === "'") {
+            $end = strpos($value, $quote, 1);
+            $value = $end === false ? substr($value, 1) : substr($value, 1, $end - 1);
+        } else {
+            // Unquoted value: drop an inline comment.
+            $value = trim(preg_replace('/\s+#.*$/u', '', $value) ?? $value);
+        }
+
+        if (in_array(strtolower($value), ['null', '(null)', 'empty', '(empty)'], true)) {
+            return null;
+        }
+
+        return $value === '' ? null : $value;
     }
 
     /**
