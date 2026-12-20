@@ -12,6 +12,8 @@
     "description_en": "The request app. On Exment's request pack (approvals, expense claims, business trips, payments, leave): a home (your requests by status, the approval inbox, new requests, expense totals) and the approval inbox. Approvals stay Exment's workflow.",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_column_ready": true,
+    "storage_physical_only_ready": true,
     "plugin_type": "page",
     "uri": "exment_requests",
     "exment_requires": ">=7.3.0",
