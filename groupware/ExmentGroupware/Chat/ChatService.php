@@ -26,7 +26,8 @@ class ChatService
     {
         $out = [];
         $model = getModelName(SystemTableName::USER);
-        foreach ($model::withoutGlobalScopes()->orderBy('id')->limit(3000)->get(['id', 'value']) as $u) {
+        // whole rows: on a physical-only table the value of a row is made from its typed columns
+        foreach ($model::withoutGlobalScopes()->orderBy('id')->limit(3000)->get() as $u) {
             $out[intval($u->id)] = strval(array_get($u->value, 'user_name', ''));
         }
 

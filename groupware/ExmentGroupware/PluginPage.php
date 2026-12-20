@@ -421,7 +421,7 @@ class PluginPage extends PluginPageBase
             }
             $listed = getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT)::where('parent_type', $file->parent_type)
                 ->where('parent_id', $file->parent_id)
-                ->where('value->file_uuid', strval($file->uuid))
+                ->where(ValueKeys::key(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT, 'file_uuid'), strval($file->uuid))
                 ->exists();
             if (!$listed) {
                 return false;
@@ -471,7 +471,7 @@ class PluginPage extends PluginPageBase
             }
             $document = getModelName(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT)::where('parent_type', $file->parent_type)
                 ->where('parent_id', $file->parent_id)
-                ->where('value->file_uuid', strval($file->uuid))
+                ->where(ValueKeys::key(\Exceedone\Exment\Enums\SystemTableName::DOCUMENT, 'file_uuid'), strval($file->uuid))
                 ->first();
             if (isset($document)) {
                 // who made the content that is now the older version
