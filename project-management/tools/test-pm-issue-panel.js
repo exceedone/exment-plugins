@@ -866,6 +866,32 @@ test('read ahead: a pointer resting on an issue reads its light page\'s inside a
     assert.strictEqual(b.api.takeLight(ORIGIN + BASE + '/WEB?pp_issue=TK00002&pp_part=1'), null, 'nothing for an issue not read ahead');
 });
 
+test('read ahead: the panel and its head are there with the click (no slide the body would come before)', () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    b.move({ type: 'mousemove', target: links[0] });
+    b.runOnce();
+    const raf = [];
+    b.win.requestAnimationFrame = (fn) => { raf.push(fn); };
+    b.click(clickEvent(links[0]));
+    const el = b.api._state.el;
+    assert.ok(el.classList.contains('on') && el.classList.contains('pp-ipanel-now'), 'shown at once, without the slide');
+    assert.strictEqual(el.querySelector('.pp-ipanel-title .s').textContent, 'Subject 1');
+    raf.splice(0).forEach((fn) => fn());
+    raf.splice(0).forEach((fn) => fn());
+    assert.ok(el.classList.contains('on') && !el.classList.contains('pp-ipanel-now'), 'the slide again for the next opening');
+    // not read ahead: the panel slides in on the next frame, as before
+    const c = makeBrowser();
+    const other = makeList(c, [U('WEB', 'TK00003')]);
+    const raf2 = [];
+    c.win.requestAnimationFrame = (fn) => { raf2.push(fn); };
+    c.click(clickEvent(other[0]));
+    const el2 = c.api._state.el;
+    assert.ok(!el2.classList.contains('on') && !el2.classList.contains('pp-ipanel-now'));
+    raf2.splice(0).forEach((fn) => fn());
+    assert.ok(el2.classList.contains('on'));
+});
+
 test('read ahead: one request at a time, the latest wish next; the focus on a link too; a save lets the copies go', async () => {
     const b = makeBrowser();
     const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002'), U('WEB', 'TK00003')]);

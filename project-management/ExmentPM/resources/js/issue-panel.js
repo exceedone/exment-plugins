@@ -711,6 +711,11 @@
             if (next) { prefetch(next); }
         });
     }
+    // Whether the item's inside was read ahead (and is not too old): the click then waits for nothing.
+    function preReady(item) {
+        var entry = PRE.cache[partUrl(item)];
+        return !!entry && Date.now() - entry.at < PRE_TTL;
+    }
     // For the frame (light.blade.php): the copy read ahead for this address, once; null when there
     // is none (or it is too old) - the frame then asks itself.
     function takeLight(href) {
@@ -795,8 +800,17 @@
             S.pushed = false;
             S.open = true;
             S.el.hidden = false;
-            // the next frame: the panel comes in from the right
-            window.requestAnimationFrame(function () { if (S.open) { S.el.classList.add('on'); } });
+            if (preReady(items[index])) {
+                // The issue was read ahead: its page comes in a few tens of milliseconds, sooner
+                // than the panel's slide (0.18 s) - which left the head fading in after the body.
+                // The panel is there at once, the head painted with the click's own frame.
+                S.el.classList.add('pp-ipanel-now');
+                S.el.classList.add('on');
+                window.requestAnimationFrame(function () { window.requestAnimationFrame(function () { if (S.el) { S.el.classList.remove('pp-ipanel-now'); } }); });
+            } else {
+                // the next frame: the panel comes in from the right
+                window.requestAnimationFrame(function () { if (S.open) { S.el.classList.add('on'); } });
+            }
         }
         paintHead();
         paintMode();
