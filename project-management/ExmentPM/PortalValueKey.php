@@ -177,6 +177,52 @@ class PortalValueKey
     }
 
     /**
+     * Whether a key is a typed column (pcol_<suuid>, Exment 8.0): a date or a number there is never '' (MySQL refuses
+     * to compare a DATE with '' in strict mode, 1525), only NULL.
+     */
+    public static function isTypedKey(string $key): bool
+    {
+        return preg_match('/^(?:[`A-Za-z0-9_]+\.)?`?pcol_/', $key) === 1;
+    }
+
+    /**
+     * SQL that a key holds no value: NULL or '' (a typed column: NULL only).
+     */
+    public static function emptySql(string $key): string
+    {
+        return static::isTypedKey($key) ? "($key IS NULL)" : "($key IS NULL OR $key = '')";
+    }
+
+    /**
+     * The rows whose key holds a value: not NULL, and not '' (a typed column: not NULL only, see isTypedKey).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query
+     * @return mixed the query
+     */
+    public static function whereFilled($query, string $key)
+    {
+        $query->whereNotNull($key);
+
+        return static::isTypedKey($key) ? $query : $query->where($key, '<>', '');
+    }
+
+    /**
+     * The rows whose key holds no value: NULL or '' (a typed column: NULL only).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query
+     * @return mixed the query
+     */
+    public static function whereBlank($query, string $key)
+    {
+        return $query->where(function ($w) use ($key) {
+            $w->whereNull($key);
+            if (!static::isTypedKey($key)) {
+                $w->orWhere($key, '');
+            }
+        });
+    }
+
+    /**
      * @param CustomTable|string|null $table
      */
     protected static function column($table, string $column): ?CustomColumn

@@ -72,7 +72,7 @@ class PortalMyInsights
         $rows = [['label' => PortalDefinition::trans('my_insights.open'), 'value' => $open()->count()]];
         if (isset($due)) {
             $dueKey = $due->getQueryKey();
-            $late = $open()->whereNotNull($dueKey)->where($dueKey, '<>', '')->where($dueKey, '<', $today->format('Y-m-d'))->count();
+            $late = PortalValueKey::whereFilled($open(), $dueKey)->where($dueKey, '<', $today->format('Y-m-d'))->count();
             $rows[] = ['label' => PortalDefinition::trans('my_insights.overdue'), 'value' => $late, 'warn' => $late > 0];
             $rows[] = ['label' => PortalDefinition::trans('my_insights.due_soon', static::DUE_SOON_DAYS), 'value' => $open()->where($dueKey, '>=', $today->format('Y-m-d'))
                 ->where($dueKey, '<=', $today->copy()->addDays(static::DUE_SOON_DAYS)->format('Y-m-d'))->count()];

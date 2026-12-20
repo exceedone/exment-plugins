@@ -234,7 +234,7 @@ trait PortalAssigneeTrait
         }
         $range = PortalAssigneeList::dueRange($due, $today);
         if ($range !== null) {
-            $query->whereNotNull($due_key)->where($due_key, '<>', '');
+            PortalValueKey::whereFilled($query, $due_key);
             if ($range[0] !== null) {
                 $query->where($due_key, '>=', $range[0]);
             }
@@ -242,7 +242,7 @@ trait PortalAssigneeTrait
                 $query->where($due_key, '<=', $range[1]);
             }
         }
-        $query->orderByRaw("CASE WHEN $due_key IS NULL OR $due_key = '' THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc');
+        $query->orderByRaw('CASE WHEN ' . PortalValueKey::emptySql($due_key) . " THEN 1 ELSE 0 END, $due_key asc")->orderBy('id', 'desc');
 
         $issues = static::takeSorted($query, PortalAssigneeList::MAX_ROWS + 1);
         $more = $issues->count() > PortalAssigneeList::MAX_ROWS;

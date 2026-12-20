@@ -307,7 +307,11 @@ class LightApiController
         $index = PortalValueKey::indexKey($column);
         if ($index) {
             $model->where(function ($w) use ($index) {
-                $w->whereNull($index)->orWhere($index, '');
+                $w->whereNull($index);
+                // a typed column (Exment 8.0) holds NULL for nothing; a date there cannot be compared with ''
+                if (!PortalValueKey::isTypedKey($index)) {
+                    $w->orWhere($index, '');
+                }
             });
 
             return;
@@ -1614,7 +1618,7 @@ class LightApiController
         $key = $column->getQueryKey();
         $ids = array_map('strval', $projects);
         $model->where(function ($w) use ($key, $ids) {
-            $w->whereNull($key)->orWhere($key, '')->orWhereIn($key, $ids);
+            PortalValueKey::whereBlank($w, $key)->orWhereIn($key, $ids);
         });
     }
 

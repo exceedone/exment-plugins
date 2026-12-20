@@ -92,7 +92,10 @@ class PortalRecurrence
             ->where('parent_type', $project_table->table_name);
         $index = PortalValueKey::indexKey($column);
         if ($index) {
-            $query->whereNotNull($index)->where($index, '<>', '');
+            $query->whereNotNull($index);
+            if (!PortalValueKey::isTypedKey($index)) {
+                $query->where($index, '<>', '');
+            }
         } else {
             $query->whereNotNull(PortalValueKey::key($issue_table, static::columnName()));
         }
