@@ -41,8 +41,8 @@ class PluginEvent extends PluginEventBase
                 return true;
             }
             if ($event === PluginEventTrigger::SAVING) {
-                $original = $model->getOriginal('value');
-                $original = is_string($original) ? (array) json_decode($original, true) : (array) $original;
+                // the value before this save (on Exment 8.0 also the typed columns of a table without the JSON copy)
+                $original = $model->exists ? Sns::loadedValue($model) : [];
                 static::$before[spl_object_id($model)] = [
                     'tags' => $model->exists ? array_map('intval', (array) ($original['tags'] ?? [])) : [],
                     'opted_out' => $model->exists && !empty($original['opted_out']),

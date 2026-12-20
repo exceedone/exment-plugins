@@ -97,6 +97,23 @@ class Sns
         return boolval(array_get(static::state(), 'installed')) && static::table(static::T_FRIEND) !== null && hasTable('sns_messages');
     }
 
+    /**
+     * The value a row was loaded with (before the changes of this save). Exment 8.0's
+     * loadedValue() completes it from the typed columns on a table without the JSON copy of
+     * the single-valued columns; an Exment without it: the original `value`, as before.
+     *
+     * @return array<string, mixed>
+     */
+    public static function loadedValue(\Exceedone\Exment\Model\CustomValue $row): array
+    {
+        if (method_exists($row, 'loadedValue')) {
+            return (array) ($row->loadedValue() ?? []);
+        }
+        $original = $row->getOriginal('value');
+
+        return is_string($original) ? (array) json_decode($original, true) : (array) ($original ?? []);
+    }
+
     public static function table(string $name): ?CustomTable
     {
         $table = CustomTable::getEloquent($name);
