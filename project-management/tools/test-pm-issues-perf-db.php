@@ -537,7 +537,13 @@ try {
         $all = null;
         $wrongRow = '';
         // pages of 500 (the first two of a long list, and the last one)
-        $pages = count($want) > 1000 ? [0, 500, intdiv(count($want) - 1, 500) * 500] : range(0, max(0, count($want) - 1), 500);
+        $pages = [];
+        for ($offset = 0; $offset < max(1, count($want)); $offset += 500) {
+            $pages[] = $offset;
+        }
+        if (count($pages) > 3) {
+            $pages = [0, 500, end($pages)];
+        }
         $wantPages = [];
         foreach ($pages as $offset) {
             [$body] = $ask($many, $q, $offset, 500);
