@@ -1092,8 +1092,13 @@ class PmPortalController extends AdminControllerBase
         $revision_cap = max(200, $count * 30);
         $revision_rows = $this->revisionsOf($issue_name, $ids, $revision_cap);
         // the query has a ceiling; when it is reached some issue's history may
-        // be cut, and the screen must say so rather than show half a story
-        $partial = count($revision_rows) >= $revision_cap;
+        // be cut, and the screen must say so rather than show half a story.
+        // Only for a batch of several issues: one issue alone is read with the
+        // ceiling the single-issue endpoint has too, so asking that again (what
+        // the screen does with a partial copy) brought the same history a second
+        // time - a whole second build of an issue of over 200 changes, each time
+        // it was opened.
+        $partial = $count > 1 && count($revision_rows) >= $revision_cap;
         $revisions = [];
         foreach ($revision_rows as $rev) {
             $revisions[intval($rev->revisionable_id)][] = $rev;
@@ -1130,7 +1135,7 @@ class PmPortalController extends AdminControllerBase
         // Same ceiling, same honesty: one issue with many files can use up
         // the batch, and the screen then completes it from the single-issue
         // endpoint instead of showing a short attachment list as the whole.
-        if (count($document_rows) >= $document_cap) {
+        if ($count > 1 && count($document_rows) >= $document_cap) {
             $partial = true;
         }
         foreach ($document_rows as $doc) {

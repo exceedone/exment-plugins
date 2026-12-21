@@ -160,35 +160,50 @@ function pm_cold_norm(string $sql): string
  *
  * @return array{ms: float, queries: int, bytes: int, body: string, sql: array<string, array{n: int, ms: float}>, timing: string, raw: array<int, array{0: string, 1: array, 2: float}>}
  */
-function pm_cold_measure(\Closure $run, bool $cold, int $issueId, int $times = 3): array
+function pm_cold_measure(\Closure $run, $cold, int $issueId, int $times = 3): array
 {
     global $issueTable;
     $best = null;
     for ($k = 0; $k < $times; $k++) {
+        // 'edit': the issue changed (its time moved, the project's count of saves too), what Exment keeps stays;
+        // true: everything kept emptied as well (a cache cleared, a deploy)
         if ($cold) {
-            \Illuminate\Support\Facades\Cache::flush();
-            \DB::table(getDBTableName($issueTable))->where('id', $issueId)->update(['updated_at' => date('Y-m-d H:i:s', time() + $k)]);
+            if ($cold !== 'edit') {
+                \Illuminate\Support\Facades\Cache::flush();
+            }
+            \DB::table(getDBTableName($issueTable))->where('id', $issueId)->update(['updated_at' => date('Y-m-d H:i:s', time() + 10 + $k)]);
+            $model = $issueTable->getValueModel()->newQueryWithoutScopes()->find($issueId);
+            if ($model !== null) {
+                \App\Plugins\ExmentPM\PortalIssueGen::changed($model);
+            }
         }
         \Exceedone\Exment\Model\System::clearCache();
-        $sql = [];
-        $raw = [];
-        $count = 0;
-        $listening = true;
-        \DB::listen(function ($q) use (&$sql, &$raw, &$count, &$listening) {
-            if (!$listening) {
-                return;
-            }
-            $count++;
-            $norm = pm_cold_norm(strval($q->sql));
-            $sql[$norm]['n'] = ($sql[$norm]['n'] ?? 0) + 1;
-            $sql[$norm]['ms'] = ($sql[$norm]['ms'] ?? 0) + floatval($q->time);
-            $raw[] = [strval($q->sql), (array) $q->bindings, floatval($q->time)];
-        });
+        // one listener for the whole run of the tool (a listener added for each run would count each query again)
+        $GLOBALS['pm_cold_log'] = ['on' => false, 'sql' => [], 'raw' => [], 'count' => 0];
+        static $listening = false;
+        if (!$listening) {
+            $listening = true;
+            \DB::listen(function ($q) {
+                $log = &$GLOBALS['pm_cold_log'];
+                if (!$log['on']) {
+                    return;
+                }
+                $log['count']++;
+                $norm = pm_cold_norm(strval($q->sql));
+                $log['sql'][$norm]['n'] = ($log['sql'][$norm]['n'] ?? 0) + 1;
+                $log['sql'][$norm]['ms'] = ($log['sql'][$norm]['ms'] ?? 0) + floatval($q->time);
+                $log['raw'][] = [strval($q->sql), (array) $q->bindings, floatval($q->time)];
+            });
+        }
         PortalTiming::start();
+        $GLOBALS['pm_cold_log']['on'] = true;
         $start = microtime(true);
         $response = $run();
         $ms = (microtime(true) - $start) * 1000;
-        $listening = false;
+        $GLOBALS['pm_cold_log']['on'] = false;
+        $sql = $GLOBALS['pm_cold_log']['sql'];
+        $raw = $GLOBALS['pm_cold_log']['raw'];
+        $count = $GLOBALS['pm_cold_log']['count'];
         $body = is_object($response) && method_exists($response, 'getContent') ? strval($response->getContent()) : strval($response);
         uasort($sql, function ($a, $b) {
             return $b['ms'] <=> $a['ms'];
@@ -427,7 +442,7 @@ try {
     $results = [];
     $run = function (string $site, string $name, int $id) use (&$results, $part, $page, $details) {
         foreach (['page' => $page, 'part' => $part, 'details' => $details] as $kind => $make) {
-            foreach (['cold' => true, 'warm' => false] as $state => $cold) {
+            foreach (['cold' => true, 'edit' => 'edit', 'warm' => false] as $state => $cold) {
                 $results[$site][$name][$kind][$state] = pm_cold_measure($make($id), $cold, $id);
             }
         }
@@ -548,6 +563,26 @@ try {
     $members = \DB::table(getDBTableName($userTable))->orderByDesc('id')->limit(40)->pluck('id')->map(function ($v) {
         return intval($v);
     })->all();
+    // and a member who is not an administrator (the plugin's member group): Exment narrows what such a person's
+    // queries read (the comments and the attachments by the records they hang off, the issues by their shares)
+    $memberId = 0;
+    $memberGroup = \Exceedone\Exment\Model\RoleGroup::where('role_group_name', \App\Plugins\ExmentPM\PortalSchema::ROLE_GROUP_MEMBER)->first();
+    if ($memberGroup) {
+        $u = $userTable->getValueModel();
+        $u->setValue(['user_code' => 'coldm' . $salt, 'user_name' => 'cold member', 'email' => 'coldm' . $salt . '@example.com']);
+        $u->save();
+        $lu = new LoginUser();
+        $lu->base_user_id = $u->id;
+        $lu->password = bcrypt('x' . microtime());
+        $lu->save();
+        $rg = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $rg->role_group_id = $memberGroup->id;
+        $rg->role_group_user_org_type = 'user';
+        $rg->role_group_target_id = $u->id;
+        $rg->save();
+        $memberId = intval($u->id);
+        $members[] = $memberId;
+    }
     $pm = $projectTable->getValueModel()->find($project->id);
     $pm->setValue('members', array_values(array_unique(array_merge([1], $members))));
     $pm->save();
@@ -561,9 +596,61 @@ try {
 
     $run('big', 'light', $light);
     $run('big', 'H40', $h40);
+    // the light issue opened by the member (not an administrator)
+    $asMember = false;
+    if ($memberId > 0) {
+        $as = function (int $userId) use ($guard) {
+            \Illuminate\Support\Facades\Auth::guard($guard)->setUser(LoginUser::where('base_user_id', $userId)->first());
+            \Exceedone\Exment\Model\System::clearRequestSession();
+            \Exceedone\Exment\Model\System::clearCache();
+        };
+        $as($memberId);
+        try {
+            $run('big', 'member', $light);
+            $asMember = strpos($results['big']['member']['part']['cold']['body'], 'light issue') !== false;
+        } finally {
+            $as(1);
+        }
+        if (!$asMember) {
+            echo "     (the member does not see the light issue in this test data: the member's numbers are of a page without it)\n";
+        }
+    }
     $show('big');
+    if (isset($results['big']['member'])) {
+        $top($results['big']['member']['part']['cold'], 'light issue on the big site opened by a member, the inside, cold', 10);
+    }
     $top($results['big']['light']['part']['cold'], 'light issue on the big site, the inside of the light page, cold', 12);
     $top($results['big']['light']['page']['cold'], 'light issue on the big site, the light page, cold', 6);
+
+    // what a cold opening reads that a warm one does not, and what an opening after an edit does (the light issue)
+    foreach (['cold', 'edit'] as $state) {
+        echo "     the statements of a {$state} opening a warm one does not make (light issue, big site, inside):\n";
+        foreach ($results['big']['light']['part'][$state]['sql'] as $norm => $s) {
+            $more = $s['n'] - ($results['big']['light']['part']['warm']['sql'][$norm]['n'] ?? 0);
+            if ($more > 0) {
+                printf("       +%2d x %6.1f ms  %s\n", $more, $s['ms'], $norm);
+            }
+        }
+    }
+    // the tables whose columns are asked of the database (information_schema) by one opening
+    $schema = [];
+    foreach ($results['big']['light']['part']['cold']['raw'] as [$sql, $bindings, $t]) {
+        if (stripos($sql, 'information_schema') !== false || stripos($sql, 'show ') === 0) {
+            $what = stripos($sql, 'show ') === 0 ? 'SHOW TABLES' : strval(end($bindings));
+            $schema[$what]['n'] = ($schema[$what]['n'] ?? 0) + 1;
+            $schema[$what]['ms'] = ($schema[$what]['ms'] ?? 0) + $t;
+        }
+    }
+    $warmSchema = 0;
+    foreach ($results['big']['light']['part']['warm']['raw'] as [$sql]) {
+        if (stripos($sql, 'information_schema') !== false || stripos($sql, 'show ') === 0) {
+            $warmSchema++;
+        }
+    }
+    echo '     the questions to the schema of one opening (light issue, inside, cold): ' . array_sum(array_column($schema, 'n')) . ' (warm: ' . $warmSchema . ")\n";
+    foreach ($schema as $what => $v) {
+        printf("       %2d x %6.1f ms  %s\n", $v['n'], $v['ms'], $what);
+    }
 
     // what grew from the small site to the big one, by statement (the inside of the light page, cold)
     echo "     the statements that took longer on the big site (light issue, inside, cold):\n";
@@ -581,7 +668,11 @@ try {
     $watch = [getDBTableName($commentTable), getDBTableName($documentTable), 'revisions', 'exment_stars'];
     $explained = [];
     $scans = [];
-    foreach ($results['big']['light']['part']['cold']['raw'] as [$sql, $bindings, $ms]) {
+    $raws = $results['big']['light']['part']['cold']['raw'];
+    if (isset($results['big']['member'])) {
+        $raws = array_merge($raws, $results['big']['member']['part']['cold']['raw']);
+    }
+    foreach ($raws as [$sql, $bindings, $ms]) {
         $hit = null;
         foreach ($watch as $t) {
             if (stripos($sql, '`' . $t . '`') !== false || preg_match('/\bfrom\s+' . preg_quote($t, '/') . '\b/i', $sql)) {
@@ -632,6 +723,10 @@ try {
             ok($ms('big', $name, $kind) <= $budget, sprintf('%s, %s, big site: cold %.0f ms within %.0f ms (%.0f x warm %.0f ms + %.0f)', $name, $kind,
                 $ms('big', $name, $kind), $budget, $ratio, $ms('big', $name, $kind, 'warm'), $slack), '');
         }
+    }
+    if ($asMember) {
+        ok($ms('big', 'member', 'part') <= $ms('big', 'member', 'part', 'warm') * $ratio + $slack, sprintf('light issue opened by a member, inside, big site: cold %.0f ms, warm %.0f ms',
+            $ms('big', 'member', 'part'), $ms('big', 'member', 'part', 'warm')), '');
     }
     ok($ms('big', 'light', 'part') <= $ms('small', 'light', 'part') * 2 + 100, sprintf('light issue, inside: %.0f ms on the big site, %.0f ms on the small one', $ms('big', 'light', 'part'), $ms('small', 'light', 'part')), '');
 
