@@ -153,6 +153,13 @@ function pm_cp_sig(array $line): string
     return implode('|', [$line['tp'] ?? '', $line['cid'] ?? '', $line['rid'] ?? '', $line['name'] ?? '', $line['by'] ?? '', $line['at'] ?? '']);
 }
 
+/**
+ * The queries an answer may take more than another of fewer comments and still not grow with them: a
+ * kept value read once more on one of the runs (Exment's caches warm up unevenly), and one for the
+ * confirmations asked of the reader once there are some (Star::pendingReviews then reads their issues).
+ */
+const PM_CP_SLACK = 3;
+
 \DB::beginTransaction();
 try {
     $base = \Carbon\Carbon::now()->subDays(30)->startOfMinute();
@@ -308,8 +315,8 @@ try {
     ok(count($cmts($allTimeline)) === $small && !isset($detailOf($allSmall)['more']['n']), 'comments_page = 0: all of them, as before', strval(count($cmts($allTimeline))));
 
     $other = $newIssue('another');
-    ok($pageSmall['queries'] <= $q200['queries'] + 1, 'the queries do not grow with the comments (' . $q200['queries'] . " for 200, {$pageSmall['queries']} for {$small})",
-        strval($pageSmall['queries'] - $q200['queries']));
+    ok($pageSmall['queries'] <= $q200['queries'] + PM_CP_SLACK, 'the queries do not grow with the comments (' . $q200['queries'] . " for 200, {$pageSmall['queries']} for {$small})",
+        "{$pageSmall['queries']} for {$small} against {$q200['queries']} for 200 (+" . PM_CP_SLACK . ' allowed)');
 
     // ---- the earlier parts, one after the other: the whole timeline in its order
     $paged = (array) $first['timeline'];
@@ -336,7 +343,8 @@ try {
     ok($sigPaged === $sigAll, 'and the whole timeline (changes, attachments, the issue made) as all of it read at once (' . count($sigAll) . ' lines)',
         json_encode(array_slice(array_values(array_diff_assoc($sigPaged, $sigAll)), 0, 3), JSON_UNESCAPED_UNICODE));
     ok($partMost === 50, 'a part holds 50 comments at most', strval($partMost));
-    ok(max($partQueries) - min($partQueries) <= 2, 'the queries of a part do not grow as it goes back (' . min($partQueries) . '..' . max($partQueries) . ')', json_encode($partQueries));
+    ok(max($partQueries) - min($partQueries) <= PM_CP_SLACK, 'the queries of a part do not grow as it goes back (' . min($partQueries) . '..' . max($partQueries) . ')',
+        min($partQueries) . '..' . max($partQueries) . ' (+' . PM_CP_SLACK . ' allowed): ' . json_encode($partQueries));
 
     // ---- a link to an old comment: down to it
     $target = $ids[9];
@@ -449,7 +457,8 @@ try {
     $print("light page's inside, {$n} comments, a page", $pageBigPart);
     $firstBig = $detailOf($pageBig);
     ok(count($cmts((array) $firstBig['timeline'])) === 50 && intval($firstBig['cmt_n']) === $n, "{$n} comments: 50 sent, all counted", count($cmts((array) $firstBig['timeline'])) . ' / ' . ($firstBig['cmt_n'] ?? ''));
-    ok($pageBig['queries'] <= $q200['queries'] + 1, "{$n} comments: the queries as for 200 ({$pageBig['queries']})", strval($pageBig['queries']));
+    ok($pageBig['queries'] <= $q200['queries'] + PM_CP_SLACK, "{$n} comments: the queries as for 200 ({$pageBig['queries']} for {$n}, {$q200['queries']} for 200)",
+        "{$pageBig['queries']} for {$n} against {$q200['queries']} for 200 (+" . PM_CP_SLACK . ' allowed)');
     ok($pageBig['bytes'] * 20 < $allBig['bytes'], "{$n} comments: the answer a small part of all of them (" . $pageBig['bytes'] . ' against ' . $allBig['bytes'] . ' bytes)');
     // CP-2: a link 10,000 comments back: one page, the queries of one at 1,001 back of 2,000
     $far = intval(\DB::table(getDBTableName($commentTable))->where('parent_type', $issueTable->table_name)->where('parent_id', $issueId)
@@ -459,11 +468,13 @@ try {
     $j = json_decode($r['body'], true);
     $got = $cmts((array) ($j['timeline'] ?? []));
     ok(count($got) === 51 && $got[25] === $far, "a link 10,000 back of {$n}: that comment with 25 on each side", count($got) . ' ' . json_encode($got[25] ?? null));
-    ok($r['queries'] <= $aroundQ + 1, "a link 10,000 back: the queries of one 1,001 back of {$small} ({$r['queries']}, {$aroundQ})", strval($r['queries']));
+    ok($r['queries'] <= $aroundQ + PM_CP_SLACK, "a link 10,000 back: the queries of one 1,001 back of {$small} ({$r['queries']}, {$aroundQ})",
+        "{$r['queries']} 10,000 back against {$aroundQ} 1,001 back (+" . PM_CP_SLACK . ' allowed)');
     ok($r['bytes'] < 100000, 'a link 10,000 back: one page of bytes (' . $r['bytes'] . ')', strval($r['bytes']));
     $r = pm_cp_measure($older(intval($firstBig['more']['before'])));
     $print("an earlier part (50), {$n} comments", $r);
-    ok($r['queries'] <= max($partQueries) + 1, "an earlier part of {$n} comments: the queries as for {$small} ({$r['queries']})", strval($r['queries']));
+    ok($r['queries'] <= max($partQueries) + PM_CP_SLACK, "an earlier part of {$n} comments: the queries as for {$small} ({$r['queries']} for {$n}, at most " . max($partQueries) . " for {$small})",
+        "{$r['queries']} for {$n} against at most " . max($partQueries) . " for {$small} (+" . PM_CP_SLACK . ' allowed)');
 } catch (\Throwable $e) {
     ok(false, 'the check ran', get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
 } finally {
