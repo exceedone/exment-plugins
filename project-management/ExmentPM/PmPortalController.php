@@ -1148,6 +1148,14 @@ class PmPortalController extends AdminControllerBase
         $readers = Star::readers($issue_name, $ids);
         PortalTiming::mark('details-doc');
 
+        // the descriptions with the addresses of their images (Editor::replaceImgUrl), the files of
+        // all their images read in one query
+        $descriptions = [];
+        foreach ($issues as $issue) {
+            $descriptions[strval($issue->id)] = strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''));
+        }
+        $descriptions = $this->editorImageUrls($descriptions);
+
         // An archived project takes no edits and no comment changes (see
         // postComment), so the screen is not offered controls that can only
         // be refused.
@@ -1305,9 +1313,7 @@ class PmPortalController extends AdminControllerBase
             }
 
             $out[strval($issue->id)] = [
-                'description' => \Exceedone\Exment\ColumnItems\CustomColumns\Editor::replaceImgUrl(
-                    strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''))
-                ),
+                'description' => $descriptions[strval($issue->id)] ?? '',
                 'editable' => !$archived && PortalDefinition::enableEdit($issue, true) === true,
                 // Moving needs edit rights on the issue; the server lists the
                 // projects it may go to when the button is pressed.
@@ -1337,6 +1343,63 @@ class PmPortalController extends AdminControllerBase
         PortalTiming::mark('details-build');
 
         return $out;
+    }
+
+    /**
+     * Editor::replaceImgUrl for several texts at once: the src of each image of the editor
+     * (data-exment-file-uuid) made the address of its file, the files of all the images read in
+     * one query. Exment reads the file of each image by itself: a description of ten images cost
+     * ten queries (twenty for files no longer there) each time it was shown. The same text as
+     * Editor::replaceImgUrl gives; an image whose file is not found by its uuid is left to
+     * Exment's own lookup (File::getUrl), as before.
+     *
+     * @param array<string, string> $texts
+     * @return array<string, string>
+     */
+    protected function editorImageUrls(array $texts): array
+    {
+        $pattern = '/\<img(.*?)data-exment-file-uuid="(?<file_uuid>.*?)"(.*?)\>/u';
+        $matched = [];
+        $uuids = [];
+        foreach ($texts as $key => $text) {
+            if (strpos($text, 'data-exment-file-uuid') === false || !preg_match_all($pattern, $text, $m)) {
+                continue;
+            }
+            $matched[$key] = $m;
+            foreach ($m['file_uuid'] as $uuid) {
+                if (!is_nullorempty($uuid) && is_uuid($uuid)) {
+                    $uuids[strtolower($uuid)] = $uuid;
+                }
+            }
+        }
+        if (empty($matched)) {
+            return $texts;
+        }
+        $found = [];
+        if (!empty($uuids)) {
+            try {
+                foreach (ExmentFile::whereIn('uuid', array_values($uuids))->get() as $file) {
+                    $found[strtolower(strval($file->uuid))] = strval($file->uuid);
+                }
+            } catch (\Throwable $e) {
+                $found = [];
+            }
+        }
+        foreach ($matched as $key => $m) {
+            $text = $texts[$key];
+            for ($index = 0; $index < count($m[0]); $index++) {
+                $uuid = $m['file_uuid'][$index];
+                if (is_nullorempty($uuid)) {
+                    continue;
+                }
+                $url = isset($found[strtolower($uuid)]) ? admin_url('files/' . $found[strtolower($uuid)]) : ExmentFile::getUrl($uuid);
+                $replaced = preg_replace('/src="(.*?)"/u', 'src="' . $url . '"', $m[0][$index]);
+                $text = str_replace($m[0][$index], strval($replaced), $text);
+            }
+            $texts[$key] = $text;
+        }
+
+        return $texts;
     }
 
     /**

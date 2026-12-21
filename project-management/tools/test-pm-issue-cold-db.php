@@ -192,7 +192,23 @@ function pm_cold_measure(\Closure $run, $cold, int $issueId, int $times = 3): ar
                 $norm = pm_cold_norm(strval($q->sql));
                 $log['sql'][$norm]['n'] = ($log['sql'][$norm]['n'] ?? 0) + 1;
                 $log['sql'][$norm]['ms'] = ($log['sql'][$norm]['ms'] ?? 0) + floatval($q->time);
-                $log['raw'][] = [strval($q->sql), (array) $q->bindings, floatval($q->time)];
+                // who asks the schema (information_schema, SHOW): the first frame of ExmentPM, else of Exment
+                $by = '';
+                if (stripos(strval($q->sql), 'information_schema') !== false || stripos(ltrim(strval($q->sql)), 'show ') === 0) {
+                    $plugin = '';
+                    $core = '';
+                    foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 60) as $f) {
+                        $file = str_replace('\\', '/', strval($f['file'] ?? ''));
+                        if ($plugin === '' && strpos($file, 'ExmentPM') !== false) {
+                            $plugin = basename($file) . ':' . ($f['line'] ?? 0);
+                        }
+                        if ($core === '' && preg_match('~/exment/src/(.+)$~', $file, $mm) && strpos($file, '/Database/') === false) {
+                            $core = $mm[1] . ':' . ($f['line'] ?? 0);
+                        }
+                    }
+                    $by = trim($core . ' ' . $plugin);
+                }
+                $log['raw'][] = [strval($q->sql), (array) $q->bindings, floatval($q->time), $by];
             });
         }
         PortalTiming::start();
@@ -405,6 +421,16 @@ try {
 
         return $id;
     };
+    // the files of half of the images (the others are images whose file is gone: Exment's own lookup then)
+    for ($n = 2; $n <= 10; $n += 2) {
+        try {
+            \DB::table('files')->insert(['uuid' => sprintf('%08x-0000-4000-8000-%012x', $n, $n), 'local_dirname' => 'pmcold', 'local_filename' => 'image' . $n . '.png',
+                'filename' => 'image' . $n . '.png', 'created_at' => date('Y-m-d H:i:s'), 'updated_at' => date('Y-m-d H:i:s')]);
+        } catch (\Throwable $e) {
+            echo '     (no file row for the images: ' . $e->getMessage() . ")\n";
+            break;
+        }
+    }
     $h5 = $heavy('heavy issue 5', 5, 5, 5, 3, 5, 5000, 2);
     $h40 = $heavy('heavy issue 40', 40, 20, 40, 10, 300, 20000, 10);
     $revCount = function (int $id) use ($issueTable) {
@@ -622,6 +648,15 @@ try {
     $top($results['big']['light']['part']['cold'], 'light issue on the big site, the inside of the light page, cold', 12);
     $top($results['big']['light']['page']['cold'], 'light issue on the big site, the light page, cold', 6);
 
+    // every statement of one opening of the light issue (inside, warm), most often first: what each opening costs
+    $all = $results['big']['light']['part']['warm']['sql'];
+    uasort($all, function ($a, $b) {
+        return [$b['n'], $b['ms']] <=> [$a['n'], $a['ms']];
+    });
+    echo '     every statement of one warm opening of the light issue (inside, big site): ' . array_sum(array_column($all, 'n')) . " queries\n";
+    foreach ($all as $norm => $v) {
+        printf("       %2d x %6.1f ms  %s\n", $v['n'], $v['ms'], mb_strimwidth($norm, 0, 160, '…'));
+    }
     // what a cold opening reads that a warm one does not, and what an opening after an edit does (the light issue)
     foreach (['cold', 'edit'] as $state) {
         echo "     the statements of a {$state} opening a warm one does not make (light issue, big site, inside):\n";
@@ -634,9 +669,10 @@ try {
     }
     // the tables whose columns are asked of the database (information_schema) by one opening
     $schema = [];
-    foreach ($results['big']['light']['part']['cold']['raw'] as [$sql, $bindings, $t]) {
+    foreach ($results['big']['light']['part']['cold']['raw'] as [$sql, $bindings, $t, $by]) {
         if (stripos($sql, 'information_schema') !== false || stripos($sql, 'show ') === 0) {
-            $what = stripos($sql, 'show ') === 0 ? 'SHOW TABLES' : strval(end($bindings));
+            $table = preg_match("/table_name\\s*=\\s*'([^']+)'/i", $sql, $tm) ? $tm[1] : strval(end($bindings));
+            $what = (stripos($sql, 'show ') === 0 ? 'SHOW TABLES' : $table) . '  <- ' . $by;
             $schema[$what]['n'] = ($schema[$what]['n'] ?? 0) + 1;
             $schema[$what]['ms'] = ($schema[$what]['ms'] ?? 0) + $t;
         }
@@ -731,10 +767,11 @@ try {
     ok($ms('big', 'light', 'part') <= $ms('small', 'light', 'part') * 2 + 100, sprintf('light issue, inside: %.0f ms on the big site, %.0f ms on the small one', $ms('big', 'light', 'part'), $ms('small', 'light', 'part')), '');
 
     // the same page cold and warm, and read ahead (pp_pre=1) the same but for the mark of reading
+    // (after an edit and warm: the same time of the issue's last change)
     foreach (['light', 'H40'] as $name) {
-        $c = pm_cold_data($results['big'][$name]['part']['cold']['body']);
+        $c = pm_cold_data($results['big'][$name]['part']['edit']['body']);
         $w = pm_cold_data($results['big'][$name]['part']['warm']['body']);
-        ok($c !== '' && $c === $w, "{$name}: the page is the same cold and warm (" . strlen($c) . ' bytes of data)', strlen($c) . ' / ' . strlen($w));
+        ok($c !== '' && $c === $w, "{$name}: the page is the same after an edit (kept lists not used) and warm (" . strlen($c) . ' bytes of data)', strlen($c) . ' / ' . strlen($w));
     }
     $json = json_decode(strval($results['big']['H40']['details']['cold']['body']), true);
     $timeline = (array) array_get($json, 'details.' . $h40 . '.timeline', []);
@@ -745,6 +782,10 @@ try {
     };
     printf("     H40's details: %d comments, %d changes, %d files in the history, %d attachments, partial %s\n", $count('cmt'), $count('chg'), $count('file'),
         count((array) array_get($json, 'details.' . $h40 . '.files', [])), json_encode(array_get($json, 'details.' . $h40 . '.partial', false)));
+    $raw = strval($issueTable->getValueModel()->newQueryWithoutScopes()->find($h40)->getValue(array_get($is, 'description')));
+    $expected = \Exceedone\Exment\ColumnItems\CustomColumns\Editor::replaceImgUrl($raw);
+    ok(strval(array_get($json, 'details.' . $h40 . '.description')) === $expected && substr_count($expected, '/files/') >= 5,
+        'the description of H40 has the addresses of its images as Exment makes them (' . substr_count($expected, '/files/') . ' found)', '');
     ok($count('cmt') === 40 && $count('file') === 10, 'the details of H40 carry its 40 comments and 10 attachments', $count('cmt') . ' / ' . $count('file'));
     $kids = 0;
     if (preg_match('~<script type="application/json" id="pmportal-data"[^>]*>(.*?)</script>~s', $results['big']['H40']['part']['cold']['body'], $m)) {
