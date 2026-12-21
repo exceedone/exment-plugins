@@ -1090,9 +1090,7 @@ class PmPortalController extends AdminControllerBase
 
         // ---- one query each, then grouped by issue in memory
         $revision_cap = max(200, $count * 30);
-        $revision_rows = $this->revisionLean
-            ? $this->revisionsLean($issue_name, $ids, $revision_cap, strval(array_get($this->def['issue'], 'description', '')))
-            : $this->revisionsOf($issue_name, $ids, $revision_cap);
+        $revision_rows = $this->revisionsOf($issue_name, $ids, $revision_cap);
         // the query has a ceiling; when it is reached some issue's history may
         // be cut, and the screen must say so rather than show half a story.
         // Only for a batch of several issues: one issue alone is read with the
@@ -6170,107 +6168,6 @@ class PmPortalController extends AdminControllerBase
      * @param string $order
      * @return array<int, object>
      */
-    /**
-     * The history of an issue read without the description where a change left it as it was: every
-     * revision holds the whole value before and after, so an issue of a long description and many
-     * changes sent its description twice for each of them (300 changes of a 20 KB description: 8 MB
-     * read and decoded each time the issue was opened). The database compares the description of the
-     * two sides and leaves it out of both when it is the same (MySQL / MariaDB); a change of the
-     * description is read whole, as before. The changes shown are the same: a column the same on both
-     * sides is never shown.
-     *
-     * The values of such a revision come back from the database's JSON functions, which may put the
-     * keys of an object in their own order: they are put back in the order Exment writes them (sorted
-     * by key, RevisionableTrait::getSortedJson), and a revision with an object inside a value is read
-     * whole. false: the whole revisions, as before (tools/test-pm-issue-cold-db.php compares the two).
-     *
-     * @var bool
-     */
-    protected $revisionLean = true;
-
-    /**
-     * revisionsOf() (newest first, at most $take), each revision's old and new value left without
-     * the column $column where it is the same on both sides (see $revisionLean); the values decoded
-     * into revision_values. Other databases, or no column: revisionsOf().
-     *
-     * @param string $morph_type
-     * @param array<int, mixed> $ids
-     * @return array<int, object>
-     */
-    protected function revisionsLean($morph_type, array $ids, int $take, string $column)
-    {
-        $base = function () use ($morph_type, $ids) {
-            return \DB::table('revisions')->where('revisionable_type', $morph_type)->whereIn('revisionable_id', $ids)->whereNull('deleted_at');
-        };
-        if (empty($ids) || $column === '' || !in_array($base()->getConnection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-            return $this->revisionsOf($morph_type, $ids, $take);
-        }
-        $order = $base()->orderBy('created_at', 'desc')->orderBy('id', 'desc')->take($take)->pluck('id')->all();
-        if (empty($order)) {
-            return [];
-        }
-        $path = '$."' . str_replace(['\\', '"'], ['\\\\', '\\"'], $column) . '"';
-        $same = 'JSON_VALID(old_value) AND JSON_VALID(new_value) AND JSON_EXTRACT(old_value, ?) <=> JSON_EXTRACT(new_value, ?)';
-        try {
-            $read = $base()->whereIn('id', $order)
-                ->select(['id', 'revisionable_type', 'revisionable_id', 'revision_no', 'key', 'create_user_id', 'created_at', 'deleted_at'])
-                ->selectRaw('CASE WHEN ' . $same . ' THEN 1 ELSE 0 END AS pm_lean', [$path, $path])
-                ->selectRaw('CASE WHEN ' . $same . ' THEN JSON_REMOVE(old_value, ?) ELSE old_value END AS old_value', [$path, $path, $path])
-                ->selectRaw('CASE WHEN ' . $same . ' THEN JSON_REMOVE(new_value, ?) ELSE new_value END AS new_value', [$path, $path, $path])
-                ->get();
-        } catch (\Throwable $e) {
-            return $this->revisionsOf($morph_type, $ids, $take);
-        }
-        $rows = [];
-        $whole = [];
-        foreach ($read as $row) {
-            $id = intval($row->id);
-            if (intval($row->pm_lean) === 1) {
-                $pair = [json_decode(strval($row->old_value), true), json_decode(strval($row->new_value), true)];
-                // an object inside a value (at any depth): its keys as the database put them; read whole
-                $plain = is_array($pair[0]) && is_array($pair[1]) && !static::hasObjectInside($pair[0]) && !static::hasObjectInside($pair[1]);
-                if (!$plain) {
-                    $whole[] = $id;
-                    continue;
-                }
-                ksort($pair[0]);
-                ksort($pair[1]);
-                $this->revision_values[$id] = $pair;
-            }
-            unset($row->pm_lean);
-            $rows[$id] = $row;
-        }
-        if (!empty($whole)) {
-            foreach ($base()->whereIn('id', $whole)->get() as $row) {
-                $rows[intval($row->id)] = $row;
-            }
-        }
-        $out = [];
-        foreach ($order as $id) {
-            if (isset($rows[intval($id)])) {
-                $out[] = $rows[intval($id)];
-            }
-        }
-
-        return $out;
-    }
-
-    /**
-     * Whether a decoded value has an object (an array with keys) among its values, at any depth.
-     *
-     * @param array<mixed> $value
-     */
-    protected static function hasObjectInside(array $value): bool
-    {
-        foreach ($value as $v) {
-            if (is_array($v) && (($v !== [] && array_keys($v) !== range(0, count($v) - 1)) || static::hasObjectInside($v))) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     protected function revisionsOf($morph_type, array $ids, $take = 200, $order = 'desc')
     {
         if (empty($ids)) {

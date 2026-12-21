@@ -789,21 +789,6 @@ try {
     };
     printf("     H40's details: %d comments, %d changes, %d files in the history, %d attachments, partial %s\n", $count('cmt'), $count('chg'), $count('file'),
         count((array) array_get($json, 'details.' . $h40 . '.files', [])), json_encode(array_get($json, 'details.' . $h40 . '.partial', false)));
-    // the history read without the descriptions a change left as they were, and whole (as before): the same
-    if (property_exists(\App\Plugins\ExmentPM\PmPortalController::class, 'revisionLean')) {
-        $both = [];
-        foreach ([true, false] as $lean) {
-            $c = pm_cold_controller();
-            (function () use ($lean) {
-                $this->revisionLean = $lean;
-            })->call($c);
-            $t = microtime(true);
-            $d = json_decode(strval($c->issueDetails(\Illuminate\Http\Request::create('/issue_details', 'GET', ['ids' => strval($h40)]), $project->id)->getContent()), true);
-            $both[$lean ? 'lean' : 'whole'] = [json_encode(array_get($d, 'details.' . $h40), JSON_UNESCAPED_UNICODE), (microtime(true) - $t) * 1000];
-        }
-        printf("     H40's details: the history read lean %.1f ms, whole %.1f ms\n", $both['lean'][1], $both['whole'][1]);
-        ok($both['lean'][0] === $both['whole'][0] && strlen($both['lean'][0]) > 1000, 'H40: the details are the same with the history read lean and whole (' . strlen($both['lean'][0]) . ' bytes)', strlen($both['lean'][0]) . ' / ' . strlen($both['whole'][0]));
-    }
     $raw = strval($issueTable->getValueModel()->newQueryWithoutScopes()->find($h40)->getValue(array_get($is, 'description')));
     $expected = \Exceedone\Exment\ColumnItems\CustomColumns\Editor::replaceImgUrl($raw);
     ok(strval(array_get($json, 'details.' . $h40 . '.description')) === $expected && substr_count($expected, '/files/') >= 5,
