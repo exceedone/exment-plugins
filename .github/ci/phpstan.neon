@@ -61,6 +61,12 @@ parameters:
         -
             identifier: staticMethod.notFound
             message: '#^Call to an undefined static method \S*Facade::#'
+        # Plugins open their page with the first of ExmentAdminCore\Admin\Layout\Content (Exment 7.3 and
+        # later) and Encore\Admin\Layout\Content (older Exment) that class_exists() finds. PHPStan 2.4.1
+        # checks "new $class" for each value of the loop, so it reports the one that is not installed.
+        -
+            identifier: class.notFound
+            message: '#^Instantiated class Encore\\Admin\\Layout\\Content not found\.$#'
         # Exment adds getColumnDefinitions() to the schema builder.
         -
             identifier: staticMethod.notFound
