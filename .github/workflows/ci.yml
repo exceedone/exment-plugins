@@ -796,6 +796,7 @@ jobs:
           cp plugins/project-management/tools/test-pm-issues-perf-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-comment-paging-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-panel-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-read-cache-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-cold-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
           cd plugins
@@ -934,6 +935,15 @@ jobs:
         if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issue-panel-db.php
+
+      # ExmentPM: a reading of an issue keeps everybody else's kept copy of the project's page (Server-Timing
+      # pm-cache hit); the reader's own copy is built again with their unread mark; a comment still ends every copy
+      # (rolled back)
+      - name: ExmentPM reading keeps the others' kept page
+        id: pmreadcache
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpaging.outcome == 'failure' || steps.pmpanel.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-read-cache-db.php
 
       # ExmentPM's wiki: the project page carries the list of the pages, not their bodies (its bytes do not grow
       # with them); a body is read when its page is opened, from its own project only (rolled back)
