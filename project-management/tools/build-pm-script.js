@@ -5,6 +5,12 @@
 //   node project-management/tools/build-pm-script.js           (write script.js)
 //   node project-management/tools/build-pm-script.js --check   (CI: fail if out of date)
 //
+// script.js is the joined text made smaller (compact() below): no comments, no indentation, no
+// blank lines - about 40% less to download, also gzipped. Every token is kept as it is and every
+// line break between two tokens stays, so it runs the same; read the sources in src/, not it.
+// The /** @type */ comments stay for tsc. --readable writes the joined text as it was, to
+// another file (node build-pm-script.js --readable /tmp/script.js), to read or to debug with.
+//
 // The files are pieces of ONE function, window.PmPortalBoot: they share its
 // variables (root, D, L, CSRF, alive() ...), so they are joined in the order
 // of FILES below, between the opening and the closing of that function. Each
@@ -83,6 +89,110 @@ const TAIL = [
     '',
 ].join('\n');
 
+// Removes the comments, the indentation, the blank lines and the runs of spaces of a script,
+// keeping every token as it is: strings, template literals and regular expressions are copied
+// untouched, and every line break between two tokens stays (no automatic semicolon changes).
+// A /** */ comment that carries a type for tsc (@type, @param, ...) is kept.
+const KEEP_DOC = /@(?:type|param|returns?|typedef|template|this|ts-)/;
+const REGEX_AFTER_WORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
+const WORD = /[A-Za-z0-9_$\u0080-\uffff]/;
+
+function compact(src) {
+    let out = '';
+    let i = 0;
+    const n = src.length;
+    let space = false;        // a run of spaces is waiting (written as one, only between two tokens of a line)
+    let regexOk = true;       // a '/' here starts a regular expression (not a division)
+    const braces = [];        // for each open ${ of a template: the depth of { inside it
+    const lineEmpty = () => out.length === 0 || out[out.length - 1] === '\n';
+    const newline = () => { space = false; if (!lineEmpty()) { out += '\n'; } };
+    const put = (s) => { if (space && !lineEmpty()) { out += ' '; } space = false; out += s; };
+
+    // copies a template literal from its ` (or from the } closing a ${) to its ` or its next ${
+    function template() {
+        while (i < n) {
+            const c = src[i];
+            if (c === '\\') { out += src.substr(i, 2); i += 2; continue; }
+            if (c === '`') { out += c; i++; regexOk = false; return; }
+            if (c === '$' && src[i + 1] === '{') { out += '${'; i += 2; braces.push(0); regexOk = true; return; }
+            out += c; i++;
+        }
+        throw new Error('compact: a template literal is not closed');
+    }
+
+    while (i < n) {
+        const c = src[i];
+        if (c === '\n') { newline(); i++; continue; }
+        if (c === ' ' || c === '\t' || c === '\r' || c === '\f' || c === '\v' || c === '\u00a0' || c === '\ufeff') { space = true; i++; continue; }
+        if (c === '/' && src[i + 1] === '/') {
+            while (i < n && src[i] !== '\n') { i++; }
+            continue;
+        }
+        if (c === '/' && src[i + 1] === '*') {
+            const end = src.indexOf('*/', i + 2);
+            if (end < 0) { throw new Error('compact: a comment is not closed'); }
+            const body = src.slice(i, end + 2);
+            i = end + 2;
+            if (body.startsWith('/**') && KEEP_DOC.test(body)) {
+                put(body.replace(/\n[ \t]*/g, '\n '));
+                space = true;
+            } else if (body.includes('\n')) {
+                newline();
+            } else {
+                space = true;
+            }
+            continue;
+        }
+        if (c === '\'' || c === '"') {
+            let j = i + 1;
+            while (j < n && src[j] !== c) {
+                if (src[j] === '\\') { j++; } else if (src[j] === '\n') { throw new Error('compact: a string is not closed'); }
+                j++;
+            }
+            put(src.slice(i, j + 1)); i = j + 1; regexOk = false;
+            continue;
+        }
+        if (c === '`') { put('`'); i++; template(); continue; }
+        if (c === '/' && regexOk) {
+            let j = i + 1;
+            let cls = false;
+            while (j < n) {
+                const d = src[j];
+                if (d === '\\') { j += 2; continue; }
+                if (d === '\n') { throw new Error('compact: a regular expression is not closed'); }
+                if (cls) { if (d === ']') { cls = false; } } else if (d === '[') { cls = true; } else if (d === '/') { break; }
+                j++;
+            }
+            j++;
+            while (j < n && /[A-Za-z]/.test(src[j])) { j++; }
+            put(src.slice(i, j)); i = j; regexOk = false;
+            continue;
+        }
+        if (WORD.test(c)) {
+            let j = i + 1;
+            while (j < n && WORD.test(src[j])) { j++; }
+            const word = src.slice(i, j);
+            put(word); i = j;
+            regexOk = REGEX_AFTER_WORD.has(word);
+            continue;
+        }
+        if (c === '{') { if (braces.length) { braces[braces.length - 1]++; } put(c); i++; regexOk = true; continue; }
+        if (c === '}') {
+            if (braces.length && braces[braces.length - 1] === 0) {
+                braces.pop(); put('}'); i++; template(); continue;
+            }
+            if (braces.length) { braces[braces.length - 1]--; }
+            put(c); i++; regexOk = false;
+            continue;
+        }
+        put(c); i++;
+        regexOk = !(c === ')' || c === ']');
+        if ((c === '+' || c === '-') && src[i] === c) { put(c); i++; regexOk = false; }
+    }
+    if (braces.length) { throw new Error('compact: a ${ of a template literal is not closed'); }
+    return out.endsWith('\n') || out === '' ? out : out + '\n';
+}
+
 const DIR = path.join(__dirname, '..', 'ExmentPM', 'resources', 'js');
 const SRC = path.join(DIR, 'src');
 const OUT = path.join(DIR, 'script.js');
@@ -111,6 +221,8 @@ function build() {
 
     return HEAD + parts.join('') + TAIL;
 }
+
+const BUILT_LINE = '// Built from resources/js/src/ by project-management/tools/build-pm-script.js (made smaller: no comments): do not edit this file.\n';
 
 // node --check on every source and on the built text. Returns the failures.
 function syntaxCheck(builtText) {
@@ -168,6 +280,18 @@ function main() {
         console.error('The same name is declared in two pieces (the later one wins in script.js):\n  ' + dups.join('\n  '));
         process.exit(1);
     }
+    const readableAt = process.argv.indexOf('--readable');
+    if (readableAt > 0 && process.argv[readableAt + 1]) {
+        fs.writeFileSync(process.argv[readableAt + 1], text);
+        console.log('Wrote the readable build to ' + process.argv[readableAt + 1] + '.');
+    }
+    const plain = text;
+    try {
+        text = BUILT_LINE + compact(plain);
+    } catch (e) {
+        console.error(e.message);
+        process.exit(1);
+    }
     const failures = syntaxCheck(text);
     if (failures.length) {
         console.error('Syntax errors (node --check):\n\n' + failures.join('\n\n'));
@@ -180,11 +304,15 @@ function main() {
                 + ' Run: node project-management/tools/build-pm-script.js and commit script.js.');
             process.exit(1);
         }
-        console.log('script.js is up to date (' + FILES.length + ' files, ' + text.length + ' characters); node --check passed.');
+        console.log('script.js is up to date (' + FILES.length + ' files, ' + text.length + ' characters, ' + plain.length + ' before compact()); node --check passed.');
         return;
     }
     fs.writeFileSync(OUT, text);
-    console.log('Wrote resources/js/script.js (' + FILES.length + ' files, ' + text.length + ' characters).');
+    console.log('Wrote resources/js/script.js (' + FILES.length + ' files, ' + text.length + ' characters, ' + plain.length + ' before compact()).');
 }
 
-main();
+if (require.main === module) {
+    main();
+}
+
+module.exports = { compact };

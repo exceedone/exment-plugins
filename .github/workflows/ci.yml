@@ -211,6 +211,9 @@ jobs:
       # every source and on the result. Fix: node project-management/tools/build-pm-script.js
       - name: Build check (ExmentPM script.js)
         run: node project-management/tools/build-pm-script.js --check
+      # script.js is made smaller (no comments, no indentation): strings, templates and regexes untouched
+      - name: ExmentPM script.js made smaller, the same code (compact())
+        run: node project-management/tools/test-pm-compact.js
 
       # ExmentPM stays JavaScript; TypeScript only reads it (checkJs, nothing is written).
       # script.js is checked as built: fix an error in the file of resources/js/src/ that holds the line.
