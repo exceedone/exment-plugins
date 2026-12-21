@@ -1086,6 +1086,7 @@ class PmPortalController extends AdminControllerBase
 
         // BC-1: the parents of each issue up to the top, for the trail above it
         $ancestors = $this->ancestorsOf($project, $issues);
+        PortalTiming::mark('details-anc');
 
         // ---- one query each, then grouped by issue in memory
         $revision_cap = max(200, $count * 30);
@@ -1098,6 +1099,7 @@ class PmPortalController extends AdminControllerBase
             $revisions[intval($rev->revisionable_id)][] = $rev;
         }
         $this->primeLabels($this->issue_table, $revision_rows);
+        PortalTiming::mark('details-rev');
 
         $comment_rows = getModelName(SystemTableName::COMMENT)::whereIn('parent_id', $ids)
             ->where('parent_type', $issue_name)
@@ -1116,6 +1118,7 @@ class PmPortalController extends AdminControllerBase
         foreach ($comment_rows as $comment) {
             $comments[intval($comment->parent_id)][] = $comment;
         }
+        PortalTiming::mark('details-cmt');
 
         $documents = [];
         $document_cap = max(50, $count * 10);
@@ -1138,6 +1141,7 @@ class PmPortalController extends AdminControllerBase
         $my_watches = Star::mine(Star::TYPE_WATCH, $issue_name, $ids, $me);
         // Read receipts: one more indexed read on the same table.
         $readers = Star::readers($issue_name, $ids);
+        PortalTiming::mark('details-doc');
 
         // An archived project takes no edits and no comment changes (see
         // postComment), so the screen is not offered controls that can only
@@ -1325,6 +1329,7 @@ class PmPortalController extends AdminControllerBase
                 $out[strval($issue->id)]['partial'] = true;
             }
         }
+        PortalTiming::mark('details-build');
 
         return $out;
     }
@@ -3492,6 +3497,7 @@ class PmPortalController extends AdminControllerBase
             return $this->dashboardLean($this->projectIssueQuery($project));
         };
         $target = $issueId > 0 ? $lean()->where('id', $issueId)->first() : null;
+        PortalTiming::mark('light-target');
         if (!isset($target)) {
             return $model->newCollection();
         }
@@ -3510,6 +3516,7 @@ class PmPortalController extends AdminControllerBase
             }
             $set[$pid] = $at;
         }
+        PortalTiming::mark('light-up');
         // under: the children and theirs (the list of children, the progress they add up to)
         $front = [intval($target->id)];
         for ($n = 0; $n < 5 && !empty($front) && $parent !== '' && count($set) < static::LIGHT_MAX; $n++) {
@@ -3523,6 +3530,7 @@ class PmPortalController extends AdminControllerBase
                 }
             }
         }
+        PortalTiming::mark('light-down');
         // beside: the related issues of this project
         list($links) = $this->buildRelations($project, $model->newCollection([$target]));
         $others = [];
