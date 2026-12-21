@@ -1017,7 +1017,7 @@ trait PortalDashboardTrait
         }
         $table = $query->getModel()->getTable();
         if (!isset($this->dash_columns[$table])) {
-            $this->dash_columns[$table] = \Illuminate\Support\Facades\Schema::connection($connection->getName())->getColumnListing($table);
+            $this->dash_columns[$table] = static::tableColumnNames($connection->getName(), $table);
         }
         if (!in_array('value', $this->dash_columns[$table], true)) {
             return null; // no value column: nothing to trim
@@ -1061,6 +1061,38 @@ trait PortalDashboardTrait
         $mode = $this->dash_typed[$table];
 
         return ($mode === 'stored' && !$stored) ? null : $mode;
+    }
+
+    /**
+     * The columns of a table of the database, as Exment keeps them: Exment 8.0 keeps the list until the
+     * schema changes (SchemaColumns), Exment 7.3 for the request (hasColumn() - the same list is then not
+     * asked a second time by Exment). Asked of the database (information_schema) on each opening of a
+     * page before: on a database of many tables, one of the slower questions of the page.
+     *
+     * @return array<int, string>
+     */
+    protected static function tableColumnNames(string $connection, string $table): array
+    {
+        $default = $connection === \DB::getDefaultConnection();
+        $schema = '\\Exceedone\\Exment\\Services\\SchemaColumns';
+        try {
+            if (class_exists($schema) && method_exists($schema, 'listing')) {
+                return array_values(array_map('strval', (array) $schema::listing($table, $default ? null : $connection)));
+            }
+            if ($default) {
+                $key = sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table);
+                $listing = \Exceedone\Exment\Model\System::requestSession($key, function () use ($table) {
+                    return \DB::connection()->getSchemaBuilder()->getColumnListing($table);
+                });
+                if (is_array($listing)) {
+                    return array_values(array_map('strval', $listing));
+                }
+            }
+        } catch (\Throwable $e) {
+            // asked of the database below
+        }
+
+        return \Illuminate\Support\Facades\Schema::connection($connection)->getColumnListing($table);
     }
 
     /**

@@ -158,7 +158,7 @@ function makeBrowser(opts) {
         win.jQuery = () => chain;
     }
     vm.runInNewContext(PANEL, Object.assign(win, { console, JSON, URL, Array, Object, String, Number, Math }));
-    return { win, doc, loc, history, entries, events, el, posted, fetched, runTimers, runOnce, move: (ev) => fire(listeners.document, 'mousemove', ev), out: (ev) => fire(listeners.document, 'mouseout', ev), focus: (ev) => fire(listeners.document, 'focusin', ev), pjax: (type, ...args) => (pjaxOn[type] || []).forEach((fn) => fn({ type }, ...args)), api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
+    return { win, doc, loc, history, entries, events, el, posted, fetched, runTimers, runOnce, docFire: (type, ev) => fire(listeners.document, type, ev), move: (ev) => fire(listeners.document, 'mousemove', ev), out: (ev) => fire(listeners.document, 'mouseout', ev), focus: (ev) => fire(listeners.document, 'focusin', ev), pjax: (type, ...args) => (pjaxOn[type] || []).forEach((fn) => fn({ type }, ...args)), api: win.PmIssuePanel, click: (ev) => fire(listeners.document, 'click', ev), change: (ev) => fire(listeners.document, 'change', ev), key: (ev) => fire(listeners.document, 'keydown', ev) };
 }
 // A list of links as a page has them, and a click on one of them.
 function makeList(b, hrefs, extra) {
@@ -890,6 +890,91 @@ test('read ahead: the panel and its head are there with the click (no slide the 
     assert.ok(!el2.classList.contains('on') && !el2.classList.contains('pp-ipanel-now'));
     raf2.splice(0).forEach((fn) => fn());
     assert.ok(el2.classList.contains('on'));
+});
+
+// the frame made at rest: a page whose list shows these issues
+function restingPage(opts, hrefs) {
+    const b = makeBrowser(opts);
+    const links = makeList(b, hrefs || [U('WEB', 'TK00001'), U('APP', 'TK00009')]);
+    b.doc.querySelectorAll = (sel) => (sel === 'a[href*="#issue-"]' ? links : []);
+    return { b, links, s: b.api._state };
+}
+
+test('the frame made at rest: once the page is loaded and the browser at rest, the empty light page of the first issue shown; nothing of an issue read; once; the first click takes it', () => {
+    const { b, links, s } = restingPage();
+    assert.strictEqual(s.frame, null, 'not while the page loads');
+    b.runTimers();
+    assert.ok(s.frame && s.frame.src === ORIGIN + BASE + '/WEB?pp_shell=1', 'the empty light page of the first issue\'s project');
+    assert.deepStrictEqual(b.fetched, [], 'nothing of an issue read');
+    assert.strictEqual(s.open, false, 'nothing shown');
+    const first = s.frame;
+    // the page at rest again, ten minutes on, the tab on the screen with its list: the same frame, no other
+    b.runTimers();
+    assert.strictEqual(s.frame, first, 'kept while the list is on the screen');
+    // the first click, no pointer resting before it: the issue goes into the frame made at rest
+    const went = [];
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    w.ppLightGo = (url) => { went.push(url); return Promise.resolve(); };
+    b.click(clickEvent(links[0]));
+    assert.strictEqual(s.open, true);
+    assert.strictEqual(s.frame, first, 'no new frame');
+    assert.deepStrictEqual(went, [LU('WEB', 'TK00001')]);
+});
+
+test('the frame made at rest: not with the panel off, not on a connection that saves data or is slow, not without an issue on the screen (looked for a few times)', () => {
+    const off = restingPage({ mode: 'page' });
+    off.b.runTimers();
+    assert.strictEqual(off.s.frame, null, 'the panel off');
+    const save = restingPage();
+    save.b.win.navigator = { connection: { saveData: true } };
+    save.b.runTimers();
+    assert.strictEqual(save.s.frame, null, 'saving data');
+    const slow = restingPage();
+    slow.b.win.navigator = { connection: { effectiveType: 'slow-2g' } };
+    slow.b.runTimers();
+    assert.strictEqual(slow.s.frame, null, 'a slow connection');
+    const none = restingPage({}, []);
+    none.b.runTimers();
+    none.b.runTimers();
+    none.b.runTimers();
+    assert.strictEqual(none.s.frame, null, 'no issue on the screen');
+    // the list drawn late (the second look): made then
+    const late = restingPage({}, []);
+    const links = makeList(late.b, [U('WEB', 'TK00001')]);
+    late.b.runOnce();
+    late.b.runOnce();
+    late.b.doc.querySelectorAll = (sel) => (sel === 'a[href*="#issue-"]' ? links : []);
+    late.b.runTimers();
+    assert.ok(late.s.frame && late.s.frame.src === ORIGIN + BASE + '/WEB?pp_shell=1', 'a list drawn after the first look');
+});
+
+test('the frame made at rest: a tab put aside waits for its return; let go after ten minutes only in a tab put aside, and made again when it is back', () => {
+    const { b, s } = restingPage();
+    b.doc.visibilityState = 'hidden';
+    b.runTimers();
+    assert.strictEqual(s.frame, null, 'a tab put aside: nothing made');
+    b.doc.visibilityState = 'visible';
+    b.docFire('visibilitychange', { type: 'visibilitychange' });
+    b.runTimers();
+    assert.ok(s.frame && s.frame.src === ORIGIN + BASE + '/WEB?pp_shell=1', 'made when the tab is back');
+    // ten minutes on in a tab put aside: let go
+    b.doc.visibilityState = 'hidden';
+    b.runOnce();
+    assert.strictEqual(s.frame, null, 'let go in a tab put aside');
+    // back: made again at rest
+    b.doc.visibilityState = 'visible';
+    b.docFire('visibilitychange', { type: 'visibilitychange' });
+    b.runTimers();
+    assert.ok(s.frame && s.frame.src === ORIGIN + BASE + '/WEB?pp_shell=1', 'made again');
+    // a page loaded through the admin's page loading: its own frame at rest
+    const p = restingPage({ jquery: true });
+    p.b.runTimers();
+    const before = p.s.frame;
+    p.b.pjax('pjax:send');
+    assert.strictEqual(p.s.frame, null, 'let go with the page left');
+    p.b.pjax('pjax:end');
+    p.b.runTimers();
+    assert.ok(p.s.frame && p.s.frame !== before, 'made again for the new page');
 });
 
 test('read ahead: one request at a time, the latest wish next; the focus on a link too; a save lets the copies go', async () => {
