@@ -57,6 +57,7 @@ interface Window {
 
 /** Values the scripts keep on an element (bound once, last state ...). */
 interface Element {
+    _loaded?: any;
     _ppAiRefresh?: any;
     _ppBound?: any;
     _ppBuilt?: any;
@@ -70,6 +71,8 @@ interface Element {
     _qeBound?: any;
     _qeLabel?: any;
     _qePeople?: any;
+    _queued?: any;
+    _shell?: any;
     _shown?: any;
     _wasOn?: any;
 }

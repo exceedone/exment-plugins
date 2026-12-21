@@ -866,6 +866,44 @@ test('read ahead: a pointer resting on an issue reads its light page\'s inside a
     assert.strictEqual(b.api.takeLight(ORIGIN + BASE + '/WEB?pp_issue=TK00002&pp_part=1'), null, 'nothing for an issue not read ahead');
 });
 
+test('read ahead: a click while the empty light page is still loading waits for it (not the whole light page in its place)', async () => {
+    const b = makeBrowser();
+    const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
+    const s = b.api._state;
+    b.move({ type: 'mousemove', target: links[0] });
+    b.runOnce();
+    const first = s.frame;
+    assert.ok(first && first.src === ORIGIN + BASE + '/WEB?pp_shell=1');
+    // the frame's page is on its way: its script (ppLightGo) is not there yet
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    delete w.ppPanelFrameReady;
+    b.click(clickEvent(links[0]));
+    assert.strictEqual(s.open, true);
+    assert.strictEqual(s.frame, first, 'the same frame');
+    assert.deepStrictEqual(w.replaced, [], 'the empty light page is not replaced');
+    // it is there: the issue goes into it, with the copy read ahead
+    const went = [];
+    w.ppLightGo = (url) => { went.push(url); return Promise.resolve(); };
+    first.contentDocument = { documentElement: { classList: { add() {} }, hasAttribute: (k) => k === 'data-pp-shell' }, getElementById: () => null, head: null };
+    first.fire('load');
+    assert.deepStrictEqual(went, [LU('WEB', 'TK00001')]);
+    assert.strictEqual(s.frame, first);
+    assert.ok(b.api.takeLight(ORIGIN + BASE + '/WEB?pp_issue=TK00001&pp_part=1'), 'the copy read ahead is still there for it');
+    // the empty light page did not come (a sign-in page): the issue's own light page in a new frame
+    const c = makeBrowser();
+    const other = makeList(c, [U('WEB', 'TK00003')]);
+    c.move({ type: 'mousemove', target: other[0] });
+    c.runOnce();
+    const shell = c.api._state.frame;
+    const cw = frameWin(c, ORIGIN + BASE + '/WEB');
+    delete cw.ppPanelFrameReady;
+    c.click(clickEvent(other[0]));
+    shell.contentDocument = { documentElement: { classList: { add() {} }, hasAttribute: () => false }, getElementById: () => null, head: null, createElement: () => ({}) };
+    shell.fire('load');
+    assert.notStrictEqual(c.api._state.frame, shell);
+    assert.strictEqual(c.api._state.frame.src, LU('WEB', 'TK00003'));
+});
+
 test('read ahead: the panel and its head are there with the click (no slide the body would come before)', () => {
     const b = makeBrowser();
     const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
