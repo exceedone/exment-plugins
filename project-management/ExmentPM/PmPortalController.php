@@ -697,6 +697,13 @@ class PmPortalController extends AdminControllerBase
             'gantt_available' => $gantt_on && $this->hasEmbeddedView(ViewKindType::GANTT),
             'board_html' => $lazy ? null : $this->renderEmbedded($project, ViewKindType::KANBAN),
             'gantt_html' => ($lazy || !$gantt_on) ? null : $this->renderEmbedded($project, ViewKindType::GANTT),
+            // An address that names an issue (#issue-KEY), opened by itself (a new tab, a reload):
+            // the page starts the request for that issue's screen as soon as it is read, before
+            // its script (index.blade.php), instead of after the script was read and started.
+            // Not when the issue screens come with the page (exment.pmportal.embed_details);
+            // exment.pmportal.early_details false switches it off.
+            'early_details' => (config('exment.pmportal.early_details', true) && intval(config('exment.pmportal.embed_details', 0)) <= 0)
+                ? PortalDefinition::url($project->id) : null,
         ])->render();
         PortalTiming::mark('render');
         PortalTiming::send();
@@ -787,9 +794,22 @@ class PmPortalController extends AdminControllerBase
         $project = $this->findProject($id);
         $me = \Exment::getUserId();
 
+        // ids, or an issue's key as an address writes it (#issue-KEY): the page asks for the issue
+        // its address names before its script knows the id (index.blade.php), and a project read
+        // in parts may not have that issue's row yet (routing.js). A few keys at most.
+        $keys = 0;
         $ids = collect(explode(',', strval($request->get('ids'))))
-            ->map(function ($v) {
-                return intval(trim($v));
+            ->map(function ($v) use ($project, &$keys) {
+                $v = trim(strval($v));
+                if ($v === '' || preg_match('/^\d+$/', $v)) {
+                    return intval($v);
+                }
+                if (++$keys > 3) {
+                    return 0;
+                }
+                $issue = $this->lightIssue($project, $v);
+
+                return isset($issue) ? intval($issue->id) : 0;
             })
             ->filter()->unique()->take(30)->values();
 

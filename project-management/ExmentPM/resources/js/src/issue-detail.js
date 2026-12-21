@@ -140,6 +140,24 @@
         }
         fetchDetails(id, false, epoch);
     }
+    // The request for the screen of the issue the address names (#issue-KEY), started by the page
+    // as soon as it was read, before this script (index.blade.php: window.__ppEarlyDetails): its
+    // answer (a promise of the JSON) for the issue it is - once, for this project's page, while it
+    // is fresh; null otherwise, and the issue is asked for as before. is(ref): the address's key
+    // is the issue wanted.
+    var EARLY_DETAILS_MAX_MS = 30000;
+    function ppEarlyTake(is) {
+        var early = window.__ppEarlyDetails;
+        if (!early || !early.promise) { return null; }
+        if (PP_FRAME || D.light || early.base !== (D.urls && D.urls.base)
+            || !(Date.now() - Number(early.startedAt) < EARLY_DETAILS_MAX_MS)) {
+            window.__ppEarlyDetails = null;   // another page's, or too old to trust
+            return null;
+        }
+        if (!is(String(early.key))) { return null; }
+        window.__ppEarlyDetails = null;
+        return early.promise;
+    }
     // Only a project bigger than the embed limit ever gets here. The request is
     // for the issue asked for and no other: it used to bring 29 of its neighbours
     // in the list as well, so the reader waited for thirty screens to see one
@@ -150,10 +168,20 @@
         var initialPaint = !issueById(id) && !DET[id];
         var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
-        ppQueue(function () {
-            if (!alive()) { return null; }   // the page was replaced while this waited
-            return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
-        }, low).then(function (res) {
+        var ask = function () {
+            return ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
+                return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
+            }, low);
+        };
+        // the request the page started for the issue its address names (ppEarlyTake), when this
+        // is that issue: its answer, or this request after all if it failed or lacks the issue
+        var early = (more && more.length) ? null : ppEarlyTake(function (ref) {
+            return String(ref) === String(id) || resolveIssueRef(ref) === String(id);
+        });
+        (early ? early.then(function (res) {
+            return (res && res.ok && res.details && own(res.details, String(id))) ? res : ask();
+        }, ask) : ask()).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
             $.extend(D.users, res.users || {});
             var wrote = {};
