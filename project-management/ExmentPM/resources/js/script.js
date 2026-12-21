@@ -6775,16 +6775,20 @@ window.PmPortalBoot = function () {
         var editing = cmtEditsOpen();
         // How many comments there are, on the box's head and on the links
         // that lead down to it: whether the trip is worth making.
+        // (CP-1: all of them - the screen holds the latest ones only, cmt_n says how many there are)
         var cmtN = res.timeline === null ? 0
-            : (res.timeline || []).filter(function (e) { return e.tp === 'cmt'; }).length;
+            : (typeof res.cmt_n === 'number' ? res.cmt_n : (res.timeline || []).filter(function (e) { return e.tp === 'cmt'; }).length);
         var tlSum = document.getElementById('pp-d-tlsum');
         if (tlSum) { tlSum.textContent = cmtN ? String(cmtN) : ''; }
         Array.prototype.forEach.call(root.querySelectorAll('#pp-issue .pp-tocmt .n'), function (n) {
             n.textContent = cmtN ? String(cmtN) : '';
         });
         if (res.timeline === null) { box.innerHTML = skel(4); return; }
-        var rows = (res.timeline || []).filter(function (e) { return TLF !== 'cmt' || e.tp === 'cmt'; });
-        box.innerHTML = rows.map(function (e) {
+        cmtGaps(res);
+        cmtKeep(res);
+        var rows = (res.timeline || []).filter(function (e) { return TLF !== 'cmt' || e.tp === 'cmt' || e.tp === 'gap'; });
+        box.innerHTML = cmtGoneHtml() + rows.map(function (e) {
+            if (e.tp === 'gap') { return cmtGapHtml(e); }
             var body = '';
             if (e.tp === 'chg') {
                 body = '<div class="chg">' + (e.chg || []).map(function (c) {
@@ -6833,9 +6837,190 @@ window.PmPortalBoot = function () {
                 '<div class="body"><div class="head"><span class="who">' + esc(gitLine ? ((e.git && e.git.who) || e.author || 'Git') : user(e.by).n) + '</span><span class="tm">' + esc(e.at) + '</span></div>' + body + '</div></div>';
         }).join('') || ('<div style="color:var(--bl-faint);font-size:12px;">' + esc(L.empty) + '</div>');
         clipLongComments();
-        highlightLinkedComment(landingComment(res));
+        highlightLinkedComment(landingComment(res), res);
         editing.forEach(function (open) { cmtEditStart(open.cid, open.value, open); });
     }
+    // CP-1: an issue's screen comes with its latest comments only (50; res.more: how many earlier
+    // ones there are, and the comment they come before). The timeline then holds gaps -
+    // {tp: 'gap', n, after: the comment above it (none at the top), before: the one below it} -
+    // drawn as 「前のコメントをもっと見る（あと N 件）」 at the top and 「（N 件のコメント）もっと見る」 between
+    // two parts. A gap is filled 50 at a time (the server's issueComments): the top one from
+    // below (the 50 before the first comment shown), one between parts from above (the 50 after the
+    // comment above it); the history of their time comes with them. Gaps close when the parts meet.
+    // What was read stays in the issue's copy (DET); a fresh copy of the issue (a comment posted, a
+    // save) comes with the latest 50 only: what the reader had read is put back, the part next to
+    // the latest read again from the server (edits, deletions).
+    // CP-2: a link to a comment not on the screen (#issue-KEY?c=<id>) reads that comment with 25 on
+    // each side (around=), whatever its distance, and shows it; one that is gone is said so.
+    var OLDER = { prev: null, busy: null, tried: null, quiet: false, keeps: 0, gone: null };
+    // the top gap of a copy from the server (res.more), once
+    function cmtGaps(res) {
+        if (!res || !res.timeline || res._gaps) { return; }
+        res._gaps = true;
+        var more = res.more;
+        if (more && Number(more.n) > 0 && more.before) {
+            res.timeline.unshift({ tp: 'gap', n: Number(more.n), after: null, before: String(more.before) });
+        }
+    }
+    // A link to a comment that is gone (deleted, or not this issue's): said above the timeline while the
+    // address names it (.pp-cgone), and in the toast (#pp-toast) for a moment.
+    function cmtGoneHtml() {
+        if (!OLDER.gone || String(parseQuery(parseHash().query).c || '') !== OLDER.gone) { return ''; }
+        return '<div class="pp-cgone" role="status" style="margin:4px 0 10px;padding:6px 10px;border-radius:4px;background:#fdf2e9;color:#a04000;font-size:12px;">' +
+            '<i class="fa fa-info-circle"></i> ' + esc(L.cmt_not_found) + '</div>';
+    }
+    function cmtGone(cid) {
+        OLDER.gone = String(cid);
+        toast(L.cmt_not_found, true);
+        var box = document.getElementById('pp-d-timeline');
+        if (box && box.insertAdjacentHTML && !box.querySelector('.pp-cgone')) { box.insertAdjacentHTML('afterbegin', cmtGoneHtml()); }
+    }
+    function cmtHasGap(res) {
+        return !!(res && res.timeline && res.timeline.some(function (e) { return e.tp === 'gap'; }));
+    }
+    function cmtGapHtml(e) {
+        var text = e.after ? fmt(L.cmt_gap, e.n) : fmt(L.cmt_older, e.n);
+        return '<div class="pp-cgap-row" style="text-align:center;margin:4px 0 10px;">' +
+            '<a href="javascript:void(0);" class="pp-cgap" data-before="' + esc(e.before || '') + '" data-after="' + esc(e.after || '') + '">' +
+            '<i class="fa ' + (e.after ? 'fa-ellipsis-v' : 'fa-angle-double-up') + '"></i> ' + esc(text) + '</a></div>';
+    }
+    function cmtGapAt(res, before, after) {
+        var at = -1;
+        (res.timeline || []).some(function (e, i) {
+            if (e.tp === 'gap' && String(e.before || '') === String(before || '') && String(e.after || '') === String(after || '')) { at = i; return true; }
+            return false;
+        });
+        return at;
+    }
+    // The boxes a comment is in that scroll (the panel's frame, the page): the first one that does.
+    function cmtScrollBy(el, dy) {
+        if (!dy) { return; }
+        for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            var oy = '';
+            try { oy = getComputedStyle(p).overflowY; } catch (e) { oy = ''; }
+            if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { p.scrollTop += dy; return; }
+        }
+        window.scrollBy(0, dy);
+    }
+    // What a part from the server puts in place of a gap: the gap left before it, the part, the gap left after it.
+    function cmtSplice(gap, part) {
+        var out = [];
+        if (Number(part.older) > 0 && part.first) { out.push({ tp: 'gap', n: Number(part.older), after: gap.after || null, before: String(part.first) }); }
+        out = out.concat(part.timeline || []);
+        if (Number(part.newer) > 0 && part.last && gap.before) { out.push({ tp: 'gap', n: Number(part.newer), after: String(part.last), before: String(gap.before) }); }
+        return out;
+    }
+    // Draw again after a part was put in. anchor: the comment that stays where it was on the screen
+    // (none: the linked comment is shown and marked).
+    function cmtRedraw(res, anchor) {
+        var id = String(res.issue.id);
+        if (!detailCurrent(id) || !own(DET, id) || DET[id] !== res) { return; }
+        var el = anchor ? document.getElementById('pp-c' + anchor) : null;
+        var top = el ? el.getBoundingClientRect().top : 0;
+        OLDER.quiet = !!anchor;
+        try { renderTimeline(res); } finally { OLDER.quiet = false; }
+        var again = el ? document.getElementById('pp-c' + anchor) : null;
+        if (again) { cmtScrollBy(again, again.getBoundingClientRect().top - top); }
+    }
+    function cmtAsk(res, ask, key, ok, bad) {
+        if (OLDER.busy === key || !(D.urls && D.urls.base)) { return false; }
+        OLDER.busy = key;
+        $.getJSON(D.urls.base + '/issue/' + encodeURIComponent(String(res.issue.id)) + '/comments', ask).then(function (part) {
+            if (OLDER.busy === key) { OLDER.busy = null; }
+            if (!alive() || !part || !part.ok) { return; }
+            $.extend(D.users, part.users || {});
+            ok(part);
+        }, function (xhr) {
+            if (OLDER.busy === key) { OLDER.busy = null; }
+            if (alive()) { bad(xhr); }
+        });
+        return true;
+    }
+    // 50 more of a gap: the top one from below, one between parts from above
+    function cmtFill(res, before, after) {
+        if (!res || !res.issue) { return; }
+        var at = cmtGapAt(res, before, after);
+        if (at < 0) { return; }
+        var gap = res.timeline[at];
+        var ask = gap.after ? { after: String(gap.after) } : {};
+        if (gap.before) { ask.before = String(gap.before); }
+        var link = document.querySelector('#pp-d-timeline .pp-cgap[data-before="' + String(gap.before || '') + '"][data-after="' + String(gap.after || '') + '"]');
+        var key = res.issue.id + ':fill:' + (gap.after || '') + ':' + (gap.before || '');
+        var asked = cmtAsk(res, ask, key, function (part) {
+            var now = res.timeline.indexOf(gap);
+            if (now < 0) { return; }   // put in already, or a fresh copy since
+            res.timeline.splice.apply(res.timeline, [now, 1].concat(cmtSplice(gap, part)));
+            cmtRedraw(res, gap.after || gap.before);
+        }, function () {
+            var a = document.querySelector('#pp-d-timeline .pp-cgap.busy');
+            if (a) { a.classList.remove('busy'); a.textContent = gap.after ? fmt(L.cmt_gap, gap.n) : fmt(L.cmt_older, gap.n); }
+            toast(L.cmt_older_fail, true);
+        });
+        if (asked && link) { link.classList.add('busy'); link.textContent = L.cmt_older_busy; }
+    }
+    // a link to a comment not on the screen: that comment with 25 on each side, in the gap it is in
+    // (tried from the top gap down; out: not in that one)
+    function cmtAround(res, cid, from) {
+        var gaps = (res.timeline || []).filter(function (e) { return e.tp === 'gap'; });
+        var gap = gaps[from || 0];
+        if (!gap) { cmtGone(cid); return; }
+        var ask = { around: String(cid) };
+        if (gap.before) { ask.before = String(gap.before); }
+        if (gap.after) { ask.after = String(gap.after); }
+        cmtAsk(res, ask, res.issue.id + ':around:' + cid + ':' + (from || 0), function (part) {
+            if (part.out) { cmtAround(res, cid, (from || 0) + 1); return; }
+            var now = res.timeline.indexOf(gap);
+            if (now < 0) { return; }
+            res.timeline.splice.apply(res.timeline, [now, 1].concat(cmtSplice(gap, part)));
+            cmtRedraw(res, null);
+        }, function (xhr) {
+            // gone (deleted) or not this issue's: said so; else the reading failed
+            if (xhr && xhr.status === 409) { cmtGone(cid); } else { toast(L.cmt_older_fail, true); }
+        });
+    }
+    // A fresh copy of the issue the reader had read further back in: what was read is put back - the
+    // part next to the latest comments read again (edits, deletions), what is above it kept as it was.
+    function cmtKeep(res) {
+        var prev = OLDER.prev;
+        OLDER.prev = res;
+        if (!prev || prev === res || res._kept || !prev.issue || !res.issue || String(prev.issue.id) !== String(res.issue.id) || !prev.timeline) { return; }
+        res._kept = true;
+        // a copy that came while the one before it was still being filled in: from what was shown before that
+        if (prev._keepFrom) { prev = prev._keepFrom; }
+        var top = res.timeline[0];
+        if (!top || top.tp !== 'gap' || top.after) { return; }   // the fresh copy has all the comments
+        var f = String(top.before);
+        var at = -1;
+        prev.timeline.some(function (e, i) { if (e.tp === 'cmt' && String(e.cid) === f) { at = i; return true; } return false; });
+        if (at < 0) { return; }
+        var s = at;
+        while (s > 0 && prev.timeline[s - 1].tp !== 'gap') { s--; }
+        // the first comments read above the latest (three: the first may have been deleted since)
+        var firsts = [];
+        prev.timeline.slice(s, at).some(function (e) { if (e.tp === 'cmt') { firsts.push(String(e.cid)); } return firsts.length >= 3; });
+        if (!firsts.length) { return; }   // nothing was read above the latest
+        var head = prev.timeline.slice(0, s);
+        res._keepFrom = prev;
+        // (each copy its own request: two copies at once are two)
+        cmtAsk(res, { before: f, to: firsts.join(',') }, res.issue.id + ':keep:' + (++OLDER.keeps), function (part) {
+            if (res.timeline[0] !== top) { return; }
+            delete res._keepFrom;
+            var reached = firsts.indexOf(String(part.first)) >= 0;
+            var lead = reached && head.length ? head.slice() : [];
+            // the gap above now ends at the first comment read (the one it ended at may be gone)
+            var end = lead[lead.length - 1];
+            if (end && end.tp === 'gap') { lead[lead.length - 1] = $.extend({}, end, { before: String(part.first) }); }
+            if (!lead.length && Number(part.older) > 0 && part.first) { lead = [{ tp: 'gap', n: Number(part.older), after: null, before: String(part.first) }]; }
+            res.timeline = lead.concat(part.timeline || [], res.timeline.slice(1));
+            cmtRedraw(res, f);
+        }, function () { /* the latest ones are shown: the reader can read on */ });
+    }
+    document.getElementById('pp-d-timeline').addEventListener('click', function (ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('.pp-cgap') : null;
+        if (!a || a.classList.contains('busy') || currentIssue === null) { return; }
+        ev.preventDefault();
+        cmtFill(own(DET, String(currentIssue)) ? DET[String(currentIssue)] : null, a.getAttribute('data-before'), a.getAttribute('data-after'));
+    });
     // The inline comment editors that are open: which comment, what is typed
     // and where the caret is - enough to put one back after a redraw.
     function cmtEditsOpen() {
@@ -6903,11 +7088,22 @@ window.PmPortalBoot = function () {
         });
         return best;
     }
-    function highlightLinkedComment(fallback) {
+    function highlightLinkedComment(fallback, res) {
+        // (the earlier comments put above: the screen stays where the reader is)
+        if (OLDER.quiet) { return; }
         var want = parseQuery(parseHash().query).c || fallback;
         if (!want) { return; }
         var ent = document.getElementById('pp-c' + want);
-        if (!ent) { return; }
+        if (!ent) {
+            // CP-2: a comment not on the screen - read with 25 on each side, then shown here; one that
+            // is gone (deleted) is said so. Once for each link.
+            var tried = String(res && res.issue && res.issue.id) + ':' + want;
+            if (res && res.issue && res.timeline && /^\d+$/.test(String(want)) && OLDER.tried !== tried && want !== fallback) {
+                OLDER.tried = tried;
+                if (cmtHasGap(res)) { cmtAround(res, want, 0); } else { cmtGone(want); }
+            }
+            return;
+        }
         ent.classList.add('hl');
         setTimeout(function () { ent.classList.remove('hl'); }, 2600);
         setTimeout(function () {
@@ -9982,7 +10178,8 @@ window.PmPortalBoot = function () {
         // The detail answer's row has no reader's marks; 確認待ち is read off
         // the timeline it came with, so the list's chip follows a request
         // just made, answered or taken back without a reload.
-        if (res.timeline) { res.issue.my_rv = rvPending(res); }
+        // (CP-1: one asked on an earlier comment, not on the screen, too - res.more.rv)
+        if (res.timeline) { res.issue.my_rv = rvPending(res) || !!(res.more && res.more.rv); }
         if (!detPut(res.issue.id, res, seq)) { return false; }
         (D.issues || []).forEach(function (row, index) {
             if (String(row.id) === String(res.issue.id)) { D.issues[index] = res.issue; }
