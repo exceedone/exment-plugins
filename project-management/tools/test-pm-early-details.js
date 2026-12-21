@@ -62,7 +62,7 @@ function earlyScript(base) {
 function page(opts) {
     const base = opts.base || '/admin/plugins/exment_pm/7';
     const calls = [];
-    const answer = opts.answer || ((url) => ({ ok: true, details: { 101: { issue: { id: 101, ik: 'ISS00101' }, d: 'body' } }, users: {} }));
+    const answer = opts.answer || ((url) => ({ ok: true, details: { 101: { issue: { id: 101, ik: 'PMT-101' }, d: 'body' } }, users: {} }));
     const latency = opts.latency || 0;
     function respond(kind, url) {
         calls.push({ kind, url, at: Date.now() });
@@ -129,11 +129,11 @@ const done = () => wait(50);
 
     await test('the early script passes node --check and starts the request for #issue-KEY', async () => {
         new vm.Script(earlyScript('/x'));
-        const p = page({ hash: '#issue-ISS00101?c=5' });
+        const p = page({ hash: '#issue-PMT-101?c=5' });
         assert.strictEqual(p.calls.length, 1);
-        assert.strictEqual(p.calls[0].url, '/admin/plugins/exment_pm/7/issue_details?ids=ISS00101');
+        assert.strictEqual(p.calls[0].url, '/admin/plugins/exment_pm/7/issue_details?ids=PMT-101');
         const e = p.window.__ppEarlyDetails;
-        assert.strictEqual(e.key, 'ISS00101');
+        assert.strictEqual(e.key, 'PMT-101');
         assert.strictEqual(e.base, '/admin/plugins/exment_pm/7');
         await e.promise;
         const init = p.ctx.lastInit;
@@ -148,12 +148,12 @@ const done = () => wait(50);
             assert.strictEqual(p.calls.length, 0, hash);
             assert.ok(!p.window.__ppEarlyDetails, hash);
         }
-        const pj = page({ hash: '#issue-ISS00101', readyState: 'complete' });
+        const pj = page({ hash: '#issue-PMT-101', readyState: 'complete' });
         assert.strictEqual(pj.calls.length, 0);
     });
 
     await test('fetchDetails takes the early answer once: no second request', async () => {
-        const p = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }] });
+        const p = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }] });
         p.api.open('101');
         await done();
         assert.strictEqual(p.calls.length, 1, 'only the early request');
@@ -170,7 +170,7 @@ const done = () => wait(50);
     await test('the early request failed: fetchDetails asks again, as before', async () => {
         let n = 0;
         const p = page({
-            hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }],
+            hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }],
             answer: () => (++n === 1 ? new Error('500') : { ok: true, details: { 101: { issue: { id: 101 }, d: 'again' } } }),
         });
         p.api.open('101');
@@ -183,7 +183,7 @@ const done = () => wait(50);
     await test('an answer without the issue (not there, or not to be read): asked again, as before', async () => {
         let n = 0;
         const p = page({
-            hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }],
+            hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }],
             answer: () => (++n === 1 ? { ok: true, details: {} } : { ok: true, details: { 101: { issue: { id: 101 }, d: 'again' } } }),
         });
         p.api.open('101');
@@ -193,7 +193,7 @@ const done = () => wait(50);
     });
 
     await test('another issue does not take it; it stays for the one it is for', async () => {
-        const p = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }, { id: 102, ik: 'ISS00102' }],
+        const p = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }, { id: 102, ik: 'PMT-102' }],
             answer: (url) => ({ ok: true, details: /102/.test(url) ? { 102: { issue: { id: 102 }, d: 'b' } } : { 101: { issue: { id: 101 }, d: 'a' } } }) });
         p.api.open('102');
         await done();
@@ -206,7 +206,7 @@ const done = () => wait(50);
     });
 
     await test('several issues at once (the list reading ahead) do not take it', async () => {
-        const p = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }, { id: 102 }] });
+        const p = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }, { id: 102 }] });
         p.api.fetchDetails('101', true, undefined, ['102']);
         await done();
         assert.deepStrictEqual(p.calls.map((c) => c.kind), ['fetch', 'ajax']);
@@ -214,12 +214,12 @@ const done = () => wait(50);
     });
 
     await test('an old one, or one of another project, is not used', async () => {
-        const old = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }], maxMs: -1 });
+        const old = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }], maxMs: -1 });
         old.api.open('101');
         await done();
         assert.deepStrictEqual(old.calls.map((c) => c.kind), ['fetch', 'ajax']);
         assert.strictEqual(old.window.__ppEarlyDetails, null);
-        const other = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }] });
+        const other = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }] });
         other.state.D.urls.base = '/admin/plugins/exment_pm/8';
         other.api.open('101');
         await done();
@@ -227,16 +227,16 @@ const done = () => wait(50);
     });
 
     await test('a project read in parts: the issue not in the first rows is read by its key, from the early answer', async () => {
-        const p = page({ hash: '#issue-iss00101', issues: [{ id: 5, ik: 'ISS00005' }] });
-        const found = await p.api.pagedIssue('iss00101');
+        const p = page({ hash: '#issue-pmt-101', issues: [{ id: 5, ik: 'PMT-5' }] });
+        const found = await p.api.pagedIssue('pmt-101');
         assert.strictEqual(found, '101');
         assert.strictEqual(p.calls.length, 1, 'no second request');
         assert.strictEqual(p.state.DET['101'].d, 'body');
         assert.strictEqual(p.state.D.issues.length, 1, 'the list gets its row with its part');
         // and without an early request: one by the key
         const q = page({ hash: '#issues', early: false, issues: [] });
-        assert.strictEqual(await q.api.pagedIssue('ISS00101'), '101');
-        assert.strictEqual(q.calls[0].url, '/admin/plugins/exment_pm/7/issue_details?ids=ISS00101');
+        assert.strictEqual(await q.api.pagedIssue('PMT-101'), '101');
+        assert.strictEqual(q.calls[0].url, '/admin/plugins/exment_pm/7/issue_details?ids=PMT-101');
         // not there: ''
         const r = page({ hash: '#issue-NOPE', answer: () => ({ ok: true, details: {} }) });
         assert.strictEqual(await r.api.pagedIssue('NOPE'), '');
@@ -256,7 +256,7 @@ const done = () => wait(50);
         const SCRIPT = 120, LATENCY = 100;
         const run = async (early) => {
             const t0 = Date.now();
-            const p = page({ hash: '#issue-ISS00101', issues: [{ id: 101, ik: 'ISS00101' }], latency: LATENCY, early });
+            const p = page({ hash: '#issue-PMT-101', issues: [{ id: 101, ik: 'PMT-101' }], latency: LATENCY, early });
             await wait(SCRIPT);
             p.api.open('101');
             while (!p.shown.length) { await wait(2); }
