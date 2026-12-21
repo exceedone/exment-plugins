@@ -238,6 +238,9 @@ jobs:
       # What a project page asks for when it opens (switching projects): extras after the paint, warm-ups after a stay.
       - name: Project switch requests (ExmentPM)
         run: node project-management/tools/test-pm-switch.js
+      # An address that names an issue: the page asks for its screen before the script (index.blade.php), the script takes the answer once.
+      - name: Early issue details (ExmentPM)
+        run: node project-management/tools/test-pm-early-details.js
       - name: ExmentPM web app service worker (offline page, assets, nothing else)
         run: node project-management/tools/test-pm-pwa.js
       - name: ExmentPM Web Push menu item (this device on and off, a shared browser)

@@ -118,6 +118,30 @@
     $feat = $payload['project']['features'] ?? [];
     $canManage = !empty($payload['can']['manage']);
 @endphp
+@if(!empty($early_details))
+{{-- An address that names an issue (#issue-KEY), opened by itself (a new tab, a reload): the
+     part after the # is not sent, so the page comes without that issue's screen, and the script
+     asked for it only once it was read and started. The request starts here instead, while the
+     rest of the page and the script are still on their way: the same request the script makes
+     (issue-detail.js, fetchDetails), which takes its answer (window.__ppEarlyDetails) once.
+     Only while the page itself is being read: a page brought by pjax has its script already. --}}
+<script>(function (base, csrf) {
+    if (document.readyState !== 'loading' || !window.fetch || !window.Promise) { return; }
+    var m = /^#issue-([^?&#\/]+)/.exec(location.hash || '');
+    var key = '';
+    try { key = m ? decodeURIComponent(m[1]) : ''; } catch (e) { key = ''; }
+    if (!key || key.length > 200) { return; }
+    var promise = fetch(base + '/issue_details?ids=' + encodeURIComponent(key), {
+        credentials: 'same-origin',
+        headers: { 'Accept': 'application/json, text/javascript, */*; q=0.01', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': csrf }
+    }).then(function (r) {
+        if (!r.ok) { throw new Error('pp-early-' + r.status); }
+        return r.json();
+    });
+    promise['catch'](function () { /* the script asks again */ });
+    window.__ppEarlyDetails = { key: key, base: base, promise: promise, startedAt: Date.now() };
+})(@json($early_details), @json(csrf_token()));</script>
+@endif
 <div class="pmportal" id="pmportal">
 
     {{-- The project's name and note are already in the portal's own header

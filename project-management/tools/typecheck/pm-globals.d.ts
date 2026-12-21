@@ -18,6 +18,8 @@ interface Window {
     PmTopbarBoot: any;
     PmIssuePanel: any;
     ppQueue: any;
+    /** the request for the issue the address names, started by the page before the script (index.blade.php) */
+    __ppEarlyDetails: { key: string; base: string; promise: Promise<any>; startedAt: number } | null;
     ppAvSeen: any;
     ppPrevPm: any;
     ppDateField: any;

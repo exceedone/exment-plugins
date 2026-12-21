@@ -4156,6 +4156,38 @@ window.PmPortalBoot = function () {
         // the parts wait for the page to be drawn and settled (the reader's own requests go first)
         ppAfterSettle(next);
     }
+    // An issue a paged project's address names (#issue-KEY) before the part of the list that has it
+    // is here (routing.js): read on its own, by the name the address has for it - the request the
+    // page started for it (ppEarlyTake), or one now - and its screen kept, as an archived issue
+    // opened by its id is (no row in the list until its part comes). Resolves to its id, or ''
+    // when it did not come; never rejects. PAGED_ASKED: the names asked for, upper case: the id.
+    var PAGED_ASKED = {};
+    function pagedIssue(ref) {
+        var ask = function () {
+            return ppQueue(function () {
+                if (!alive()) { return null; }
+                return $.getJSON(D.urls.base + '/issue_details', { ids: String(ref) });
+            });
+        };
+        var early = ppEarlyTake(function (k) { return k.toUpperCase() === String(ref).toUpperCase(); });
+        var seq = ++DET_SEQ;
+        return Promise.resolve(early ? early.then(function (res) {
+            return (res && res.ok && res.details && Object.keys(res.details).length) ? res : ask();
+        }, ask) : ask()).then(function (res) {
+            if (!alive() || !res || !res.ok) { return ''; }
+            $.extend(D.users, res.users || {});
+            var found = '';
+            Object.keys(res.details || {}).forEach(function (key) {
+                var det = res.details[key];
+                if (!det || !det.issue) { return; }
+                var local = issueById(key);
+                if (local) { det.issue = $.extend({}, local, det.issue); }
+                detPut(key, det, seq);
+                if (!found) { found = String(key); }
+            });
+            return found;
+        }, function () { return ''; });
+    }
     // A part could not be read: the list keeps what it has; the data read again (the refresh) tries again.
     function pagedFailed() {
         if (!D.paged) { return; }
@@ -4970,6 +5002,24 @@ window.PmPortalBoot = function () {
         }
         fetchDetails(id, false, epoch);
     }
+    // The request for the screen of the issue the address names (#issue-KEY), started by the page
+    // as soon as it was read, before this script (index.blade.php: window.__ppEarlyDetails): its
+    // answer (a promise of the JSON) for the issue it is - once, for this project's page, while it
+    // is fresh; null otherwise, and the issue is asked for as before. is(ref): the address's key
+    // is the issue wanted.
+    var EARLY_DETAILS_MAX_MS = 30000;
+    function ppEarlyTake(is) {
+        var early = window.__ppEarlyDetails;
+        if (!early || !early.promise) { return null; }
+        if (PP_FRAME || D.light || early.base !== (D.urls && D.urls.base)
+            || !(Date.now() - Number(early.startedAt) < EARLY_DETAILS_MAX_MS)) {
+            window.__ppEarlyDetails = null;   // another page's, or too old to trust
+            return null;
+        }
+        if (!is(String(early.key))) { return null; }
+        window.__ppEarlyDetails = null;
+        return early.promise;
+    }
     // Only a project bigger than the embed limit ever gets here. The request is
     // for the issue asked for and no other: it used to bring 29 of its neighbours
     // in the list as well, so the reader waited for thirty screens to see one
@@ -4980,10 +5030,20 @@ window.PmPortalBoot = function () {
         var initialPaint = !issueById(id) && !DET[id];
         var want = [id].concat(more || []);
         var seq = ++DET_SEQ;
-        ppQueue(function () {
-            if (!alive()) { return null; }   // the page was replaced while this waited
-            return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
-        }, low).then(function (res) {
+        var ask = function () {
+            return ppQueue(function () {
+                if (!alive()) { return null; }   // the page was replaced while this waited
+                return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
+            }, low);
+        };
+        // the request the page started for the issue its address names (ppEarlyTake), when this
+        // is that issue: its answer, or this request after all if it failed or lacks the issue
+        var early = (more && more.length) ? null : ppEarlyTake(function (ref) {
+            return String(ref) === String(id) || resolveIssueRef(ref) === String(id);
+        });
+        (early ? early.then(function (res) {
+            return (res && res.ok && res.details && own(res.details, String(id))) ? res : ask();
+        }, ask) : ask()).then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
             $.extend(D.users, res.users || {});
             var wrote = {};
@@ -15535,6 +15595,23 @@ window.PmPortalBoot = function () {
                 // server's answer to it - should the two read a name as different issues, it
                 // is shown from what the page has, not asked for again and again)
                 else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
+            }
+            if (id === null && !PP_FRAME && !D.light && pagedOn()) {
+                // A project read in parts (pagedStart) whose part with this issue is not here
+                // yet: the issue is read on its own, by its key (the request the page started
+                // for it, if any), and the address is followed again. Once for a name: not
+                // there, it goes on as before.
+                var pagedRef = String(m[1]).toUpperCase();
+                var pagedId = own(PAGED_ASKED, pagedRef);
+                if (pagedId === undefined) {
+                    PAGED_ASKED[pagedRef] = '';
+                    pagedIssue(m[1]).then(function (found) {
+                        PAGED_ASKED[pagedRef] = found;
+                        if (alive()) { route(); }
+                    });
+                    return;
+                }
+                if (pagedId) { id = String(pagedId); }
             }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
