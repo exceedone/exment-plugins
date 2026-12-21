@@ -177,14 +177,14 @@ trait PortalCommentPagingTrait
      * (the start, the end of the comments). Which comments:
      *   - around=<id>: that comment with up to 25 before and 25 after it, a link naming it (CP-2: at
      *     any distance, at the cost of one page); ['out' => true] when it is not inside the gap;
-     *   - to=<id>: from that comment (included) up to "before", at most $commentsToMax (the screen
-     *     reading again what the reader had opened);
+     *   - to=<id>[,<id>..]: from that comment (included; the first of them still there) up to "before",
+     *     at most $commentsToMax (the screen reading again what the reader had opened);
      *   - "after" given: the 50 right after it (the gap filled from its older side);
      *   - else: the 50 right before "before".
      * With the times the history of the part lies between (lower, upper: see timelineWithin) and
      * how many comments of the gap are left before (older) and after (newer) the part.
      *
-     * @param array{before?: int, after?: int, to?: int, around?: int} $ask
+     * @param array{before?: int, after?: int, to?: array<int, int>, around?: int} $ask
      * @return array<string, mixed>|null the part, null when a comment named is not one of the issue
      */
     protected function commentWindow($issue, array $ask): ?array
@@ -242,7 +242,14 @@ trait PortalCommentPagingTrait
         $desc = [['created_at', 'desc'], ['id', 'desc']];
         $asc = [['created_at', 'asc'], ['id', 'asc']];
         $around = intval($ask['around'] ?? 0);
-        $to = intval($ask['to'] ?? 0);
+        // to: the comment to read down to, or the first of several that is still there (the screen names the
+        // first three it had read: one may have been deleted since)
+        $target = null;
+        foreach (array_slice((array) ($ask['to'] ?? []), 0, 5) as $one) {
+            if (intval($one) > 0 && ($target = $find(intval($one))) !== null) {
+                break;
+            }
+        }
         if ($around > 0) {
             $target = $find($around);
             if (!isset($target)) {
@@ -257,7 +264,7 @@ trait PortalCommentPagingTrait
                 [$target],
                 static::sortedRows($later($gap(), $target), $asc, max(0, $page - $half))
             );
-        } elseif ($to > 0 && ($target = $find($to)) !== null && (!isset($before) || $cmp($target, $before) < 0)) {
+        } elseif ($target !== null && (!isset($before) || $cmp($target, $before) < 0)) {
             $q = $gap();
             $q->where(function ($w) use ($target, $later) {
                 $w->where('id', intval($target->id))->orWhere(function ($w2) use ($target, $later) {
@@ -314,10 +321,12 @@ trait PortalCommentPagingTrait
         $project = $this->findProject($id);
         $issue = $this->findIssue($project, $issue_id);
         $ask = [];
-        foreach (['before', 'after', 'to', 'around'] as $name) {
+        foreach (['before', 'after', 'around'] as $name) {
             $v = $request->query($name);
             $ask[$name] = is_scalar($v) && ctype_digit(strval($v)) ? intval($v) : 0;
         }
+        $to = $request->query('to');
+        $ask['to'] = is_scalar($to) && preg_match('/^\d+(,\d+){0,4}$/', strval($to)) ? array_map('intval', explode(',', strval($to))) : [];
         if ($ask['before'] <= 0 && $ask['after'] <= 0 && $ask['around'] <= 0) {
             return $this->messageError(400, 'invalid_params');
         }

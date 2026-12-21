@@ -1957,7 +1957,7 @@
         cmtGaps(res);
         cmtKeep(res);
         var rows = (res.timeline || []).filter(function (e) { return TLF !== 'cmt' || e.tp === 'cmt' || e.tp === 'gap'; });
-        box.innerHTML = rows.map(function (e) {
+        box.innerHTML = cmtGoneHtml() + rows.map(function (e) {
             if (e.tp === 'gap') { return cmtGapHtml(e); }
             var body = '';
             if (e.tp === 'chg') {
@@ -2022,7 +2022,7 @@
     // the latest read again from the server (edits, deletions).
     // CP-2: a link to a comment not on the screen (#issue-KEY?c=<id>) reads that comment with 25 on
     // each side (around=), whatever its distance, and shows it; one that is gone is said so.
-    var OLDER = { prev: null, busy: null, tried: null, quiet: false };
+    var OLDER = { prev: null, busy: null, tried: null, quiet: false, keeps: 0, gone: null };
     // the top gap of a copy from the server (res.more), once
     function cmtGaps(res) {
         if (!res || !res.timeline || res._gaps) { return; }
@@ -2031,6 +2031,19 @@
         if (more && Number(more.n) > 0 && more.before) {
             res.timeline.unshift({ tp: 'gap', n: Number(more.n), after: null, before: String(more.before) });
         }
+    }
+    // A link to a comment that is gone (deleted, or not this issue's): said above the timeline while the
+    // address names it (.pp-cgone), and in the toast (#pp-toast) for a moment.
+    function cmtGoneHtml() {
+        if (!OLDER.gone || String(parseQuery(parseHash().query).c || '') !== OLDER.gone) { return ''; }
+        return '<div class="pp-cgone" role="status" style="margin:4px 0 10px;padding:6px 10px;border-radius:4px;background:#fdf2e9;color:#a04000;font-size:12px;">' +
+            '<i class="fa fa-info-circle"></i> ' + esc(L.cmt_not_found) + '</div>';
+    }
+    function cmtGone(cid) {
+        OLDER.gone = String(cid);
+        toast(L.cmt_not_found, true);
+        var box = document.getElementById('pp-d-timeline');
+        if (box && box.insertAdjacentHTML && !box.querySelector('.pp-cgone')) { box.insertAdjacentHTML('afterbegin', cmtGoneHtml()); }
     }
     function cmtHasGap(res) {
         return !!(res && res.timeline && res.timeline.some(function (e) { return e.tp === 'gap'; }));
@@ -2120,7 +2133,7 @@
     function cmtAround(res, cid, from) {
         var gaps = (res.timeline || []).filter(function (e) { return e.tp === 'gap'; });
         var gap = gaps[from || 0];
-        if (!gap) { toast(L.cmt_not_found, true); return; }
+        if (!gap) { cmtGone(cid); return; }
         var ask = { around: String(cid) };
         if (gap.before) { ask.before = String(gap.before); }
         if (gap.after) { ask.after = String(gap.after); }
@@ -2132,7 +2145,7 @@
             cmtRedraw(res, null);
         }, function (xhr) {
             // gone (deleted) or not this issue's: said so; else the reading failed
-            toast(xhr && xhr.status === 409 ? L.cmt_not_found : L.cmt_older_fail, true);
+            if (xhr && xhr.status === 409) { cmtGone(cid); } else { toast(L.cmt_older_fail, true); }
         });
     }
     // A fresh copy of the issue the reader had read further back in: what was read is put back - the
@@ -2142,6 +2155,8 @@
         OLDER.prev = res;
         if (!prev || prev === res || res._kept || !prev.issue || !res.issue || String(prev.issue.id) !== String(res.issue.id) || !prev.timeline) { return; }
         res._kept = true;
+        // a copy that came while the one before it was still being filled in: from what was shown before that
+        if (prev._keepFrom) { prev = prev._keepFrom; }
         var top = res.timeline[0];
         if (!top || top.tp !== 'gap' || top.after) { return; }   // the fresh copy has all the comments
         var f = String(top.before);
@@ -2150,14 +2165,21 @@
         if (at < 0) { return; }
         var s = at;
         while (s > 0 && prev.timeline[s - 1].tp !== 'gap') { s--; }
-        var first = null;
-        prev.timeline.slice(s, at).some(function (e) { if (e.tp === 'cmt') { first = String(e.cid); return true; } return false; });
-        if (first === null) { return; }   // nothing was read above the latest
+        // the first comments read above the latest (three: the first may have been deleted since)
+        var firsts = [];
+        prev.timeline.slice(s, at).some(function (e) { if (e.tp === 'cmt') { firsts.push(String(e.cid)); } return firsts.length >= 3; });
+        if (!firsts.length) { return; }   // nothing was read above the latest
         var head = prev.timeline.slice(0, s);
-        cmtAsk(res, { before: f, to: first }, res.issue.id + ':keep:' + f + ':' + first, function (part) {
+        res._keepFrom = prev;
+        // (each copy its own request: two copies at once are two)
+        cmtAsk(res, { before: f, to: firsts.join(',') }, res.issue.id + ':keep:' + (++OLDER.keeps), function (part) {
             if (res.timeline[0] !== top) { return; }
-            var reached = String(part.first) === first;
-            var lead = reached && head.length ? head : [];
+            delete res._keepFrom;
+            var reached = firsts.indexOf(String(part.first)) >= 0;
+            var lead = reached && head.length ? head.slice() : [];
+            // the gap above now ends at the first comment read (the one it ended at may be gone)
+            var end = lead[lead.length - 1];
+            if (end && end.tp === 'gap') { lead[lead.length - 1] = $.extend({}, end, { before: String(part.first) }); }
             if (!lead.length && Number(part.older) > 0 && part.first) { lead = [{ tp: 'gap', n: Number(part.older), after: null, before: String(part.first) }]; }
             res.timeline = lead.concat(part.timeline || [], res.timeline.slice(1));
             cmtRedraw(res, f);
@@ -2248,7 +2270,7 @@
             var tried = String(res && res.issue && res.issue.id) + ':' + want;
             if (res && res.issue && res.timeline && /^\d+$/.test(String(want)) && OLDER.tried !== tried && want !== fallback) {
                 OLDER.tried = tried;
-                if (cmtHasGap(res)) { cmtAround(res, want, 0); } else { toast(L.cmt_not_found, true); }
+                if (cmtHasGap(res)) { cmtAround(res, want, 0); } else { cmtGone(want); }
             }
             return;
         }

@@ -61,7 +61,12 @@ function makePage(opts) {
     }
     const document = {
         body: {}, documentElement: {},
-        getElementById(id) { return els[id] || null; },
+        getElementById(id) {
+            if (id === 'pp-d-timeline') {
+                return { querySelector: (q) => (q === '.pp-cgone' ? els.gone || null : null), insertAdjacentHTML: (w, h) => { if (h) { el('gone', 0).textContent = h; } } };
+            }
+            return els[id] || null;
+        },
         querySelector(sel) {
             const m = /data-before="([^"]*)"\]\[data-after="([^"]*)"/.exec(sel);
             return Object.keys(els).map((k) => els[k]).find((e) => /^gap/.test(e.id) &&
@@ -86,11 +91,11 @@ function makePage(opts) {
         D: { me: 1, urls: { base: '/admin/plugins/exment_pm/9' }, users: {} },
         DET: {}, currentIssue: opts.issue || 7, hash: opts.hash || '',
     };
-    const names = ['cmtGaps', 'cmtHasGap', 'cmtGapHtml', 'cmtGapAt', 'cmtScrollBy', 'cmtSplice', 'cmtRedraw', 'cmtAsk', 'cmtFill', 'cmtAround', 'cmtKeep',
+    const names = ['cmtGoneHtml', 'cmtGone', 'cmtGaps', 'cmtHasGap', 'cmtGapHtml', 'cmtGapAt', 'cmtScrollBy', 'cmtSplice', 'cmtRedraw', 'cmtAsk', 'cmtFill', 'cmtAround', 'cmtKeep',
         'highlightLinkedComment', 'fmt', 'esc', 'parseQuery'];
     const sources = { fmt: read('errors.js'), parseQuery: read('routing.js'), esc: read('core.js') };
     const body = [
-        'var OLDER = { prev: null, busy: null, tried: null, quiet: false };',
+        'var OLDER = { prev: null, busy: null, tried: null, quiet: false, keeps: 0, gone: null };',
         'function alive() { return true; }',
         'function detailCurrent(id) { return String(env.currentIssue) === String(id); }',
         'function own(map, key) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined; }',
@@ -102,6 +107,7 @@ function makePage(opts) {
         // copy kept, the rows on the screen one under the other, then the linked comment
         'function renderTimeline(res) { cmtGaps(res); cmtKeep(res); env.calls.render.push({ quiet: OLDER.quiet, n: res.timeline.length });',
         '  Object.keys(env.els).forEach(function (k) { delete env.els[k]; });',
+        '  var gone = cmtGoneHtml(); if (gone) { env.el("gone", 0).textContent = gone; }',
         '  var top = 100; res.timeline.forEach(function (e, i) {',
         '    if (e.tp === "gap") { env.el("gap" + i, top, { "data-before": String(e.before || ""), "data-after": String(e.after || "") }).textContent = cmtGapHtml(e); }',
         '    if (e.tp === "cmt") { env.el("pp-c" + e.cid, top); } top += 50; });',
@@ -137,8 +143,9 @@ function server(total, gone) {
             if (t < 0) { return { status: 409 }; }
             if (t < lo || t >= hi) { return { ok: true, out: true }; }
             from = Math.max(lo, t - 25); to = Math.min(hi, t + 26);
-        } else if (q.to && pos(q.to) >= 0 && pos(q.to) < hi) {
-            from = Math.max(lo, pos(q.to)); to = hi;
+        } else if (q.to && String(q.to).split(',').some((t) => pos(t) >= 0 && pos(t) < hi)) {
+            const t = String(q.to).split(',').find((x) => pos(x) >= 0);
+            from = Math.max(lo, pos(t)); to = hi;
         } else if (q.after) {
             from = lo; to = Math.min(hi, lo + page);
         } else {
@@ -161,7 +168,7 @@ function settle(p, srv) {
     for (let n = 0; n < 50 && p.pending.length > p.done; n++) {
         const at = p.done++;
         const q = Object.assign({}, p.calls.json[at].data);
-        Object.keys(q).forEach((k) => { q[k] = Number(q[k]); });
+        Object.keys(q).forEach((k) => { q[k] = k === 'to' ? String(q[k]) : Number(q[k]); });
         const r = srv(q);
         if (r.status) { p.pending[at].fail(r.status); } else { p.pending[at].answer(r); }
     }
@@ -251,10 +258,16 @@ test('a link to a comment just above the latest ones: the part meets them (no ga
     assert.strictEqual(shape(res), '[114] 115-200');
 });
 
-test('a link to a comment that is gone (deleted): said so, asked once', () => {
+test('a link to a comment that is gone (deleted): said so (the toast and .pp-cgone above the timeline), asked once', () => {
     const { p, srv, res } = open({ hash: '#issue-PJ-7?c=500' }, 2000, { 500: true });
     settle(p, srv);
     assert.deepStrictEqual(p.calls.toast, ['コメントが見つかりません']);
+    assert.ok(p.els.gone && p.els.gone.textContent.indexOf('class="pp-cgone" role="status"') > 0 && p.els.gone.textContent.indexOf('コメントが見つかりません') > 0, 'the notice above the timeline');
+    p.fns.renderTimeline(res);
+    assert.ok(p.els.gone, 'still said when drawn again');
+    p.hash = '#issue-PJ-7';
+    p.fns.renderTimeline(res);
+    assert.ok(!p.els.gone, 'not once the address names it no more');
     p.fns.renderTimeline(res);
     assert.strictEqual(p.calls.json.length, 1, 'not asked again');
     // all comments on the screen and the one named is not there: said so without a request
@@ -291,7 +304,7 @@ test('a fresh copy of the issue (a comment posted): what was read is kept, the p
     const fresh = firstCopy(srv2, 2001);
     p.DET['7'] = fresh;
     p.fns.renderTimeline(fresh);
-    assert.deepStrictEqual(p.calls.json[1].data, { before: '1952', to: '1901' });
+    assert.deepStrictEqual(p.calls.json[1].data, { before: '1952', to: '1901,1902,1903' });
     settle(p, srv2);
     assert.strictEqual(shape(fresh), '[1900] 1901-2001', 'no gap, nothing twice');
     // the same with a part around a linked comment above: kept as it was
@@ -313,6 +326,40 @@ test('a fresh copy of the issue (a comment posted): what was read is kept, the p
     two.p.DET['8'] = other;
     two.p.fns.renderTimeline(other);
     assert.strictEqual(two.p.calls.json.length, n);
+});
+
+test('post, edit, delete one after the other: what was read stays every time (delete included)', () => {
+    const { res, p, srv } = open({}, 2000);
+    for (let n = 0; n < 9; n++) {
+        const g = res.timeline.find((e) => e.tp === 'gap');
+        p.fns.cmtFill(res, String(g.before), '');
+        settle(p, srv);
+    }
+    assert.strictEqual(shape(res), '[1500] 1501-2000');
+    const step = (srvN, total, label, want) => {
+        const fresh = firstCopy(srvN, total);
+        p.DET['7'] = fresh;
+        p.fns.renderTimeline(fresh);
+        settle(p, srvN);
+        assert.strictEqual(shape(fresh), want, label);
+        return fresh;
+    };
+    step(server(2001), 2001, 'posted', '[1500] 1501-2001');
+    step(server(2001), 2001, 'edited', '[1500] 1501-2001');
+    step(server(2000), 2000, 'the posted one deleted', '[1500] 1501-2000');
+    step(server(2000, { 1990: true }), 1999, 'one of the latest deleted', '[1500] 1501-1989 1991-2000');
+    step(server(2000, { 1990: true, 1700: true }), 1998, 'an older one deleted', '[1500] 1501-1699 1701-1989 1991-2000');
+    step(server(2000, { 1990: true, 1700: true, 1501: true }), 1997, 'the first one read deleted', '[1500] 1502-1699 1701-1989 1991-2000');
+    // a fresh copy while the one before is still being filled in (a second save at once): from what was shown
+    const srvA = server(2000, { 1990: true, 1700: true, 1501: true });
+    const a = firstCopy(srvA, 1997);
+    p.DET['7'] = a;
+    p.fns.renderTimeline(a);
+    const b = firstCopy(srvA, 1997);
+    p.DET['7'] = b;
+    p.fns.renderTimeline(b);
+    settle(p, srvA);
+    assert.strictEqual(shape(b), '[1500] 1502-1699 1701-1989 1991-2000', 'kept through two copies at once');
 });
 
 test('an answer for an issue no longer on the screen is kept, not drawn', () => {

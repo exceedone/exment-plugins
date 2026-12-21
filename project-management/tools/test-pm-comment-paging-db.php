@@ -346,6 +346,10 @@ try {
     ok(!empty($got) && $got[0] === $target && $got === array_slice($ids, 9, $small - 50 - 9), 'a link to an old comment: the comments down to it', json_encode(array_slice($got, 0, 2)) . ' ' . count($got));
     ok(intval(array_get($j, 'more.n')) === 9 && intval(array_get($j, 'more.before')) === $target, 'and the 9 before it are left to read', json_encode($j['more'] ?? null));
     printf("     the part down to the 10th comment: %.1f ms  %d queries  %d bytes\n", $r['ms'], $r['queries'], $r['bytes']);
+    // the screen names the first three it had read: the first of them still there is the one read down to
+    $r = pm_cp_measure($ask(['before' => $first['more']['before'], 'to' => '999999999,' . $target . ',' . $ids[10]]), 1);
+    $got = $cmts((array) (json_decode($r['body'], true)['timeline'] ?? []));
+    ok(!empty($got) && $got[0] === $target, 'down to a comment: the first of the ones named that is still there', json_encode(array_slice($got, 0, 2)));
 
     // ---- CP-2: a link to a comment far back: that comment with 25 on each side, at once
     $t = $ids[1000];
