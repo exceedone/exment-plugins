@@ -343,7 +343,7 @@ class PortalPayloadCache
                 'columns' => static::rowsStamp('custom_columns', 'custom_table_id', static::tableIds($shareTypes)),
                 'attributes' => static::attributesStamp($pid),
                 // how many comments an issue's screen carries (CP-1): the screens the data may carry
-                'comments-page' => strval(PmPortalController::commentsPage()),
+                'comments-page' => strval(max(0, intval(config('exment.pmportal.comments_page', 50)))),
             ];
         } catch (\Throwable $e) {
             static::$why = 'store-failed';

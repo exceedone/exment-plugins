@@ -116,6 +116,8 @@ function pm_cp_measure(\Closure $run, int $runs = 2): array
 {
     $best = null;
     for ($k = 0; $k < $runs; $k++) {
+        // (new variables for each run: the listener of the run before holds the old ones by reference)
+        unset($count, $listening);
         $count = 0;
         $listening = true;
         \DB::listen(function ($q) use (&$count, &$listening) {
