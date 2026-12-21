@@ -100,7 +100,7 @@ test('the address is rewritten before anything reads it (before the boot hash of
     assert.ok(built.indexOf('history.replaceState(history.state, \'\', location.pathname + moved.search + moved.hash);') > call, 'replaceState, no new history entry');
     assert.ok(call < built.indexOf('var D = JSON.parse('), 'before the data is read');
     assert.ok(call < built.indexOf('var PP_BOOT_HASH = String(location.hash || \'\');'), 'before issue-detail.js keeps the first hash');
-    assert.ok(call < built.indexOf('\n    route();\n'), 'before the first route');
+    assert.ok(call < built.indexOf('\nroute();\n'), 'before the first route'); // script.js has no indentation (compact())
 });
 
 test('a link the screen copies has the key in the query too', () => {

@@ -1713,6 +1713,38 @@
         // the parts wait for the page to be drawn and settled (the reader's own requests go first)
         ppAfterSettle(next);
     }
+    // An issue a paged project's address names (#issue-KEY) before the part of the list that has it
+    // is here (routing.js): read on its own, by the name the address has for it - the request the
+    // page started for it (ppEarlyTake), or one now - and its screen kept, as an archived issue
+    // opened by its id is (no row in the list until its part comes). Resolves to its id, or ''
+    // when it did not come; never rejects. PAGED_ASKED: the names asked for, upper case: the id.
+    var PAGED_ASKED = {};
+    function pagedIssue(ref) {
+        var ask = function () {
+            return ppQueue(function () {
+                if (!alive()) { return null; }
+                return $.getJSON(D.urls.base + '/issue_details', { ids: String(ref) });
+            });
+        };
+        var early = ppEarlyTake(function (k) { return k.toUpperCase() === String(ref).toUpperCase(); });
+        var seq = ++DET_SEQ;
+        return Promise.resolve(early ? early.then(function (res) {
+            return (res && res.ok && res.details && Object.keys(res.details).length) ? res : ask();
+        }, ask) : ask()).then(function (res) {
+            if (!alive() || !res || !res.ok) { return ''; }
+            $.extend(D.users, res.users || {});
+            var found = '';
+            Object.keys(res.details || {}).forEach(function (key) {
+                var det = res.details[key];
+                if (!det || !det.issue) { return; }
+                var local = issueById(key);
+                if (local) { det.issue = $.extend({}, local, det.issue); }
+                detPut(key, det, seq);
+                if (!found) { found = String(key); }
+            });
+            return found;
+        }, function () { return ''; });
+    }
     // A part could not be read: the list keeps what it has; the data read again (the refresh) tries again.
     function pagedFailed() {
         if (!D.paged) { return; }

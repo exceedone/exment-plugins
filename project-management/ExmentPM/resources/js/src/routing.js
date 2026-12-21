@@ -411,6 +411,23 @@
                 // is shown from what the page has, not asked for again and again)
                 else if (lightPart && !lightFirst) { ppLightOther(m[1]); return; }
             }
+            if (id === null && !PP_FRAME && !D.light && pagedOn()) {
+                // A project read in parts (pagedStart) whose part with this issue is not here
+                // yet: the issue is read on its own, by its key (the request the page started
+                // for it, if any), and the address is followed again. Once for a name: not
+                // there, it goes on as before.
+                var pagedRef = String(m[1]).toUpperCase();
+                var pagedId = own(PAGED_ASKED, pagedRef);
+                if (pagedId === undefined) {
+                    PAGED_ASKED[pagedRef] = '';
+                    pagedIssue(m[1]).then(function (found) {
+                        PAGED_ASKED[pagedRef] = found;
+                        if (alive()) { route(); }
+                    });
+                    return;
+                }
+                if (pagedId) { id = String(pagedId); }
+            }
             if (id === null && arOn() && !AR.loaded) {
                 // Maybe an archived one: not in the page until asked for. Its
                 // key is the project's key and its id ("KOYAMA-234"), so the

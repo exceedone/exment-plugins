@@ -275,6 +275,10 @@ namespace {
     }
     function config($key, $default = null)
     {
+        if ($key === 'exment.pmportal.embed_details') {
+            return $GLOBALS['t']['embed'] ?? $default;
+        }
+
         return $key === 'exment.pmportal.payload_cache_seconds' ? $GLOBALS['t']['seconds'] : $default;
     }
     function app()
@@ -432,6 +436,49 @@ STUBS
     $cache::userChanged();
     $GLOBALS['t']['user'] = 1;
     $check($state() === ['hit', 'hit'], 'another person reading an issue again, or what is theirs alone: this person\'s copies stay');
+    // ---- a reading is the reader's own: another person's kept copy stays (the list shows no readers)
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $keep();
+    $cache::readChanged('pm_issue', 101, 2, true);
+    $check($state() === ['key-changed:mine-here', 'hit'], 'a first reading: the reader\'s own copy of that project is not used (their "unread" marks)');
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['hit', 'hit'], 'a first reading by another person: this person\'s copy stays (hit)');
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::readChanged('pm_issue', 101, 2, false);
+    $cache::readChanged('pm_issue', 202, 2);
+    $cache::readChanged('comment', 501, 2);
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['hit', 'hit'], 'reading again, "mark all read", marking unread by another person: this person\'s copies stay');
+    $keep();
+    $cache::readChanged('pm_issue', 101, 1, true);
+    $check($state() === ['key-changed:mine-here', 'hit'], 'the reader\'s number is the one named (not only the signed-in person\'s)');
+    $keep();
+    $cache::readChanged('pm_wiki', 9, 1, true);
+    $check($state() === ['key-changed:mine', 'key-changed:mine'], 'a reading of something of no project: the reader\'s own number of no project');
+    // the screens of issues come with the page (embed_details): who has read is on everybody's page
+    $GLOBALS['t']['embed'] = 10;
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::readChanged('pm_issue', 101, 2, true);
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['key-changed:marks', 'hit'], 'with embed_details: a first reading by another person ends this person\'s copy, as before');
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::readChanged('pm_issue', 101, 2, false);
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['hit', 'hit'], 'with embed_details: reading again (who has read is the same) still leaves it');
+    unset($GLOBALS['t']['embed']);
+    // a comment after a reading: everybody's copy, as always
+    $keep();
+    $GLOBALS['t']['user'] = 2;
+    $cache::readChanged('pm_issue', 101, 2, true);
+    $cache::recordChanged($record('comment', 'pm_issue', 101));
+    $GLOBALS['t']['user'] = 1;
+    $check($state() === ['key-changed:records', 'hit'], 'a comment by the reader after it: this person\'s copy is not used');
+    // (the other person's copies are not left for the tests below)
+    $GLOBALS['t']['cache'] = [];
     $keep();
     $GLOBALS['t']['user'] = 2;
     $cache::projectChanged(20);
@@ -587,8 +634,10 @@ STUBS
         && strpos($note, 'PortalPayloadCache::apiChanged($rest, (array) $request->all());') !== false && strpos($note, 'PortalPayloadCache::portalChanged();') !== false, 'a request that is not a reading tells: for the project in its address, the project of what the API wrote, or the portal');
     $check(strpos($note, '(issue/\\d+/read|reads|read-all|star)') !== false, 'a mark is told of where it is written, not by its address');
     $star = file_get_contents($dir . 'Star.php');
-    $check(substr_count($star, 'PortalPayloadCache::markChanged($target_type, ') === 7 && strpos($star, 'PortalPayloadCache::userChanged(') === false, 'so does every mark, for the project of what was marked');
-    $check(strpos($star, 'PortalPayloadCache::markChanged($target_type, $target_id, $wasRead !== $read);') !== false, 'a reading tells everybody only when who has read changes');
+    $check(substr_count($star, 'PortalPayloadCache::markChanged($target_type, ') === 5 && strpos($star, 'PortalPayloadCache::userChanged(') === false, 'so does every mark, for the project of what was marked');
+    $check(strpos($star, 'PortalPayloadCache::readChanged($target_type, $target_id, $user_id, $wasRead !== $read);') !== false
+        && strpos($star, 'PortalPayloadCache::readChanged($target_type, !empty($target_ids) ? reset($target_ids) : null, $user_id);') !== false
+        && substr_count($star, 'PortalPayloadCache::readChanged(') === 2, 'a reading (one, or many) tells the reader\'s own number, everybody\'s only when the page shows who has read');
     $check($cache::SECONDS === 600 && strpos($self, 'static::seconds())') !== false && substr_count($self, 'Cache::put(static::key($project)') === 1, 'a copy is kept ten minutes from when it was built - not longer for being used');
     $check(strpos($whole, "'\"now\":\"' . \$now . '\"'") !== false, 'the time "as of" of a copy that is used is now');
     $list = str_replace("\r\n", "\n", file_get_contents($dir . 'resources/js/src/list.js'));

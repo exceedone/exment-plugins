@@ -31,13 +31,13 @@ use Illuminate\Support\Facades\DB;
  *  - masters: a number grown when a row that belongs to no one project is saved (a state, a
  *    kind or a priority shared by all projects);
  *  - marks: a number of THIS project, grown when anybody puts or takes a mark on something of
- *    it (markChanged()): a star, a watch, a reaction, a review, a first reading of an issue -
- *    everybody's page of the project shows the counts and who has read;
+ *    it (markChanged()): a star, a watch, a reaction, a review - everybody's page of the project
+ *    shows the counts. A reading only when the page shows who has read (readChanged());
  *  - changes: a number of THIS project, grown by every request that is not a reading under
  *    the project's address or through the portal's API for one of its records
  *    (projectChanged()): a setting of the project, a file - what no save of a record tells of;
- *  - mine, mine-here: numbers of this person: a reading again of an issue already read (only
- *    their own "unread" can change), a write through the portal that names no project;
+ *  - mine, mine-here: numbers of this person: a reading of an issue (only their own "unread"
+ *    can change, readChanged()), a write through the portal that names no project;
  *  - shares, roles, role-rights: the shares of the issues and the projects, who is in which
  *    role group and what a group may do (their count and newest row), read each time;
  *  - site-settings: the settings of the site a project's page depends on (SITE_SETTINGS: the
@@ -195,14 +195,24 @@ class PortalPayloadCache
     public static function userChanged($projectId = null): void
     {
         try {
-            $me = \Exment::getUserId();
-            if (is_nullorempty($me)) {
-                return;
-            }
-            static::bump(static::genKey('user:' . $me . (is_numeric($projectId) ? ':' . intval($projectId) : '')));
+            static::userChangedFor(\Exment::getUserId(), $projectId);
         } catch (\Throwable $e) {
             // not noted
         }
+    }
+
+    /**
+     * Only the view of this person (not the one signed in, necessarily) can have changed.
+     *
+     * @param mixed $userId
+     * @param mixed $projectId
+     */
+    protected static function userChangedFor($userId, $projectId = null): void
+    {
+        if (is_nullorempty($userId)) {
+            return;
+        }
+        static::bump(static::genKey('user:' . strval($userId) . (is_numeric($projectId) ? ':' . intval($projectId) : '')));
     }
 
     /**
@@ -268,15 +278,7 @@ class PortalPayloadCache
     public static function markChanged(string $targetType, $targetId, bool $everyone = true): void
     {
         try {
-            $def = PortalDefinition::config();
-            $project = null;
-            if ($targetType === strval(array_get($def, 'issue_table'))) {
-                $project = static::projectOfIssue($targetId);
-            } elseif ($targetType === strval(array_get($def, 'project_table'))) {
-                $project = is_numeric($targetId) ? intval($targetId) : null;
-            } elseif ($targetType === 'comment') {
-                $project = static::projectOfComment($targetId);
-            }
+            $project = static::projectOfTarget($targetType, $targetId);
             if ($project !== null && $everyone) {
                 static::bump(static::genKey('project-marks:' . $project));
             } else {
@@ -285,6 +287,68 @@ class PortalPayloadCache
         } catch (\Throwable $e) {
             static::userChanged();
         }
+    }
+
+    /**
+     * The person read a target (an issue opened, "mark all read"), or marked it unread again.
+     *
+     * Their own page of that project changes (its "unread" marks); nobody else's does: the list of
+     * another person carries their own unread marks only (unreadIssues), never who has read. Who
+     * has read is shown on an issue's screen, and an issue's screen comes with the project's page
+     * only when exment.pmportal.embed_details is set (readersKept): then a change of who has read
+     * ($whoChanged: a first reading, a mark taken back) is everybody's, as before. Every first
+     * reading in a busy project used to end everybody's kept copy of it, so nearly every opening
+     * of the project built it again.
+     *
+     * @param mixed $targetId
+     * @param mixed $userId the reader
+     */
+    public static function readChanged(string $targetType, $targetId, $userId, bool $whoChanged = true): void
+    {
+        if ($whoChanged && static::readersKept()) {
+            static::markChanged($targetType, $targetId, true);
+
+            return;
+        }
+        try {
+            static::userChangedFor($userId, static::projectOfTarget($targetType, $targetId));
+        } catch (\Throwable $e) {
+            try {
+                static::userChangedFor($userId);
+            } catch (\Throwable $e2) {
+                // not noted
+            }
+        }
+    }
+
+    /**
+     * Whether the kept data of a project's page shows who has read an issue: only the screens of
+     * issues that come with the page do (exment.pmportal.embed_details, none by default).
+     */
+    public static function readersKept(): bool
+    {
+        return intval(config('exment.pmportal.embed_details', 0)) > 0;
+    }
+
+    /**
+     * The project a marked target belongs to: an issue, a project, a comment on an issue; null else.
+     *
+     * @param mixed $targetId
+     */
+    protected static function projectOfTarget(string $targetType, $targetId): ?int
+    {
+        $def = PortalDefinition::config();
+        if ($targetType === strval(array_get($def, 'issue_table'))) {
+            return static::projectOfIssue($targetId);
+        }
+        if ($targetType === strval(array_get($def, 'project_table'))) {
+            return is_numeric($targetId) ? intval($targetId) : null;
+        }
+        if ($targetType === 'comment') {
+            return static::projectOfComment($targetId);
+        }
+
+        return null;
     }
 
     // ---- the copy ----------------------------------------------------------------------

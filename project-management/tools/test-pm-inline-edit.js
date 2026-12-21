@@ -702,8 +702,10 @@ test('the row\'s own click no longer waits for a double-click', () => {
 
 test('the built script has the same code', () => {
     const built = fs.readFileSync(path.join(PM, 'resources', 'js', 'script.js'), 'utf8');
+    // script.js is the sources made smaller (no comments, no indentation): compare the same way
+    const { compact } = require('./build-pm-script.js');
     ['edOptions', 'edAdopt', 'edCell', 'edFind', 'edRefocus', 'prioListMark', 'safeToRefresh'].forEach((n) => {
-        assert.ok(built.indexOf(functionSource(n === 'prioListMark' || n === 'safeToRefresh' ? list : listEvents, n)) >= 0, n + ' is built');
+        assert.ok(built.indexOf(compact(functionSource(n === 'prioListMark' || n === 'safeToRefresh' ? list : listEvents, n)).trim()) >= 0, n + ' is built');
     });
 });
 

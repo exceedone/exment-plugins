@@ -457,16 +457,15 @@ class Star extends ModelBase
     public static function markRead(string $target_type, $target_id, $user_id, bool $read = true): void
     {
         $query = static::target(self::TYPE_READ, $target_type, $target_id)->where('user_id', $user_id);
-        // The kept data of the project's page: everybody's when who has read changes (a first
-        // reading, a mark taken back) - their pages show the readers; only the reader's own when
-        // an issue already read is read again (their own "unread" may go, nothing else does).
+        // The kept data of the project's page: the reader's own (their "unread" marks). Everybody's
+        // only when who has read changes and the page shows the readers (PortalPayloadCache::readChanged).
         try {
             $before = (clone $query)->first(['updated_at']);
             $wasRead = isset($before) && $before->updated_at !== null;
         } catch (\Throwable $e) {
             $wasRead = !$read;
         }
-        PortalPayloadCache::markChanged($target_type, $target_id, $wasRead !== $read);
+        PortalPayloadCache::readChanged($target_type, $target_id, $user_id, $wasRead !== $read);
         $at = $read ? \Carbon\Carbon::now() : null;
         if ($query->update(['updated_at' => $at]) > 0) {
             return;
@@ -502,7 +501,8 @@ class Star extends ModelBase
     public static function markReadMany(string $target_type, array $target_ids, $user_id, bool $read = true): int
     {
         // a mark changes what the person's page of that project shows: its kept data is not used again
-        PortalPayloadCache::markChanged($target_type, !empty($target_ids) ? reset($target_ids) : null);
+        // (everybody's only when the page shows who has read, PortalPayloadCache::readChanged)
+        PortalPayloadCache::readChanged($target_type, !empty($target_ids) ? reset($target_ids) : null, $user_id);
         $ids = array_values(array_unique(array_map('strval', $target_ids)));
         $now = \Carbon\Carbon::now();
         $at = $read ? $now : null;
