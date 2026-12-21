@@ -53,6 +53,7 @@ class PmPortalController extends AdminControllerBase
     use PortalCalendarPageTrait;
     use PortalReminderPageTrait;
     use PortalTodayTrait;
+    use PortalCommentPagingTrait;
 
     /**
      * How many issues one bulk edit may touch.
@@ -1073,7 +1074,11 @@ class PmPortalController extends AdminControllerBase
         return $out;
     }
 
-    protected function detailsFor($project, $issues, $me): array
+    /**
+     * $window: one issue's earlier part of the timeline (CP-1, issueComments): its comments, read
+     * already, and the times it lies between (commentWindow); null - the latest comments of each issue.
+     */
+    protected function detailsFor($project, $issues, $me, ?array $window = null): array
     {
         if ($issues->isEmpty()) {
             return [];
@@ -1089,7 +1094,7 @@ class PmPortalController extends AdminControllerBase
 
         // ---- one query each, then grouped by issue in memory
         $revision_cap = max(200, $count * 30);
-        $revision_rows = $this->revisionsOf($issue_name, $ids, $revision_cap);
+        $revision_rows = $this->revisionsOf($issue_name, $ids, $revision_cap, 'desc', $window !== null ? [$window['lower'], $window['upper']] : null);
         // the query has a ceiling; when it is reached some issue's history may
         // be cut, and the screen must say so rather than show half a story
         $partial = count($revision_rows) >= $revision_cap;
@@ -1099,9 +1104,11 @@ class PmPortalController extends AdminControllerBase
         }
         $this->primeLabels($this->issue_table, $revision_rows);
 
-        $comment_rows = getModelName(SystemTableName::COMMENT)::whereIn('parent_id', $ids)
-            ->where('parent_type', $issue_name)
-            ->get();
+        // CP-1: the latest comments of each issue (commentsPage, 50), with how many there are; the
+        // earlier ones are read when they are asked for (issueComments)
+        list($comment_rows, $comment_pages) = $window !== null
+            ? [$window['rows'], [intval($issues->first()->id) => $window]]
+            : $this->pagedComments($issue_name, $ids);
         $comment_ids = $comment_rows->pluck('id')->toArray();
         $comment_stars = Star::counts(Star::TYPE_STAR, 'comment', $comment_ids);
         $my_comment_stars = Star::mine(Star::TYPE_STAR, 'comment', $comment_ids, $me);
@@ -1121,6 +1128,9 @@ class PmPortalController extends AdminControllerBase
         $document_cap = max(50, $count * 10);
         $document_rows = getModelName(SystemTableName::DOCUMENT)::whereIn('parent_id', $ids)
             ->where('parent_type', $issue_name)
+            ->when($window !== null, function ($query) use ($window) {
+                return static::betweenTimes($query, $window['lower'], $window['upper']);
+            })
             ->orderBy('created_at', 'desc')
             ->take($document_cap)
             ->get();
@@ -1277,6 +1287,9 @@ class PmPortalController extends AdminControllerBase
             usort($timeline, function ($a, $b) {
                 return strcmp($a['ts'], $b['ts']);
             });
+            // CP-1: the rest of the history within the times of the comments shown (the earlier part comes
+            // with the earlier comments)
+            $timeline = static::timelineWithin($timeline, $comment_pages[intval($issue->id)] ?? null);
 
             // Who has opened the issue, latest first. "old" = opened before
             // its last change, so that reader has not seen the latest yet.
@@ -1320,6 +1333,9 @@ class PmPortalController extends AdminControllerBase
                 'source' => $this->issueSource($issue->value),
                 // BC-1: root first; ok false = the reader may not open it
                 'anc' => $ancestors[intval($issue->id)] ?? [],
+                // CP-1: how many comments the issue has, and the earlier ones not sent (n, before: the comment they come before)
+                'cmt_n' => intval(($comment_pages[intval($issue->id)] ?? [])['n'] ?? count($comments[intval($issue->id)] ?? [])),
+                'more' => $this->commentsMore($comment_pages[intval($issue->id)] ?? null),
             ];
             if ($partial) {
                 $out[strval($issue->id)]['partial'] = true;
@@ -6080,18 +6096,24 @@ class PmPortalController extends AdminControllerBase
      * @param array<int, mixed> $ids
      * @param int $take
      * @param string $order
+     * @param array{0: string|null, 1: string|null}|null $between from (included), to (not included): created_at
      * @return array<int, object>
      */
-    protected function revisionsOf($morph_type, array $ids, $take = 200, $order = 'desc')
+    protected function revisionsOf($morph_type, array $ids, $take = 200, $order = 'desc', ?array $between = null)
     {
         if (empty($ids)) {
             return [];
         }
-
-        return static::sortedRows(\DB::table('revisions')
+        $query = \DB::table('revisions')
             ->where('revisionable_type', $morph_type)
             ->whereIn('revisionable_id', $ids)
-            ->whereNull('deleted_at'), [['created_at', $order], ['id', $order]], $take);
+            ->whereNull('deleted_at');
+        if ($between !== null) {
+            // CP-1: the changes between two times (the earlier part of an issue's history)
+            static::betweenTimes($query, $between[0], $between[1]);
+        }
+
+        return static::sortedRows($query, [['created_at', $order], ['id', $order]], $take);
     }
 
     /**

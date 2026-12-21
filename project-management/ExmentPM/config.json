@@ -102,6 +102,7 @@
         { "method": "get", "uri": "{id}/issues", "function": "projectIssues" },
         { "method": "post", "uri": "{id}/issues/bulk", "function": "bulkUpdate" },
         { "method": "get", "uri": "{id}/issue/{issue_id}", "function": "issueDetail" },
+        { "method": "get", "uri": "{id}/issue/{issue_id}/comments", "function": "issueComments" },
         { "method": "post", "uri": "{id}/issue/{issue_id}/comment", "function": "postComment" },
         { "method": "post", "uri": "{id}/issue/{issue_id}/read", "function": "issueRead", "middleware_except": ["admin.morph", "admin.bootstrap"] },
         { "method": "post", "uri": "{id}/reads", "function": "issueReadMany", "middleware_except": ["admin.morph", "admin.bootstrap"] },

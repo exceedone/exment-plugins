@@ -255,6 +255,9 @@ jobs:
       # The parent issue on the rows of the lists across the projects, and 「親ごと」.
       - name: ExmentPM parent issues in the lists (the scripts of the pages)
         run: node project-management/tools/test-pm-parents.js
+      # An issue's comments a page at a time: 「前のコメントをもっと見る」, a link to an old comment, a fresh copy.
+      - name: ExmentPM comments a page at a time (the script of the page)
+        run: node project-management/tools/test-pm-comment-paging.js
 
       - name: Screens made easier to use (ExmentPM UX)
         run: node project-management/tools/test-pm-ux.js
@@ -791,6 +794,7 @@ jobs:
           cp plugins/project-management/tools/rewrite-old-links.php "$smoke/"
           cp plugins/support-desk/tools/test-physical-only-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issues-perf-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-comment-paging-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-panel-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
           cd plugins
@@ -912,12 +916,21 @@ jobs:
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issues-perf-db.php
 
+      # ExmentPM: an issue of 2,000, then 20,000 comments sends its latest 50 and how many there are; the earlier
+      # ones 50 at a time make the whole timeline in its order; a link to an old comment reads down to it; no query
+      # per comment; the time and the bytes with all the comments (as before) and with a page (rolled back)
+      - name: ExmentPM comments a page at a time
+        id: pmpaging
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-comment-paging-db.php
+
       # ExmentPM: an issue of a long description and its comments opened in the panel (the light page, its inside,
       # the issue details): the time, the queries, the bytes; no query per comment; a light page read ahead marks
       # nothing as read (rolled back)
       - name: ExmentPM issue opened in the panel
         id: pmpanel
-        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure') }}
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issue-panel-db.php
 
@@ -925,7 +938,7 @@ jobs:
       # with them); a body is read when its page is opened, from its own project only (rolled back)
       - name: ExmentPM wiki without the bodies in the page
         id: pmwiki
-        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure') }}
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpaging.outcome == 'failure' || steps.pmpanel.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-wiki-db.php
 

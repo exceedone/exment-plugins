@@ -342,6 +342,8 @@ class PortalPayloadCache
                 'plugins' => static::pluginsStamp(),
                 'columns' => static::rowsStamp('custom_columns', 'custom_table_id', static::tableIds($shareTypes)),
                 'attributes' => static::attributesStamp($pid),
+                // how many comments an issue's screen carries (CP-1): the screens the data may carry
+                'comments-page' => strval(PmPortalController::commentsPage()),
             ];
         } catch (\Throwable $e) {
             static::$why = 'store-failed';

@@ -296,7 +296,8 @@
         // The detail answer's row has no reader's marks; 確認待ち is read off
         // the timeline it came with, so the list's chip follows a request
         // just made, answered or taken back without a reload.
-        if (res.timeline) { res.issue.my_rv = rvPending(res); }
+        // (CP-1: one asked on an earlier comment, not on the screen, too - res.more.rv)
+        if (res.timeline) { res.issue.my_rv = rvPending(res) || !!(res.more && res.more.rv); }
         if (!detPut(res.issue.id, res, seq)) { return false; }
         (D.issues || []).forEach(function (row, index) {
             if (String(row.id) === String(res.issue.id)) { D.issues[index] = res.issue; }

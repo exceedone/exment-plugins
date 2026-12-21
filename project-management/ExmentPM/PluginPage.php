@@ -278,6 +278,11 @@ class PluginPage extends PluginPageBase
         return $this->portal()->issueDetail(request(), $id, $issue_id);
     }
 
+    public function issueComments($id, $issue_id)
+    {
+        return $this->portal()->issueComments(request(), $id, $issue_id);
+    }
+
     public function postComment($id, $issue_id)
     {
         return $this->portal()->postComment(request(), $id, $issue_id);

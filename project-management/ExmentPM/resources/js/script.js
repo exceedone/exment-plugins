@@ -6775,16 +6775,18 @@ window.PmPortalBoot = function () {
         var editing = cmtEditsOpen();
         // How many comments there are, on the box's head and on the links
         // that lead down to it: whether the trip is worth making.
+        // (CP-1: all of them - the screen holds the latest ones only, cmt_n says how many there are)
         var cmtN = res.timeline === null ? 0
-            : (res.timeline || []).filter(function (e) { return e.tp === 'cmt'; }).length;
+            : (typeof res.cmt_n === 'number' ? res.cmt_n : (res.timeline || []).filter(function (e) { return e.tp === 'cmt'; }).length);
         var tlSum = document.getElementById('pp-d-tlsum');
         if (tlSum) { tlSum.textContent = cmtN ? String(cmtN) : ''; }
         Array.prototype.forEach.call(root.querySelectorAll('#pp-issue .pp-tocmt .n'), function (n) {
             n.textContent = cmtN ? String(cmtN) : '';
         });
         if (res.timeline === null) { box.innerHTML = skel(4); return; }
+        cmtOlderForget(res);
         var rows = (res.timeline || []).filter(function (e) { return TLF !== 'cmt' || e.tp === 'cmt'; });
-        box.innerHTML = rows.map(function (e) {
+        box.innerHTML = cmtOlderLink(res) + rows.map(function (e) {
             var body = '';
             if (e.tp === 'chg') {
                 body = '<div class="chg">' + (e.chg || []).map(function (c) {
@@ -6833,9 +6835,94 @@ window.PmPortalBoot = function () {
                 '<div class="body"><div class="head"><span class="who">' + esc(gitLine ? ((e.git && e.git.who) || e.author || 'Git') : user(e.by).n) + '</span><span class="tm">' + esc(e.at) + '</span></div>' + body + '</div></div>';
         }).join('') || ('<div style="color:var(--bl-faint);font-size:12px;">' + esc(L.empty) + '</div>');
         clipLongComments();
-        highlightLinkedComment(landingComment(res));
+        highlightLinkedComment(landingComment(res), res);
         editing.forEach(function (open) { cmtEditStart(open.cid, open.value, open); });
+        cmtOlderKeep(res);
     }
+    // CP-1: an issue's screen comes with its latest comments only (50; res.more: how many earlier
+    // ones there are, and the comment they come before). 「前のコメントをもっと見る」 reads the 50 before
+    // them, with the rest of the history of their time (the server's issueComments), and puts them
+    // above; as many times as it is pressed. They stay in the issue's copy (DET), so a redraw shows
+    // them again; a fresh copy of the issue (after a comment is posted, a save) comes with the latest
+    // ones only, and what the reader had opened is read again down to the same comment.
+    // A link to a comment that is not on the screen (#issue-KEY?c=<id>) reads down to it, then shows it.
+    var OLDER = { issue: null, oldest: null, busy: null, tried: null, quiet: false };
+    function cmtOlderLink(res) {
+        var more = res && res.more;
+        if (!more || !(Number(more.n) > 0) || !more.before) { return ''; }
+        return '<div class="pp-colder-row" style="text-align:center;margin:4px 0 10px;">' +
+            '<a href="javascript:void(0);" class="pp-colder" data-before="' + esc(more.before) + '">' +
+            '<i class="fa fa-angle-double-up"></i> ' + esc(fmt(L.cmt_older, more.n)) + '</a></div>';
+    }
+    // what was opened of another issue is not read again for this one
+    function cmtOlderForget(res) {
+        var id = res && res.issue ? String(res.issue.id) : null;
+        if (OLDER.issue !== null && OLDER.issue !== id) {
+            OLDER.issue = null; OLDER.oldest = null; OLDER.tried = null;
+        }
+    }
+    // A fresh copy of the issue the reader had opened further back: read again down to the same comment.
+    function cmtOlderKeep(res) {
+        if (!res || !res.more || !res.issue || OLDER.issue !== String(res.issue.id) || !OLDER.oldest) { return; }
+        var shown = (res.timeline || []).some(function (e) { return e.tp === 'cmt' && String(e.cid) === String(OLDER.oldest); });
+        if (!shown) { cmtOlder(res, OLDER.oldest, 'keep'); }
+    }
+    // The list of the boxes a comment is in that scroll (the panel's frame, the page): the first one that does.
+    function cmtScrollBy(el, dy) {
+        if (!dy) { return; }
+        for (var p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+            var oy = '';
+            try { oy = getComputedStyle(p).overflowY; } catch (e) { oy = ''; }
+            if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) { p.scrollTop += dy; return; }
+        }
+        window.scrollBy(0, dy);
+    }
+    // to: down to this comment (a link names it; 'keep': the one the reader had opened before),
+    // else the 50 before the ones shown.
+    function cmtOlder(res, to, why) {
+        if (!res || !res.more || !res.issue || !(D.urls && D.urls.base)) { return; }
+        var id = String(res.issue.id);
+        var before = String(res.more.before);
+        var key = id + ':' + before + ':' + (to || '');
+        if (OLDER.busy === key) { return; }
+        OLDER.busy = key;
+        var link = document.querySelector('#pp-d-timeline .pp-colder');
+        if (link) { link.classList.add('busy'); link.textContent = L.cmt_older_busy; }
+        var ask = { before: before };
+        if (to) { ask.to = String(to); }
+        $.getJSON(D.urls.base + '/issue/' + encodeURIComponent(id) + '/comments', ask).then(function (part) {
+            if (OLDER.busy === key) { OLDER.busy = null; }
+            if (!alive() || !part || !part.ok) { return; }
+            // the copy changed meanwhile (a fresh one, or this part was put in already)
+            if (!res.more || String(res.more.before) !== before) { return; }
+            $.extend(D.users, part.users || {});
+            res.timeline = (part.timeline || []).concat(res.timeline || []);
+            res.more = part.more || null;
+            OLDER.issue = id;
+            OLDER.oldest = null;
+            res.timeline.some(function (e) { if (e.tp === 'cmt') { OLDER.oldest = String(e.cid); return true; } return false; });
+            if (!detailCurrent(id) || !own(DET, id) || DET[id] !== res) { return; }
+            // the comment that was first stays where it was on the screen
+            var anchor = why === 'link' ? null : document.getElementById('pp-c' + before);
+            var top = anchor ? anchor.getBoundingClientRect().top : 0;
+            OLDER.quiet = why !== 'link';
+            try { renderTimeline(res); } finally { OLDER.quiet = false; }
+            var again = anchor ? document.getElementById('pp-c' + before) : null;
+            if (again) { cmtScrollBy(again, again.getBoundingClientRect().top - top); }
+        }, function () {
+            if (OLDER.busy === key) { OLDER.busy = null; }
+            if (!alive()) { return; }
+            var a = document.querySelector('#pp-d-timeline .pp-colder');
+            if (a) { a.classList.remove('busy'); a.textContent = fmt(L.cmt_older, res.more ? res.more.n : ''); }
+            if (why !== 'keep') { toast(L.cmt_older_fail, true); }
+        });
+    }
+    document.getElementById('pp-d-timeline').addEventListener('click', function (ev) {
+        var a = ev.target && ev.target.closest ? ev.target.closest('.pp-colder') : null;
+        if (!a || a.classList.contains('busy') || currentIssue === null) { return; }
+        ev.preventDefault();
+        cmtOlder(own(DET, String(currentIssue)) ? DET[String(currentIssue)] : null, null, 'more');
+    });
     // The inline comment editors that are open: which comment, what is typed
     // and where the caret is - enough to put one back after a redraw.
     function cmtEditsOpen() {
@@ -6903,11 +6990,20 @@ window.PmPortalBoot = function () {
         });
         return best;
     }
-    function highlightLinkedComment(fallback) {
+    function highlightLinkedComment(fallback, res) {
+        // (the earlier comments put above: the screen stays where the reader is)
+        if (OLDER.quiet) { return; }
         var want = parseQuery(parseHash().query).c || fallback;
         if (!want) { return; }
         var ent = document.getElementById('pp-c' + want);
-        if (!ent) { return; }
+        if (!ent) {
+            // CP-1: older than the comments shown - read down to it, then it is shown here (once)
+            if (res && res.more && /^\d+$/.test(String(want)) && OLDER.tried !== String(res.issue && res.issue.id) + ':' + want) {
+                OLDER.tried = String(res.issue && res.issue.id) + ':' + want;
+                cmtOlder(res, want, 'link');
+            }
+            return;
+        }
         ent.classList.add('hl');
         setTimeout(function () { ent.classList.remove('hl'); }, 2600);
         setTimeout(function () {
@@ -9982,7 +10078,8 @@ window.PmPortalBoot = function () {
         // The detail answer's row has no reader's marks; 確認待ち is read off
         // the timeline it came with, so the list's chip follows a request
         // just made, answered or taken back without a reload.
-        if (res.timeline) { res.issue.my_rv = rvPending(res); }
+        // (CP-1: one asked on an earlier comment, not on the screen, too - res.more.rv)
+        if (res.timeline) { res.issue.my_rv = rvPending(res) || !!(res.more && res.more.rv); }
         if (!detPut(res.issue.id, res, seq)) { return false; }
         (D.issues || []).forEach(function (row, index) {
             if (String(row.id) === String(res.issue.id)) { D.issues[index] = res.issue; }
