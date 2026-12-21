@@ -32,6 +32,9 @@
     var EVENT = 'pp:issue-panel';
     var STATE_KEY = 'ppIssuePanel';
     var FRAME_IDLE_MS = 10 * 60 * 1000;
+    // How long a click waits for the empty light page made ahead (still loading) before the issue's
+    // own light page is read in a new frame instead (a request that hangs must not keep the body away).
+    var PP_SHELL_WAIT_MS = 2500;
 
     // The page inside the panel's frame: nothing opens from there (its script talks to the page
     // that holds the panel, see src/panel.js).
@@ -463,13 +466,35 @@
         f.setAttribute(FRAME_ATTR, '1');
         f.setAttribute('title', lang().title);
         f._shown = null;       // the issue its page says it is showing
+        // the empty light page made ahead (pp_shell=1), not loaded yet, and the issue asked for
+        // while it was on its way (load(): it goes into this page once it is there)
+        f._shell = /[?&]pp_shell=1(&|#|$)/.test(String(url));
+        f._loaded = false;
+        f._queued = null;
         f.addEventListener('load', function () {
             if (S.frame !== f) { return; }
+            f._loaded = true;
+            if (f._queueTimer) { clearTimeout(f._queueTimer); f._queueTimer = null; }
+            var queued = f._queued;
+            f._queued = null;
+            var wanted = !!queued && S.open && S.items[S.index] === queued;
             var doc = null;
             try { doc = f.contentDocument; } catch (e) { doc = null; }
             dress(doc);
             // the frame made ahead (an empty light page): nothing to show until an issue comes into it
-            try { if (doc && doc.documentElement.hasAttribute('data-pp-shell')) { return; } } catch (e) { /* as below */ }
+            var shell = false;
+            try { shell = !!(doc && doc.documentElement.hasAttribute('data-pp-shell')); } catch (e) { shell = false; }
+            if (shell) {
+                // an issue clicked while it was loading: into it now (with what was read ahead)
+                if (wanted) { load(queued); }
+                return;
+            }
+            // the empty light page did not come (a sign-in, an error): the issue's own light page
+            if (queued) {
+                dropFrame();
+                if (wanted) { newFrame(lightUrl(queued)); }
+                return;
+            }
             // Not a project's page (not found, no right, the login): what the server says is
             // shown as it is - the same words the issue's own page gives.
             var portal = false;
@@ -519,6 +544,24 @@
                 f.classList.remove('on');
                 f._shown = null;
                 loading(true);
+                // The empty light page made ahead (a pointer rested on an issue) is still on its
+                // way: the issue goes into it once it is there. Reading the issue's whole light
+                // page in its place threw away that page and the inside read ahead, and the
+                // server built the same issue twice (the first click of a page).
+                if (item.page && f._shell && !f._loaded && typeof w.ppLightGo !== 'function') {
+                    f._queued = item;
+                    // not there in time (the request hangs): the issue's own light page in a new
+                    // frame, as before; this one is let go, so its late load draws nothing
+                    if (f._queueTimer) { clearTimeout(f._queueTimer); }
+                    f._queueTimer = setTimeout(function () {
+                        f._queueTimer = null;
+                        if (S.frame !== f || f._loaded || f._queued !== item) { return; }
+                        f._queued = null;
+                        dropFrame();
+                        if (S.open && S.items[S.index] === item) { newFrame(lightUrl(item)); }
+                    }, PP_SHELL_WAIT_MS);
+                    return;
+                }
                 // A light page is in the frame: it reads the inside of the next issue's light
                 // page and puts it in place of its own (one request; the styles and the script
                 // stay). Should that fail, the page itself is read.
