@@ -950,7 +950,7 @@ jobs:
       # attachment, none more for a big site, no scan of a whole table (rolled back)
       - name: ExmentPM issue opened cold (a big site, a heavy issue)
         id: pmcold
-        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure') }}
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issue-cold-db.php
 
