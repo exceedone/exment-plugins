@@ -1091,18 +1091,25 @@ class PmPortalController extends AdminControllerBase
 
         // BC-1: the parents of each issue up to the top, for the trail above it
         $ancestors = $this->ancestorsOf($project, $issues);
+        PortalTiming::mark('details-anc');
 
         // ---- one query each, then grouped by issue in memory
         $revision_cap = max(200, $count * 30);
         $revision_rows = $this->revisionsOf($issue_name, $ids, $revision_cap, 'desc', $window !== null ? [$window['lower'], $window['upper']] : null);
         // the query has a ceiling; when it is reached some issue's history may
-        // be cut, and the screen must say so rather than show half a story
-        $partial = count($revision_rows) >= $revision_cap;
+        // be cut, and the screen must say so rather than show half a story.
+        // Only for a batch of several issues: one issue alone is read with the
+        // ceiling the single-issue endpoint has too, so asking that again (what
+        // the screen does with a partial copy) brought the same history a second
+        // time - a whole second build of an issue of over 200 changes, each time
+        // it was opened.
+        $partial = $count > 1 && count($revision_rows) >= $revision_cap;
         $revisions = [];
         foreach ($revision_rows as $rev) {
             $revisions[intval($rev->revisionable_id)][] = $rev;
         }
         $this->primeLabels($this->issue_table, $revision_rows);
+        PortalTiming::mark('details-rev');
 
         // CP-1: the latest comments of each issue (commentsPage, 50), with how many there are; the
         // earlier ones are read when they are asked for (issueComments)
@@ -1123,6 +1130,7 @@ class PmPortalController extends AdminControllerBase
         foreach ($comment_rows as $comment) {
             $comments[intval($comment->parent_id)][] = $comment;
         }
+        PortalTiming::mark('details-cmt');
 
         $documents = [];
         $document_cap = max(50, $count * 10);
@@ -1137,7 +1145,7 @@ class PmPortalController extends AdminControllerBase
         // Same ceiling, same honesty: one issue with many files can use up
         // the batch, and the screen then completes it from the single-issue
         // endpoint instead of showing a short attachment list as the whole.
-        if (count($document_rows) >= $document_cap) {
+        if ($count > 1 && count($document_rows) >= $document_cap) {
             $partial = true;
         }
         foreach ($document_rows as $doc) {
@@ -1148,6 +1156,15 @@ class PmPortalController extends AdminControllerBase
         $my_watches = Star::mine(Star::TYPE_WATCH, $issue_name, $ids, $me);
         // Read receipts: one more indexed read on the same table.
         $readers = Star::readers($issue_name, $ids);
+        PortalTiming::mark('details-doc');
+
+        // the descriptions with the addresses of their images (Editor::replaceImgUrl), the files of
+        // all their images read in one query
+        $descriptions = [];
+        foreach ($issues as $issue) {
+            $descriptions[strval($issue->id)] = strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''));
+        }
+        $descriptions = $this->editorImageUrls($descriptions);
 
         // An archived project takes no edits and no comment changes (see
         // postComment), so the screen is not offered controls that can only
@@ -1309,9 +1326,7 @@ class PmPortalController extends AdminControllerBase
             }
 
             $out[strval($issue->id)] = [
-                'description' => \Exceedone\Exment\ColumnItems\CustomColumns\Editor::replaceImgUrl(
-                    strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''))
-                ),
+                'description' => $descriptions[strval($issue->id)] ?? '',
                 'editable' => !$archived && PortalDefinition::enableEdit($issue, true) === true,
                 // Moving needs edit rights on the issue; the server lists the
                 // projects it may go to when the button is pressed.
@@ -1341,8 +1356,76 @@ class PmPortalController extends AdminControllerBase
                 $out[strval($issue->id)]['partial'] = true;
             }
         }
+        PortalTiming::mark('details-build');
 
         return $out;
+    }
+
+    /**
+     * Editor::replaceImgUrl for several texts at once: the src of each image of the editor
+     * (data-exment-file-uuid) made the address of its file, the files of all the images read in
+     * one query. Exment reads the file of each image by itself: a description of ten images cost
+     * ten queries (twenty for files no longer there) each time it was shown. The same text as
+     * Editor::replaceImgUrl gives (an image whose file is gone gets an empty src, as there); an
+     * image named by something else than a uuid is left to Exment's own lookup (File::getUrl).
+     *
+     * @param array<string, string> $texts
+     * @return array<string, string>
+     */
+    protected function editorImageUrls(array $texts): array
+    {
+        $pattern = '/\<img(.*?)data-exment-file-uuid="(?<file_uuid>.*?)"(.*?)\>/u';
+        $matched = [];
+        $uuids = [];
+        foreach ($texts as $key => $text) {
+            if (strpos($text, 'data-exment-file-uuid') === false || !preg_match_all($pattern, $text, $m)) {
+                continue;
+            }
+            $matched[$key] = $m;
+            foreach ($m['file_uuid'] as $uuid) {
+                if (!is_nullorempty($uuid) && is_uuid($uuid)) {
+                    $uuids[strtolower($uuid)] = $uuid;
+                }
+            }
+        }
+        if (empty($matched)) {
+            return $texts;
+        }
+        $found = [];
+        if (!empty($uuids)) {
+            try {
+                foreach (ExmentFile::whereIn('uuid', array_values($uuids))->get() as $file) {
+                    $found[strtolower(strval($file->uuid))] = strval($file->uuid);
+                }
+            } catch (\Throwable $e) {
+                // not read: each image by Exment's own lookup, as before
+                $found = [];
+                $uuids = [];
+            }
+        }
+        foreach ($matched as $key => $m) {
+            $text = $texts[$key];
+            for ($index = 0; $index < count($m[0]); $index++) {
+                $uuid = $m['file_uuid'][$index];
+                if (is_nullorempty($uuid)) {
+                    continue;
+                }
+                if (isset($found[strtolower($uuid)])) {
+                    $url = admin_url('files/' . $found[strtolower($uuid)]);
+                } elseif (isset($uuids[strtolower($uuid)])) {
+                    // a uuid no file has: File::getUrl finds none either (its lookup by the path then
+                    // looks for a file name made up on the spot), the address is empty
+                    $url = null;
+                } else {
+                    $url = ExmentFile::getUrl($uuid);
+                }
+                $replaced = preg_replace('/src="(.*?)"/u', 'src="' . $url . '"', $m[0][$index]);
+                $text = str_replace($m[0][$index], strval($replaced), $text);
+            }
+            $texts[$key] = $text;
+        }
+
+        return $texts;
     }
 
     /**
@@ -3508,6 +3591,7 @@ class PmPortalController extends AdminControllerBase
             return $this->dashboardLean($this->projectIssueQuery($project));
         };
         $target = $issueId > 0 ? $lean()->where('id', $issueId)->first() : null;
+        PortalTiming::mark('light-target');
         if (!isset($target)) {
             return $model->newCollection();
         }
@@ -3526,6 +3610,7 @@ class PmPortalController extends AdminControllerBase
             }
             $set[$pid] = $at;
         }
+        PortalTiming::mark('light-up');
         // under: the children and theirs (the list of children, the progress they add up to)
         $front = [intval($target->id)];
         for ($n = 0; $n < 5 && !empty($front) && $parent !== '' && count($set) < static::LIGHT_MAX; $n++) {
@@ -3539,6 +3624,7 @@ class PmPortalController extends AdminControllerBase
                 }
             }
         }
+        PortalTiming::mark('light-down');
         // beside: the related issues of this project
         list($links) = $this->buildRelations($project, $model->newCollection([$target]));
         $others = [];

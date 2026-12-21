@@ -9,7 +9,9 @@
 // plain document without the admin's menu, header and scripts. One request for each issue shown -
 // never when the page loads. A pointer resting on an issue (or the focus on its link) reads that
 // issue ahead, one at a time and kept for a short while, and makes the frame (an empty light page)
-// if there is none yet, so the click finds both ready (see "read ahead" below).
+// if there is none yet, so the click finds both ready (see "read ahead" below). The frame is also
+// made once the page is loaded and the browser is at rest (see "the frame made at rest"): the
+// first click of a page then does not wait for it either.
 //
 // A list opens it in one of two ways:
 //   - a plain click on a link to an issue (<project page>#issue-<key>) is caught here; the other
@@ -730,8 +732,78 @@
         build();
         newFrame(item.page + '?pp_shell=1');
         // let go after a while, as the frame of a closed panel is
+        idleLater();
+    }
+    // The frame of a closed panel (or one made ahead) is let go after FRAME_IDLE_MS - but not while
+    // the tab is on the screen with issues to open: then it waits another while. Let go in a tab
+    // put aside, it is made again at rest once the tab is back (idleShellSoon).
+    function idleLater() {
         if (S.idleTimer) { clearTimeout(S.idleTimer); }
-        S.idleTimer = setTimeout(function () { S.idleTimer = null; if (!S.open) { dropFrame(); } }, FRAME_IDLE_MS);
+        S.idleTimer = setTimeout(function () {
+            S.idleTimer = null;
+            if (S.open || !S.frame) { return; }
+            if (tabShown() && firstIssueItem()) { idleLater(); return; }
+            dropFrame();
+            IDLE.done = false;
+        }, FRAME_IDLE_MS);
+    }
+
+    /* ------------------------------------------------ the frame made at rest -- */
+    // The first issue opened on a page waited for the frame as well - its document, the portal's
+    // script read, parsed and started - unless a pointer had rested on an issue a moment before.
+    // So once the page is loaded, its list drawn (IDLE_AFTER_MS, then a moment the browser has
+    // nothing else to do) and issues are on the screen, the frame is made ahead (the empty light
+    // page of the project of the first issue shown): once for a page, with the panel on, in a tab
+    // on the screen, not on a connection that saves data or is slow. Nothing of an issue is read.
+    var IDLE_AFTER_MS = 1500;
+    var IDLE_WAIT_MS = 2000;
+    var IDLE_TRIES = 3;
+    var IDLE = { done: false, pending: false, tries: 0 };
+    function tabShown() {
+        return !document.visibilityState || document.visibilityState === 'visible';
+    }
+    function slowLink() {
+        var nav = /** @type {any} */ (window.navigator || {});
+        var c = nav.connection || nav.mozConnection || nav.webkitConnection;
+        return !!c && (!!c.saveData || /(^|-)2g$/.test(String(c.effectiveType || '')));
+    }
+    // The first issue a list on the screen shows (as a click on it would open it), or null.
+    function firstIssueItem() {
+        var base = portalBase();
+        if (!base) { return null; }
+        var links = document.querySelectorAll('a[href*="#issue-"]');
+        for (var i = 0; i < links.length; i++) {
+            var a = /** @type {any} */ (links[i]);
+            if ((S.el && S.el.contains(a)) || (a.closest && (a.closest('[data-pp-panel="off"]') || a.closest('#pp-top'))) || !visible(a)) { continue; }
+            var hit = parseIssueUrl(a.href, base, location.origin);
+            if (hit) { return hit; }
+        }
+        return null;
+    }
+    function idleShell() {
+        IDLE.pending = false;
+        if (IDLE.done || S.frame || S.open || mode() !== 'panel' || slowLink()) { return; }
+        // a tab put aside: when it is back (visibilitychange)
+        if (!tabShown()) { return; }
+        var item = firstIssueItem();
+        if (!item) {
+            // the list is not drawn yet (or the page has none): looked for again a few times
+            if (++IDLE.tries < IDLE_TRIES) { idleShellSoon(); }
+            return;
+        }
+        IDLE.done = true;
+        warmFrame(item);
+    }
+    function idleShellSoon() {
+        if (IDLE.done || IDLE.pending) { return; }
+        IDLE.pending = true;
+        setTimeout(function () {
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(idleShell, { timeout: IDLE_WAIT_MS });
+            } else {
+                setTimeout(idleShell, 0);
+            }
+        }, IDLE_AFTER_MS);
     }
     // The issue a link (or a row of a list, by its link) names, as the panel would open it; null else.
     function intentItem(target) {
@@ -881,8 +953,7 @@
         emit('close', { item: item, how: how });
         // The frame stays for the next issue of the same project (shown at once, no page asked
         // for), but not for ever: a page nobody looks at is let go.
-        if (S.idleTimer) { clearTimeout(S.idleTimer); }
-        S.idleTimer = setTimeout(function () { S.idleTimer = null; if (!S.open) { dropFrame(); } }, FRAME_IDLE_MS);
+        idleLater();
     }
     function close() {
         if (S.open && !frameLets()) { return; }
@@ -1053,6 +1124,13 @@
     window.addEventListener('popstate', onPop);
     // an address with an issue's hash typed or pasted over the page that is open
     window.addEventListener('hashchange', function () { setTimeout(openFromAddress, 0); });
+    // the frame made at rest: after the page's load, and again for a tab that comes back
+    if (document.readyState === 'complete') {
+        idleShellSoon();
+    } else {
+        window.addEventListener('load', idleShellSoon);
+    }
+    document.addEventListener('visibilitychange', function () { if (tabShown()) { IDLE.tries = 0; idleShellSoon(); } });
     if (window.jQuery) {
         // another page is on its way through the admin's page loading: the panel does not
         // stay over it, and the frame of the page left behind is let go
@@ -1064,7 +1142,13 @@
             dropFrame();
             preCancel();
             PRE.cache = {};
-        }).on('pjax:end.ppipanel', function () { setTimeout(openFromAddress, 0); })
+        }).on('pjax:end.ppipanel', function () {
+            setTimeout(openFromAddress, 0);
+            // a new page: its frame made at rest too
+            IDLE.done = false;
+            IDLE.tries = 0;
+            idleShellSoon();
+        })
             .on('pjax:beforeSend.ppipanel', function (ev, xhr, options) { sendFirst(xhr, options); });
     }
     if (document.readyState === 'loading') {
