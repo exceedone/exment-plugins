@@ -74,6 +74,7 @@ interface Element {
     _qeLabel?: any;
     _qePeople?: any;
     _queued?: any;
+    _queueTimer?: any;
     _shell?: any;
     _shown?: any;
     _wasOn?: any;
