@@ -15,7 +15,10 @@
 //   - the earlier parts read one after the other, put one before the other, are the whole timeline
 //     (comments, changes, attachments, the issue made) in the order and with nothing twice: the same
 //     as all of it read at once;
-//   - a link to an old comment reads down to it; the same rights as the issue (another project: 404),
+//   - a link to a comment far back (CP-2, around=) reads that comment with 25 on each side at once, with
+//     the queries of one page whatever its distance (10,000 back of 20,001); the gaps it leaves, filled
+//     50 at a time from either side, make the whole timeline again (nothing twice, nothing left out);
+//   - reading down to a comment (to=) reads them all; the same rights as the issue (another project: 404),
 //     a comment of another issue is not a place to read from (409);
 //   - the read receipts: reading the earlier comments marks nothing; a reader who read before the
 //     newest comment is still told so (old) when the comments are paged;
@@ -247,6 +250,26 @@ try {
             return pm_cp_controller()->issueComments(\Illuminate\Http\Request::create('/comments', 'GET', $q), $project->id, $issue ?? $issueId);
         };
     };
+    $ask = function (array $q, $issue = null) use ($project, $issueId) {
+        return function () use ($project, $issueId, $q, $issue) {
+            return pm_cp_controller()->issueComments(\Illuminate\Http\Request::create('/comments', 'GET', array_map('strval', $q)), $project->id, $issue ?? $issueId);
+        };
+    };
+    // a part from the server in place of a gap, as the screen does (cmtSplice)
+    $splice = function (array $tl, int $at, array $j) {
+        $gap = $tl[$at];
+        $out = [];
+        if (intval($j['older'] ?? 0) > 0) {
+            $out[] = ['tp' => 'gap', 'after' => $gap['after'], 'before' => intval($j['first'])];
+        }
+        $out = array_merge($out, (array) ($j['timeline'] ?? []));
+        if (intval($j['newer'] ?? 0) > 0 && $gap['before']) {
+            $out[] = ['tp' => 'gap', 'after' => intval($j['last']), 'before' => $gap['before']];
+        }
+        array_splice($tl, $at, 1, $out);
+
+        return $tl;
+    };
     $detailOf = function (array $r) use ($issueId) {
         return (array) array_get(json_decode($r['body'], true), 'details.' . $issueId, []);
     };
@@ -324,6 +347,45 @@ try {
     ok(intval(array_get($j, 'more.n')) === 9 && intval(array_get($j, 'more.before')) === $target, 'and the 9 before it are left to read', json_encode($j['more'] ?? null));
     printf("     the part down to the 10th comment: %.1f ms  %d queries  %d bytes\n", $r['ms'], $r['queries'], $r['bytes']);
 
+    // ---- CP-2: a link to a comment far back: that comment with 25 on each side, at once
+    $t = $ids[1000];
+    $r = pm_cp_measure($ask(['around' => $t, 'before' => $first['more']['before']]));
+    $j = json_decode($r['body'], true);
+    $aroundQ = $r['queries'];
+    printf("     a link to the 1,001st comment of %d (around): %.1f ms  %d queries  %d bytes\n", $small, $r['ms'], $r['queries'], $r['bytes']);
+    ok($cmts((array) ($j['timeline'] ?? [])) === array_slice($ids, 975, 51), 'a link to the 1,001st comment: it with 25 on each side', json_encode(array_slice($cmts((array) ($j['timeline'] ?? [])), 0, 3)));
+    ok(intval($j['older'] ?? -1) === 975 && intval($j['newer'] ?? -1) === $small - 50 - 1026 && intval($j['first']) === $ids[975] && intval($j['last']) === $ids[1025],
+        'and the gaps it leaves: 975 before it, ' . ($small - 50 - 1026) . ' up to the latest', json_encode([$j['older'] ?? null, $j['newer'] ?? null]));
+    $r = pm_cp_measure($ask(['around' => $t, 'before' => $ids[500]]), 1);
+    ok(!empty(json_decode($r['body'], true)['out']), 'a comment not in the gap asked: out');
+    $r = pm_cp_measure($ask(['around' => 999999999, 'before' => $first['more']['before']]), 1);
+    ok($r['status'] === 409, 'a link to a comment that is gone: 409 (the screen says so)', strval($r['status']));
+    // the gaps filled from both sides (the top one from below, the one between from above): the whole timeline
+    $tl = array_merge([['tp' => 'gap', 'after' => null, 'before' => intval($first['more']['before'])]], (array) $first['timeline']);
+    $tl = $splice($tl, 0, $j);
+    $asks = 0;
+    for (; $asks < 200; $asks++) {
+        $at = null;
+        foreach ($tl as $k => $line) {
+            if (($line['tp'] ?? '') === 'gap') {
+                $at = $k;
+                break;
+            }
+        }
+        if ($at === null) {
+            break;
+        }
+        $q = $tl[$at]['after'] ? ['after' => $tl[$at]['after'], 'before' => $tl[$at]['before']] : ['before' => $tl[$at]['before']];
+        $one = json_decode(strval(($ask($q))()->getContent()), true);
+        if (empty($one['ok'])) {
+            ok(false, 'a gap is filled', json_encode($one));
+            break;
+        }
+        $tl = $splice($tl, $at, $one);
+    }
+    ok($cmts($tl) === $ids, 'the gaps filled 50 at a time (' . $asks . ' parts): every comment once, in order', count($cmts($tl)) . ' of ' . count($ids));
+    ok(array_map('pm_cp_sig', $tl) === $sigAll, 'and the whole timeline as all of it read at once');
+
     // ---- the rights and the bad addresses
     $r = pm_cp_measure($older($ids[100], 0, intval($other->id)), 1);
     ok($r['status'] === 409, 'a comment of another issue is not a place to read from (409)', strval($r['status']) . ' ' . substr($r['body'], 0, 120));
@@ -385,6 +447,16 @@ try {
     ok(count($cmts((array) $firstBig['timeline'])) === 50 && intval($firstBig['cmt_n']) === $n, "{$n} comments: 50 sent, all counted", count($cmts((array) $firstBig['timeline'])) . ' / ' . ($firstBig['cmt_n'] ?? ''));
     ok($pageBig['queries'] <= $q200['queries'] + 1, "{$n} comments: the queries as for 200 ({$pageBig['queries']})", strval($pageBig['queries']));
     ok($pageBig['bytes'] * 20 < $allBig['bytes'], "{$n} comments: the answer a small part of all of them (" . $pageBig['bytes'] . ' against ' . $allBig['bytes'] . ' bytes)');
+    // CP-2: a link 10,000 comments back: one page, the queries of one at 1,001 back of 2,000
+    $far = intval(\DB::table(getDBTableName($commentTable))->where('parent_type', $issueTable->table_name)->where('parent_id', $issueId)
+        ->orderBy('created_at', 'desc')->orderBy('id', 'desc')->skip(10000)->value('id'));
+    $r = pm_cp_measure($ask(['around' => $far, 'before' => $firstBig['more']['before']]));
+    $print("a link 10,000 back (around), {$n} comments", $r);
+    $j = json_decode($r['body'], true);
+    $got = $cmts((array) ($j['timeline'] ?? []));
+    ok(count($got) === 51 && $got[25] === $far, "a link 10,000 back of {$n}: that comment with 25 on each side", count($got) . ' ' . json_encode($got[25] ?? null));
+    ok($r['queries'] <= $aroundQ + 1, "a link 10,000 back: the queries of one 1,001 back of {$small} ({$r['queries']}, {$aroundQ})", strval($r['queries']));
+    ok($r['bytes'] < 100000, 'a link 10,000 back: one page of bytes (' . $r['bytes'] . ')', strval($r['bytes']));
     $r = pm_cp_measure($older(intval($firstBig['more']['before'])));
     $print("an earlier part (50), {$n} comments", $r);
     ok($r['queries'] <= max($partQueries) + 1, "an earlier part of {$n} comments: the queries as for {$small} ({$r['queries']})", strval($r['queries']));

@@ -18,11 +18,14 @@ use Illuminate\Http\Request;
  * begins), so the parts put one before the other are the whole timeline in its order, nothing
  * twice and nothing left out. The part with the first comment holds the rest (the issue made).
  *
+ * A link to a comment not on the screen (CP-2) reads that comment with 25 on each side, at any
+ * distance: the screen then has gaps (「（N 件のコメント）もっと見る」), each filled 50 at a time.
+ *
  * exment.pmportal.comments_page: how many comments a part holds (0 = all of them, as before).
  */
 trait PortalCommentPagingTrait
 {
-    /** At most this many comments in one part read down to a comment a link names (issueComments ?to=). */
+    /** At most this many comments in one part read down to a comment (issueComments ?to=: what the reader had opened, read again). */
     public static $commentsToMax = 5000;
 
     /** How many of an issue's comments its screen carries, and each 「もっと見る」 reads: 0 = all. */
@@ -169,89 +172,161 @@ trait PortalCommentPagingTrait
     }
 
     /**
-     * The comments of an issue made before one of them (before), newest first: the next part to
-     * show above it. ?to=<comment id>: down to that comment, a link to it naming it (at most
-     * $commentsToMax); a comment of another issue, or one already shown, is not followed.
+     * A part of an issue's comments, within a gap of what the screen shows: after the comment
+     * "after" (not included) and before the comment "before" (not included), either may be missing
+     * (the start, the end of the comments). Which comments:
+     *   - around=<id>: that comment with up to 25 before and 25 after it, a link naming it (CP-2: at
+     *     any distance, at the cost of one page); ['out' => true] when it is not inside the gap;
+     *   - to=<id>: from that comment (included) up to "before", at most $commentsToMax (the screen
+     *     reading again what the reader had opened);
+     *   - "after" given: the 50 right after it (the gap filled from its older side);
+     *   - else: the 50 right before "before".
+     * With the times the history of the part lies between (lower, upper: see timelineWithin) and
+     * how many comments of the gap are left before (older) and after (newer) the part.
      *
-     * @return array<string, mixed>|null the part (commentWindow), null when "before" is not a comment of the issue
+     * @param array{before?: int, after?: int, to?: int, around?: int} $ask
+     * @return array<string, mixed>|null the part, null when a comment named is not one of the issue
      */
-    protected function commentWindow($issue, int $before, int $to = 0): ?array
+    protected function commentWindow($issue, array $ask): ?array
     {
         $model = getModelName(SystemTableName::COMMENT);
         $issue_name = $this->issue_table->table_name;
         $of = function () use ($model, $issue, $issue_name) {
             return $model::where('parent_id', intval($issue->id))->where('parent_type', $issue_name);
         };
-        $cursor = $before > 0 ? $of()->where('id', $before)->first() : null;
-        if (!isset($cursor)) {
-            return null;
-        }
-        $upper = strval($cursor->created_at);
-        // made before a comment: an earlier time, or the same time and a smaller id
-        $earlier = function ($query, string $at, int $id) {
+        $find = function (int $id) use ($of) {
+            return $id > 0 ? $of()->where('id', $id)->first() : null;
+        };
+        // made before / after a comment: an earlier (later) time, or the same time and a smaller (bigger) id
+        $earlier = function ($query, $c) {
+            $at = strval($c->created_at);
+            $id = intval($c->id);
+
             return $query->where(function ($q) use ($at, $id) {
                 $q->where('created_at', '<', $at)->orWhere(function ($q2) use ($at, $id) {
                     $q2->where('created_at', '=', $at)->where('id', '<', $id);
                 });
             });
         };
-        $limit = static::commentsPage() ?: static::$commentsToMax;
-        $query = $earlier($of(), $upper, intval($cursor->id));
-        $target = $to > 0 && $to !== $before ? $of()->where('id', $to)->first() : null;
-        if (isset($target)) {
-            $at = strval($target->created_at);
-            $older = strcmp($at, $upper) < 0 || ($at === $upper && intval($target->id) < intval($cursor->id));
-            if ($older) {
-                // from that comment on: its time and later, not one of the same time made before it
-                $query->where(function ($q) use ($at, $target) {
-                    $q->where('created_at', '>', $at)->orWhere(function ($q2) use ($at, $target) {
-                        $q2->where('created_at', '=', $at)->where('id', '>=', intval($target->id));
-                    });
+        $later = function ($query, $c) {
+            $at = strval($c->created_at);
+            $id = intval($c->id);
+
+            return $query->where(function ($q) use ($at, $id) {
+                $q->where('created_at', '>', $at)->orWhere(function ($q2) use ($at, $id) {
+                    $q2->where('created_at', '=', $at)->where('id', '>', $id);
                 });
-                $limit = max($limit, static::$commentsToMax);
+            });
+        };
+        $cmp = function ($x, $y) {
+            return strcmp(strval($x->created_at), strval($y->created_at)) ?: (intval($x->id) <=> intval($y->id));
+        };
+        $before = $find(intval($ask['before'] ?? 0));
+        $after = $find(intval($ask['after'] ?? 0));
+        if ((intval($ask['before'] ?? 0) > 0 && !isset($before)) || (intval($ask['after'] ?? 0) > 0 && !isset($after))) {
+            return null;
+        }
+        // the gap: between the two
+        $gap = function () use ($of, $before, $after, $earlier, $later) {
+            $q = $of();
+            if (isset($before)) {
+                $earlier($q, $before);
             }
+            if (isset($after)) {
+                $later($q, $after);
+            }
+
+            return $q;
+        };
+        $page = static::commentsPage() ?: static::$commentsToMax;
+        $desc = [['created_at', 'desc'], ['id', 'desc']];
+        $asc = [['created_at', 'asc'], ['id', 'asc']];
+        $around = intval($ask['around'] ?? 0);
+        $to = intval($ask['to'] ?? 0);
+        if ($around > 0) {
+            $target = $find($around);
+            if (!isset($target)) {
+                return null;
+            }
+            if ((isset($before) && $cmp($target, $before) >= 0) || (isset($after) && $cmp($target, $after) <= 0)) {
+                return ['out' => true];
+            }
+            $half = intdiv($page, 2);
+            $rows = array_merge(
+                array_reverse(static::sortedRows($earlier($gap(), $target), $desc, $half)),
+                [$target],
+                static::sortedRows($later($gap(), $target), $asc, max(0, $page - $half))
+            );
+        } elseif ($to > 0 && ($target = $find($to)) !== null && (!isset($before) || $cmp($target, $before) < 0)) {
+            $q = $gap();
+            $q->where(function ($w) use ($target, $later) {
+                $w->where('id', intval($target->id))->orWhere(function ($w2) use ($target, $later) {
+                    $later($w2, $target);
+                });
+            });
+            $rows = array_reverse(static::sortedRows($q, $desc, max($page, static::$commentsToMax)));
+        } elseif (isset($after)) {
+            $rows = static::sortedRows($gap(), $asc, $page);
+        } else {
+            $rows = array_reverse(static::sortedRows($gap(), $desc, $page));
         }
-        $rows = array_reverse(static::sortedRows($query, [['created_at', 'desc'], ['id', 'desc']], $limit));
-        $more = 0;
-        $lower = null;
-        if (!empty($rows)) {
-            $oldest = $rows[0];
-            $more = $earlier($of(), strval($oldest->created_at), intval($oldest->id))->count();
-            $lower = $more > 0 ? strval($oldest->created_at) : null;
+        if (empty($rows)) {
+            // nothing in the gap: no history either (an empty span of time)
+            return ['rows' => (new $model())->newCollection(), 'n' => null, 'more' => 0, 'older' => 0, 'newer' => 0,
+                'first' => null, 'last' => null, 'before' => intval($ask['before'] ?? 0), 'lower' => '', 'upper' => ''];
         }
+        $first = $rows[0];
+        $last = $rows[count($rows) - 1];
+        $older = $earlier($gap(), $first)->count();
+        $newer = $later($gap(), $last)->count();
+        // the history of the part: from its first comment (from the start when it is the first of all)
+        // up to the comment after its last (to the end when it is the last of all)
+        $lower = $earlier($of(), $first)->exists() ? strval($first->created_at) : null;
+        $next = static::sortedRows($later($of(), $last), $asc, 1);
+        $upper = !empty($next) ? strval($next[0]->created_at) : null;
 
         return [
             'rows' => (new $model())->newCollection($rows),
             'n' => null,
-            'more' => $more,
-            'before' => !empty($rows) ? intval($rows[0]->id) : $before,
+            'more' => $older,
+            'older' => $older,
+            'newer' => $newer,
+            'first' => intval($first->id),
+            'last' => intval($last->id),
+            'before' => intval($first->id),
             'lower' => $lower,
             'upper' => $upper,
         ];
     }
 
     /**
-     * GET {id}/issue/{issue_id}/comments?before=<comment id>[&to=<comment id>]: the part of an
-     * issue's timeline before the comment the screen shows first - the 50 comments before it and
-     * the history of their time (or the comments down to "to", a link naming an older one) - with
-     * what is left (more) and the people it names. The same rights as the issue's screen
-     * (findIssue: 404 / 403). 409 when "before" is no longer a comment of the issue (deleted):
-     * the screen reads the issue again.
+     * GET {id}/issue/{issue_id}/comments: a part of an issue's comments with the history of their
+     * time (commentWindow): ?before=<id> (the 50 before it), ?after=<id>[&before=<id>] (the 50
+     * after it, within the gap), ?around=<id>[&after=..][&before=..] (a comment a link names, with
+     * 25 on each side), ?before=<id>&to=<id> (down to a comment). Answers the timeline of the part,
+     * its first and last comment, how many comments of the gap are left before it (older) and after
+     * it (newer), and the people it names; out: true - the comment asked for is not in that gap.
+     * The same rights as the issue's screen (findIssue: 404 / 403). 409 when a comment named is not
+     * one of the issue (deleted, another issue's): the screen says so, or reads the issue again.
      */
     public function issueComments(Request $request, $id, $issue_id)
     {
         $project = $this->findProject($id);
         $issue = $this->findIssue($project, $issue_id);
-        $before = $request->query('before');
-        $to = $request->query('to');
-        $before = is_scalar($before) && ctype_digit(strval($before)) ? intval($before) : 0;
-        $to = is_scalar($to) && ctype_digit(strval($to)) ? intval($to) : 0;
-        if ($before <= 0) {
+        $ask = [];
+        foreach (['before', 'after', 'to', 'around'] as $name) {
+            $v = $request->query($name);
+            $ask[$name] = is_scalar($v) && ctype_digit(strval($v)) ? intval($v) : 0;
+        }
+        if ($ask['before'] <= 0 && $ask['after'] <= 0 && $ask['around'] <= 0) {
             return $this->messageError(400, 'invalid_params');
         }
-        $window = $this->commentWindow($issue, $before, $to);
+        $window = $this->commentWindow($issue, $ask);
         if ($window === null) {
             return $this->messageError(409, 'not_found');
+        }
+        if (!empty($window['out'])) {
+            return response()->json(['ok' => true, 'issue' => intval($issue->id), 'out' => true], 200, ['Cache-Control' => 'no-store, private']);
         }
         $detail = $this->detailsFor($project, collect([$issue]), \Exment::getUserId(), $window);
         $one = array_get($detail, strval($issue->id), []);
@@ -260,7 +335,12 @@ trait PortalCommentPagingTrait
         return response()->json([
             'ok' => true,
             'issue' => intval($issue->id),
-            'before' => $before,
+            'before' => $ask['before'],
+            'after' => $ask['after'],
+            'first' => $window['first'],
+            'last' => $window['last'],
+            'older' => $window['older'],
+            'newer' => $window['newer'],
             'timeline' => $part['timeline'],
             'more' => $this->commentsMore($window),
             'users' => $this->usersFor($this->detailUserIds($part)),

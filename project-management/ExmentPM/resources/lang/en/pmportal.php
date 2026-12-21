@@ -448,6 +448,7 @@ return [
     'cmt_older' => 'Show earlier comments (%s more)',
     'cmt_older_fail' => 'Could not load the earlier comments.',
     'cmt_older_busy' => 'Loading earlier comments…',
+    'cmt_gap' => '(%s comments) Show more',
     'child_add' => 'Add child issue',
     'issue_copy' => 'Duplicate',
     'link_copy' => 'Copy link',

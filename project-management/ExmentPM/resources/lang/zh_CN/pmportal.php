@@ -447,6 +447,7 @@ return [
     'cmt_older' => '查看更早的评论（还有 %s 条）',
     'cmt_older_fail' => '无法加载更早的评论。',
     'cmt_older_busy' => '正在加载更早的评论…',
+    'cmt_gap' => '（%s 条评论）查看更多',
     'child_add' => '添加子任务',
     'issue_copy' => '复制',
     'link_copy' => '复制链接',

@@ -447,6 +447,7 @@ return [
     'cmt_older' => 'Ver comentarios anteriores (%s más)',
     'cmt_older_fail' => 'No se pudieron cargar los comentarios anteriores.',
     'cmt_older_busy' => 'Cargando comentarios anteriores…',
+    'cmt_gap' => '(%s comentarios) Ver más',
     'child_add' => 'Agregar incidencia secundaria',
     'issue_copy' => 'Duplicar',
     'link_copy' => 'Copiar enlace',

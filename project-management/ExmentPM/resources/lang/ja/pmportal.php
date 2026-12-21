@@ -448,6 +448,7 @@ return [
     'cmt_older' => '前のコメントをもっと見る（あと %s 件）',
     'cmt_older_fail' => '前のコメントを読めませんでした。',
     'cmt_older_busy' => '前のコメントを読んでいます…',
+    'cmt_gap' => '（%s 件のコメント）もっと見る',
     'child_add' => '子課題を追加',
     'issue_copy' => '複製',
     'link_copy' => 'リンクをコピー',

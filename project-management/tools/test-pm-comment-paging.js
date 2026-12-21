@@ -41,18 +41,18 @@ function test(name, fn) { queue.push([name, fn]); }
 function makePage(opts) {
     opts = opts || {};
     const els = {};
-    const calls = { json: [], render: [], toast: [], scroll: [], hl: [], markRead: [] };
+    const calls = { json: [], render: [], toast: [], scroll: [], hl: [] };
     const pending = [];
-    function el(id, top) {
+    function el(id, top, attrs) {
         const e = {
-            id: id, top: top || 0, classList: {
+            id: id, top: top || 0, attrs: attrs || {}, textContent: '', parentElement: null,
+            classList: {
                 set: new Set(),
                 add(c) { this.set.add(c); calls.hl.push(id + ':' + c); },
                 remove(c) { this.set.delete(c); },
                 contains(c) { return this.set.has(c); },
             },
-            textContent: '',
-            parentElement: null,
+            getAttribute(k) { return this.attrs[k]; },
             getBoundingClientRect() { return { top: this.top }; },
             scrollIntoView() { calls.scroll.push('into:' + id); },
         };
@@ -62,7 +62,11 @@ function makePage(opts) {
     const document = {
         body: {}, documentElement: {},
         getElementById(id) { return els[id] || null; },
-        querySelector(sel) { return sel.indexOf('.pp-colder') >= 0 ? (els['colder'] || null) : null; },
+        querySelector(sel) {
+            const m = /data-before="([^"]*)"\]\[data-after="([^"]*)"/.exec(sel);
+            return Object.keys(els).map((k) => els[k]).find((e) => /^gap/.test(e.id) &&
+                (m ? e.attrs['data-before'] === m[1] && e.attrs['data-after'] === m[2] : e.classList.contains('busy'))) || null;
+        },
     };
     const window = { scrollBy(x, y) { calls.scroll.push('by:' + y); } };
     const $ = {
@@ -71,23 +75,22 @@ function makePage(opts) {
             calls.json.push({ url: url, data: data });
             let ok, bad;
             const p = { then(a, b) { ok = a; bad = b; return p; } };
-            pending.push({ answer: (res) => ok(res), fail: () => bad({ status: 500 }) });
+            pending.push({ answer: (res) => ok(res), fail: (status) => bad({ status: status || 500 }) });
             return p;
         },
     };
-    const L = { cmt_older: '前のコメントをもっと見る（あと %s 件）', cmt_older_busy: '読んでいます', cmt_older_fail: '読めませんでした' };
+    const L = { cmt_older: '前のコメントをもっと見る（あと %s 件）', cmt_gap: '（%s 件のコメント）もっと見る', cmt_older_busy: '読んでいます',
+        cmt_older_fail: '読めませんでした', cmt_not_found: 'コメントが見つかりません' };
     const env = {
         document, window, $, L, calls, els, el, pending,
         D: { me: 1, urls: { base: '/admin/plugins/exment_pm/9' }, users: {} },
         DET: {}, currentIssue: opts.issue || 7, hash: opts.hash || '',
     };
-    const names = ['cmtOlderLink', 'cmtOlderForget', 'cmtOlderKeep', 'cmtScrollBy', 'cmtOlder', 'highlightLinkedComment', 'fmt', 'esc', 'parseQuery'];
-    const errors = read('errors.js');
-    const routing = read('routing.js');
-    const core = read('core.js');
-    const sources = { fmt: errors, parseQuery: routing };
+    const names = ['cmtGaps', 'cmtHasGap', 'cmtGapHtml', 'cmtGapAt', 'cmtScrollBy', 'cmtSplice', 'cmtRedraw', 'cmtAsk', 'cmtFill', 'cmtAround', 'cmtKeep',
+        'highlightLinkedComment', 'fmt', 'esc', 'parseQuery'];
+    const sources = { fmt: read('errors.js'), parseQuery: read('routing.js'), esc: read('core.js') };
     const body = [
-        'var OLDER = { issue: null, oldest: null, busy: null, tried: null, quiet: false };',
+        'var OLDER = { prev: null, busy: null, tried: null, quiet: false };',
         'function alive() { return true; }',
         'function detailCurrent(id) { return String(env.currentIssue) === String(id); }',
         'function own(map, key) { return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined; }',
@@ -95,176 +98,250 @@ function makePage(opts) {
         'function parseHash() { var h = env.hash; var q = h.indexOf("?"); return { path: "x", query: q < 0 ? "" : h.slice(q + 1) }; }',
         'function getComputedStyle() { return { overflowY: "visible" }; }',
         'function setTimeout(f) { f(); }',
-        // what renderTimeline does with the timeline that matters here: the comments on the screen, the
-        // link above them, then the linked comment and the reading again (as the real one)
-        'function renderTimeline(res) { env.calls.render.push({ quiet: OLDER.quiet, n: res.timeline.length });',
-        '  Object.keys(env.els).forEach(function (k) { if (/^pp-c/.test(k)) { delete env.els[k]; } });',
-        '  var top = 100; if (cmtOlderLink(res)) { env.el("colder", 40); } else { delete env.els.colder; }',
-        '  res.timeline.forEach(function (e) { if (e.tp === "cmt") { env.el("pp-c" + e.cid, top); top += 50; } });',
-        '  highlightLinkedComment(null, res); cmtOlderKeep(res); }',
+        // what renderTimeline does that matters here (the same calls in the same order): the gaps, the
+        // copy kept, the rows on the screen one under the other, then the linked comment
+        'function renderTimeline(res) { cmtGaps(res); cmtKeep(res); env.calls.render.push({ quiet: OLDER.quiet, n: res.timeline.length });',
+        '  Object.keys(env.els).forEach(function (k) { delete env.els[k]; });',
+        '  var top = 100; res.timeline.forEach(function (e, i) {',
+        '    if (e.tp === "gap") { env.el("gap" + i, top, { "data-before": String(e.before || ""), "data-after": String(e.after || "") }).textContent = cmtGapHtml(e); }',
+        '    if (e.tp === "cmt") { env.el("pp-c" + e.cid, top); } top += 50; });',
+        '  highlightLinkedComment(null, res); }',
         'var D = env.D, L = env.L, $ = env.$, DET = env.DET;',
-    ].join('\n') + '\n' + names.map((n) => functionSource(sources[n] || (n === 'esc' ? core : detail), n)).join('\n') +
+    ].join('\n') + '\n' + names.map((n) => functionSource(sources[n] || detail, n)).join('\n') +
         '\nreturn { OLDER: OLDER, renderTimeline: renderTimeline, ' + names.join(',') + ' };';
-    const fns = new Function('env', 'document', 'window', body)(env, document, window);
-    env.fns = fns;
+    env.fns = new Function('env', 'document', 'window', body)(env, document, window);
     return env;
 }
-// comments 1..n (one a minute), the history between them
+// comments from..to
 function comments(from, to) {
     const out = [];
     for (let c = from; c <= to; c++) { out.push({ tp: 'cmt', cid: c, by: c % 3, at: '', text: 'c' + c }); }
     return out;
 }
+// The server over an issue of comments 1..total (in order; history 'chg' after every 100th): the
+// answers of issueComments, worked out as PortalCommentPagingTrait does.
+function server(total, gone) {
+    gone = gone || {};
+    const ids = [];
+    for (let c = 1; c <= total; c++) { if (!gone[c]) { ids.push(c); } }
+    const pos = (id) => ids.indexOf(Number(id));
+    const line = (c) => [{ tp: 'cmt', cid: c }].concat(c % 100 === 0 ? [{ tp: 'chg', rid: c }] : []);
+    return function (q) {
+        const page = 50;
+        if ((q.before && pos(q.before) < 0) || (q.after && pos(q.after) < 0)) { return { status: 409 }; }
+        const lo = q.after ? pos(q.after) + 1 : 0;
+        const hi = q.before ? pos(q.before) : ids.length;   // the gap: [lo, hi)
+        let from, to;
+        if (q.around) {
+            const t = pos(q.around);
+            if (t < 0) { return { status: 409 }; }
+            if (t < lo || t >= hi) { return { ok: true, out: true }; }
+            from = Math.max(lo, t - 25); to = Math.min(hi, t + 26);
+        } else if (q.to && pos(q.to) >= 0 && pos(q.to) < hi) {
+            from = Math.max(lo, pos(q.to)); to = hi;
+        } else if (q.after) {
+            from = lo; to = Math.min(hi, lo + page);
+        } else {
+            from = Math.max(lo, hi - page); to = hi;
+        }
+        const part = ids.slice(from, to);
+        let timeline = [];
+        part.forEach((c) => { timeline = timeline.concat(line(c)); });
+        return { ok: true, timeline: timeline, first: part[0], last: part[part.length - 1], older: from - lo, newer: hi - to,
+            more: from - lo > 0 ? { n: from - lo, before: part[0] } : null, users: {} };
+    };
+}
+// What the server's first answer is: the latest 50.
+function firstCopy(srv, total) {
+    const r = srv({ before: 0 });
+    return { issue: { id: 7 }, cmt_n: total, timeline: r.timeline, more: r.more };
+}
+// Answer every request still open from the server, until none is left (a part may ask for another).
+function settle(p, srv) {
+    for (let n = 0; n < 50 && p.pending.length > p.done; n++) {
+        const at = p.done++;
+        const q = Object.assign({}, p.calls.json[at].data);
+        Object.keys(q).forEach((k) => { q[k] = Number(q[k]); });
+        const r = srv(q);
+        if (r.status) { p.pending[at].fail(r.status); } else { p.pending[at].answer(r); }
+    }
+}
+// The comments on the screen and the gaps between them, as a line of text.
+function shape(res) {
+    const out = [];
+    res.timeline.forEach((e) => {
+        if (e.tp === 'gap') { out.push('[' + e.n + ']'); } else if (e.tp === 'cmt') {
+            const last = out[out.length - 1];
+            if (last && /^\d+-\d+$/.test(last) && Number(last.split('-')[1]) === e.cid - 1) { out[out.length - 1] = last.split('-')[0] + '-' + e.cid; } else { out.push(e.cid + '-' + e.cid); }
+        }
+    });
+    return out.join(' ');
+}
+function open(opts, total, gone) {
+    const p = makePage(opts);
+    p.done = 0;
+    const srv = server(total, gone);
+    const res = firstCopy(srv, total);
+    p.DET['7'] = res;
+    p.fns.renderTimeline(res);
+    return { p, srv, res };
+}
 
-test('the issue\'s screen: the link above the latest comments says how many earlier ones there are', () => {
-    const p = makePage();
-    const html = p.fns.cmtOlderLink({ more: { n: 1950, before: 51 } });
-    assert.ok(html.indexOf('class="pp-colder"') > 0 && html.indexOf('data-before="51"') > 0, html);
-    assert.ok(html.indexOf('前のコメントをもっと見る（あと 1950 件）') > 0, html);
-    assert.strictEqual(p.fns.cmtOlderLink({ more: null }), '');
-    assert.strictEqual(p.fns.cmtOlderLink({}), '');
-    assert.strictEqual(p.fns.cmtOlderLink({ more: { n: 0, before: 3 } }), '');
+test('the issue\'s screen: the gap above the latest comments says how many earlier ones there are', () => {
+    const { res, p } = open({}, 2000);
+    assert.strictEqual(shape(res), '[1950] 1951-2000');
+    assert.ok(p.els.gap0.textContent.indexOf('前のコメントをもっと見る（あと 1950 件）') > 0, p.els.gap0.textContent);
+    assert.ok(p.els.gap0.textContent.indexOf('data-before="1951" data-after=""') > 0);
+    const one = open({}, 30);
+    assert.strictEqual(shape(one.res), '1-30', 'no gap when all were sent');
+    // drawn again: the gap is not put in twice
+    p.fns.renderTimeline(res);
+    assert.strictEqual(shape(res), '[1950] 1951-2000');
 });
 
 test('もっと見る: the 50 before are read and put above, in order; the screen stays on the comment that was first', () => {
-    const p = makePage();
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    const firstTop = p.els['pp-c51'].top;
-    p.fns.cmtOlder(res, null, 'more');
-    assert.strictEqual(p.calls.json.length, 1);
+    const { res, p, srv } = open({}, 120);
+    const firstTop = p.els['pp-c71'].top;
+    p.fns.cmtFill(res, '71', '');
     assert.strictEqual(p.calls.json[0].url, '/admin/plugins/exment_pm/9/issue/7/comments');
-    assert.deepStrictEqual(p.calls.json[0].data, { before: '51' });
-    assert.strictEqual(p.els.colder.textContent, '読んでいます', 'the link says it is reading');
-    // pressed again while it reads: no second request
-    p.fns.cmtOlder(res, null, 'more');
-    assert.strictEqual(p.calls.json.length, 1);
-    p.pending[0].answer({ ok: true, before: 51, timeline: [{ tp: 'add', by: 1 }].concat(comments(1, 50)), more: null, users: { 2: { n: 'B' } } });
-    assert.deepStrictEqual(res.timeline.filter((e) => e.tp === 'cmt').map((e) => e.cid), comments(1, 100).map((e) => e.cid), 'all 100, oldest first');
-    assert.strictEqual(res.timeline[0].tp, 'add', 'the earlier history comes before');
-    assert.strictEqual(res.more, null, 'nothing more to read');
-    assert.ok(!p.els.colder, 'the link is gone with the last part');
-    assert.strictEqual(p.D.users[2].n, 'B', 'the people of the earlier part are known');
-    const last = p.calls.render[p.calls.render.length - 1];
-    assert.strictEqual(last.quiet, true, 'drawn without jumping to a linked comment');
-    // comment 51 was at firstTop, now below 50 comments: the screen scrolls by the difference
-    assert.ok(p.calls.scroll.indexOf('by:' + (p.els['pp-c51'].top - firstTop)) >= 0, p.calls.scroll.join(','));
-    assert.strictEqual(p.fns.OLDER.oldest, '1');
+    assert.deepStrictEqual(p.calls.json[0].data, { before: '71' });
+    assert.strictEqual(p.els.gap0.textContent, '読んでいます', 'the link says it is reading');
+    p.fns.cmtFill(res, '71', '');
+    assert.strictEqual(p.calls.json.length, 1, 'pressed again while it reads: no second request');
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[20] 21-120');
+    assert.strictEqual(p.calls.render[p.calls.render.length - 1].quiet, true, 'drawn without jumping to a linked comment');
+    assert.ok(p.calls.scroll.indexOf('by:' + (p.els['pp-c71'].top - firstTop)) >= 0, p.calls.scroll.join(','));
+    p.fns.cmtFill(res, '21', '');
+    settle(p, srv);
+    assert.strictEqual(shape(res), '1-120', 'the gap is closed');
+    assert.ok(res.timeline.filter((e) => e.tp === 'chg').length === 1, 'the history of their time came with them');
 });
 
-test('もっと見る several times: each reads the 50 before the first one shown', () => {
-    const p = makePage();
-    const res = { issue: { id: 7 }, timeline: comments(151, 200), more: { n: 150, before: 151 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    p.fns.cmtOlder(res, null, 'more');
-    p.pending[0].answer({ ok: true, before: 151, timeline: comments(101, 150), more: { n: 100, before: 101 } });
-    assert.ok(p.els.colder, 'the link stays while there are more');
-    p.fns.cmtOlder(res, null, 'more');
-    assert.deepStrictEqual(p.calls.json[1].data, { before: '101' });
-    p.pending[1].answer({ ok: true, before: 101, timeline: comments(51, 100), more: { n: 50, before: 51 } });
-    const ids = res.timeline.map((e) => e.cid);
-    assert.deepStrictEqual(ids, comments(51, 200).map((e) => e.cid));
-    assert.strictEqual(new Set(ids).size, ids.length, 'nothing twice');
-    // an answer for a part already put in (a late second answer) changes nothing
-    p.pending[0].answer({ ok: true, before: 151, timeline: comments(101, 150), more: { n: 100, before: 101 } });
-    assert.strictEqual(res.timeline.length, 150);
+test('a link to a comment 10,000 back: that comment with 25 on each side at once, shown and marked; the gaps fill with nothing twice or left out', () => {
+    const { res, p, srv } = open({ hash: '#issue-PJ-7?c=10000' }, 20201);
+    assert.strictEqual(p.calls.json.length, 1, 'asked for at once');
+    assert.deepStrictEqual(p.calls.json[0].data, { around: '10000', before: '20152' });
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[9974] 9975-10025 [10126] 20152-20201');
+    assert.ok(p.calls.hl.indexOf('pp-c10000:hl') >= 0 && p.calls.scroll.indexOf('into:pp-c10000') >= 0, 'shown and marked');
+    assert.ok(p.els.gap0.textContent.indexOf('（あと 9974 件）') > 0);
+    const mid = Object.keys(p.els).filter((k) => /^gap/.test(k) && k !== 'gap0').map((k) => p.els[k])[0];
+    assert.ok(mid && mid.textContent.indexOf('（10126 件のコメント）もっと見る') > 0, mid && mid.textContent);
+    // the gap under the part: 50 after it
+    p.fns.cmtFill(res, '20152', '10025');
+    assert.deepStrictEqual(p.calls.json[1].data, { after: '10025', before: '20152' });
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[9974] 9975-10075 [10076] 20152-20201');
+    // fill everything: the same as the whole list
+    for (let n = 0; n < 1000 && res.timeline.some((e) => e.tp === 'gap'); n++) {
+        const g = res.timeline.find((e) => e.tp === 'gap');
+        p.fns.cmtFill(res, String(g.before || ''), String(g.after || ''));
+        settle(p, srv);
+    }
+    assert.strictEqual(shape(res), '1-20201');
+    const cids = res.timeline.filter((e) => e.tp === 'cmt').map((e) => e.cid);
+    assert.strictEqual(new Set(cids).size, 20201, 'nothing twice');
+    assert.strictEqual(res.timeline.filter((e) => e.tp === 'chg').length, 202, 'the history once each');
 });
 
-test('a link to an old comment (#issue-KEY?c=12): read down to it, then it is shown and marked', () => {
-    const p = makePage({ hash: '#issue-PJ-7?c=12' });
-    const res = { issue: { id: 7 }, timeline: comments(951, 1000), more: { n: 950, before: 951 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    assert.strictEqual(p.calls.json.length, 1, 'the comment is not on the screen: it is asked for');
-    assert.deepStrictEqual(p.calls.json[0].data, { before: '951', to: '12' });
-    p.pending[0].answer({ ok: true, before: 951, timeline: comments(12, 950), more: { n: 11, before: 12 } });
-    assert.ok(p.els['pp-c12'], 'the comment is on the screen');
-    assert.ok(p.calls.hl.indexOf('pp-c12:hl') >= 0, 'marked');
-    assert.ok(p.calls.scroll.indexOf('into:pp-c12') >= 0, 'scrolled to');
-    assert.ok(p.els.colder, 'the earlier ones can still be read');
-    assert.strictEqual(p.calls.render[p.calls.render.length - 1].quiet, false);
+test('a link to a comment just above the latest ones: the part meets them (no gap of 0)', () => {
+    const { res, p, srv } = open({ hash: '#issue-PJ-7?c=140' }, 200);
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[114] 115-200');
 });
 
-test('a link to a comment that is not found (deleted, another issue): asked once, no loop', () => {
-    const p = makePage({ hash: '#issue-PJ-7?c=99999' });
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    assert.strictEqual(p.calls.json.length, 1);
-    p.pending[0].answer({ ok: true, before: 51, timeline: comments(1, 50), more: null });
+test('a link to a comment that is gone (deleted): said so, asked once', () => {
+    const { p, srv, res } = open({ hash: '#issue-PJ-7?c=500' }, 2000, { 500: true });
+    settle(p, srv);
+    assert.deepStrictEqual(p.calls.toast, ['コメントが見つかりません']);
     p.fns.renderTimeline(res);
     assert.strictEqual(p.calls.json.length, 1, 'not asked again');
+    // all comments on the screen and the one named is not there: said so without a request
+    const all = open({ hash: '#issue-PJ-7?c=99' }, 30);
+    assert.strictEqual(all.p.calls.json.length, 0);
+    assert.deepStrictEqual(all.p.calls.toast, ['コメントが見つかりません']);
+});
+
+test('a link to a comment in a gap between parts (a second link): the top gap says out, the next one has it', () => {
+    const { res, p, srv } = open({ hash: '#issue-PJ-7?c=100' }, 2000);
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[74] 75-125 [1825] 1951-2000');
+    p.hash = '#issue-PJ-7?c=1000';
+    p.fns.renderTimeline(res);
+    settle(p, srv);
+    assert.deepStrictEqual(p.calls.json.slice(1).map((c) => c.data), [{ around: '1000', before: '75' }, { around: '1000', before: '1951', after: '125' }]);
+    assert.strictEqual(shape(res), '[74] 75-125 [849] 975-1025 [925] 1951-2000');
+    assert.ok(p.calls.hl.indexOf('pp-c1000:hl') >= 0);
 });
 
 test('a link to a comment already on the screen asks nothing', () => {
-    const p = makePage({ hash: '#issue-PJ-7?c=80' });
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
+    const { p } = open({ hash: '#issue-PJ-7?c=1980' }, 2000);
     assert.strictEqual(p.calls.json.length, 0);
-    assert.ok(p.calls.hl.indexOf('pp-c80:hl') >= 0);
+    assert.ok(p.calls.hl.indexOf('pp-c1980:hl') >= 0);
 });
 
-test('a fresh copy of the issue (a comment posted): read again down to what the reader had opened', () => {
-    const p = makePage();
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    p.fns.cmtOlder(res, null, 'more');
-    p.pending[0].answer({ ok: true, before: 51, timeline: comments(11, 50), more: { n: 10, before: 11 } });
-    // comment 101 posted: the answer is the latest 50 again (52..101)
-    const fresh = { issue: { id: 7 }, timeline: comments(52, 101), more: { n: 51, before: 52 } };
+test('a fresh copy of the issue (a comment posted): what was read is kept, the part next to the latest read again', () => {
+    const { res, p, srv } = open({}, 2000);
+    p.fns.cmtFill(res, '1951', '');
+    settle(p, srv);
+    assert.strictEqual(shape(res), '[1900] 1901-2000');
+    // comment 2001 posted: the answer is the latest 50 again (1952..2001)
+    const srv2 = server(2001);
+    const fresh = firstCopy(srv2, 2001);
     p.DET['7'] = fresh;
     p.fns.renderTimeline(fresh);
-    assert.strictEqual(p.calls.json.length, 2);
-    assert.deepStrictEqual(p.calls.json[1].data, { before: '52', to: '11' });
-    p.pending[1].answer({ ok: true, before: 52, timeline: comments(11, 51), more: { n: 10, before: 11 } });
-    assert.deepStrictEqual(fresh.timeline.map((e) => e.cid), comments(11, 101).map((e) => e.cid), 'no gap, nothing twice');
+    assert.deepStrictEqual(p.calls.json[1].data, { before: '1952', to: '1901' });
+    settle(p, srv2);
+    assert.strictEqual(shape(fresh), '[1900] 1901-2001', 'no gap, nothing twice');
+    // the same with a part around a linked comment above: kept as it was
+    const two = open({ hash: '#issue-PJ-7?c=300' }, 2000);
+    settle(two.p, two.srv);
+    two.p.fns.cmtFill(two.res, '1951', '325');
+    settle(two.p, two.srv);
+    assert.strictEqual(shape(two.res), '[274] 275-375 [1575] 1951-2000');
+    const fresh2 = firstCopy(srv2, 2001);
+    two.p.DET['7'] = fresh2;
+    two.p.hash = '';
+    two.p.fns.renderTimeline(fresh2);
+    settle(two.p, srv2);
+    assert.strictEqual(shape(fresh2), '[274] 275-375 [1575] 1951-2001');
     // another issue opened: nothing of this one is read for it
+    const n = two.p.calls.json.length;
     const other = { issue: { id: 8 }, timeline: comments(1, 50), more: { n: 10, before: 1 } };
-    p.currentIssue = 8;
-    p.DET['8'] = other;
-    p.fns.renderTimeline(other);
-    assert.strictEqual(p.calls.json.length, 2);
+    two.p.currentIssue = 8;
+    two.p.DET['8'] = other;
+    two.p.fns.renderTimeline(other);
+    assert.strictEqual(two.p.calls.json.length, n);
 });
 
 test('an answer for an issue no longer on the screen is kept, not drawn', () => {
-    const p = makePage();
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.cmtOlder(res, null, 'more');
+    const { res, p, srv } = open({}, 100);
+    p.fns.cmtFill(res, '51', '');
     p.currentIssue = 8;
     const renders = p.calls.render.length;
-    p.pending[0].answer({ ok: true, before: 51, timeline: comments(1, 50), more: null });
+    settle(p, srv);
     assert.strictEqual(p.calls.render.length, renders, 'not drawn over the other issue');
-    assert.strictEqual(res.timeline.length, 100, 'kept in the issue\'s copy');
+    assert.strictEqual(shape(res), '1-100', 'kept in the issue\'s copy');
 });
 
 test('a failed read: the link is back, the reader is told (not for the reading again)', () => {
-    const p = makePage();
-    const res = { issue: { id: 7 }, timeline: comments(51, 100), more: { n: 50, before: 51 } };
-    p.DET['7'] = res;
-    p.fns.renderTimeline(res);
-    p.fns.cmtOlder(res, null, 'more');
-    p.pending[0].fail();
-    assert.strictEqual(p.els.colder.textContent, '前のコメントをもっと見る（あと 50 件）');
+    const { res, p } = open({}, 100);
+    p.fns.cmtFill(res, '51', '');
+    p.pending[0].fail(500);
+    assert.strictEqual(p.els.gap0.textContent, '前のコメントをもっと見る（あと 50 件）');
     assert.deepStrictEqual(p.calls.toast, ['読めませんでした']);
-    p.fns.cmtOlder(res, null, 'more');
+    p.fns.cmtFill(res, '51', '');
     assert.strictEqual(p.calls.json.length, 2, 'can be pressed again');
-    p.fns.OLDER.busy = null;
-    p.fns.cmtOlder(res, 1, 'keep');
-    p.pending[2].fail();
-    assert.strictEqual(p.calls.toast.length, 1);
 });
 
 test('the number of comments on the screen is all of them (cmt_n), not the ones sent', () => {
     const src = functionSource(detail, 'renderTimeline');
     assert.ok(/typeof res\.cmt_n === 'number' \? res\.cmt_n :/.test(src), 'cmt_n');
-    assert.ok(src.indexOf('cmtOlderLink(res) + rows.map') > 0, 'the link above the rows');
+    assert.ok(src.indexOf("if (e.tp === 'gap') { return cmtGapHtml(e); }") > 0, 'the gaps among the rows');
+    assert.ok(src.indexOf("e.tp === 'cmt' || e.tp === 'gap'") > 0, 'the gaps stay with the comments-only filter');
     assert.ok(src.indexOf('highlightLinkedComment(landingComment(res), res)') > 0);
-    assert.ok(src.indexOf('cmtOlderKeep(res)') > 0);
+    assert.ok(src.indexOf('cmtGaps(res);\n        cmtKeep(res);') > 0);
 });
 
 test('確認待ち: a confirmation asked on an earlier comment (not sent) still counts (res.more.rv)', () => {
@@ -274,26 +351,25 @@ test('確認待ち: a confirmation asked on an earlier comment (not sent) still 
 
 test('read receipts: reading earlier comments marks nothing; opening the issue still marks it read', () => {
     const p = makePage();
-    const older = functionSource(detail, 'cmtOlder');
-    assert.ok(older.indexOf('markRead') < 0, 'the earlier part marks nothing');
+    ['cmtAsk', 'cmtFill', 'cmtAround', 'cmtKeep'].forEach((n) => assert.ok(functionSource(detail, n).indexOf('markRead') < 0, n + ' marks nothing'));
     // the issue opened marks it read, as before (renderDetail)
     assert.ok(/currentIssue = id;\s*markRead\(id, true\);/.test(functionSource(detail, 'renderDetail')));
     // the server's earlier part neither (no Star::markRead in it)
     const trait = fs.readFileSync(path.join(PM, 'PortalCommentPagingTrait.php'), 'utf8');
     assert.ok(trait.indexOf('markRead') < 0);
     assert.ok(trait.indexOf("'Cache-Control' => 'no-store, private'") > 0, 'the earlier part is not kept by the browser');
-    assert.ok(p.calls.markRead.length === 0);
+    assert.ok(p.calls.toast.length === 0);
 });
 
 test('the words: in every language, and handed to the script', () => {
     const index = fs.readFileSync(path.join(PM, 'resources', 'views', 'index.blade.php'), 'utf8');
-    ['cmt_older', 'cmt_older_fail', 'cmt_older_busy'].forEach((k) => {
+    ['cmt_older', 'cmt_older_fail', 'cmt_older_busy', 'cmt_gap'].forEach((k) => {
         assert.ok(index.indexOf("'" + k + "'") > 0, k + ' handed to the script');
         fs.readdirSync(path.join(PM, 'resources', 'lang')).forEach((lg) => {
             const t = fs.readFileSync(path.join(PM, 'resources', 'lang', lg, 'pmportal.php'), 'utf8');
             const m = new RegExp("'" + k + "' => '([^']*)'").exec(t);
             assert.ok(m && m[1], k + ' in ' + lg);
-            if (k === 'cmt_older') { assert.strictEqual((m[1].match(/%s/g) || []).length, 1, k + ' in ' + lg + ' has the number'); }
+            if (k === 'cmt_older' || k === 'cmt_gap') { assert.strictEqual((m[1].match(/%s/g) || []).length, 1, k + ' in ' + lg + ' has the number'); }
         });
     });
 });

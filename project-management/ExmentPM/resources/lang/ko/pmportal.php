@@ -447,6 +447,7 @@ return [
     'cmt_older' => '이전 댓글 더 보기 (%s개 더)',
     'cmt_older_fail' => '이전 댓글을 불러오지 못했습니다.',
     'cmt_older_busy' => '이전 댓글을 불러오는 중…',
+    'cmt_gap' => '(댓글 %s개) 더 보기',
     'child_add' => '하위 이슈 추가',
     'issue_copy' => '복제',
     'link_copy' => '링크 복사',
