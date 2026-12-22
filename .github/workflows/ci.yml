@@ -818,6 +818,7 @@ jobs:
           cp plugins/project-management/tools/test-pm-read-cache-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-cold-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-home-cost-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-keys-after-commit-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-show-cost-db.php "$smoke/"
           cd plugins
@@ -1003,6 +1004,15 @@ jobs:
         if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure' || steps.pmcold.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-home-cost-db.php
+
+      # ExmentPM: the numbers the kept lists are keyed on are raised again after the commit: a comment deleted for
+      # good in an open transaction, read by somebody else on another connection, then committed - gone from the
+      # home's feed and the project's at once (two connections; its rows committed, then deleted for good)
+      - name: ExmentPM keys raised again after the commit
+        id: pmaftercommit
+        if: ${{ !cancelled() && (success() || steps.pmhome.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-keys-after-commit-db.php
 
       # ExmentPM's data migration on the site the check left (ExmentPM set up): a project exported, then
       # imported into the JSON tables, then - the tables emptied and put on typed columns (Exment 8.0) - imported

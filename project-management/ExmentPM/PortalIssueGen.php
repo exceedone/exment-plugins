@@ -94,11 +94,11 @@ class PortalIssueGen
             // a comment on an issue: added, edited, put in the trash, restored or deleted for good
             // (SystemTableName::COMMENT)
             if ($table && $table->table_name === 'comment' && strval($model->parent_type) === strval(array_get($def, 'issue_table'))) {
-                static::bumpKey(static::namedKey(static::COMMENTS));
+                static::bumpKey(static::namedKey(static::COMMENTS), static::connectionOf($model));
             }
             // any record the portal shows (the feed of a project and of the home, the names of the lists)
             if ($table && in_array(strval($table->table_name), static::portalTables($def), true)) {
-                static::bumpKey(static::namedKey(static::PORTAL));
+                static::bumpKey(static::namedKey(static::PORTAL), static::connectionOf($model));
             }
             if (!$table || $table->table_name !== array_get($def, 'issue_table')) {
                 return;
@@ -107,10 +107,11 @@ class PortalIssueGen
             if ($model->isDirty('parent_id') || $model->wasChanged('parent_id')) {
                 $projects[] = intval($model->getOriginal('parent_id'));
             }
+            $connection = static::connectionOf($model);
             foreach (array_unique(array_filter($projects)) as $projectId) {
-                static::bump($projectId);
+                static::bumpKey(static::key($projectId), $connection);
             }
-            static::bump(null);
+            static::bumpKey(static::key(null), $connection);
         } catch (\Throwable $e) {
             // a cache that cannot be written: the stamp is as it was before this number
         }
@@ -186,11 +187,30 @@ class PortalIssueGen
         }
     }
 
-    /** Raises a named number (named()). */
-    public static function raise(string $name): void
+    /**
+     * The connection a model was written through, or null (the default one).
+     *
+     * @param mixed $model
+     * @return \Illuminate\Database\ConnectionInterface|null
+     */
+    protected static function connectionOf($model)
     {
         try {
-            static::bumpKey(static::namedKey($name));
+            return is_object($model) && method_exists($model, 'getConnection') ? $model->getConnection() : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Raises a named number (named()), after the commit of the model's connection too ($model).
+     *
+     * @param mixed $model
+     */
+    public static function raise(string $name, $model = null): void
+    {
+        try {
+            static::bumpKey(static::namedKey($name), static::connectionOf($model));
         } catch (\Throwable $e) {
             // a cache that cannot be written: nothing is kept either
         }
@@ -227,8 +247,97 @@ class PortalIssueGen
         static::bumpKey(static::key($projectId));
     }
 
-    /** Raises the number of a key of the store (a missing one starts from the time first: seed()). */
-    public static function bumpKey(string $key): void
+    /**
+     * @var array<string, array<string, true>> connection => keys to raise again once its outermost
+     *     transaction commits
+     */
+    protected static $afterCommit = [];
+
+    /**
+     * Raises the number of a key of the store (a missing one starts from the time first: seed()): at
+     * once, and once more after the outermost commit when this runs in a transaction (DB::afterCommit)
+     * of the connection the row was written through ($connection: the model's; else the default one).
+     *
+     * The events of the models fire inside the transaction of their save or delete (Exment 8.0 saves
+     * every row in one; the API, the trash and the purge delete in one). A reader who came between the
+     * raise and the commit read the rows of before - a comment deleted for good still there - and kept
+     * them under the new key, which nothing changed again: they were shown until the kept copy ended (a
+     * day). Raised again after the commit, the key moves past what that reader kept. Once per key and
+     * transaction: an import of thousands of rows in one transaction is not slower for it. Outside a
+     * transaction: once, at once.
+     *
+     * @param \Illuminate\Database\ConnectionInterface|null $connection
+     */
+    public static function bumpKey(string $key, $connection = null): void
+    {
+        static::bumpNow($key);
+        try {
+            $connection = $connection ?? DB::connection();
+            if ($connection->transactionLevel() <= 0) {
+                return;
+            }
+            $name = strval($connection->getName());
+            if (isset(static::$afterCommit[$name][$key])) {
+                return;
+            }
+            static::$afterCommit[$name][$key] = true;
+            static::afterOutermostCommit($connection, function () use ($name, $key) {
+                unset(static::$afterCommit[$name][$key]);
+                static::bumpNow($key);
+            });
+        } catch (\Throwable $e) {
+            // no transactions manager: raised at once only, as before
+        }
+    }
+
+    /**
+     * Runs $then once the outermost transaction of the connection has committed. Laravel runs what is
+     * given to afterCommit when the outermost transaction commits; a version that ran it when an inner one
+     * (a savepoint) did is asked again from there, until no transaction is open.
+     *
+     * @param \Illuminate\Database\ConnectionInterface $connection
+     */
+    protected static function afterOutermostCommit($connection, \Closure $then): void
+    {
+        $connection->afterCommit(function () use ($connection, $then) {
+            if ($connection->transactionLevel() > 0) {
+                static::afterOutermostCommit($connection, $then);
+
+                return;
+            }
+            $then();
+        });
+    }
+
+    /**
+     * A transaction of the connection was rolled back (PluginEvent: TransactionRolledBack, a savepoint
+     * too): the raises it was to make after its commit may have been dropped with it, so the saves after
+     * it ask again (one raise more at most: no harm).
+     *
+     * @param string|null $connection its name; null: every connection
+     */
+    public static function rolledBack(?string $connection = null): void
+    {
+        if ($connection === null) {
+            static::$afterCommit = [];
+        } else {
+            unset(static::$afterCommit[$connection]);
+        }
+    }
+
+    /**
+     * An outermost transaction of the connection begins (PluginEvent: TransactionBeginning at level 1):
+     * nothing kept from before can be waiting for it. A worker whose job died inside a transaction and
+     * whose connection was opened again (no rollback told of) does not carry the old one into the next job.
+     */
+    public static function transactionBegun(string $connection, int $level): void
+    {
+        if ($level <= 1) {
+            unset(static::$afterCommit[$connection]);
+        }
+    }
+
+    protected static function bumpNow(string $key): void
     {
         // a store that counts up a missing key from 0 (Redis) must not start below what it was
         if (Cache::get($key) === null) {

@@ -820,6 +820,57 @@ try {
         ok($kept === [] && $pf === [], 'the issue deleted for good with its comments and files: none of them in the feeds at once', json_encode([$kept, $pf]));
     }
 
+    // {id}/feed has no rights in its key: the project's check (404) runs before the cache is read. A person
+    // taken off the project is refused at once, although another member's reading has just filled the cache.
+    $memberGroup = \Exceedone\Exment\Model\RoleGroup::where('role_group_name', \App\Plugins\ExmentPM\PortalSchema::ROLE_GROUP_MEMBER)->first();
+    if ($memberGroup !== null) {
+        $made = [];
+        foreach (['a', 'b'] as $n) {
+            $u = CustomTable::getEloquent('user')->getValueModel();
+            $code = 'pmfd' . $n . substr(md5(microtime()), 0, 6);
+            $u->setValue(['user_code' => $code, 'user_name' => 'feed member ' . $n, 'email' => $code . '@example.com']);
+            $u->save();
+            $lu = new LoginUser();
+            $lu->base_user_id = $u->id;
+            $lu->password = bcrypt('pm-feed-' . $n);
+            $lu->save();
+            $rg = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+            $rg->role_group_id = $memberGroup->id;
+            $rg->role_group_user_org_type = 'user';
+            $rg->role_group_target_id = $u->id;
+            $rg->save();
+            $made[$n] = [intval($u->id), $lu];
+        }
+        $fp = $projects[count($projects) - 1];
+        $fp->setValue('members', [$me, $made['a'][0], $made['b'][0]]);
+        $fp->save();
+        \Exceedone\Exment\Model\System::clearCache();
+        $feedAs = function ($loginUser) use ($guard, &$fp) {
+            \Illuminate\Support\Facades\Auth::guard($guard)->setUser($loginUser);
+            \Exceedone\Exment\Model\System::clearRequestSession();
+            try {
+                $r = app(\App\Plugins\ExmentPM\PmPortalController::class)->projectFeed(\Illuminate\Http\Request::create('/feed', 'GET', ['limit' => 10]), $fp->id);
+                return $r->getStatusCode();
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                return $e->getStatusCode();
+            }
+        };
+        $before = $feedAs($made['b'][1]);
+        // taken off by the project's manager
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        $fp = $projectTable->getValueModel()->newQueryWithoutScopes()->find($fp->id);
+        $fp->setValue('members', [$me, $made['a'][0]]);
+        $fp->save();
+        \Exceedone\Exment\Model\System::clearCache();
+        $filled = $feedAs($made['a'][1]);
+        $after = $feedAs($made['b'][1]);
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        ok($before === 200 && $filled === 200 && in_array($after, [403, 404], true),
+            'a person taken off the project: {id}/feed refused at once, after another member\'s reading filled the cache (' . $before . ', ' . $filled . ', ' . $after . ')');
+    }
+
     // an issue deleted for good: the stamp of its project does not come back to the one before it was made
     $stampOf = function ($projectId) {
         \Exceedone\Exment\Model\System::clearRequestSession();

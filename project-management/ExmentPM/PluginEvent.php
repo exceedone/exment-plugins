@@ -211,8 +211,8 @@ class PluginEvent extends PluginEventBase
                     $events[] = 'eloquent.' . $event . ': ' . $model;
                 }
             }
-            Event::listen($events, function () use ($name) {
-                PortalIssueGen::raise($name);
+            Event::listen($events, function ($eventName, array $data = []) use ($name) {
+                PortalIssueGen::raise($name, $data[0] ?? null);
             });
         };
         $raise(PortalIssueGen::RIGHTS, [
@@ -236,8 +236,18 @@ class PluginEvent extends PluginEventBase
 
         // A project key lock is let go after the save commits; a save that is
         // rolled back instead lets go here.
-        Event::listen(TransactionRolledBack::class, function () {
+        Event::listen(TransactionRolledBack::class, function ($event) {
             PortalRules::rolledBack();
+            // the numbers it was to raise again after its commit (PortalIssueGen::bumpKey)
+            PortalIssueGen::rolledBack(isset($event->connectionName) ? strval($event->connectionName) : null);
+        });
+        // an outermost transaction begins: nothing from an earlier one (a job that died inside one) waits
+        Event::listen(\Illuminate\Database\Events\TransactionBeginning::class, function ($event) {
+            try {
+                PortalIssueGen::transactionBegun(strval($event->connectionName), intval($event->connection->transactionLevel()));
+            } catch (\Throwable $e) {
+                // not told: the reservations stay as they were
+            }
         });
     }
 
