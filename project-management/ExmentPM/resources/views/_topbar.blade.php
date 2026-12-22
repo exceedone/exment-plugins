@@ -99,7 +99,7 @@
     <button type="button" class="pp-top-burger" aria-expanded="false" title="{{ PortalDefinition::trans('top_menu') }}" aria-label="{{ PortalDefinition::trans('top_menu') }}">
         <i class="fa fa-bars"></i>
     </button>
-    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox', 'assignees'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
+    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox', 'assignees', 'strengths'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
         <i class="fa fa-home"></i><span>{{ $tt('dashboard') }}</span>
     </a>
 
@@ -167,6 +167,13 @@
     @if(!empty($topbar['assignees_url']))
     <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'assignees' ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
         <i class="fa fa-users"></i><span>{{ PortalDefinition::trans('asg.link') }}</span>
+    </a>
+    @endif
+
+    @if(!empty($topbar['strengths_url']))
+    {{-- strengths and assignment proposals (Feature management, off at first) --}}
+    <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'strengths' ? 'on' : '' }}" href="{{ $topbar['strengths_url'] }}" @if(($topbar['page'] ?? '') === 'strengths') aria-current="page" @endif>
+        <i class="fa fa-th"></i><span>{{ PortalDefinition::trans('strengths.link') }}</span>
     </a>
     @endif
 

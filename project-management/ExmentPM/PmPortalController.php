@@ -45,6 +45,7 @@ class PmPortalController extends AdminControllerBase
     use PortalExportTrait;
     use PortalAllIssuesTrait;
     use PortalAssigneeTrait;
+    use PortalStrengthsTrait;
     use PortalFeedTrait;
     use PortalRecordLinksTrait;
     use PortalAttributesTrait;
@@ -4258,6 +4259,8 @@ class PmPortalController extends AdminControllerBase
                 }, PortalRecordLinks::tablesOf(intval($project->id))))),
                 'settings' => $can['manage'] ? ['on' => true] : ['on' => false],
             ] : ['tables' => [], 'settings' => ['on' => false]],
+            // one person proposed for an issue without an assignee (yes / no): for who manages the project
+            'proposals' => $can['manage'] && PortalWorkDone::enabled(),
             // the definitions of the custom attributes, for the manager
             'attributes' => ($can['manage'] && !empty($features['attributes'])) ? PortalAttributes::state(intval($project->id)) : ['on' => false],
             // the chat channels, for the manager while the feature is on

@@ -3956,6 +3956,7 @@ if (String(currentIssue) !== String(id)) {
 document.getElementById('pp-cmt-text').value = dockDraftRead(id);
 cmtPreviewOff();
 rlForget(id);
+apForget(id);
 }
 currentIssue = id;
 markRead(id, true);
@@ -4232,6 +4233,7 @@ function (c) { return String(c.getAttribute('data-user')); });
 }
 renderRelated(i, res);
 rlRender(i, res);
+apRender(i, res);
 renderIssueFiles(res);
 renderTimeline(res);
 renderQuickEdit(i, res);
@@ -6607,6 +6609,125 @@ body.appendChild(rlRow('', opener).row);
 return;
 }
 body.appendChild(rlRow('', rlAddForm(id, T)).row);
+}
+var AP = {};
+var AP_BUSY = {};
+var AP_ASKED = {};
+var AP_WAITS = {};
+function apT(key) { return String(((L && L.strengths) || {})[key] || ''); }
+function apUrl(id) { return D.urls.base + '/issue/' + id + '/proposal'; }
+function apWanted(i, res) {
+if (!D.proposals || !(D.urls && D.urls.base) || !i || !res || !res.editable) { return false; }
+if ((i.as || []).length) { return false; }
+var st = own(ST, i.st);
+return !(st && st.done);
+}
+function apForget(id) {
+delete AP[String(id)];
+delete AP_ASKED[String(id)];
+delete AP_WAITS[String(id)];
+}
+function apHere(id) { return alive() && String(currentIssue) === String(id); }
+function apTake(id, j) {
+AP_BUSY[id] = false;
+delete AP_ASKED[id];
+if (!apHere(id)) { return; }
+if (j && j.ok && j.counting) {
+AP_WAITS[id] = (AP_WAITS[id] || 0) + 1;
+if (AP_WAITS[id] <= 20) { setTimeout(function () { if (apHere(id)) { apLoad(id); } }, 3000); }
+}
+AP[id] = j || {};
+apDraw(id);
+}
+function apLoad(id) {
+if (AP_BUSY[id]) { return; }
+AP_BUSY[id] = true;
+ppQueue(function () { return $.getJSON(apUrl(id)); }).then(function (j) { apTake(id, j); }, function () {
+AP_BUSY[id] = false;
+AP[id] = { off: true };
+if (apHere(id)) { apDraw(id); }
+});
+}
+function apSend(id, body) {
+if (AP_BUSY[id]) { return; }
+AP_BUSY[id] = true;
+document.querySelectorAll('#pp-d-ap button').forEach(function (b) { b.disabled = true; });
+$.ajax({
+url: apUrl(id), type: 'POST', contentType: 'application/json', dataType: 'json',
+data: JSON.stringify(body), headers: { 'X-CSRF-TOKEN': CSRF }
+}).done(function (j) {
+if (j && j.ok && j.assigned) {
+AP_BUSY[id] = false;
+AP[id] = { off: true };
+if (!alive()) { return; }
+toast(apT('assigned').replace(':name', String(j.assigned.n || '')));
+if (apHere(id)) { apDraw(id); reloadIssue(id, undefined, false); }
+refreshData(true);
+return;
+}
+apTake(id, j);
+}).fail(function (xhr) {
+AP_BUSY[id] = false;
+if (!alive()) { return; }
+toast(xhrErr(xhr, ''), true);
+if (apHere(id)) { apForget(id); reloadIssue(id, undefined, false); apLoad(id); }
+});
+}
+function apButton(text, cls, run) {
+var b = document.createElement('button');
+b.type = 'button';
+b.className = cls;
+b.textContent = text;
+b.addEventListener('click', run);
+return b;
+}
+function apLine(cls, text) {
+var p = document.createElement('p');
+p.className = cls;
+p.textContent = text;
+return p;
+}
+function apDraw(id) {
+var box = document.getElementById('pp-d-ap');
+if (!box) { return; }
+var had = box.contains(document.activeElement);
+var a = AP[id];
+box.textContent = '';
+box.hidden = !a || !!a.off;
+if (box.hidden) { return; }
+if (a.counting) { box.appendChild(apLine('w', apT('counting'))); return; }
+var p = a.proposal;
+if (!p) { box.appendChild(apLine('w', apT('nobody'))); return; }
+box.appendChild(apLine('q', apT('ask').replace(':name', String(p.name || ''))));
+box.appendChild(apLine('w', (p.why || []).join(' / ')));
+var row = document.createElement('div');
+row.className = 'b';
+var no = function (reason) { apSend(id, { answer: 'no', user: p.user, reason: reason }); };
+if (AP_ASKED[id]) {
+row.appendChild(document.createTextNode(apT('why_no')));
+['busy', 'other_person', 'training', 'other'].forEach(function (r) {
+row.appendChild(apButton(apT('reason_' + r), 'bl-btn-sub', function () { no(r); }));
+});
+row.appendChild(apButton(apT('no_reason'), 'bl-btn-sub', function () { no(null); }));
+} else {
+row.appendChild(apButton(apT('yes'), 'bl-btn-main', function () { apSend(id, { answer: 'yes', user: p.user, updated_at: p.updated_at }); }));
+row.appendChild(apButton(apT('no'), 'bl-btn-sub', function () { AP_ASKED[id] = true; apDraw(id); }));
+}
+box.appendChild(row);
+if (had) { row.querySelector('button').focus(); }
+}
+function apRender(i, res) {
+var box = document.getElementById('pp-d-ap');
+if (!box) { return; }
+if (!apWanted(i, res)) {
+if (i) { apForget(i.id); }
+box.hidden = true;
+box.textContent = '';
+return;
+}
+var id = String(i.id);
+apDraw(id);
+if (AP[id] === undefined) { apLoad(id); }
 }
 var currentWiki = null;
 var WIKI_FOLD_KEY = userKey('wf');

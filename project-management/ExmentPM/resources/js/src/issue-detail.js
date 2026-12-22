@@ -108,6 +108,7 @@
             cmtPreviewOff();
             // the linked records are read again for an issue opened afresh
             rlForget(id);
+            apForget(id);
         }
         currentIssue = id;
         markRead(id, true);
@@ -471,6 +472,7 @@
 
         renderRelated(i, res);
         rlRender(i, res);   // the linked records of other tables
+        apRender(i, res);   // one person proposed while nobody is assigned
         renderIssueFiles(res);
         renderTimeline(res);
         renderQuickEdit(i, res);
