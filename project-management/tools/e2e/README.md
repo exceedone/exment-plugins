@@ -17,3 +17,5 @@ with [playwright-core](https://www.npmjs.com/package/playwright-core) and an ins
   (one request, `?pp_settings=1`) and its sections work; a direct link (`#settings`) and a pointer resting on
   the tab read it too. With `PM_MEMBER` / `PM_MEMBER_PASSWORD` (a member who may not manage): no tab, no pane,
   and the pane asked for alone is refused (403).
+- `pm-files-once.e2e.js <project code>`: the /files requests when an issue of many attachments and pictures is opened
+  (its own address, and in the panel from the list), by file and by address; `PM_CHANNEL=chrome` for Chrome.

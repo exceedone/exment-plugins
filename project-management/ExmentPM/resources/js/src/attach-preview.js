@@ -210,23 +210,35 @@
         }
         function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 
-        // the file's bytes, once per page (the card and the window share them)
+        // the file's bytes, once per page (the card and the window share them). One request a file: its
+        // size from the answer's Content-Length (no HEAD before it), and a card's file over PV_FOLD_BYTES
+        // let go after the headers (limit) - read whole only when its card is opened. What failed is not
+        // asked again by every drawing of the issue (it is asked again by a click: retry).
         var PV_BUF = {};
-        function pvLoad(href) {
+        var PV_FAILED = {};
+        function pvLoad(href, limit, retry) {
             if (PV_BUF[href]) { return PV_BUF[href]; }
+            if (PV_FAILED[href] && !retry) { return Promise.reject(PV_FAILED[href]); }
+            var stop = window.AbortController ? new AbortController() : null;
             // ?stream=1: a file of a cloud storage (S3) is sent through the server; the storage
             // does not let this page read it (CORS), so the redirect to it failed (an older Exment ignores the parameter)
-            PV_BUF[href] = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin' }).then(function (r) {
+            var asked = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin', signal: stop ? stop.signal : undefined }).then(function (r) {
                 if (!r.ok) { throw new Error(String(r.status)); }
                 var len = parseInt(r.headers.get('Content-Length') || '0', 10);
-                if (len > PV_MAX) { throw new Error('big'); }
+                if (len > PV_MAX) { if (stop) { stop.abort(); } throw new Error('big'); }
+                if (limit && len > limit) { if (stop) { stop.abort(); } throw new Error('fold'); }
                 return r.arrayBuffer();
             }).then(function (buf) {
                 if (buf.byteLength > PV_MAX) { throw new Error('big'); }
                 return buf;
             });
-            PV_BUF[href].catch(function () { delete PV_BUF[href]; });
-            return PV_BUF[href];
+            PV_BUF[href] = asked;
+            asked.catch(function (e) {
+                delete PV_BUF[href];
+                // a card folded for its size is read whole when it is opened: not a failure
+                if (!(e && e.message === 'fold')) { PV_FAILED[href] = e; }
+            });
+            return asked;
         }
         // draw a file into a box: everything (rows 0) or its start (rows n: lines, rows of the first sheet)
         function pvRender(bd, buf, kind, name, rows) {
@@ -292,9 +304,24 @@
             return lines.slice(0, rows).join('\n') + (lines.length > rows ? '\n…' : '');
         }
         function pvFail(bd, e) { pvMsg(bd, e && e.message === 'big' ? P().L.pv_big : P().L.pv_fail); }
+        // A picture is shown from its own address (/files/<uuid>), as the issue's list and the comments show it:
+        // one request for the browser whatever shows it - not a second one through the server (?stream=1),
+        // which only a file whose bytes this page reads (text, a sheet, a document, a PDF) needs.
+        function pvPicture(bd, href, name, lazy) {
+            bd.textContent = '';
+            var el = document.createElement('img');
+            el.className = 'pp-pvimg';
+            if (lazy) { el.loading = 'lazy'; }
+            el.decoding = 'async';
+            el.alt = name;
+            el.onerror = function () { pvMsg(bd, P().L.pv_fail); };
+            el.src = href;
+            bd.appendChild(el);
+        }
         function pvOpen(href, name) {
             var bd = pvBox(name, href);
-            pvLoad(href).then(function (buf) { pvRender(bd, buf, pvKind(name), name, 0); }).catch(function (e) { pvFail(bd, e); });
+            if (pvKind(name) === 'image') { pvPicture(bd, href, name, false); return; }
+            pvLoad(href, 0, true).then(function (buf) { pvRender(bd, buf, pvKind(name), name, 0); }).catch(function (e) { pvFail(bd, e); });
         }
 
         // the card under a link: its start, 「▼ 開く」 for all of it here, 「⤢ 大きく見る」 for the window.
@@ -308,7 +335,8 @@
                 PV_SEEN.unobserve(en.target);
                 pvCardFill(en.target, false);
             });
-        }, { rootMargin: '200px' }) : null;
+        // read when the card itself is on the screen (no margin ahead: it is a whole file through the server)
+        }, { rootMargin: '0px' }) : null;
         function pvCard(href, name, folded) {
             var card = document.createElement('div');
             card.className = 'pp-pvcard pp-pvskip' + (folded ? ' folded' : '');
@@ -327,19 +355,16 @@
             var bd = card.querySelector('.pp-pvc-bd');
             var href = card.getAttribute('data-pv-url'), name = card.getAttribute('data-pv-name');
             bd.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-            var go = function () {
-                pvLoad(href).then(function (buf) {
-                    if (!all && buf.byteLength > PV_FOLD_BYTES) { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; return; }
-                    pvRender(bd, buf, pvKind(name), name, all ? 0 : 10);
-                }).catch(function (e) { pvFail(bd, e); });
-            };
-            // the size first when it is told, so a big file is not read for a folded card
-            if (all) { go(); return; }
-            fetch(href, { method: 'HEAD', credentials: 'same-origin' }).then(function (r) {
-                var len = parseInt(r.headers.get('Content-Length') || '0', 10);
-                if (len > PV_FOLD_BYTES) { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; return; }
-                go();
-            }).catch(go);
+            if (pvKind(name) === 'image') { pvPicture(bd, href, name, true); return; }
+            var fold = function () { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; };
+            // one request: a big file is let go after its headers and the card folded (before, a HEAD first)
+            pvLoad(href, all ? 0 : PV_FOLD_BYTES, all).then(function (buf) {
+                if (!all && buf.byteLength > PV_FOLD_BYTES) { fold(); return; }
+                pvRender(bd, buf, pvKind(name), name, all ? 0 : 10);
+            }).catch(function (e) {
+                if (e && e.message === 'fold') { fold(); return; }
+                pvFail(bd, e);
+            });
         }
         // a picture of the same file already drawn beside the link (the issue's list: a.th next to a.n)
         function pvHasPicture(a) {
