@@ -44,7 +44,23 @@ namespace Illuminate\Support\Facades {
                 throw new \RuntimeException('no cache');
             }
 
+            $GLOBALS['t']['reads'] = ($GLOBALS['t']['reads'] ?? 0) + 1;
+
             return array_key_exists($key, $GLOBALS['t']['cache']) ? $GLOBALS['t']['cache'][$key] : $default;
+        }
+
+        public static function many(array $keys)
+        {
+            if ($GLOBALS['t']['fails']) {
+                throw new \RuntimeException('no cache');
+            }
+            $GLOBALS['t']['reads'] = ($GLOBALS['t']['reads'] ?? 0) + 1;
+            $out = [];
+            foreach ($keys as $key) {
+                $out[$key] = $GLOBALS['t']['cache'][$key] ?? null;
+            }
+
+            return $out;
         }
 
         public static function put($key, $value, $ttl = null)
@@ -243,6 +259,17 @@ namespace App\Plugins\ExmentPM {
         public static function get($projectId = null)
         {
             return intval($GLOBALS['t']['saves'][$projectId ?? 'all'] ?? 0);
+        }
+
+        public static function many(array $projectIds)
+        {
+            $GLOBALS['t']['gen_many'] = ($GLOBALS['t']['gen_many'] ?? 0) + 1;
+            $out = [];
+            foreach ($projectIds as $id) {
+                $out[intval($id)] = static::get(intval($id));
+            }
+
+            return $out;
         }
     }
     class PortalDefinition
@@ -562,6 +589,18 @@ STUBS
     $GLOBALS['t']['saves'][22] = 5;
     $cache::put($project, $parts(), $json, [21]);
     $check($cache::get($project, $parts()) === $json, 'a project the copy shows nothing of does not matter');
+    // the numbers of the other projects: read together, once for put() and once for get()
+    $GLOBALS['t']['gen_many'] = 0;
+    $cache::put($project, $parts(), $json, [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]);
+    $check($GLOBALS['t']['gen_many'] === 1, 'put(): the numbers of eleven other projects in one read', $GLOBALS['t']['gen_many']);
+    $GLOBALS['t']['gen_many'] = 0;
+    $check($cache::get($project, $parts()) === $json && $GLOBALS['t']['gen_many'] === 1, 'get(): and in one read again', $GLOBALS['t']['gen_many']);
+    $GLOBALS['t']['saves'][31] = 2;
+    $check($cache::get($project, $parts()) === null && $cache::$why === 'key-changed:other-project', 'the last of them saved: key-changed:other-project');
+    // the seven numbers of the parts: one read of the store, not seven
+    $GLOBALS['t']['reads'] = 0;
+    $cache::parts($project, $stamp, ['pm_issue', 'project']);
+    $check($GLOBALS['t']['reads'] === 1, 'parts(): the seven numbers in one read of the store (was 7)', $GLOBALS['t']['reads']);
 
     // ---- a person's copy
     $keep();

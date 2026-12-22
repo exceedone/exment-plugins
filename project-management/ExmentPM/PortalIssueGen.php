@@ -15,21 +15,63 @@ use Illuminate\Support\Facades\DB;
  * edits fall in the same second (Surface, exment-plugins #358). This number does not depend on time.
  *
  * Bumped from PluginEvent::registerGuards(), which listens to every save of a custom value: the
- * screen, the API, an import, a sync, a command. Kept in the cache without an end; when the cache is
- * cleared it starts again from 0, which only makes the costly reads read again once.
+ * screen, the API, an import, a sync, a command. When the cache is cleared it starts again from 0,
+ * which only makes the costly reads read again once.
+ *
+ * Read once a request: a project's page asks for the number of its own project and of every other
+ * project it shows issues of (children, related issues) - read one by one, a dozen reads of the
+ * store each time. They are read together (one round trip: Cache::many) and kept for the rest of
+ * the request. A number never raised was not in the store at all, so every request missed it again:
+ * the first reading puts it there (0, for SEED_SECONDS - Cache::add, which does not overwrite a
+ * number raised in between on a store that adds at once: Redis, the database, memcached).
  */
 class PortalIssueGen
 {
+    /**
+     * How long a 0 put by a reading is kept. A number raised keeps this end (the stores keep the
+     * time of a key they count up); when it ends the number starts from 0 again, which is safe:
+     * what was kept under the old numbers (a day at most: pmCached) is gone by then.
+     */
+    const SEED_SECONDS = 2592000;
+
+    /** @var array<string, int> key => the number read (or raised) in this request */
+    protected static $memo = [];
+
+    /** @var \WeakReference<object>|null the request the numbers were read in */
+    protected static $memoRequest = null;
+
+    /** @var float when the first number of $memo was read */
+    protected static $memoAt = 0.0;
+
     /**
      * The number of a project (or of all the issues: null).
      */
     public static function get(?int $projectId = null): int
     {
-        try {
-            return intval(Cache::get(static::key($projectId), 0));
-        } catch (\Throwable $e) {
-            return 0;
+        $key = static::key($projectId);
+
+        return static::read([$key])[$key] ?? 0;
+    }
+
+    /**
+     * The numbers of several projects, by id: one read of the store for those not read yet.
+     *
+     * @param array<int, int|string> $projectIds
+     * @return array<int, int>
+     */
+    public static function many(array $projectIds): array
+    {
+        $keys = [];
+        foreach ($projectIds as $id) {
+            $keys[intval($id)] = static::key(intval($id));
         }
+        $read = static::read(array_values($keys));
+        $out = [];
+        foreach ($keys as $id => $key) {
+            $out[$id] = $read[$key] ?? 0;
+        }
+
+        return $out;
     }
 
     /**
@@ -56,12 +98,95 @@ class PortalIssueGen
         }
     }
 
+    /** Forgets the numbers read in this request (the tests; a long command that waits for others). */
+    public static function forgetRead(): void
+    {
+        static::$memo = [];
+        static::$memoRequest = null;
+        static::$memoAt = 0.0;
+    }
+
     protected static function bump(?int $projectId): void
     {
         $key = static::key($projectId);
-        if (Cache::increment($key) === false) {
+        $value = Cache::increment($key);
+        if ($value === false) {
             Cache::forever($key, 1);
+            $value = 1;
         }
+        // read again in this request: the number as it is now
+        if (static::current()) {
+            static::$memo[$key] = intval($value);
+        }
+    }
+
+    /**
+     * @param array<int, string> $keys
+     * @return array<string, int>
+     */
+    protected static function read(array $keys): array
+    {
+        $memo = static::current();
+        $out = [];
+        $ask = [];
+        foreach (array_unique($keys) as $key) {
+            if ($memo && array_key_exists($key, static::$memo)) {
+                $out[$key] = static::$memo[$key];
+            } else {
+                $ask[] = $key;
+            }
+        }
+        if ($ask === []) {
+            return $out;
+        }
+        try {
+            $found = count($ask) === 1 ? [$ask[0] => Cache::get($ask[0])] : (array) Cache::many($ask);
+            foreach ($ask as $key) {
+                $value = $found[$key] ?? null;
+                if ($value === null && !Cache::add($key, 0, static::SEED_SECONDS)) {
+                    // raised (or put) by another request in between
+                    $value = Cache::get($key);
+                }
+                $out[$key] = intval($value ?? 0);
+                if ($memo) {
+                    static::$memo[$key] = $out[$key];
+                }
+            }
+        } catch (\Throwable $e) {
+            // no working store: 0, read again next time
+            foreach ($ask as $key) {
+                $out[$key] = $out[$key] ?? 0;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether the numbers kept are this request's (and may be kept further): the same request
+     * object. A command or a queue's worker keeps one request for all its work, so there they are
+     * kept a second at most - a worker must see what other processes raised.
+     */
+    protected static function current(): bool
+    {
+        try {
+            $request = app('request');
+            $console = app()->runningInConsole();
+        } catch (\Throwable $e) {
+            return false;
+        }
+        if (!is_object($request)) {
+            return false;
+        }
+        $now = microtime(true);
+        $same = static::$memoRequest !== null && static::$memoRequest->get() === $request;
+        if (!$same || ($console && $now - static::$memoAt > 1.0)) {
+            static::$memo = [];
+            static::$memoRequest = \WeakReference::create($request);
+            static::$memoAt = $now;
+        }
+
+        return true;
     }
 
     protected static function key(?int $projectId): string

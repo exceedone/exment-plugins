@@ -382,7 +382,18 @@ class PortalPayloadCache
         }
         try {
             $pid = intval($project->id);
-            // the numbers live in the store the copy lives in: no working store, no copy
+            // the numbers live in the store the copy lives in: no working store, no copy. Read
+            // together (one round trip of the store, not seven)
+            $gen = static::numbers([
+                'records' => 'project:' . $pid,
+                'marks' => 'project-marks:' . $pid,
+                'changes' => 'project-changes:' . $pid,
+                'people' => 'people',
+                'masters' => 'masters',
+                'mine' => 'user:' . $me,
+                'mine-here' => 'user:' . $me . ':' . $pid,
+            ]);
+
             return [
                 'site' => strval(DB::connection()->getDatabaseName()),
                 'plugin' => static::version(),
@@ -392,13 +403,13 @@ class PortalPayloadCache
                 'zone' => PortalTime::differs() ? PortalTime::now()->format('P') : '',
                 'day' => strval(PortalTime::today()),
                 'stamp' => $projectStamp,
-                'records' => strval(Cache::get(static::genKey('project:' . $pid), 0)),
-                'marks' => strval(Cache::get(static::genKey('project-marks:' . $pid), 0)),
-                'changes' => strval(Cache::get(static::genKey('project-changes:' . $pid), 0)),
-                'people' => strval(Cache::get(static::genKey('people'), 0)),
-                'masters' => strval(Cache::get(static::genKey('masters'), 0)),
-                'mine' => strval(Cache::get(static::genKey('user:' . $me), 0)),
-                'mine-here' => strval(Cache::get(static::genKey('user:' . $me . ':' . $pid), 0)),
+                'records' => $gen['records'],
+                'marks' => $gen['marks'],
+                'changes' => $gen['changes'],
+                'people' => $gen['people'],
+                'masters' => $gen['masters'],
+                'mine' => $gen['mine'],
+                'mine-here' => $gen['mine-here'],
                 'shares' => static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes),
                 'roles' => static::rowsStamp('role_group_user_organizations'),
                 'role-rights' => static::rowsStamp('role_group_permissions'),
@@ -449,9 +460,11 @@ class PortalPayloadCache
                     $moved[] = $name;
                 }
             }
-            // the other projects this copy shows issues of
-            foreach ((array) ($kept['others'] ?? []) as $other => $saves) {
-                if (PortalIssueGen::get(intval($other)) !== intval($saves)) {
+            // the other projects this copy shows issues of (their numbers read together)
+            $others = (array) ($kept['others'] ?? []);
+            $now = $others === [] ? [] : PortalIssueGen::many(array_keys($others));
+            foreach ($others as $other => $saves) {
+                if (intval($now[intval($other)] ?? 0) !== intval($saves)) {
                     $moved[] = 'other-project';
                     break;
                 }
@@ -492,12 +505,14 @@ class PortalPayloadCache
 
                 return false;
             }
-            $saves = [];
+            $ids = [];
             foreach (array_slice(array_values(array_unique(array_map('intval', $others))), 0, 200) as $other) {
                 if ($other > 0 && $other !== intval($project->id)) {
-                    $saves[$other] = PortalIssueGen::get($other);
+                    $ids[] = $other;
                 }
             }
+            // their numbers read together (one round trip), as get() reads them
+            $saves = $ids === [] ? [] : PortalIssueGen::many($ids);
             $stored = Cache::put(static::key($project), ['parts' => $parts, 'others' => $saves, 'gz' => $gz, 'z' => $body], static::seconds());
             if ($stored === false) {
                 static::$why = 'store-failed';
@@ -769,6 +784,27 @@ class PortalPayloadCache
     protected static function key($project): string
     {
         return 'pmportal_payload:' . md5(DB::connection()->getDatabaseName() . '|' . \Exment::getUserId() . '|' . $project->id);
+    }
+
+    /**
+     * The numbers by the names of the parts: '0' for a number never raised. One read of the store.
+     *
+     * @param array<string, string> $names part => the name of its number (genKey)
+     * @return array<string, string>
+     */
+    protected static function numbers(array $names): array
+    {
+        $keys = [];
+        foreach ($names as $part => $name) {
+            $keys[$part] = static::genKey($name);
+        }
+        $found = (array) Cache::many(array_values(array_unique($keys)));
+        $out = [];
+        foreach ($keys as $part => $key) {
+            $out[$part] = strval($found[$key] ?? 0);
+        }
+
+        return $out;
     }
 
     protected static function genKey(string $name): string

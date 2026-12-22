@@ -370,6 +370,10 @@ jobs:
       # a person's copy is never another's, nothing kept without a working cache
       - name: Kept project data (ExmentPM)
         run: php project-management/tools/test-pm-payload-cache.php
+      # the number of saves of a project's issues: put in the store at its first reading, the numbers of
+      # several projects read together, once a request
+      - name: Number of saves read once (ExmentPM)
+        run: php project-management/tools/test-pm-issue-gen.php
 
       # The morning digest of each person (ExmentPM, plain PHP)
       - name: Morning digest (ExmentPM)
