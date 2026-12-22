@@ -633,9 +633,73 @@
             </div>
         </section>
 
-        {{-- the settings pane (its markup and script) is not part of a light page --}}
+        {{-- the settings pane (its markup and script) is not part of a light page. Read when the tab is first
+             shown (settings_url: show?pp_settings=1, its manager's only), or when a pointer rests on the tab;
+             without settings_url (exment.pmportal.lazy_settings false) it comes with the page, as before. --}}
         @if($canManage && empty($light))
+        @if(!empty($settings_url))
+        <section class="bl-screen" id="pp-settings" data-pp-lazy="{{ $settings_url }}">
+            <div class="pp-set-spin" style="padding:24px;"><i class="fa fa-spinner fa-spin"></i> {{ $lang['m_loading'] }}</div>
+        </section>
+        <script>(function () {
+            var host = document.getElementById('pp-settings');
+            if (!host || !host.getAttribute('data-pp-lazy')) { return; }
+            var url = host.getAttribute('data-pp-lazy');
+            var busy = false;
+            function fail() {
+                busy = false;
+                var spin = host.querySelector('.pp-set-spin');
+                if (spin) { spin.textContent = @json(\App\Plugins\ExmentPM\PortalDefinition::trans('hc_fail')); }
+            }
+            // the pane's markup in place of the waiting line, its style before it, its script run after it
+            function fill(html) {
+                var tpl = document.createElement('template');
+                tpl.innerHTML = html;
+                var pane = tpl.content.querySelector('#pp-settings');
+                if (!pane || document.getElementById('pp-settings') !== host) { fail(); return; }
+                tpl.content.querySelectorAll('style').forEach(function (st) { host.parentNode.insertBefore(st, host); });
+                host.removeAttribute('data-pp-lazy');
+                host.innerHTML = '';
+                while (pane.firstChild) { host.appendChild(pane.firstChild); }
+                var after = host;
+                tpl.content.querySelectorAll('script').forEach(function (old) {
+                    var run = document.createElement('script');
+                    run.text = old.textContent;
+                    after.parentNode.insertBefore(run, after.nextSibling);
+                    after = run;
+                });
+            }
+            function load() {
+                if (busy || !host.getAttribute('data-pp-lazy')) { return; }
+                busy = true;
+                var spin = host.querySelector('.pp-set-spin');
+                if (spin) { spin.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ' + @json($lang['m_loading']); }
+                fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) {
+                    if (!r.ok || r.headers.get('X-PP-Settings') !== '1') { throw new Error(String(r.status)); }
+                    return r.text();
+                }).then(fill, fail);
+            }
+            if (host.classList.contains('on')) { load(); }
+            var watch = new MutationObserver(function () {
+                if (document.getElementById('pp-settings') !== host || !host.getAttribute('data-pp-lazy')) { watch.disconnect(); return; }
+                if (host.classList.contains('on')) { load(); }
+            });
+            watch.observe(host, { attributes: true, attributeFilter: ['class'] });
+            // read ahead while a pointer rests on the tab; a click on the tab tries again after a failure
+            document.querySelectorAll('[data-scr="settings"]').forEach(function (tab) {
+                tab.addEventListener('pointerenter', load, { once: true });
+            });
+            document.addEventListener('click', function onTab(ev) {
+                if (document.getElementById('pp-settings') !== host || !host.getAttribute('data-pp-lazy')) {
+                    document.removeEventListener('click', onTab);
+                    return;
+                }
+                if (ev.target && ev.target.closest && ev.target.closest('[data-scr="settings"]')) { setTimeout(load, 0); }
+            });
+        })();</script>
+        @else
         @include(\App\Plugins\ExmentPM\PortalDefinition::view('_settings'))
+        @endif
         @endif
 
     </div>

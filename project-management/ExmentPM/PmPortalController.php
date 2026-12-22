@@ -648,6 +648,10 @@ class PmPortalController extends AdminControllerBase
         if ($request->query('pp_shell') === '1') {
             return $this->lightShellPage($project);
         }
+        // The settings tab's pane, asked for when the tab is first shown (index.blade.php): its manager's only.
+        if ($request->query('pp_settings') === '1') {
+            return $this->settingsPane($project);
+        }
         // One issue alone, for the panel an issue opens in (issue-panel.js): the light page.
         $lightRef = $request->query('pp_issue');
         if (is_scalar($lightRef) && trim(strval($lightRef)) !== '') {
@@ -704,11 +708,47 @@ class PmPortalController extends AdminControllerBase
             // exment.pmportal.early_details false switches it off.
             'early_details' => (config('exment.pmportal.early_details', true) && intval(config('exment.pmportal.embed_details', 0)) <= 0)
                 ? PortalDefinition::url($project->id) : null,
+            // the settings tab's pane, read when the tab is first shown (settingsPane); null: in the page
+            'settings_url' => static::settingsLazy() ? PortalDefinition::projectUrl($project) . '?pp_settings=1' : null,
         ])->render();
         PortalTiming::mark('render');
         PortalTiming::send();
 
         return $this->AdminContent($content)->body($html);
+    }
+
+    /**
+     * Whether the settings tab's pane is read when the tab is first shown, not with the page
+     * (exment.pmportal.lazy_settings, on by default). The pane (its markup, its words and its script, about
+     * 200 KB) and the reads behind it (the master lists, the columns of every table) were part of every page
+     * of a project its manager opened, although the tab is seldom opened.
+     */
+    public static function settingsLazy(): bool
+    {
+        return (bool) config('exment.pmportal.lazy_settings', true);
+    }
+
+    /**
+     * The settings tab's pane alone (show?pp_settings=1): the same markup and script the page carried, for
+     * the project's manager only - anybody else is refused, as the tab is not theirs. Built from the
+     * project's data as the page has it (the copy kept for this person, else built).
+     *
+     * @param \Exceedone\Exment\Model\CustomValue $project
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected function settingsPane($project)
+    {
+        if (!PortalMembership::canManage($project)) {
+            return response('', 403, ['Cache-Control' => 'no-store, private']);
+        }
+        list($payload) = $this->wholePayload($project);
+        $html = view(PortalDefinition::view('_settings'), [
+            'payload' => $payload,
+            'schedule_url' => (PortalSchedule::enabled() ? PortalDefinition::url($project->id, 'schedules') : null),
+            'reminder_url' => ((PortalReminder::enabled() && PortalReminderRules::exists()) ? PortalDefinition::url($project->id, 'reminder') : null),
+        ])->render();
+
+        return response($html, 200, ['Cache-Control' => 'no-store, private', 'X-PP-Settings' => '1']);
     }
 
     /**
