@@ -322,18 +322,37 @@ class PortalI18n
         try {
             $stamp = [strval(\Exment::getUserId()), static::locale()];
             $roles = PortalDefinition::tableRoles();
+            // the master tables in one query (UNION ALL; four before), the issues' columns in one (two before):
+            // the light page of an issue draws these names each time it is opened
+            $union = null;
+            $masters = [];
+            $columnsOf = null;
             foreach (array_merge(static::MASTER_ROLES, ['issue_table']) as $role) {
                 $table = isset($roles[$role]) ? \Exceedone\Exment\Model\CustomTable::getEloquent($roles[$role]) : null;
                 if (!is_object($table)) {
                     continue;
                 }
                 if ($role === 'issue_table') {
-                    $stamp[] = 'c' . strval(\Exceedone\Exment\Model\CustomColumn::where('custom_table_id', $table->id)->max('updated_at'))
-                        . '/' . \Exceedone\Exment\Model\CustomColumn::where('custom_table_id', $table->id)->count();
+                    $columnsOf = $table;
                     continue;
                 }
-                $row = \Illuminate\Support\Facades\DB::table(getDBTableName($table))->selectRaw('count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')->first();
+                $query = \Illuminate\Support\Facades\DB::table(getDBTableName($table))
+                    ->selectRaw(count($masters) . ' as pm_i, count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del');
+                $union = $union === null ? $query : $union->unionAll($query);
+                $masters[] = $role;
+            }
+            $rows = [];
+            foreach ($union === null ? [] : $union->get() as $row) {
+                $rows[intval($row->pm_i)] = $row;
+            }
+            foreach ($masters as $i => $role) {
+                $row = $rows[$i] ?? null;
                 $stamp[] = $role . ':' . intval($row->pm_n ?? 0) . '/' . strval($row->pm_at ?? '') . '/' . strval($row->pm_del ?? '');
+            }
+            if ($columnsOf !== null) {
+                $row = \Exceedone\Exment\Model\CustomColumn::where('custom_table_id', $columnsOf->id)->toBase()
+                    ->selectRaw('count(*) as pm_n, max(updated_at) as pm_at')->first();
+                $stamp[] = 'c' . strval($row->pm_at ?? '') . '/' . intval($row->pm_n ?? 0);
             }
             $cacheKey = 'pmportal_names:' . md5(\Illuminate\Support\Facades\DB::connection()->getDatabaseName() . '|' . implode('|', $stamp));
             $kept = \Illuminate\Support\Facades\Cache::get($cacheKey);

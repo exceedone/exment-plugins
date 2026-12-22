@@ -1490,7 +1490,10 @@ test('what a request costs before its own work is in the Server-Timing header; t
     const i18n = read(path.join(PM, 'PortalI18n.php'));
     const names = i18n.slice(i18n.indexOf('public static function masterNames(): array'), i18n.indexOf('protected static function readMasterNames(): array'));
     assert.ok(names.indexOf('strval(\\Exment::getUserId())') > 0 && names.indexOf('static::locale()') > 0, 'a reader\'s own copy, for a language');
-    assert.ok(names.indexOf("selectRaw('count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')") > 0 && names.indexOf('addMinutes(10)') > 0, 'a change of a master table is seen at once');
+    assert.ok(names.indexOf("' as pm_i, count(*) as pm_n, max(updated_at) as pm_at, max(deleted_at) as pm_del')") > 0 && names.indexOf('addMinutes(10)') > 0, 'a change of a master table is seen at once');
+    // the master tables in one query (UNION ALL), the issues' columns in one: two queries, not six
+    assert.ok(names.indexOf('->unionAll($query)') > 0 && names.indexOf("selectRaw('count(*) as pm_n, max(updated_at) as pm_at')") > 0
+        && names.indexOf('->count()') < 0 && names.indexOf("->max('updated_at')") < 0, 'the stamp of the names in two queries');
     assert.ok(ctl.indexOf("config('exment.pmportal.embed_details', 0)") > 0, 'the page carries no issue screen (description, comments): the list asks for those of its rows');
 });
 
