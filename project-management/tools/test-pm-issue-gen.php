@@ -10,7 +10,7 @@
 //   - the numbers of several projects are read in one round trip (many), and a number read once
 //     in a request is not read again in it
 //   - a save in this request is seen by the readings after it; a new request reads again; a
-//     command keeps what it read a second at most
+//     command or a worker reads each time
 //   - a number raised in between is not put back to 0; without a working store: 0, nothing kept
 
 namespace {
@@ -165,6 +165,15 @@ namespace {
     {
         return is_array($array) && array_key_exists($key, $array) ? $array[$key] : $default;
     }
+    // an issue as the listener hands it over (made here: the stand-in carries the name of the real class)
+    $GLOBALS['g']['issue'] = function ($projectId, $from = null) {
+        $m = new \Exceedone\Exment\Model\CustomValue();
+        $m->custom_table = (object) ['table_name' => 'pm_issue'];
+        $m->parent_id = $projectId;
+        $m->original = $from;
+
+        return $m;
+    };
 }
 STUBS
     );
@@ -202,12 +211,7 @@ STUBS
         $gen::get(20);
     };
     $issue = function ($projectId, $from = null) {
-        $m = new \Exceedone\Exment\Model\CustomValue();
-        $m->custom_table = (object) ['table_name' => 'pm_issue'];
-        $m->parent_id = $projectId;
-        $m->original = $from;
-
-        return $m;
+        return call_user_func($GLOBALS['g']['issue'], $projectId, $from);
     };
 
     // ---- a number never raised
@@ -250,9 +254,10 @@ STUBS
     $request();
     $check($gen::get(24) === 0, 'a command reads the number');
     $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:24'] = 3;
-    $check($gen::get(24) === 0, 'and keeps it within the second');
-    usleep(1100000);
-    $check($gen::get(24) === 3, 'not longer: a worker sees what other processes raised');
+    $count();
+    $check($gen::get(24) === 3 && $GLOBALS['g']['trips'] === 1, 'and reads it again each time: a worker sees what other processes raised, or a cache emptied');
+    $gen::changed($issue(24));
+    $check($gen::get(24) === 4, 'its own save too');
     $GLOBALS['g']['console'] = false;
 
     // ---- raised in between

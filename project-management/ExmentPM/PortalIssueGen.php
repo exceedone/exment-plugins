@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  * Read once a request: a project's page asks for the number of its own project and of every other
  * project it shows issues of (children, related issues) - read one by one, a dozen reads of the
  * store each time. They are read together (one round trip: Cache::many) and kept for the rest of
- * the request. A number never raised was not in the store at all, so every request missed it again:
+ * the web request (a command or a worker reads them each time). A number never raised was not in the store at all, so every request missed it again:
  * the first reading puts it there (0, for SEED_SECONDS - Cache::add, which does not overwrite a
  * number raised in between on a store that adds at once: Redis, the database, memcached).
  */
@@ -39,9 +39,6 @@ class PortalIssueGen
 
     /** @var \WeakReference<object>|null the request the numbers were read in */
     protected static $memoRequest = null;
-
-    /** @var float when the first number of $memo was read */
-    protected static $memoAt = 0.0;
 
     /**
      * The number of a project (or of all the issues: null).
@@ -103,7 +100,6 @@ class PortalIssueGen
     {
         static::$memo = [];
         static::$memoRequest = null;
-        static::$memoAt = 0.0;
     }
 
     protected static function bump(?int $projectId): void
@@ -163,9 +159,9 @@ class PortalIssueGen
     }
 
     /**
-     * Whether the numbers kept are this request's (and may be kept further): the same request
-     * object. A command or a queue's worker keeps one request for all its work, so there they are
-     * kept a second at most - a worker must see what other processes raised.
+     * Whether the numbers kept are this request's (and may be kept further): a web request, the same
+     * request object. A command or a queue's worker keeps one request object for all its work and
+     * must see what other processes raised (or a cache emptied in between): it reads each time.
      */
     protected static function current(): bool
     {
@@ -173,17 +169,18 @@ class PortalIssueGen
             $request = app('request');
             $console = app()->runningInConsole();
         } catch (\Throwable $e) {
+            $request = null;
+            $console = true;
+        }
+        if ($console || !is_object($request)) {
+            static::$memo = [];
+            static::$memoRequest = null;
+
             return false;
         }
-        if (!is_object($request)) {
-            return false;
-        }
-        $now = microtime(true);
-        $same = static::$memoRequest !== null && static::$memoRequest->get() === $request;
-        if (!$same || ($console && $now - static::$memoAt > 1.0)) {
+        if (static::$memoRequest === null || static::$memoRequest->get() !== $request) {
             static::$memo = [];
             static::$memoRequest = \WeakReference::create($request);
-            static::$memoAt = $now;
         }
 
         return true;

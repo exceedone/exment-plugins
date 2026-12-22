@@ -186,9 +186,9 @@ try {
     $queries = 0;
     $names = \App\Plugins\ExmentPM\PortalI18n::masterNames();
     $stampQueries = $queries;
-    $read = (function () {
-        return static::readMasterNames();
-    })->bindTo(null, \App\Plugins\ExmentPM\PortalI18n::class)();
+    $readNames = new \ReflectionMethod(\App\Plugins\ExmentPM\PortalI18n::class, 'readMasterNames');
+    $readNames->setAccessible(true);
+    $read = $readNames->invoke(null);
     ok($stampQueries <= 2, 'the master names, kept: ' . $stampQueries . ' queries (6 before)', strval($stampQueries));
     ok($names === $read, 'and the same names as read from the rows', json_encode([$names, $read]));
 } catch (\Throwable $e) {
