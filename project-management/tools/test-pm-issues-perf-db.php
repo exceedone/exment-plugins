@@ -284,7 +284,9 @@ function pm_perf_open($project, bool $old = false): array
 
     $page = $out[0];
     // the time of building; the issue screens the old page carried (the same data, asked for by the list)
-    unset($page['now'], $page['details'], $page['features']['embedded']);
+    // (and the project's stamp: each build here starts with the cache emptied, and the number of saves in it
+    // starts again from the time - PortalIssueGen::seed - so it is another number each time)
+    unset($page['now'], $page['details'], $page['features']['embedded'], $page['stamp']);
 
     return ['ms' => $ms, 'queries' => $count, 'bytes' => strlen($out[1]), 'timing' => PortalTiming::header(), 'sql' => $sql,
         'rows' => count((array) array_get($out[0], 'issues', [])), 'page' => json_encode($page, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR)];

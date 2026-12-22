@@ -679,6 +679,176 @@ try {
         ok($strip($kept) === $strip($fresh), 'the shares of their issue taken away (SQL): their home at once the same as read afresh (the issue '
             . (in_array(intval($task->id), $ids($fresh['tabs']['assigned']), true) ? 'still theirs through the project' : 'gone') . ')');
     }
+
+    // ---- the keys only go forward: a row deleted for good takes the newest id back (207, rc.12)
+    // Somebody else writes c0, c1, c2 on an issue; the reader opens the home after each step. The feed
+    // (最近の更新) must show the comments that are there, never one deleted for good.
+    if ($editorLogin !== null) {
+        $feedIssue = $issueTable->getValueModel();
+        $feedIssue->parent_type = $projectTable->table_name;
+        $feedIssue->parent_id = $projects[0]->id;
+        $feedIssue->setValue(array_filter([array_get($is, 'subject') => 'feed keys', array_get($is, 'status') => $statusIds[$projects[0]->id][0] ?? null]));
+        $feedIssue->save();
+        $tag = 'fwd' . substr(md5(microtime()), 0, 6);
+        $feedTags = function (array $d) use ($tag) {
+            $out = [];
+            foreach ((array) ($d['feed'] ?? []) as $entry) {
+                if (preg_match('/' . $tag . '-(c\d)/', strval($entry['extra'] ?? ''), $m)) {
+                    $out[] = $m[1];
+                }
+            }
+            sort($out);
+            return $out;
+        };
+        $as = function ($who) use ($guard) {
+            \Illuminate\Support\Facades\Auth::guard($guard)->setUser($who);
+            \Exceedone\Exment\Model\System::clearRequestSession();
+        };
+        $written = [];
+        $write = function (string $name) use ($commentModel, $issueTable, $feedIssue, $tag, $as, $editorLogin, $login, &$written) {
+            $as($editorLogin);
+            $c = new $commentModel();
+            $c->parent_type = $issueTable->table_name;
+            $c->parent_id = $feedIssue->id;
+            $c->setValue('comment_detail', $tag . '-' . $name);
+            $c->save();
+            $as($login);
+            $written[$name] = intval($c->id);
+        };
+        $find = function (string $name) use ($commentModel, &$written) {
+            return $commentModel::withTrashed()->find($written[$name]);
+        };
+        // the project's feed ({id}/feed), as its page asks for it
+        $projectFeedTags = function ($projectId, string $prefix) {
+            \Exceedone\Exment\Model\System::clearRequestSession();
+            $request = \Illuminate\Http\Request::create('/feed', 'GET', ['limit' => 30]);
+            $text = strval(app(\App\Plugins\ExmentPM\PmPortalController::class)->projectFeed($request, $projectId)->getContent());
+            preg_match_all('/' . $prefix . '-([cd]\d)/', $text, $m);
+            $out = array_values(array_unique($m[1]));
+            sort($out);
+            return $out;
+        };
+        $step = function (string $label, array $expect) use ($feedTags, $projectFeedTags, $feedIssue, $tag) {
+            $kept = $feedTags(pm_hc_dashboard());
+            ok($kept === $expect, 'the home\'s feed after ' . $label . ': ' . json_encode($kept), json_encode(['expected' => $expect, 'shown' => $kept]));
+            $pf = $projectFeedTags($feedIssue->parent_id, $tag);
+            ok($pf === $expect, 'the project\'s feed after ' . $label . ': ' . json_encode($pf), json_encode(['expected' => $expect, 'shown' => $pf]));
+        };
+        pm_hc_dashboard();
+        $write('c0');
+        $step('c0 written', ['c0']);
+        $write('c1');
+        $step('c1 written', ['c0', 'c1']);
+        $write('c2');
+        $step('c2 written', ['c0', 'c1', 'c2']);
+        $find('c2')->delete();
+        $find('c1')->delete();
+        $step('c2 and c1 deleted', ['c0']);
+        $find('c1')->restore();
+        $step('c1 restored', ['c0', 'c1']);
+        $find('c2')->forceDelete();
+        $step('c2 deleted for good', ['c0', 'c1']);
+        $find('c0')->delete();
+        $step('c0 deleted', ['c1']);
+        $find('c0')->forceDelete();
+        $step('c0 deleted for good (the newest id and its history go back)', ['c1']);
+
+        // a number lost (the cache emptied, or the key put out by the store) starts again beyond what it was
+        if (defined(\App\Plugins\ExmentPM\PortalIssueGen::class . '::PORTAL')) {
+            $key = 'pmportal_issue_gen:' . \DB::connection()->getDatabaseName() . ':' . \App\Plugins\ExmentPM\PortalIssueGen::PORTAL;
+            $was = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
+            \Illuminate\Support\Facades\Cache::forget($key);
+            $now = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
+            ok($now > $was, 'the number of the portal\'s records lost: it starts again beyond what it was (' . $was . ' -> ' . $now . ')');
+        }
+        $write('c3');
+        $step('the number lost, then c3 written', ['c1', 'c3']);
+
+        // 207's shortest: a comment that is NOT the newest deleted for good at once (the API, force=1, no trash):
+        // the newest id does not move at all - the key must still change
+        $find('c1')->forceDelete();
+        $step('c1 (not the newest) deleted for good, without the trash', ['c3']);
+        $write('c4');
+        $write('c5');
+        $step('c4 and c5 written', ['c3', 'c4', 'c5']);
+        $find('c4')->forceDelete();
+        $step('c4 (between) deleted for good', ['c3', 'c5']);
+        $find('c5')->forceDelete();
+        $step('c5 (the newest) deleted for good', ['c3']);
+
+        // files of the issue (Exment's documents): one that is not the newest deleted for good
+        $docModel = getModelName(SystemTableName::DOCUMENT);
+        $docs = [];
+        foreach (['d0', 'd1'] as $name) {
+            $as($editorLogin);
+            $d = new $docModel();
+            $d->parent_type = $issueTable->table_name;
+            $d->parent_id = $feedIssue->id;
+            $d->setValue(['document_name' => $tag . '-' . $name . '.txt', 'file_uuid' => (string) \Illuminate\Support\Str::uuid()]);
+            $d->save();
+            $as($login);
+            $docs[$name] = intval($d->id);
+        }
+        $docTags = function () use ($projectFeedTags, $feedIssue, $tag) {
+            return array_values(array_filter($projectFeedTags($feedIssue->parent_id, $tag), function ($t) {
+                return $t[0] === 'd';
+            }));
+        };
+        ok($docTags() === ['d0', 'd1'], 'the project\'s feed: the two files (' . json_encode($docTags()) . ')');
+        $docModel::withTrashed()->find($docs['d0'])->forceDelete();
+        ok($docTags() === ['d1'], 'a file that is not the newest deleted for good: out of the project\'s feed at once (' . json_encode($docTags()) . ')');
+        $docModel::withTrashed()->find($docs['d1'])->forceDelete();
+        ok($docTags() === [], 'the newest file deleted for good: out at once (' . json_encode($docTags()) . ')');
+
+        // after cache:clear
+        \Illuminate\Support\Facades\Cache::flush();
+        $step('the cache emptied', ['c3']);
+
+        // an issue deleted for good with its comments and files at once
+        $write('c6');
+        $as($editorLogin);
+        $d = new $docModel();
+        $d->parent_type = $issueTable->table_name;
+        $d->parent_id = $feedIssue->id;
+        $d->setValue(['document_name' => $tag . '-d2.txt', 'file_uuid' => (string) \Illuminate\Support\Str::uuid()]);
+        $d->save();
+        $as($login);
+        ok($feedTags(pm_hc_dashboard()) === ['c3', 'c6'] && $projectFeedTags($feedIssue->parent_id, $tag) === ['c3', 'c6', 'd2'], 'c6 and a file written: in the feeds');
+        $issueTable->getValueModel()->newQueryWithoutScopes()->find($feedIssue->id)->forceDelete();
+        $kept = $feedTags(pm_hc_dashboard());
+        $pf = $projectFeedTags($feedIssue->parent_id, $tag);
+        ok($kept === [] && $pf === [], 'the issue deleted for good with its comments and files: none of them in the feeds at once', json_encode([$kept, $pf]));
+    }
+
+    // an issue deleted for good: the stamp of its project does not come back to the one before it was made
+    $stampOf = function ($projectId) {
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        return (function ($id) {
+            return $this->issueStamp($id);
+        })->call(app(\App\Plugins\ExmentPM\PmPortalController::class), intval($projectId));
+    };
+    $s0 = $stampOf($projects[0]->id);
+    $newest = $issueTable->getValueModel();
+    $newest->parent_type = $projectTable->table_name;
+    $newest->parent_id = $projects[0]->id;
+    $newest->setValue([array_get($is, 'subject') => 'deleted for good']);
+    $newest->save();
+    $newest->forceDelete();
+    $s2 = $stampOf($projects[0]->id);
+    ok($s2 !== $s0, 'the newest issue deleted for good: the stamp of the project is not the one before it was made (' . $s0 . ' / ' . $s2 . ')');
+
+    // a share made and deleted for good: who may see what is not the word of before
+    $r0 = \App\Plugins\ExmentPM\PortalPayloadCache::rightsStamp([$issueTable->table_name, $projectTable->table_name]);
+    $share = new \Exceedone\Exment\Model\CustomValueAuthoritable();
+    $share->parent_type = $issueTable->table_name;
+    $share->parent_id = $issueIds[0];
+    $share->authoritable_type = 'data_read';
+    $share->authoritable_user_org_type = 'user';
+    $share->authoritable_target_id = $others[0];
+    $share->save();
+    $share->delete();
+    $r2 = \App\Plugins\ExmentPM\PortalPayloadCache::rightsStamp([$issueTable->table_name, $projectTable->table_name]);
+    ok($r2 !== $r0, 'a share made and deleted for good: the word of who may see what is not the one of before');
 } catch (\Throwable $e) {
     ok(false, 'the check ran', get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
 } finally {

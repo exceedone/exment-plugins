@@ -63,7 +63,9 @@ trait PortalFeedTrait
             return strval(microtime(true));
         }
 
-        return $rev . '/' . $cmt . '/' . $doc;
+        // the newest ids go back when a row is deleted for good (and its history with it): beside them the
+        // number of every save, delete and restore of a record of the portal, which never does
+        return PortalIssueGen::named(PortalIssueGen::PORTAL) . '/' . $rev . '/' . $cmt . '/' . $doc;
     }
 
     /**
