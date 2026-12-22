@@ -149,6 +149,112 @@ try {
     $as($reader);
     $last = $shown($project);
     ok($last === ['home' => [], 'project' => []], 'after a rolled back transaction, the next one: c1 gone at once after its commit', json_encode($last));
+
+    // ---- the raise after the commit, case by case (A16's list): how often the number of the portal moves
+    $gen = \App\Plugins\ExmentPM\PortalIssueGen::class;
+    $n = function () use ($gen) {
+        return $gen::named($gen::PORTAL);
+    };
+    $raise = function ($model = null) use ($gen) {
+        $gen::raise($gen::PORTAL, $model);
+    };
+    $at = $n();
+    // 4. no transaction: once, at once
+    $raise();
+    ok($n() === $at + 1, 'no transaction: raised once, at once (' . ($n() - $at) . ')');
+    // 1. rolled back: the raise at once does no harm, nothing after; the next transaction reserves again
+    $at = $n();
+    \DB::beginTransaction();
+    $raise();
+    $raise();
+    \DB::rollBack();
+    $mid = $n();
+    \DB::beginTransaction();
+    $raise();
+    $inside = $n();
+    \DB::commit();
+    ok($mid === $at + 2 && $inside === $at + 3 && $n() === $at + 4,
+        'rolled back: raised at once only; the next transaction raises again after its commit (' . json_encode([$mid - $at, $inside - $at, $n() - $at]) . ')');
+    // 2. nested transactions (savepoints): the raise after comes after the OUTERMOST commit
+    $at = $n();
+    \DB::beginTransaction();
+    \DB::beginTransaction();
+    $raise();
+    \DB::commit();
+    $afterInner = $n();
+    \DB::commit();
+    ok($afterInner === $at + 1 && $n() === $at + 2, 'inner commit, outer commit: nothing at the inner commit, once after the outer (' . json_encode([$afterInner - $at, $n() - $at]) . ')');
+    $at = $n();
+    \DB::beginTransaction();
+    $raise();
+    \DB::beginTransaction();
+    $raise();
+    \DB::rollBack();
+    $afterInner = $n();
+    \DB::commit();
+    ok($afterInner === $at + 2 && $n() >= $at + 3, 'a raise in the outer, inner rolled back, outer commit: raised after the outer commit (' . json_encode([$afterInner - $at, $n() - $at]) . ')');
+    $at = $n();
+    \DB::beginTransaction();
+    \DB::beginTransaction();
+    $raise();
+    \DB::commit();
+    \DB::rollBack();
+    ok($n() === $at + 1, 'inner commit, outer rolled back: raised at once only (' . ($n() - $at) . ')');
+    // a real save through Exment in nested transactions (its events): after the outermost commit only
+    $at = $n();
+    \DB::beginTransaction();
+    \DB::beginTransaction();
+    $as($writer);
+    $c = new $commentModel();
+    $c->parent_type = $issueTable->table_name;
+    $c->parent_id = $issue->id;
+    $c->setValue('comment_detail', $tag . '-nested');
+    $c->save();
+    $as($reader);
+    \DB::commit();
+    $afterInner = $n();
+    \DB::commit();
+    ok($afterInner > $at && $n() === $afterInner + 1, 'a comment saved in nested transactions: raised at once, and once more after the outermost commit only (' . json_encode([$afterInner - $at, $n() - $afterInner]) . ')');
+    // 3. a worker: a job dies inside a transaction (its connection opened again, no rollback told of); the
+    // next job's transaction still raises after its commit
+    $at = $n();
+    \DB::beginTransaction();
+    $raise();
+    \DB::purge($main);
+    \DB::setDefaultConnection($main);
+    \DB::beginTransaction();
+    $raise();
+    \DB::commit();
+    ok($n() === $at + 3, 'a job died inside a transaction (connection opened again): the next job raises after its commit (' . ($n() - $at) . ')');
+    $at = $n();
+    try {
+        \DB::transaction(function () use ($raise) {
+            $raise();
+            throw new \RuntimeException('the job fails');
+        });
+    } catch (\RuntimeException $e) {
+        // the job failed: its transaction rolled back
+    }
+    \DB::beginTransaction();
+    $raise();
+    \DB::commit();
+    ok($n() === $at + 3, 'a job failed inside DB::transaction (rolled back): the next job raises after its commit (' . ($n() - $at) . ')');
+    // 5. two connections: the raise after belongs to the connection of the model
+    config(['database.connections.pm_other' => config('database.connections.' . $main)]);
+    $other = new $commentModel();
+    $other->setConnection('pm_other');
+    $mine = new $commentModel();
+    $at = $n();
+    \DB::connection('pm_other')->beginTransaction();
+    $raise($other);
+    $raise($mine);
+    $before = $n();
+    \DB::beginTransaction();
+    \DB::commit();
+    $afterMain = $n();
+    \DB::connection('pm_other')->commit();
+    ok($before === $at + 2 && $afterMain === $at + 2 && $n() === $at + 3,
+        'a transaction of another connection: its model raised again after that connection commits, not the default\'s (' . json_encode([$before - $at, $afterMain - $at, $n() - $at]) . ')');
 } catch (\Throwable $e) {
     \DB::setDefaultConnection($main);
     while (\DB::transactionLevel() > 0) {

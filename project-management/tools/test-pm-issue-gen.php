@@ -109,6 +109,11 @@ namespace Illuminate\Support\Facades {
                     return 'site_db';
                 }
 
+                public function getName()
+                {
+                    return 'main';
+                }
+
                 public function transactionLevel()
                 {
                     return $GLOBALS['g']['level'] ?? 0;
