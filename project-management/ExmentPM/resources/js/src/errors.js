@@ -120,10 +120,13 @@
         if (!(u && u.a)) { return ''; }
         if (PP_PHASE.painted || own(AV_SEEN, u.a)) {
             AV_SEEN[u.a] = true;
-            return '<img class="bl-avimg" src="' + esc(u.a) + '" alt="" loading="lazy" onerror="this.remove()">';
+            return '<img class="bl-avimg"' + sfImgAttrs(u.a) + ' alt="" onerror="' + AV_ERR + '">';
         }
-        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="this.remove()">';
+        return '<img class="bl-avimg" data-pp-src="' + esc(u.a) + '" hidden alt="" loading="lazy" onerror="' + AV_ERR + '">';
     }
+    // a picture that does not come is taken away - unless it was a short-lived address, which goes back to the
+    // picture's own one first (signed-files.js marks it data-pp-fback)
+    var AV_ERR = "if(this.getAttribute('data-pp-fback')==='1'){this.removeAttribute('data-pp-fback');}else{this.remove();}";
     // also run by show(), for a piece of markup drawn early and put in later
     function avRelease() {
         if (!PP_PHASE.painted) { return; }
@@ -131,8 +134,14 @@
             var src = img.getAttribute('data-pp-src');
             img.removeAttribute('data-pp-src');
             AV_SEEN[src] = true;
-            img.src = src;
             img.hidden = false;
+            // by its short-lived address when Exment gives one (asked for with the other pictures in view)
+            if (sfEntry() && sfId(src)) {
+                img.setAttribute('data-pp-fsrc', src);
+                sfWatch(img);
+                return;
+            }
+            img.src = src;
         });
     }
     ppAfterPaint(avRelease);

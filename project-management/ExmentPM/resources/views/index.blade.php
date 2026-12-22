@@ -142,7 +142,10 @@
     window.__ppEarlyDetails = { key: key, base: base, promise: promise, startedAt: Date.now() };
 })(@json($early_details), @json(csrf_token()));</script>
 @endif
-<div class="pmportal" id="pmportal">
+{{-- Exment's entry for the short-lived addresses of many pictures at once (POST files/urls), when the site has it
+     and has switched it on (PmPortalController::filesUrlsEntry): drawn with each page, not kept with the project's
+     data, so a switch changed is seen by the next page. Empty: every picture by its /files/<uuid> address. --}}
+<div class="pmportal" id="pmportal" data-pp-files-urls="{{ \App\Plugins\ExmentPM\PmPortalController::filesUrlsEntry() ?? '' }}">
 
     {{-- The project's name and note are already in the portal's own header
          card below, so Exment's page header would show them twice.

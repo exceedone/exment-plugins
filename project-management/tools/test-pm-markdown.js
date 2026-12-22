@@ -51,6 +51,9 @@ const code = [
     functionSource(detail, 'mdListItem'),
     functionSource(detail, 'mdBlocks'),
     functionSource(detail, 'renderCommentText'),
+    // the pictures: by their own address, lazily (no entry of Exment for short-lived addresses here)
+    functionSource(read('signed-files.js'), 'sfImgAttrs'),
+    'function sfEntry() { return null; } function sfId() { return null; } function sfKept() { return null; }',
     // what the page knows: no mentions, no issues, files under /files/
     'var location = { href: "https://pm.example/admin/plugins/pm", origin: "https://pm.example" };',
     'var D = { project: { key: "PRJ" }, urls: { data_base: "https://pm.example/data" } };',
@@ -139,7 +142,7 @@ test('a link whose words are code, or a picture', () => {
     has(md('[see `a` and `b`](https://e.com)'), '>see <code>a</code> and <code>b</code></a>');
     // the picture goes where the link around it goes: no link inside a link
     assert.strictEqual(md('[![p](/files/abc)](https://e.com)'),
-        '<a href="https://e.com" target="_blank" rel="noopener"><img src="/files/abc" alt="p" loading="lazy" decoding="async"></a>');
+        '<a href="https://e.com" target="_blank" rel="noopener"><img src="/files/abc" loading="lazy" decoding="async" alt="p"></a>');
     assert.strictEqual(md('[![Build](/admin/x.svg)](https://e.com)'),
         '<a href="https://e.com" target="_blank" rel="noopener">Build</a>');
 });
@@ -213,10 +216,10 @@ test('a picture only from the site\'s files (or https)', () => {
     lacks(md('![p](https://pm.example/admin/logout)'), '<img');
 });
 test('code in the alt or the title of a picture or a link is its text', () => {
-    has(md('![`a` b](/files/abc "see `c`")'), ' title="see c"><img src="/files/abc" alt="a b" loading="lazy" decoding="async"></a>');
+    has(md('![`a` b](/files/abc "see `c`")'), ' title="see c"><img src="/files/abc" loading="lazy" decoding="async" alt="a b"></a>');
     has(md('[x](https://e.com "see `c < d`")'), ' title="see c &lt; d">x</a>');
     // the quotes of the code stay escaped: they do not end the attribute
-    has(md('![`" onerror="alert(1)`](/files/abc)'), 'alt="&quot; onerror=&quot;alert(1)" loading="lazy" decoding="async">');
+    has(md('![`" onerror="alert(1)`](/files/abc)'), 'loading="lazy" decoding="async" alt="&quot; onerror=&quot;alert(1)">');
 });
 
 // ---- an attached .md file seen in place (attach-preview.js) ----------------
@@ -315,13 +318,13 @@ test('the window makes way when the page behind it moves (a link to an issue)', 
 test('the preview in the editor of the file fetches no picture of another site either', () => {
     const draw = new Function('renderCommentText', functionSource(read('attach-edit.js'), 'attachMdHtml') + '\nreturn attachMdHtml;')(md);
     const h = draw('# T\n\n![p](/files/abc) ![far](https://e.com/p.png)');
-    assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p" loading="lazy" decoding="async">']);
+    assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" loading="lazy" decoding="async" alt="p">']);
     assert.ok(/^<div class="pmportal"><div class="bl-md"><h1>T<\/h1>/.test(h), h);
 });
 test('a .md file fetches no picture of another site', () => {
     [10, 0].forEach((rows) => {
         const h = preview('x.md', '![p](/files/abc) ![far `x`](https://e.com/p.png) ![](//e.com/q.png) [![Build](https://e.com/b.svg)](https://ci.example)', rows).innerHTML;
-        assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" alt="p" loading="lazy" decoding="async">']);
+        assert.deepStrictEqual(h.match(/<img [^>]*>/g), ['<img src="/files/abc" loading="lazy" decoding="async" alt="p">']);
         has(h, '<a href="https://e.com/p.png" target="_blank" rel="noopener">far <code>x</code></a>');
         has(h, '<a href="https://ci.example" target="_blank" rel="noopener">Build</a>');
     });
