@@ -239,12 +239,32 @@ class PortalAttachEdit
     }
 
     /**
+     * Exment Plugin Groupware when it is installed and on, else null: read once a request (a project's page
+     * asked three times - where it shows an attachment, where it edits one, for the preview). Exment's
+     * request store, emptied with its cache (a plugin saved, switched on or off).
+     *
+     * @return \Exceedone\Exment\Model\Plugin|null
+     */
+    public static function groupware()
+    {
+        $plugin = \Exceedone\Exment\Model\System::requestSession('pm_groupware_plugin', function () {
+            try {
+                return \Exceedone\Exment\Model\Plugin::where('plugin_name', 'ExmentGroupware')->where('active_flg', 1)->first() ?? false;
+            } catch (\Throwable $e) {
+                return false;
+            }
+        });
+
+        return $plugin instanceof \Exceedone\Exment\Model\Plugin ? $plugin : null;
+    }
+
+    /**
      * The page of Exment Plugin Groupware that edits an Office attachment (0.4.0 or later), or null.
      */
     public static function officeEditBase(): ?string
     {
         try {
-            $plugin = \Exceedone\Exment\Model\Plugin::where('plugin_name', 'ExmentGroupware')->where('active_flg', 1)->first();
+            $plugin = static::groupware();
             if (!isset($plugin) || version_compare(strval($plugin->version), '0.4.0', '<')) {
                 return null;
             }
