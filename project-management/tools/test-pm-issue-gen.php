@@ -253,10 +253,9 @@ STUBS
     // ---- the comments on issues: their own number (the newest comment of others, kept on the home)
     $request();
     $before = $gen::comments();
-    $c = new \Exceedone\Exment\Model\CustomValue();
+    $c = $issue(22);
     $c->custom_table = (object) ['table_name' => 'comment'];
     $c->parent_type = 'pm_issue';
-    $c->parent_id = 22;
     $issues = $gen::get(22);
     $gen::changed($c);
     $check($gen::comments() === $before + 1 && $gen::get(22) === $issues, 'a comment on an issue (added, edited, in the trash, restored, deleted): the number of the comments, not of the issues');
