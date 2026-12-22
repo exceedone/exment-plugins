@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentThemeCorporate",
+    "app_key_secrets": "none",
     "uuid": "23ec38c8-220d-4cb9-ac82-db778b30ef8c",
     "plugin_view_name": "Exment Plugin Theme Corporate（企業）",
     "plugin_view_name_en": "Exment Plugin Theme Corporate (Corporate)",
