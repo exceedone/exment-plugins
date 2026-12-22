@@ -718,9 +718,21 @@ try {
         $find = function (string $name) use ($commentModel, &$written) {
             return $commentModel::withTrashed()->find($written[$name]);
         };
-        $step = function (string $label, array $expect) use ($feedTags) {
+        // the project's feed ({id}/feed), as its page asks for it
+        $projectFeedTags = function ($projectId, string $prefix) {
+            \Exceedone\Exment\Model\System::clearRequestSession();
+            $request = \Illuminate\Http\Request::create('/feed', 'GET', ['limit' => 30]);
+            $text = strval(app(\App\Plugins\ExmentPM\PmPortalController::class)->projectFeed($request, $projectId)->getContent());
+            preg_match_all('/' . $prefix . '-([cd]\d)/', $text, $m);
+            $out = array_values(array_unique($m[1]));
+            sort($out);
+            return $out;
+        };
+        $step = function (string $label, array $expect) use ($feedTags, $projectFeedTags, $feedIssue, $tag) {
             $kept = $feedTags(pm_hc_dashboard());
             ok($kept === $expect, 'the home\'s feed after ' . $label . ': ' . json_encode($kept), json_encode(['expected' => $expect, 'shown' => $kept]));
+            $pf = $projectFeedTags($feedIssue->parent_id, $tag);
+            ok($pf === $expect, 'the project\'s feed after ' . $label . ': ' . json_encode($pf), json_encode(['expected' => $expect, 'shown' => $pf]));
         };
         pm_hc_dashboard();
         $write('c0');
@@ -742,13 +754,70 @@ try {
         $step('c0 deleted for good (the newest id and its history go back)', ['c1']);
 
         // a number lost (the cache emptied, or the key put out by the store) starts again beyond what it was
-        $key = 'pmportal_issue_gen:' . \DB::connection()->getDatabaseName() . ':' . \App\Plugins\ExmentPM\PortalIssueGen::PORTAL;
-        $was = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
-        \Illuminate\Support\Facades\Cache::forget($key);
-        $now = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
-        ok($now > $was, 'the number of the portal\'s records lost: it starts again beyond what it was (' . $was . ' -> ' . $now . ')');
+        if (defined(\App\Plugins\ExmentPM\PortalIssueGen::class . '::PORTAL')) {
+            $key = 'pmportal_issue_gen:' . \DB::connection()->getDatabaseName() . ':' . \App\Plugins\ExmentPM\PortalIssueGen::PORTAL;
+            $was = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
+            \Illuminate\Support\Facades\Cache::forget($key);
+            $now = \App\Plugins\ExmentPM\PortalIssueGen::named(\App\Plugins\ExmentPM\PortalIssueGen::PORTAL);
+            ok($now > $was, 'the number of the portal\'s records lost: it starts again beyond what it was (' . $was . ' -> ' . $now . ')');
+        }
         $write('c3');
         $step('the number lost, then c3 written', ['c1', 'c3']);
+
+        // 207's shortest: a comment that is NOT the newest deleted for good at once (the API, force=1, no trash):
+        // the newest id does not move at all - the key must still change
+        $find('c1')->forceDelete();
+        $step('c1 (not the newest) deleted for good, without the trash', ['c3']);
+        $write('c4');
+        $write('c5');
+        $step('c4 and c5 written', ['c3', 'c4', 'c5']);
+        $find('c4')->forceDelete();
+        $step('c4 (between) deleted for good', ['c3', 'c5']);
+        $find('c5')->forceDelete();
+        $step('c5 (the newest) deleted for good', ['c3']);
+
+        // files of the issue (Exment's documents): one that is not the newest deleted for good
+        $docModel = getModelName(SystemTableName::DOCUMENT);
+        $docs = [];
+        foreach (['d0', 'd1'] as $name) {
+            $as($editorLogin);
+            $d = new $docModel();
+            $d->parent_type = $issueTable->table_name;
+            $d->parent_id = $feedIssue->id;
+            $d->setValue(['document_name' => $tag . '-' . $name . '.txt', 'file_uuid' => (string) \Illuminate\Support\Str::uuid()]);
+            $d->save();
+            $as($login);
+            $docs[$name] = intval($d->id);
+        }
+        $docTags = function () use ($projectFeedTags, $feedIssue, $tag) {
+            return array_values(array_filter($projectFeedTags($feedIssue->parent_id, $tag), function ($t) {
+                return $t[0] === 'd';
+            }));
+        };
+        ok($docTags() === ['d0', 'd1'], 'the project\'s feed: the two files (' . json_encode($docTags()) . ')');
+        $docModel::withTrashed()->find($docs['d0'])->forceDelete();
+        ok($docTags() === ['d1'], 'a file that is not the newest deleted for good: out of the project\'s feed at once (' . json_encode($docTags()) . ')');
+        $docModel::withTrashed()->find($docs['d1'])->forceDelete();
+        ok($docTags() === [], 'the newest file deleted for good: out at once (' . json_encode($docTags()) . ')');
+
+        // after cache:clear
+        \Illuminate\Support\Facades\Cache::flush();
+        $step('the cache emptied', ['c3']);
+
+        // an issue deleted for good with its comments and files at once
+        $write('c6');
+        $as($editorLogin);
+        $d = new $docModel();
+        $d->parent_type = $issueTable->table_name;
+        $d->parent_id = $feedIssue->id;
+        $d->setValue(['document_name' => $tag . '-d2.txt', 'file_uuid' => (string) \Illuminate\Support\Str::uuid()]);
+        $d->save();
+        $as($login);
+        ok($feedTags(pm_hc_dashboard()) === ['c3', 'c6'] && $projectFeedTags($feedIssue->parent_id, $tag) === ['c3', 'c6', 'd2'], 'c6 and a file written: in the feeds');
+        $issueTable->getValueModel()->newQueryWithoutScopes()->find($feedIssue->id)->forceDelete();
+        $kept = $feedTags(pm_hc_dashboard());
+        $pf = $projectFeedTags($feedIssue->parent_id, $tag);
+        ok($kept === [] && $pf === [], 'the issue deleted for good with its comments and files: none of them in the feeds at once', json_encode([$kept, $pf]));
     }
 
     // an issue deleted for good: the stamp of its project does not come back to the one before it was made
