@@ -220,8 +220,9 @@ STUBS
     $page();
     $check($GLOBALS['g']['trips'] === 2 + 12 && $GLOBALS['g']['misses'] === 12 && $GLOBALS['g']['writes'] === 12,
         'the first request: 12 numbers missed once each and put there as 0 (' . $seen() . ')');
-    $check(($GLOBALS['g']['cache']['pmportal_issue_gen:site_db:20'] ?? null) === 0 && ($GLOBALS['g']['ttl']['pmportal_issue_gen:site_db:20'] ?? 0) > 86400,
-        'kept as 0, longer than anything kept under it (a day)');
+    $seeded = $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:20'] ?? null;
+    $check(is_int($seeded) && abs($seeded - intval(microtime(true) * 1000000)) < 60000000 && ($GLOBALS['g']['ttl']['pmportal_issue_gen:site_db:20'] ?? 0) > 86400,
+        'kept from the time in microseconds (not 0), longer than anything kept under it (a day)');
     $count();
     $request();
     $page();
@@ -234,21 +235,27 @@ STUBS
 
     // ---- the values
     $request();
+    $at = function ($k) {
+        return $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:' . $k] ?? null;
+    };
     $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:22'] = 7;
-    $check($gen::many([21, 22, '23']) === [21 => 0, 22 => 7, 23 => 0], 'many(): the number of each project, by id');
-    $check($gen::get(22) === 7 && $gen::get(null) === 0, 'get(): of one project, of all');
+    $check($gen::many([21, 22, '23']) === [21 => $at(21), 22 => 7, 23 => $at(23)], 'many(): the number of each project, by id');
+    $check($gen::get(22) === 7 && $gen::get(null) === $at('all') && $at('all') > 1000000, 'get(): of one project, of all');
 
     // ---- a save in this request, and in another
     $count();
     $gen::changed($issue(22));
-    $check($gen::get(22) === 8 && $gen::get(null) === 1, 'a save in this request: the readings after it see it');
+    $allBefore = $at('all');
+    $gen::changed($issue(22));
+    $check($gen::get(22) === 9 && $gen::get(null) === $allBefore + 1, 'a save in this request: the readings after it see it');
     $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:22'] = 20;
-    $check($gen::get(22) === 8, 'a save in another request: not read again in this one (as issueStamp keeps its stamp)');
+    $check($gen::get(22) === 9, 'a save in another request: not read again in this one (as issueStamp keeps its stamp)');
     $request();
     $check($gen::get(22) === 20, 'and read in the next request');
+    $was23 = $at(23);
     $gen::changed($issue(23, 22));
     $request();
-    $check($gen::many([22, 23]) === [22 => 21, 23 => 1], 'an issue moved: the project it left and the one it went to');
+    $check($gen::many([22, 23]) === [22 => 21, 23 => $was23 + 1], 'an issue moved: the project it left and the one it went to');
 
     // ---- the comments on issues: their own number (the newest comment of others, kept on the home)
     $request();
@@ -266,7 +273,7 @@ STUBS
     // ---- a command or a queue's worker: one request object for all its work
     $GLOBALS['g']['console'] = true;
     $request();
-    $check($gen::get(24) === 0, 'a command reads the number');
+    $check($gen::get(24) === $at(24) && $at(24) > 1000000, 'a command reads the number');
     $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:24'] = 3;
     $count();
     $check($gen::get(24) === 3 && $GLOBALS['g']['trips'] === 1, 'and reads it again each time: a worker sees what other processes raised, or a cache emptied');
@@ -278,7 +285,7 @@ STUBS
     $request();
     $GLOBALS['g']['raceKey'] = 'pmportal_issue_gen:site_db:40';
     $check($gen::get(40) === 1 && $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:40'] === 1,
-        'a number raised between the reading and putting the 0: not put back, read as it is');
+        'a number raised between the reading and putting the first one: not put back, read as it is');
 
     // ---- no working store
     $request();
@@ -287,6 +294,34 @@ STUBS
     $GLOBALS['g']['fails'] = false;
     $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:50'] = 4;
     $check($gen::get(50) === 4, 'and nothing kept of it: read again once the store works');
+
+    // ---- a number lost (its time over, the cache emptied, put out by the store): never back to a value it had
+    $request();
+    $GLOBALS['g']['cache']['pmportal_issue_gen:site_db:60'] = intval(microtime(true) * 1000000) + 5;
+    $old = $gen::get(60);
+    unset($GLOBALS['g']['cache']['pmportal_issue_gen:site_db:60']);
+    usleep(20);
+    $request();
+    $again = $gen::get(60);
+    $check($again > $old - 5 && $again !== $old, 'lost and read again: from the time, beyond what it was (' . $old . ' -> ' . $again . ')');
+    unset($GLOBALS['g']['cache']['pmportal_issue_gen:site_db:61']);
+    $request();
+    $gen::changed($issue(61));
+    $check($at(61) > 1000000, 'lost and raised (a store that counts a missing key up from 0, as Redis): from the time, not from 1 (' . $at(61) . ')');
+    // the named numbers
+    $request();
+    $p0 = $gen::named($gen::PORTAL);
+    $gen::changed($issue(62));
+    $r0 = $gen::named($gen::RIGHTS);
+    $gen::raise($gen::RIGHTS);
+    $check($gen::named($gen::PORTAL) === $p0 + 1 && $gen::named($gen::RIGHTS) === $r0 + 1, 'the portal\'s records (an issue saved) and who may see what: their own numbers');
+    $doc = $issue(62);
+    $doc->custom_table = (object) ['table_name' => 'document'];
+    $gen::changed($doc);
+    $other = $issue(62);
+    $other->custom_table = (object) ['table_name' => 'somebody_elses_table'];
+    $gen::changed($other);
+    $check($gen::named($gen::PORTAL) === $p0 + 2, 'a file: the portal\'s number; a record of another table: nothing');
 
     // ---- the places that read it
     $cacheCode = file_get_contents(__DIR__ . '/../ExmentPM/PortalPayloadCache.php');

@@ -166,7 +166,12 @@ try {
     $first = $gen::many($none);
     $gen::get(990001);
     // (a store without an add of its own - the array store here - reads once more before it adds)
-    ok($first === [990001 => 0, 990002 => 0, 990003 => 0] && count(array_unique($missed)) === 3, 'numbers never raised: 0, missed in their first reading', json_encode($missed));
+    $stored = [];
+    foreach ($none as $id) {
+        $stored[$id] = intval(\Illuminate\Support\Facades\Cache::get('pmportal_issue_gen:' . \DB::connection()->getDatabaseName() . ':' . $id));
+    }
+    ok($first === $stored && min($first) > 1000000 && count(array_unique($missed)) === 3,
+        'numbers never raised: put in the store from the time (not 0), missed in their first reading', json_encode([$first, $missed]));
     $newRequest();
     $missed = [];
     $gen::many($none);
