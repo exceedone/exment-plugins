@@ -904,8 +904,8 @@ test('read ahead: a click while the empty light page is still loading waits for 
     assert.strictEqual(c.api._state.frame.src, LU('WEB', 'TK00003'));
 });
 
-test('read ahead: the empty light page that does not come in time (a request that hangs): the issue\'s own light page in a new frame, and the late page draws nothing', () => {
-    assert.ok(/var PP_SHELL_WAIT_MS = 2500;/.test(PANEL), 'the wait is 2.5 s');
+test('read ahead: the empty light page that does not come at all (a request that hangs): the issue\'s own light page in a new frame, and the late page draws nothing', () => {
+    assert.ok(/var PP_SHELL_WAIT_MS = 15000;/.test(PANEL), 'the wait is 15 s: only a request that hangs, not a slow server');
     const b = makeBrowser();
     const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
     const s = b.api._state;

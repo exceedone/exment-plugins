@@ -102,6 +102,8 @@
         ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
         if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
         if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+        // the file server's workspace: its page is read when its tab is first shown (files.js)
+        if (scr === 'files') { renderFileServer(); }
         // the list is on the screen: the screens of its rows (issue-detail.js)
         if (scr === 'issues') { ppListWarm(); }
         // renderWiki names the page it landed on, which beats "Wiki".

@@ -33,8 +33,10 @@
     var STATE_KEY = 'ppIssuePanel';
     var FRAME_IDLE_MS = 10 * 60 * 1000;
     // How long a click waits for the empty light page made ahead (still loading) before the issue's
-    // own light page is read in a new frame instead (a request that hangs must not keep the body away).
-    var PP_SHELL_WAIT_MS = 2500;
+    // own light page is read in a new frame instead: only for a request that hangs. A server that is
+    // merely slow answers the empty page sooner than it would build a whole light page beside it -
+    // after 2.5 s the frame was given up on a busy site and the issue built twice (207, production).
+    var PP_SHELL_WAIT_MS = 15000;
 
     // The page inside the panel's frame: nothing opens from there (its script talks to the page
     // that holds the panel, see src/panel.js).
