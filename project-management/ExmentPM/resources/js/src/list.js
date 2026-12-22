@@ -1663,6 +1663,26 @@
     // on the list works on all of its rows as before. Data read again (adoptPayload) starts it over.
     // (ans, want, timer, ask: the server's answer for the list's conditions, pagedListAnswer)
     var PAGED = { seq: 0, ans: /** @type {any} */ (null), want: '', timer: /** @type {any} */ (0), ask: 0, later: false };
+    // The parts go gently: one at a time (the next asked for only once the last is in), after a
+    // pause (PAGED_PAUSE_MS) and a moment the browser is idle, and none in a tab put aside (they
+    // go on when it is shown again). While the reader waits for an issue (the panel, the screen
+    // of #issue-KEY) none starts at all: the line holds them (ppQueue.userWait).
+    var PAGED_PAUSE_MS = 400;
+    function pagedHidden() { return document.visibilityState === 'hidden'; }
+    function pagedPace(fn, pause) {
+        setTimeout(function () {
+            var go = function () {
+                if (!pagedHidden()) { fn(); return; }
+                var shown = function () {
+                    if (pagedHidden()) { return; }
+                    document.removeEventListener('visibilitychange', shown);
+                    pagedPace(fn, 0);
+                };
+                document.addEventListener('visibilitychange', shown);
+            };
+            if (typeof window.requestIdleCallback === 'function') { window.requestIdleCallback(go, { timeout: 2000 }); } else { go(); }
+        }, pause === undefined ? PAGED_PAUSE_MS : pause);
+    }
     function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
     function pagedStart() {
         if (!pagedOn()) { return; }
@@ -1683,10 +1703,12 @@
             if (!still()) { return; }
             if (offset >= Number(pg.total)) { done(); return; }
             ppQueue(function () {
-                if (!still()) { return null; }
+                // (a tab put aside while this waited in the line: not sent, asked for when it is back)
+                if (!still() || pagedHidden()) { return null; }
                 return $.getJSON(pg.url, { offset: offset, limit: chunk });
             }, true).then(function (res) {
-                if (!still() || !res) { return; }
+                if (!still()) { return; }
+                if (!res) { pagedPace(next, 0); return; }
                 if (!res.ok) { pagedFailed(); return; }
                 var part = { issues: res.issues || [], row_pack: D.row_pack };
                 unpackRows(part);
@@ -1702,7 +1724,7 @@
                 pg.loaded = offset;
                 tries = 0;
                 pagedRedraw(false);
-                next();
+                pagedPace(next);
             }, function (e) {
                 // dropped from the line by a page that replaced this one, or a failed request: once more
                 if (!still()) { return; }
@@ -1711,7 +1733,7 @@
             });
         }
         // the parts wait for the page to be drawn and settled (the reader's own requests go first)
-        ppAfterSettle(next);
+        ppAfterSettle(function () { pagedPace(next, 0); });
     }
     // An issue a paged project's address names (#issue-KEY) before the part of the list that has it
     // is here (routing.js): read on its own, by the name the address has for it - the request the
@@ -1720,17 +1742,20 @@
     // when it did not come; never rejects. PAGED_ASKED: the names asked for, upper case: the id.
     var PAGED_ASKED = {};
     function pagedIssue(ref) {
+        // the reader waits for it: first in the line, and no part of the list beside it (userWait)
         var ask = function () {
             return ppQueue(function () {
                 if (!alive()) { return null; }
                 return $.getJSON(D.urls.base + '/issue_details', { ids: String(ref) });
-            });
+            }, false, false, true);
         };
         var early = ppEarlyTake(function (k) { return k.toUpperCase() === String(ref).toUpperCase(); });
         var seq = ++DET_SEQ;
-        return Promise.resolve(early ? early.then(function (res) {
+        var got = Promise.resolve(early ? early.then(function (res) {
             return (res && res.ok && res.details && Object.keys(res.details).length) ? res : ask();
-        }, ask) : ask()).then(function (res) {
+        }, ask) : ask());
+        if (typeof ppQueue.userWait === 'function') { ppQueue.userWait(got); }
+        return got.then(function (res) {
             if (!alive() || !res || !res.ok) { return ''; }
             $.extend(D.users, res.users || {});
             var found = '';

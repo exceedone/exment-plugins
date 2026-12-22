@@ -88,6 +88,8 @@ var runLo = 0;
 var gap = null;
 var held = false;
 var GAP_MS = 700;
+var waits = 0;
+var WAIT_MAX_MS = 15000;
 function start(job) {
 job.started = true;
 if (job.low) { runLo++; } else { runHi++; }
@@ -104,29 +106,47 @@ function (e) { job.reject(e); done(); }
 );
 }
 function pump() {
+if (waits && gap) { clearTimeout(gap); gap = null; }
 if (hi.length && !runHi) {
 if (gap) { clearTimeout(gap); gap = null; }
 start(hi.shift());
 }
-if (held || !lo.length || gap || runLo || runHi || hi.length) { return; }
+if (held || waits || !lo.length || gap || runLo || runHi || hi.length) { return; }
 gap = setTimeout(function () {
 gap = null;
-if (held || runLo || runHi || hi.length) { pump(); return; }
+if (held || waits || runLo || runHi || hi.length) { pump(); return; }
 var bg = lo.shift();
 if (bg) { start(bg); }
 }, GAP_MS);
 }
-function queue(task, low, keep) {
+function queue(task, low, keep, front) {
 var job = { task: task, started: false, low: !!low, keep: !!keep };
 var p = new Promise(function (resolve, reject) {
 job.resolve = resolve;
 job.reject = reject;
 });
 /** @type {any} */ (p).ppJob = job;
-(low ? lo : hi).push(job);
+if (low) { lo.push(job); } else if (front || waits) { hi.unshift(job); } else { hi.push(job); }
 pump();
 return p;
 }
+queue.userWait = function (p, maxMs) {
+var over = false;
+var timer = null;
+var end = function () {
+if (over) { return; }
+over = true;
+if (timer) { clearTimeout(timer); }
+waits--;
+pump();
+};
+waits++;
+if (gap) { clearTimeout(gap); gap = null; }
+timer = setTimeout(end, maxMs > 0 ? maxMs : WAIT_MAX_MS);
+if (p && typeof p.then === 'function') { p.then(end, end); }
+return end;
+};
+queue.userWaiting = function () { return waits > 0; };
 queue.promote = function (p) {
 var job = p && p.ppJob;
 if (!job || job.started) { return p; }
@@ -3182,6 +3202,22 @@ if (path === 'board' || path === 'gantt') { ensureEmbed(path); }
 pagedStart();
 }
 var PAGED = { seq: 0, ans: /** @type {any} */ (null), want: '', timer: /** @type {any} */ (0), ask: 0, later: false };
+var PAGED_PAUSE_MS = 400;
+function pagedHidden() { return document.visibilityState === 'hidden'; }
+function pagedPace(fn, pause) {
+setTimeout(function () {
+var go = function () {
+if (!pagedHidden()) { fn(); return; }
+var shown = function () {
+if (pagedHidden()) { return; }
+document.removeEventListener('visibilitychange', shown);
+pagedPace(fn, 0);
+};
+document.addEventListener('visibilitychange', shown);
+};
+if (typeof window.requestIdleCallback === 'function') { window.requestIdleCallback(go, { timeout: 2000 }); } else { go(); }
+}, pause === undefined ? PAGED_PAUSE_MS : pause);
+}
 function pagedOn() { return !!(D.paged && !D.paged.done && !D.light); }
 function pagedStart() {
 if (!pagedOn()) { return; }
@@ -3201,10 +3237,11 @@ function next() {
 if (!still()) { return; }
 if (offset >= Number(pg.total)) { done(); return; }
 ppQueue(function () {
-if (!still()) { return null; }
+if (!still() || pagedHidden()) { return null; }
 return $.getJSON(pg.url, { offset: offset, limit: chunk });
 }, true).then(function (res) {
-if (!still() || !res) { return; }
+if (!still()) { return; }
+if (!res) { pagedPace(next, 0); return; }
 if (!res.ok) { pagedFailed(); return; }
 var part = { issues: res.issues || [], row_pack: D.row_pack };
 unpackRows(part);
@@ -3219,14 +3256,14 @@ offset = part.issues.length ? offset + part.issues.length : Number(pg.total);
 pg.loaded = offset;
 tries = 0;
 pagedRedraw(false);
-next();
+pagedPace(next);
 }, function (e) {
 if (!still()) { return; }
 if (++tries <= 2) { setTimeout(next, 2000 * tries); return; }
 pagedFailed();
 });
 }
-ppAfterSettle(next);
+ppAfterSettle(function () { pagedPace(next, 0); });
 }
 var PAGED_ASKED = {};
 function pagedIssue(ref) {
@@ -3234,13 +3271,15 @@ var ask = function () {
 return ppQueue(function () {
 if (!alive()) { return null; }
 return $.getJSON(D.urls.base + '/issue_details', { ids: String(ref) });
-});
+}, false, false, true);
 };
 var early = ppEarlyTake(function (k) { return k.toUpperCase() === String(ref).toUpperCase(); });
 var seq = ++DET_SEQ;
-return Promise.resolve(early ? early.then(function (res) {
+var got = Promise.resolve(early ? early.then(function (res) {
 return (res && res.ok && res.details && Object.keys(res.details).length) ? res : ask();
-}, ask) : ask()).then(function (res) {
+}, ask) : ask());
+if (typeof ppQueue.userWait === 'function') { ppQueue.userWait(got); }
+return got.then(function (res) {
 if (!alive() || !res || !res.ok) { return ''; }
 $.extend(D.users, res.users || {});
 var found = '';
@@ -3972,9 +4011,11 @@ return $.getJSON(D.urls.base + '/issue_details', { ids: want.join(',') });
 var early = (more && more.length) ? null : ppEarlyTake(function (ref) {
 return String(ref) === String(id) || resolveIssueRef(ref) === String(id);
 });
-(early ? early.then(function (res) {
+var got = early ? early.then(function (res) {
 return (res && res.ok && res.details && own(res.details, String(id))) ? res : ask();
-}, ask) : ask()).then(function (res) {
+}, ask) : ask();
+if (!low && typeof ppQueue.userWait === 'function') { ppQueue.userWait(got); }
+got.then(function (res) {
 if (!alive() || !res || !res.ok) { return; }
 $.extend(D.users, res.users || {});
 var wrote = {};
