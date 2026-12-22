@@ -257,6 +257,9 @@ jobs:
       # The settings tab's pane: read when the tab is shown (or a pointer rests on it), its manager's only.
       - name: ExmentPM settings pane read when its tab is shown
         run: node project-management/tools/test-pm-settings-lazy.js
+      # Opening an issue asks for each file at most once, and for a picture only when it comes into view.
+      - name: ExmentPM pictures and previews read once, when seen
+        run: node project-management/tools/test-pm-lazy-images.js
       # The issue the reader opens before the parts of a big project's list (paged): the line holds them.
       - name: ExmentPM panel before the list's parts (paged)
         run: node project-management/tools/test-pm-panel-before-paging.js

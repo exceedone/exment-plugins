@@ -2322,7 +2322,9 @@
             var href = esc(linkUrl(f.url));
             return '<div class="row"><div class="k">' +
                 '<a class="th" href="' + href + '" target="_blank" rel="noopener" title="' + esc(f.name) + '">' +
-                (f.img && imgSrcOk(f.url) ? '<img src="' + esc(f.url) + '" alt="' + esc(f.name) + '">'
+                // read when it comes into view (an issue of 20 pictures asked for all of them at once), in the
+                // box the style gives it (72 x 54: no jump while it comes)
+                (f.img && imgSrcOk(f.url) ? '<img src="' + esc(f.url) + '" alt="' + esc(f.name) + '" width="72" height="54" loading="lazy" decoding="async">'
                        : '<span class="ic"><i class="fa fa-file-o"></i></span>') +
                 '</a></div>' +
                 '<div class="v"><a class="n" href="' + href + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>' + officeViewBtn(f) + attachTools(f, res) +
@@ -2424,7 +2426,7 @@
                 return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
             }
             return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
-                '<img src="' + href + '" alt="' + attrWords(alt) + '"></a>');
+                '<img src="' + href + '" alt="' + attrWords(alt) + '" loading="lazy" decoding="async"></a>');
         });
         html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
             var href = unlit(url);
@@ -2573,7 +2575,7 @@
         strong: 1, sub: 1, sup: 1, table: 1, tbody: 1, td: 1, tfoot: 1, th: 1,
         thead: 1, tr: 1, u: 1, ul: 1
     };
-    var MD_ALLOW_ATTR = { href: 1, src: 1, alt: 1, title: 1, colspan: 1, rowspan: 1, start: 1 };
+    var MD_ALLOW_ATTR = { href: 1, src: 1, alt: 1, title: 1, colspan: 1, rowspan: 1, start: 1, loading: 1, decoding: 1 };
     var MD_DROP_TAGS = {
         script: 1, style: 1, noscript: 1, template: 1, iframe: 1, frame: 1,
         frameset: 1, object: 1, embed: 1, applet: 1, form: 1, input: 1,
@@ -2612,6 +2614,12 @@
                             // this site but a file is fetched just by reading.
                             child.removeAttribute('src');
                         }
+                    }
+                    // a picture in text somebody wrote: read when it comes into view (added when shown; the
+                    // stored text stays as it is)
+                    if (tag === 'img') {
+                        child.setAttribute('loading', 'lazy');
+                        child.setAttribute('decoding', 'async');
                     }
                     mdSanitizeNode(child);
                 }
