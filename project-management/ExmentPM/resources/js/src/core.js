@@ -98,10 +98,11 @@
 
     /* ------------------------------------------------ request queue ----- */
     // One request at a time, on purpose. Every call below boots the whole
-    // framework on the server, and PHP serialises one user's requests on the
-    // session lock anyway, so firing six at once does not make them arrive
-    // sooner - it makes all six slower and leaves the one the user is really
-    // waiting for at the back of the line. Opening this page used to do
+    // framework on the server, and a small server has only a few PHP workers
+    // and CPUs for everyone (Laravel's sessions do not lock: the server would
+    // run them side by side, each slower), so firing six at once does not make
+    // them arrive sooner - it makes all six slower and leaves the one the user
+    // is really waiting for at the back of the line. Opening this page used to do
     // exactly that: ten requests, six of them in flight together.
     //
     // Two lanes. Whatever the user is waiting for runs first; speculative
@@ -128,6 +129,15 @@
             var gap = null;
             var held = false;
             var GAP_MS = 700;
+            // The reader waits for something that does not come through this line (the panel's
+            // frame and the inside of an issue's light page, read with fetch by issue-panel.js;
+            // the screen of #issue-KEY): queue.userWait. Until it is there no background job
+            // starts (the parts of a big project's list, paged: on a server of under two CPUs a
+            // part read beside the panel's request made the first panel take 2 s, not 0.3-0.65),
+            // and a request of the reader's queued meanwhile goes to the front of its lane.
+            // waits: the ones not over yet; a wait the caller forgets ends by itself (WAIT_MAX_MS).
+            var waits = 0;
+            var WAIT_MAX_MS = 15000;
 
             function start(job) {
                 job.started = true;
@@ -150,23 +160,28 @@
             // the click that comes after it, which is the opposite of what
             // this is for. Two in flight is the worst case, not the norm.
             function pump() {
+                // a background job not sent yet stays where it is while the reader waits
+                if (waits && gap) { clearTimeout(gap); gap = null; }
                 if (hi.length && !runHi) {
                     if (gap) { clearTimeout(gap); gap = null; }
                     start(hi.shift());
                 }
                 // Speculative work waits for a clear line: nothing of the
                 // user's running or queued, plus a moment of quiet after it.
-                if (held || !lo.length || gap || runLo || runHi || hi.length) { return; }
+                if (held || waits || !lo.length || gap || runLo || runHi || hi.length) { return; }
                 gap = setTimeout(function () {
                     gap = null;
-                    if (held || runLo || runHi || hi.length) { pump(); return; }
+                    if (held || waits || runLo || runHi || hi.length) { pump(); return; }
                     var bg = lo.shift();
                     if (bg) { start(bg); }
                 }, GAP_MS);
             }
             // keep: a background job that is not dropped when the page is replaced (a read
             // mark: the issue was read, whatever page comes next).
-            function queue(task, low, keep) {
+            // front: a request the reader waits for right now (the issue the panel or the address
+            // opens): before the others of its lane. So is any of the reader's queued while a
+            // userWait is on (the page in the panel's frame asks through this same line).
+            function queue(task, low, keep, front) {
                 var job = { task: task, started: false, low: !!low, keep: !!keep };
                 var p = new Promise(function (resolve, reject) {
                     job.resolve = resolve;
@@ -175,10 +190,31 @@
                 // Carried on the promise so a click can promote the very job
                 // a prewarm queued a moment earlier instead of waiting it out.
                 /** @type {any} */ (p).ppJob = job;
-                (low ? lo : hi).push(job);
+                if (low) { lo.push(job); } else if (front || waits) { hi.unshift(job); } else { hi.push(job); }
                 pump();
                 return p;
             }
+            // The reader waits for p (a promise, or nothing: then until the function this answers
+            // is called): no background job starts until it is settled, and then only after the
+            // quiet gap (GAP_MS) the line keeps anyway. Answers the function that ends the wait
+            // (once; it also ends after maxMs, WAIT_MAX_MS by default).
+            queue.userWait = function (p, maxMs) {
+                var over = false;
+                var timer = null;
+                var end = function () {
+                    if (over) { return; }
+                    over = true;
+                    if (timer) { clearTimeout(timer); }
+                    waits--;
+                    pump();
+                };
+                waits++;
+                if (gap) { clearTimeout(gap); gap = null; }
+                timer = setTimeout(end, maxMs > 0 ? maxMs : WAIT_MAX_MS);
+                if (p && typeof p.then === 'function') { p.then(end, end); }
+                return end;
+            };
+            queue.userWaiting = function () { return waits > 0; };
             queue.promote = function (p) {
                 var job = p && p.ppJob;
                 if (!job || job.started) { return p; }

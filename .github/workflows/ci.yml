@@ -251,6 +251,9 @@ jobs:
       # An issue opened over its list (the panel from the right): which clicks, the order, the address, the frame.
       - name: ExmentPM issue panel (an issue opened over the list)
         run: node project-management/tools/test-pm-issue-panel.js
+      # The issue the reader opens before the parts of a big project's list (paged): the line holds them.
+      - name: ExmentPM panel before the list's parts (paged)
+        run: node project-management/tools/test-pm-panel-before-paging.js
       # A link to an issue through the sign-in page: ?issue=KEY (the # never reaches the server).
       - name: ExmentPM issue links after a sign-in (?issue=KEY, the script)
         run: node project-management/tools/test-pm-issue-query.js

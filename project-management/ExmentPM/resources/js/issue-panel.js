@@ -210,9 +210,33 @@
         pushed: false,     // the panel's own entry is in the history
         asked: false,      // the frame was asked for the item and has not said "shown" yet
         loadTimer: null,
-        idleTimer: null    // the frame of a closed panel is let go after a while
+        idleTimer: null,   // the frame of a closed panel is let go after a while
+        waitEnd: null      // ends the page's hold on its background requests (bgWait) while an issue is on its way
     };
     var resolvers = [];
+
+    // The page's line of requests (src/core.js, window.ppQueue; a project's page only): while the
+    // panel waits for an issue - its frame's page, the inside of its light page, what is read
+    // ahead for a row about to be clicked - none of the page's background requests starts (the
+    // parts of a big project's list, paged), and they go on once the issue is there (or the
+    // panel is closed). Our requests do not go through that line, so the line is told. Answers
+    // the function that ends the hold (nothing to end on a page without the line).
+    function bgWait(p, maxMs) {
+        try {
+            var q = window.ppQueue;
+            if (q && typeof q.userWait === 'function') { return q.userWait(p || null, maxMs); }
+        } catch (e) { /* no line: nothing to hold */ }
+        return function () {};
+    }
+    // The panel waits for its issue (load) until it is shown, missing, or the panel closed.
+    function waitIssue() {
+        if (!S.waitEnd) { S.waitEnd = bgWait(null, 10000); }
+    }
+    function waitIssueOver() {
+        var end = S.waitEnd;
+        S.waitEnd = null;
+        if (end) { end(); }
+    }
 
     // read once for each top bar (a page loaded through pjax brings its own): asked on every
     // movement of the pointer over a link (read ahead)
@@ -445,6 +469,7 @@
         } catch (e) { return ''; }
     }
     function dropFrame() {
+        if (S.frame && S.frame._wait) { S.frame._wait(); }
         if (S.frame && S.frame.parentNode) { S.frame.parentNode.removeChild(S.frame); }
         S.frame = null;
     }
@@ -456,6 +481,7 @@
         return item.page + '?pp_issue=' + encodeURIComponent(item.ref) + hash;
     }
     function reveal() {
+        waitIssueOver();
         loading(false);
         // not over the words that say the issue was not found
         if (S.frame && S.el.querySelector('.pp-ipanel-msg').hidden) { S.frame.classList.add('on'); }
@@ -471,7 +497,10 @@
         f._shell = /[?&]pp_shell=1(&|#|$)/.test(String(url));
         f._loaded = false;
         f._queued = null;
+        // the frame's page (its document and the portal's script) is a request the reader may wait for
+        f._wait = bgWait(null, 8000);
         f.addEventListener('load', function () {
+            f._wait();
             if (S.frame !== f) { return; }
             f._loaded = true;
             if (f._queueTimer) { clearTimeout(f._queueTimer); f._queueTimer = null; }
@@ -525,6 +554,7 @@
     function load(item) {
         message('');
         S.asked = true;
+        waitIssue();
         var f = S.frame;
         var w = frameWindow();
         if (f && w) {
@@ -655,6 +685,7 @@
             return;
         }
         if (type === 'missing') {
+            waitIssueOver();
             loading(false);
             if (S.frame) { S.frame.classList.remove('on'); }
             message(lang().missing);
@@ -743,6 +774,8 @@
             if (!res.ok || res.headers.get('X-PP-Light') !== '1') { throw new Error('light ' + res.status); }
             return res.text();
         });
+        // the row about to be clicked: no part of the list beside it
+        bgWait(entry.p, 5000);
         PRE.cache[key] = entry;
         var keys = Object.keys(PRE.cache);
         if (keys.length > PRE_KEEP) {
@@ -970,6 +1003,7 @@
         loading(false);
         S.el.classList.remove('on');
         S.el.hidden = true;
+        waitIssueOver();
         var under = S.under;
         if (how === 'back') {
             if (S.pushed && ours()) {

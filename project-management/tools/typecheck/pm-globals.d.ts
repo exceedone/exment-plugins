@@ -77,5 +77,6 @@ interface Element {
     _queueTimer?: any;
     _shell?: any;
     _shown?: any;
+    _wait?: any;
     _wasOn?: any;
 }
