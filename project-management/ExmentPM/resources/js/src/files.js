@@ -86,6 +86,14 @@
         open.href = ws.url;
         open.textContent = L.fs_open || '';
         if (FS_FRAME && FS_FRAME.getAttribute('data-ws') === String(ws.id)) { return; }
+        // The workspace is a whole page of the file server (~100 KB, the admin's layout): read when the
+        // Files tab is shown, not with every page. A light page (the issue panel's frame, which starts
+        // this script again for every issue shown) never shows the tab: it read the workspace once for
+        // each issue opened, behind the issue's own request.
+        if (D.light || currentScreen !== 'files') {
+            if (FS_FRAME) { FS_FRAME = null; body.innerHTML = ''; }
+            return;
+        }
         body.innerHTML = '';
         var frame = document.createElement('iframe');
         frame.className = 'pp-fs-frame';
