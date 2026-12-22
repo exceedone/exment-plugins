@@ -33,6 +33,7 @@ const { execFileSync } = require('child_process');
 // var at run time (function declarations are hoisted, var values are not).
 const FILES = [
     'core.js',             // request queue, page title, form styles, small helpers
+    'signed-files.js',     // pictures by the short-lived addresses of Exment's files/urls (8.0.0)
     'errors.js',           // error wording
     'panel.js',            // an issue opened over its list (the panel from the right): under it, and inside its frame
     'attributes.js',       // the custom attributes of the issues: form, detail, list, filters, bulk
