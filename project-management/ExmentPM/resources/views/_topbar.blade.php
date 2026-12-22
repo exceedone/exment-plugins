@@ -168,7 +168,7 @@
 
     {{-- the open issues by assignee across the projects (for meetings): a link, nothing is asked for it --}}
     @if(!empty($topbar['assignees_url']))
-    <a class="pp-top-home {{ in_array(($topbar['page'] ?? ''), ['assignees', 'strengths'], true) ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
+    <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'assignees' ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
         <i class="fa fa-users"></i><span>{{ PortalDefinition::trans('asg.link') }}</span>
     </a>
     @endif
