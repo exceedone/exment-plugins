@@ -208,13 +208,26 @@
 .pp-top .pp-top-addwrap.split>button{margin:0;border-radius:0 6px 6px 0;padding:0 9px;
     border-left:1px solid rgba(255,255,255,.35);}
 .pp-top .pp-top-addmain:focus-visible{outline:2px solid var(--bl-accent,var(--exm-ui-accent,#4caf93));outline-offset:1px;}
-/* One line from 1200px, also with Exment's sidebar open: the search box
-   gives up width first, and below 1600px the three quiet entries on the
-   right (通知の受け取り方, 全体の設定, マニュアル) keep only their icons,
-   their names in the tooltip. */
-@media (min-width:1200px){
-    .pp-top{flex-wrap:nowrap;}
-    .pp-top .pp-top-search{flex:1 1 160px;min-width:110px;}
+/* One line while it fits, also with Exment's sidebar open: the search box gives up width first,
+   and below 1600px the gear keeps only its icon. What does not fit even so (the quick add on, a
+   longer language, a narrow window) is never cut off at the edge: the right part of the bar (the
+   search box and the buttons after it) goes to a second line as a whole, still at the right. */
+.pp-top .pp-top-right{display:contents;}
+@media (min-width:761px){
+    .pp-top .pp-top-right{display:flex;flex:1 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:stretch;gap:2px;max-width:100%;}
+    .pp-top .pp-top-upgrade{align-self:center;margin-left:6px;}
+    /* the basis is the least the box may be, as a row breaks on it, before anything shrinks */
+    .pp-top .pp-top-right .pp-top-search{flex:1 1 110px;width:110px;min-width:110px;max-width:340px;margin:0 0 0 auto;}
+    .pp-top .pp-top-right .pp-top-search input{width:0;}
+    .pp-top .pp-top-right>:not(.pp-top-search){flex:none;}
+    /* the menu of the projects: under its button while there is room, never past the bar */
+    .pp-top .pp-top-pjdd{position:static;}
+    .pp-top .pp-top-pjmenu{left:clamp(0px,100% - 980px,140px);max-width:100%;}
+}
+/* narrower: a button may be anywhere in its line, so the menus hang from the right end of the bar */
+@media (min-width:761px) and (max-width:1399px){
+    .pp-top .pp-top-dd{position:static;}
+    .pp-top .pp-top-recentdd>.pp-top-menu,.pp-top .pp-top-belldd>.pp-top-menu{left:auto;right:0;}
 }
 @media (min-width:761px) and (max-width:1599px){
     .pp-top .pp-top-gear>button>span{display:none;}
@@ -301,18 +314,21 @@
     .pp-top .pp-top-addwrap span{display:none;}
     .pp-top .pp-top-addwrap:not(.split)>button .fa-caret-down{display:none;}
     /* the rest: under the first line, one per row, while ☰ is open */
-    .pp-top > .pp-top-home,.pp-top > .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd),.pp-top > .pp-top-upgrade{display:none;order:10;}
-    .pp-top.pp-top-more > .pp-top-home,.pp-top.pp-top-more > .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd){display:flex;flex:1 1 100%;
+    .pp-top .pp-top-home,.pp-top .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd),.pp-top .pp-top-upgrade{display:none;order:10;}
+    .pp-top.pp-top-more .pp-top-home,.pp-top.pp-top-more .pp-top-dd:not(.pp-top-pjdd):not(.pp-top-addwrap):not(.pp-top-belldd){display:flex;flex:1 1 100%;
         border-top:1px solid var(--bl-line2,#eef2f5);}
-    .pp-top.pp-top-more > .pp-top-upgrade{display:inline-flex;margin:6px 8px;}
-    .pp-top.pp-top-more > .pp-top-dd > button{flex:1 1 auto;justify-content:flex-start;}
-    .pp-top.pp-top-more > .pp-top-dd > .pp-top-menu{left:0;right:0;max-width:none;}
+    .pp-top.pp-top-more .pp-top-upgrade{display:inline-flex;margin:6px 8px;}
+    .pp-top.pp-top-more .pp-top-dd>button{flex:1 1 auto;justify-content:flex-start;}
+    .pp-top.pp-top-more .pp-top-dd>.pp-top-menu{left:0;right:0;max-width:none;}
+    .pp-top.pp-top-more .pp-top-addwrap>.pp-top-menu{left:auto;}
     .pp-top .pp-top-home.on{box-shadow:inset 3px 0 0 var(--bl-accent,var(--exm-ui-accent,#4caf93));}
     /* search: on its own line while 🔍 is on */
-    .pp-top > .pp-top-search{display:none;order:9;}
-    .pp-top.pp-top-sopen > .pp-top-search{display:flex;flex:1 1 100%;max-width:none;margin:0 0 8px;}
+    .pp-top .pp-top-search{display:none;order:9;}
+    .pp-top.pp-top-sopen .pp-top-search{display:flex;flex:1 1 100%;max-width:none;margin:0 0 8px;}
     .pp-top .pp-top-search .kbd{display:none;}
-    .pp-top .pp-top-pjmenu{left:-40px;width:calc(100vw - 40px);max-width:none;}
+    /* as wide as the bar, whatever stands before its button (the quick add) */
+    .pp-top .pp-top-pjdd{position:static;}
+    .pp-top .pp-top-pjmenu{left:0;width:100%;max-width:none;}
     /* phone polish 2: a smaller gap under the bar, so the content starts higher */
     .pp-top{margin-bottom:6px;}
     /* the search box at 16px: iOS zooms into a field under that */

@@ -275,10 +275,16 @@ test('S7, S8: 通知の受け取り方 with its own icon, 全体の設定, 使�
     assert.ok(/data-scr="gantt"><i class="fa fa-align-left">/.test(index), 'the gantt tab no longer shares the sliders icon');
 });
 
-test('M2: a phone keeps the bar on one line; it stays one line from 1200px', () => {
+test('M2: a phone keeps the bar on one line; a desktop puts its right part on a second line rather than past the edge', () => {
     assert.ok(/class="pp-top-burger"/.test(topbar) && /class="pp-top-stgl"/.test(topbar));
     assert.ok(/\.pp-top \.pp-top-pjdd\{order:1;flex:1 1 0;min-width:0;\}/.test(topbar), 'the project shrinks before the row wraps');
-    assert.ok(/@media \(min-width:1200px\)\{\s*\.pp-top\{flex-wrap:nowrap;\}/.test(topbar));
+    // from 761px nothing keeps the bar on one line when it does not fit (it ran past the edge, the buttons cut off)
+    const barCss = topbar.slice(topbar.indexOf('.pp-top{'));
+    assert.ok(/^\.pp-top\{[^}]*flex-wrap:wrap;/.test(barCss) && !/\.pp-top\{[^}]*flex-wrap:nowrap/.test(barCss), 'the bar wraps');
+    assert.ok(/\.pp-top \.pp-top-right \.pp-top-search\{flex:1 1 110px;width:110px;min-width:110px;/.test(topbar), 'the search box gives up width first');
+    const bar = fs.readFileSync(path.join(__dirname, '..', 'ExmentPM', 'resources', 'views', '_topbar.blade.php'), 'utf8');
+    const right = bar.slice(bar.indexOf('<div class="pp-top-right">'), bar.indexOf('</nav>'));
+    ['pp-top-search', 'pp-top-quick', 'pp-top-addwrap', 'pp-top-gear', 'pp-top-upgrade'].forEach((c) => assert.ok(right.indexOf(c) > 0, c + ' is in the right part'));
     // one bell per screen: the portal's (its list), Exment's hidden inside the portal
     assert.ok(/\.main-header \.navbar-notify\{display:none !important;\}/.test(topbar), "Exment's bell hidden in the portal");
     assert.ok(/class="pp-top-menu pp-top-menu-r pp-top-notices" data-notices=/.test(topbar), "the portal's bell opens its list");
