@@ -70,6 +70,16 @@ test('the script of the page reads as JavaScript, no Blade inside', () => {
     assert.ok(/id="pp-s-boot">\{!! json_encode\(.*JSON_HEX_TAG \| JSON_HEX_APOS \| JSON_HEX_AMP \| JSON_HEX_QUOT\) !!\}<\/script>/.test(view));
     assert.ok(!/innerHTML/.test(script) && !/innerHTML/.test(src), 'every value goes in as text');
 });
+test('the bar has no entry of its own (no room for one more): in the menu of the projects, and beside the title of the issues by assignee', () => {
+    const bar = fs.readFileSync(path.join(PM, 'resources', 'views', '_topbar.blade.php'), 'utf8');
+    const links = bar.split('strengths_url').length - 1;
+    const head = bar.slice(bar.indexOf('pp-pjm-head'), bar.indexOf('pp-pjm-sbox'));
+    assert.strictEqual(head.split('strengths_url').length - 1, links);
+    assert.ok(links > 0 && /@if\(!empty\(\$topbar\['strengths_url'\]\)\)<a class="pp-g-btn/.test(fs.readFileSync(path.join(PM, 'resources', 'views', 'by-assignee.blade.php'), 'utf8')));
+});
+test('the colour is the portal\'s own', () => {
+    assert.ok(/--g-accent:var\(--exm-ui-accent,/.test(view) && /\.btn1\.yes\{background:var\(--g-accent\)/.test(view) && /aria-pressed=true\]\{background:var\(--g-accent\)/.test(view));
+});
 test('the page says what it is for', () => {
     assert.ok(/\$texts\['purpose'\]/.test(view) && /not for judging people/.test(lang.purpose));
 });

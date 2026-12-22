@@ -5,7 +5,7 @@
     $texts = (array) PortalDefinition::trans('strengths');
 @endphp
 <style>
-.pp-st{--g-line:#dfe5ea;--g-text:#33434f;--g-mute:#5f6e7a;--g-accent:#2f8f76;--g-red:#c0362c;--g-box:#fff;--g-soft:#f0f3f5;color:var(--g-text);}
+.pp-st{--g-line:#dfe5ea;--g-text:#33434f;--g-mute:#5f6e7a;--g-accent:var(--exm-ui-accent,#2f8f76);--g-red:#c0362c;--g-box:#fff;--g-soft:#f0f3f5;color:var(--g-text);}
 .pp-st .pp-s-wrap{padding:12px 16px;}
 .pp-st h3{margin:4px 0 2px;font-size:18px;}
 .pp-st h4{margin:0 0 8px;font-size:15px;font-weight:700;}

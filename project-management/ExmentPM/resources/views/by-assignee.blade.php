@@ -147,7 +147,8 @@ html.pp-asg-meeting .pp-asg .pp-g-bar{border:0;padding:0;background:none;}
 <div class="pp-asg">
     @include(PortalDefinition::view('_topbar'))
     <div class="pp-g-wrap">
-        <div class="pp-g-title"><h3><i class="fa fa-users"></i> {{ $texts['title'] }}</h3><span class="hp">{{ $texts['help'] }}</span></div>
+        <div class="pp-g-title"><h3><i class="fa fa-users"></i> {{ $texts['title'] }}</h3><span class="hp">{{ $texts['help'] }}</span>
+            @if(!empty($topbar['strengths_url']))<a class="pp-g-btn pp-g-hide" href="{{ $topbar['strengths_url'] }}"><i class="fa fa-th"></i> {{ PortalDefinition::trans('strengths.link') }}</a>@endif</div>
         <div class="pp-g-bar" id="pp-g-bar"></div>
         <div class="pp-g-sum" id="pp-g-sum" aria-live="polite"></div>
         {{-- one list for the panel an issue opens in: previous / next walk through every group --}}

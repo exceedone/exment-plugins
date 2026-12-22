@@ -122,7 +122,10 @@
                      link puts the cursor in it rather than opening a screen
                      that would only ask the same question again. --}}
                 <span class="rt">{{ $tt('pj_cross') }}
-                    <a href="javascript:void(0);" id="pp-pjm-find">{{ $tt('pj_find') }}</a></span>
+                    <a href="javascript:void(0);" id="pp-pjm-find">{{ $tt('pj_find') }}</a>
+                    {{-- strengths and assignment proposals (a feature, off at first): here and beside the title of
+                         the issues by assignee, not an entry of the bar, which has no room for one more --}}
+                    @if(!empty($topbar['strengths_url'])) / <a href="{{ $topbar['strengths_url'] }}">{{ PortalDefinition::trans('strengths.link') }}</a>@endif</span>
             </div>
             <div class="pp-pjm-sbox">
                 <i class="fa fa-search"></i>
@@ -165,15 +168,8 @@
 
     {{-- the open issues by assignee across the projects (for meetings): a link, nothing is asked for it --}}
     @if(!empty($topbar['assignees_url']))
-    <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'assignees' ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
+    <a class="pp-top-home {{ in_array(($topbar['page'] ?? ''), ['assignees', 'strengths'], true) ? 'on' : '' }}" href="{{ $topbar['assignees_url'] }}" @if(($topbar['page'] ?? '') === 'assignees') aria-current="page" @endif>
         <i class="fa fa-users"></i><span>{{ PortalDefinition::trans('asg.link') }}</span>
-    </a>
-    @endif
-
-    @if(!empty($topbar['strengths_url']))
-    {{-- strengths and assignment proposals (Feature management, off at first) --}}
-    <a class="pp-top-home {{ ($topbar['page'] ?? '') === 'strengths' ? 'on' : '' }}" href="{{ $topbar['strengths_url'] }}" @if(($topbar['page'] ?? '') === 'strengths') aria-current="page" @endif>
-        <i class="fa fa-th"></i><span>{{ PortalDefinition::trans('strengths.link') }}</span>
     </a>
     @endif
 
