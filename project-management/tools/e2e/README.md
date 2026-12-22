@@ -13,3 +13,7 @@ with [playwright-core](https://www.npmjs.com/package/playwright-core) and an ins
   panel from the right), from the dashboard and from the project's issue list: the address takes the
   issue's hash, the frame reads the light page of the issue (one request), next follows the list, Esc and
   Back close it, a phone's width.
+- `pm-settings-lazy.e2e.js <project code> [out dir]`: the settings tab's pane is not in the page; the tab reads it
+  (one request, `?pp_settings=1`) and its sections work; a direct link (`#settings`) and a pointer resting on
+  the tab read it too. With `PM_MEMBER` / `PM_MEMBER_PASSWORD` (a member who may not manage): no tab, no pane,
+  and the pane asked for alone is refused (403).

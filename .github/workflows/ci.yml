@@ -254,6 +254,9 @@ jobs:
       # The file server's workspace in the Files tab: read when the tab is shown, never in the panel's light page.
       - name: ExmentPM file server workspace read when its tab is shown
         run: node project-management/tools/test-pm-fileserver-lazy.js
+      # The settings tab's pane: read when the tab is shown (or a pointer rests on it), its manager's only.
+      - name: ExmentPM settings pane read when its tab is shown
+        run: node project-management/tools/test-pm-settings-lazy.js
       # The issue the reader opens before the parts of a big project's list (paged): the line holds them.
       - name: ExmentPM panel before the list's parts (paged)
         run: node project-management/tools/test-pm-panel-before-paging.js
@@ -820,6 +823,7 @@ jobs:
           cp plugins/project-management/tools/test-pm-issue-cold-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-strengths-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-show-cost-db.php "$smoke/"
           cd plugins
           count=0
           while IFS= read -r config; do
@@ -982,6 +986,15 @@ jobs:
         if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-strengths-db.php
+
+      # ExmentPM: a project's page with no kept copy (2,000 issues, members, milestones, categories, related issues
+      # elsewhere): its queries by part, the ones run again with the same values, its bytes; the settings pane read
+      # alone, the manager's only (a member who may not manage gets none, in the page or asked for) (rolled back)
+      - name: ExmentPM project page cost
+        id: pmshowcost
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-show-cost-db.php
 
       # ExmentPM: an issue opened in the panel the first time after a change (the kept lists emptied) and again, a
       # light issue and a heavy one (children, relations, comments, attachments, revisions), on a small site and on
