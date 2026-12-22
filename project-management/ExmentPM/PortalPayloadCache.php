@@ -738,6 +738,26 @@ class PortalPayloadCache
         return $ids;
     }
 
+    /**
+     * Who may see what, as one word: the shares of the issues and the projects, who is in which role
+     * group, what a group may do (their count, newest row and newest change), and the number of the
+     * saves of people and teams. For a list kept for a reader that was read through their rights
+     * (PortalDashboardTrait): a share, a role or a team that changes ends it.
+     *
+     * @param array<int, string> $shareTypes the tables whose shares decide what the reader sees
+     */
+    public static function rightsStamp(array $shareTypes): string
+    {
+        try {
+            $people = strval(Cache::get(static::genKey('people'), 0));
+        } catch (\Throwable $e) {
+            $people = '';
+        }
+
+        return md5(static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes) . '|'
+            . static::rowsStamp('role_group_user_organizations') . '|' . static::rowsStamp('role_group_permissions') . '|' . $people);
+    }
+
     /** The count and the newest row of a table (of some kinds of rows), or '' when it cannot be read. */
     protected static function rowsStamp(string $table, ?string $column = null, array $values = []): string
     {

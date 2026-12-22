@@ -117,6 +117,7 @@ namespace Exceedone\Exment\Model {
     class CustomValue
     {
         public $custom_table;
+        public $parent_type = 'project';
         public $parent_id;
         public $original = null;
 
@@ -248,6 +249,20 @@ STUBS
     $gen::changed($issue(23, 22));
     $request();
     $check($gen::many([22, 23]) === [22 => 21, 23 => 1], 'an issue moved: the project it left and the one it went to');
+
+    // ---- the comments on issues: their own number (the newest comment of others, kept on the home)
+    $request();
+    $before = $gen::comments();
+    $c = new \Exceedone\Exment\Model\CustomValue();
+    $c->custom_table = (object) ['table_name' => 'comment'];
+    $c->parent_type = 'pm_issue';
+    $c->parent_id = 22;
+    $issues = $gen::get(22);
+    $gen::changed($c);
+    $check($gen::comments() === $before + 1 && $gen::get(22) === $issues, 'a comment on an issue (added, edited, in the trash, restored, deleted): the number of the comments, not of the issues');
+    $c->parent_type = 'pm_wiki';
+    $gen::changed($c);
+    $check($gen::comments() === $before + 1, 'a comment on something else: nothing');
 
     // ---- a command or a queue's worker: one request object for all its work
     $GLOBALS['g']['console'] = true;

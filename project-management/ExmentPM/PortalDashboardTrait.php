@@ -94,7 +94,7 @@ trait PortalDashboardTrait
             'tabs' => $tabs,
             // Kept until an issue, a comment, a file or a history line is
             // added (UX S15): it was read again on every visit.
-            'feed' => $this->dashboardFeedMine($this->pmCached('dashfeed', ['iid', $this->issueStamp(), $this->feedChangeStamp(), array_keys($cards)], function () use ($cards) {
+            'feed' => $this->dashboardFeedMine($this->pmCached('dashfeed', ['iid', $this->issueStamp(), $this->feedChangeStamp(), array_keys($cards), $this->dashRights()], function () use ($cards) {
                 return $this->dashboardFeed($cards);
             }), $me, $involved),
             // So the view can say "there are more of these" rather than
@@ -151,9 +151,11 @@ trait PortalDashboardTrait
 
         // Kept until an issue anywhere changes (issueStamp), or the day or
         // the done statuses do.
+        // (and who may see what: the counts are read through the reader's rights)
         $stamp = $this->issueStamp();
-        $grouped = function ($apply, string $name) use ($parent_type, $stamp, $done_ids, $today) {
-            return collect($this->pmCached('counts', [$name, $stamp, $done_ids, $today], function () use ($apply, $parent_type) {
+        $rights = $this->dashRights();
+        $grouped = function ($apply, string $name) use ($parent_type, $stamp, $done_ids, $today, $rights) {
+            return collect($this->pmCached('counts', [$name, $stamp, $done_ids, $today, $rights], function () use ($apply, $parent_type) {
                 $query = $this->issue_table->getValueModel()->query()->where('parent_type', $parent_type);
                 $apply($query);
 
@@ -297,7 +299,7 @@ trait PortalDashboardTrait
 
         // Both filter every open issue on columns computed from its JSON;
         // kept until an issue changes, or the day or the cards do.
-        $listKey = [$this->issueStamp(), $done_ids, $today, md5(json_encode([$cards, $status_meta, $priority_meta]))];
+        $listKey = [$this->issueStamp(), $done_ids, $today, md5(json_encode([$cards, $status_meta, $priority_meta])), $this->dashRights()];
         $assigned = $this->pmCached('assigned2', $listKey, function () use ($map, $byDue, $open, $assignee_key, $me) {
             return $map($byDue($open()->whereInArrayString($assignee_key, $me)));
         });
@@ -622,7 +624,7 @@ trait PortalDashboardTrait
         $since = \Carbon\Carbon::now()->subDays(static::$dash_unread_days)->format('Y-m-d H:i:s');
 
         // assigned or written by the user, open or done: id, last change, by whom
-        $mine = $this->pmCached('unread_mine', [$this->issueStamp()], function () use ($parent_type, $assignee_key, $me) {
+        $mine = $this->pmCached('unread_mine', [$this->issueStamp(), $this->dashRights()], function () use ($parent_type, $assignee_key, $me) {
             $out = [];
             $rows = $this->issue_table->getValueModel()->query()
                 ->where('parent_type', $parent_type)
@@ -703,7 +705,7 @@ trait PortalDashboardTrait
         } else {
             foreach (array_chunk($all, 1000) as $chunk) {
                 // the ids above went through the row scope already
-                $comments += $comment_model::withoutGlobalScopes()
+                $comments += $comment_model::withoutGlobalScopes()->whereNull('deleted_at')
                     ->where('parent_type', $issue_name)->whereIn('parent_id', $chunk)
                     ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
                     ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
@@ -722,7 +724,7 @@ trait PortalDashboardTrait
 
         // what happened to each: the comments and the history of others, in the window
         $events = [];
-        foreach ($comment_model::withoutGlobalScopes()->where('parent_type', $issue_name)->whereIn('parent_id', $ids)
+        foreach ($comment_model::withoutGlobalScopes()->whereNull('deleted_at')->where('parent_type', $issue_name)->whereIn('parent_id', $ids)
             ->where('created_at', '>=', $since)->where('created_user_id', '<>', $me)
             ->orderBy('id', 'desc')->limit(500)->get(['parent_id', 'created_at', 'created_user_id']) as $c) {
             $events[intval($c->parent_id)][] = ['tp' => 'cmt', 'at' => strval($c->created_at), 'by' => intval($c->created_user_id)];
@@ -806,11 +808,29 @@ trait PortalDashboardTrait
         return $this->dash_watch_ids[$me];
     }
 
+    /** @var string|null dashRights, read once a request */
+    protected $dash_rights = null;
+
     /**
-     * The newest comment of somebody else on each issue (issue id => its time), from $since on. Kept until a
-     * comment is added (the newest id of the comments' table) for the hour: the window kept starts at the
-     * hour before $since, and what is older than $since is left out here - the same as read each time. On
-     * a large site this read of the comments of the last 30 days took 45 ms on each visit.
+     * Who may see what (PortalPayloadCache::rightsStamp: the shares of the issues and the projects, the
+     * role groups and their rights, people and teams), for the lists of the home kept for a reader: they
+     * are read through the reader's rights, so a share, a role or a team that changes ends them.
+     */
+    protected function dashRights(): string
+    {
+        if ($this->dash_rights === null) {
+            $this->dash_rights = PortalPayloadCache::rightsStamp([$this->issue_table->table_name, $this->project_table->table_name]);
+        }
+
+        return $this->dash_rights;
+    }
+
+    /**
+     * The newest comment of somebody else on each issue (issue id => its time), from $since on; a comment in
+     * the trash does not count. Kept until a comment on an issue is added, edited, put in the trash,
+     * restored or deleted for good (PortalIssueGen::comments, and the newest id), for the hour: the window
+     * kept starts at the hour before $since, and what is older than $since is left out here - the same as
+     * read each time. On a large site this read of the comments of the last 30 days took 45 ms on each visit.
      *
      * @param string $comment_model the class of the comments
      * @return array<int|string, string>
@@ -818,7 +838,7 @@ trait PortalDashboardTrait
     protected function dashOthersComments(string $comment_model, string $issue_name, int $me, string $since): array
     {
         $read = function (string $from) use ($comment_model, $issue_name, $me) {
-            return $comment_model::withoutGlobalScopes()
+            return $comment_model::withoutGlobalScopes()->whereNull('deleted_at')
                 ->where('parent_type', $issue_name)
                 ->where('created_at', '>=', $from)->where('created_user_id', '<>', $me)
                 ->groupBy('parent_id')->selectRaw('parent_id, max(created_at) as last_at')
@@ -830,7 +850,10 @@ trait PortalDashboardTrait
             return $read($since);
         }
         $from = substr($since, 0, 13) . ':00:00';
-        $all = (array) $this->pmCached('unread_cmts', [$issue_name, $newest, $from], function () use ($read, $from) {
+        // the number of the changes of the comments (PortalIssueGen::comments: added, edited, put in the
+        // trash, restored, deleted for good - through the portal, Exment's screens, its API or an import)
+        // and the newest id (a row written past Exment's models)
+        $all = (array) $this->pmCached('unread_cmts', [$issue_name, PortalIssueGen::comments(), $newest, $from], function () use ($read, $from) {
             return array_map('strval', $read($from));
         });
 

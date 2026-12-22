@@ -140,7 +140,10 @@ function pm_hc_dashboard(): array
             $cards[strval($p->id)] = ['id' => $p->id, 'name' => strval($p->getLabel()), 'key' => '', 'url' => '', 'archived' => false];
         }
 
-        return $this->buildDashboard($cards);
+        $d = $this->buildDashboard($cards);
+        $d['cards'] = $cards;
+
+        return $d;
     })->call($controller);
 }
 
@@ -356,6 +359,10 @@ try {
     echo '     the site: ' . count($projects) . ' projects, ' . count($issueIds) . ' issues, ' . count($marks) . ' read marks, ' . count($values) . ' comments, '
         . \DB::table('revisions')->where('revisionable_type', $issueTable->table_name)->whereIn('revisionable_id', $issueIds)->count() . " revisions\n";
 
+    $sidsOf = function ($m) use ($statusIds) {
+        return $statusIds[intval($m->parent_id)] ?? [];
+    };
+
     // ---- the home: nothing kept, then again
     pm_hc_home(true);
     $cold = pm_hc_report('home, nothing kept', pm_hc_home(true));
@@ -427,6 +434,250 @@ try {
         ok($others[0] === $me || $d5['kpi']['unread'] === $d4['kpi']['unread'] + 1, 'a comment of somebody else on it: unread again at once (' . $d5['kpi']['unread'] . ')', json_encode($d5['kpi']));
     } else {
         ok(false, 'something is unread on this site');
+    }
+
+    // ---- what the home keeps, and what ends it (each at once)
+    $ids = function (array $rows) {
+        return array_map(function ($r) {
+            return intval($r['id']);
+        }, $rows);
+    };
+    $isUnread = function (int $id) use ($ids) {
+        return in_array($id, $ids(pm_hc_dashboard()['tabs']['unread']), true);
+    };
+    // a comment of somebody else on an issue, a little after now (after the reader's reading)
+    $later = 10;
+    $comment = function (int $issueId) use ($commentModel, $issueTable, $commentTable, $others, &$later) {
+        $c = new $commentModel();
+        $c->parent_type = $issueTable->table_name;
+        $c->parent_id = $issueId;
+        $c->setValue('comment_detail', 'comment ' . $later);
+        $c->save();
+        \DB::table(getDBTableName($commentTable))->where('id', $c->id)->update(['created_user_id' => $others[0], 'created_at' => date('Y-m-d H:i:s', time() + $later)]);
+        $later += 5;
+
+        return $commentModel::withTrashed()->find($c->id);
+    };
+    $issueOf = function (int $id) use ($issueTable) {
+        return $issueTable->getValueModel()->newQueryWithoutScopes()->find($id);
+    };
+    // issues of the reader read now: nothing new on them
+    $quiet = array_slice($ids(pm_hc_dashboard()['tabs']['assigned']), 1, 4);
+    foreach ($quiet as $qid) {
+        Star::markRead($issueTable->table_name, $qid, $me, true);
+    }
+    pm_hc_dashboard();
+    if (count($quiet) >= 3 && $others[0] !== $me) {
+        list($x, $z, $y) = $quiet;
+        ok(!$isUnread($x), 'an issue just read is not unread');
+        // a comment that is not the newest of the site (one on another issue after it)
+        $c = $comment($x);
+        $comment($z);
+        ok($isUnread($x), 'a comment of somebody else: unread at once');
+        $c->delete();
+        ok(!$isUnread($x), 'that comment (not the newest of the site) put in the trash: not unread at once');
+        $c->restore();
+        ok($isUnread($x), 'and restored: unread again at once');
+        $c->forceDelete();
+        ok(!$isUnread($x), 'and deleted for good: not unread at once');
+        // the newest comment of the site
+        $n = $comment($y);
+        ok($isUnread($y), 'the newest comment of the site: unread at once');
+        $n->delete();
+        ok(!$isUnread($y), 'the newest comment put in the trash: not unread at once');
+        $n->restore();
+        ok($isUnread($y), 'and restored: unread again at once');
+        $n->forceDelete();
+        ok(!$isUnread($y), 'and deleted for good: not unread at once');
+        // edited (its text): still unread, the line read again
+        $e = $comment($x);
+        $e->setValue('comment_detail', 'comment edited');
+        $e->save();
+        ok($isUnread($x), 'a comment edited: still unread');
+        // marked unread by hand
+        $w = $quiet[3] ?? $z;
+        Star::markRead($issueTable->table_name, $w, $me, true);
+        $before = pm_hc_dashboard()['kpi']['unread'];
+        Star::markRead($issueTable->table_name, $w, $me, false);
+        $after = pm_hc_dashboard()['kpi']['unread'];
+        ok($after === $before + 1, 'marked unread by hand: one unread more at once (' . $before . ' -> ' . $after . ')');
+    } else {
+        ok(false, 'issues of the reader to comment on');
+    }
+
+    // the assignee changed: in "assigned" at once, and out again
+    $notMine = $issueTable->getValueModel()->newQueryWithoutScopes()->whereIn('id', $issueIds)->where('created_user_id', '<>', $me)->get()
+        ->first(function ($m) use ($is, $me, $sidsOf) {
+            $v = (array) $m->value;
+            $assignees = array_map('intval', (array) array_get($v, array_get($is, 'assignees')));
+            return !in_array($me, $assignees, true) && strval(array_get($v, array_get($is, 'status'))) === strval($sidsOf($m)[0] ?? '');
+        });
+    if ($notMine !== null) {
+        $d = pm_hc_dashboard();
+        ok(!in_array(intval($notMine->id), $ids($d['tabs']['assigned']), true), 'an open issue of somebody else: not in "assigned"');
+        $pid = strval($notMine->parent_id);
+        $mine = intval($d['cards'][$pid]['mine'] ?? -1);
+        // due long ago: first of the list (the list shows the first 40 by due date)
+        $notMine->setValue(array_get($is, 'assignees'), [$me]);
+        $notMine->setValue(array_get($is, 'due'), '2020-01-01');
+        $notMine->save();
+        $d2 = pm_hc_dashboard();
+        ok(in_array(intval($notMine->id), $ids($d2['tabs']['assigned']), true) && intval($d2['cards'][$pid]['mine'] ?? -1) === $mine + 1,
+            'assigned to the reader: in "assigned" and in the count of the project at once (' . $mine . ' -> ' . intval($d2['cards'][$pid]['mine'] ?? -1) . ')');
+        $notMine->setValue(array_get($is, 'assignees'), [$others[0]]);
+        $notMine->save();
+        ok(!in_array(intval($notMine->id), $ids(pm_hc_dashboard()['tabs']['assigned']), true), 'assigned to somebody else again: out of "assigned" at once');
+    } else {
+        ok(false, 'an open issue of somebody else');
+    }
+
+    // moved to another project: the row names the other project at once
+    $d = pm_hc_dashboard();
+    $row = $d['tabs']['assigned'][0] ?? null;
+    if ($row !== null && count($projects) > 1) {
+        $to = intval($row['project_id']) === intval($projects[0]->id) ? $projects[1] : $projects[0];
+        $m = $issueOf(intval($row['id']));
+        $m->parent_id = $to->id;
+        // the lists of the project it goes to (its states; no milestone, category or parent of the other)
+        $m->setValue(array_filter([array_get($is, 'status') => $statusIds[$to->id][0] ?? null]));
+        foreach (['milestone', 'category', 'parent', 'type', 'priority'] as $k) {
+            if (array_get($is, $k)) {
+                $m->setValue(array_get($is, $k), null);
+            }
+        }
+        $m->save();
+        $moved = null;
+        foreach (pm_hc_dashboard()['tabs']['assigned'] as $r) {
+            if (intval($r['id']) === intval($row['id'])) {
+                $moved = $r;
+            }
+        }
+        ok($moved !== null && intval($moved['project_id']) === intval($to->id), 'an issue moved to another project: its row names that project at once', json_encode($moved));
+    }
+
+    // put in the trash: out of the lists and the counts at once
+    $d = pm_hc_dashboard();
+    $row = $d['tabs']['assigned'][0] ?? null;
+    if ($row !== null) {
+        $issueOf(intval($row['id']))->delete();
+        $d2 = pm_hc_dashboard();
+        ok(!in_array(intval($row['id']), $ids($d2['tabs']['assigned']), true) && $d2['kpi']['open'] <= $d['kpi']['open'],
+            'an issue put in the trash: out of "assigned" at once', json_encode([$d['kpi'], $d2['kpi']]));
+    }
+
+    // written past Exment's models (SQL, with its time): the stamp of the issues sees it
+    $d = pm_hc_dashboard();
+    $row = $d['tabs']['assigned'][0] ?? null;
+    if ($row !== null) {
+        $m = $issueOf(intval($row['id']));
+        $sids = $sidsOf($m);
+        $doneSid = end($sids);
+        $value = (array) json_decode(strval(\DB::table($m->getTable())->where('id', $m->id)->value('value')), true);
+        $value[array_get($is, 'status')] = $doneSid;
+        $columns = ['value' => json_encode($value, JSON_UNESCAPED_UNICODE), 'updated_at' => date('Y-m-d H:i:s', time() + 60)];
+        $projector = \App\Plugins\ExmentPM\Migrate\MigrateSchema::storageProjector(intval($issueTable->id));
+        if ($projector !== null) {
+            $full = (array) \DB::table($m->getTable())->where('id', $m->id)->first();
+            $full = array_merge($full, $columns);
+            foreach (array_keys($full) as $c) {
+                if ($c === 'value_original' || strpos($c, 'pcol_') === 0) {
+                    $full[$c] = null;
+                }
+            }
+            $columns = array_intersect_key($projector($full), array_flip(array_merge(array_keys($columns), array_filter(array_keys($full), function ($c) {
+                return strpos($c, 'pcol_') === 0 || $c === 'value_original';
+            }))));
+        }
+        \DB::table($m->getTable())->where('id', $m->id)->update($columns);
+        $d2 = pm_hc_dashboard();
+        ok(!in_array(intval($row['id']), $ids($d2['tabs']['assigned']), true), 'an issue closed by SQL (with its time): out of "assigned" at once');
+    }
+
+    // the day turns (in the reader's time zone): an issue due today is overdue the next day
+    $d = pm_hc_dashboard();
+    $row = $d['tabs']['assigned'][0] ?? null;
+    if ($row !== null) {
+        $m = $issueOf(intval($row['id']));
+        $m->setValue(array_get($is, 'due'), \App\Plugins\ExmentPM\PortalTime::today());
+        $m->save();
+        $pid = strval($m->parent_id);
+        $today = pm_hc_dashboard();
+        \Carbon\Carbon::setTestNow(\Carbon\Carbon::now()->addDay());
+        $tomorrow = pm_hc_dashboard();
+        \Illuminate\Support\Facades\Cache::flush();
+        $fresh = pm_hc_dashboard();
+        \Carbon\Carbon::setTestNow();
+        $late = function ($d) use ($m) {
+            foreach ($d['tabs']['assigned'] as $r) {
+                if (intval($r['id']) === intval($m->id)) {
+                    return !empty($r['late']);
+                }
+            }
+            return null;
+        };
+        ok($late($today) !== true && $late($tomorrow) !== false && intval($tomorrow['cards'][$pid]['overdue']) > intval($today['cards'][$pid]['overdue'])
+            && $tomorrow['kpi'] === $fresh['kpi'] && $tomorrow['cards'][$pid] === $fresh['cards'][$pid],
+            'due today: overdue when the day turns (the row and the count of the project), the same as read afresh ('
+            . intval($today['cards'][$pid]['overdue']) . ' -> ' . intval($tomorrow['cards'][$pid]['overdue']) . ')', json_encode([$late($today), $late($tomorrow)]));
+    }
+
+    // who may see what: a member taken off a project no longer sees its issues on the home, at once
+    $group = \Exceedone\Exment\Model\RoleGroup::where('role_group_name', \App\Plugins\ExmentPM\PortalSchema::ROLE_GROUP_MEMBER)->first();
+    $userTable = CustomTable::getEloquent('user');
+    if ($group !== null) {
+        $u = $userTable->getValueModel();
+        $code = 'pmhc' . substr(md5(microtime()), 0, 6);
+        $u->setValue(['user_code' => $code, 'user_name' => 'home member', 'email' => $code . '@example.com']);
+        $u->save();
+        $lu = new LoginUser();
+        $lu->base_user_id = $u->id;
+        $lu->password = bcrypt('pm-home-member');
+        $lu->save();
+        $rg = new \Exceedone\Exment\Model\RoleGroupUserOrganization();
+        $rg->role_group_id = $group->id;
+        $rg->role_group_user_org_type = 'user';
+        $rg->role_group_target_id = $u->id;
+        $rg->save();
+        $p0 = $projects[0];
+        $p0->setValue('members', array_merge($users, [intval($u->id)]));
+        $p0->save();
+        $task = $issueTable->getValueModel();
+        $task->parent_type = $projectTable->table_name;
+        $task->parent_id = $p0->id;
+        $task->setValue(array_filter([array_get($is, 'subject') => 'for the member', array_get($is, 'status') => $statusIds[$p0->id][0] ?? null, array_get($is, 'assignees') => [intval($u->id)]]));
+        $task->save();
+        \Exceedone\Exment\Model\System::clearCache();
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($lu);
+        $seen = in_array(intval($task->id), $ids(pm_hc_dashboard()['tabs']['assigned']), true);
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
+        $p0->setValue('members', $users);
+        $p0->save();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($lu);
+        $kept = pm_hc_dashboard();
+        \Illuminate\Support\Facades\Cache::flush();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        $fresh = pm_hc_dashboard();
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        $strip = function ($d) {
+            unset($d['feed']);
+            return $d;
+        };
+        ok($seen && $strip($kept) === $strip($fresh), 'a member taken off the project: their home at once the same as read afresh (the issue '
+            . (in_array(intval($task->id), $ids($fresh['tabs']['assigned']), true) ? 'still theirs: assigned to them' : 'gone') . ')');
+        // the shares of the issue taken away (past Exment's screens: by SQL): the home follows at once
+        \DB::table('custom_value_authoritables')->where('parent_type', $issueTable->table_name)->where('parent_id', $task->id)->delete();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($lu);
+        $kept = pm_hc_dashboard();
+        \Illuminate\Support\Facades\Cache::flush();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        $fresh = pm_hc_dashboard();
+        \Illuminate\Support\Facades\Auth::guard($guard)->setUser($login);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        ok($strip($kept) === $strip($fresh), 'the shares of their issue taken away (SQL): their home at once the same as read afresh (the issue '
+            . (in_array(intval($task->id), $ids($fresh['tabs']['assigned']), true) ? 'still theirs through the project' : 'gone') . ')');
     }
 } catch (\Throwable $e) {
     ok(false, 'the check ran', get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
