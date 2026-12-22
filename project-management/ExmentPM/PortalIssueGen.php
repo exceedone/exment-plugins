@@ -79,6 +79,13 @@ class PortalIssueGen
         try {
             $def = PortalDefinition::config();
             $table = $model->custom_table;
+            // a comment on an issue: added, edited, put in the trash, restored or deleted for good
+            // (SystemTableName::COMMENT)
+            if ($table && $table->table_name === 'comment' && strval($model->parent_type) === strval(array_get($def, 'issue_table'))) {
+                static::bumpKey(static::commentsKey());
+
+                return;
+            }
             if (!$table || $table->table_name !== array_get($def, 'issue_table')) {
                 return;
             }
@@ -102,9 +109,29 @@ class PortalIssueGen
         static::$memoRequest = null;
     }
 
+    /**
+     * The number of the changes of the comments on issues (added, edited, put in the trash, restored,
+     * deleted for good), for what is kept of them (the newest comment of others on each issue).
+     */
+    public static function comments(): int
+    {
+        $key = static::commentsKey();
+
+        return static::read([$key])[$key] ?? 0;
+    }
+
+    protected static function commentsKey(): string
+    {
+        return 'pmportal_issue_gen:' . DB::connection()->getDatabaseName() . ':comments';
+    }
+
     protected static function bump(?int $projectId): void
     {
-        $key = static::key($projectId);
+        static::bumpKey(static::key($projectId));
+    }
+
+    protected static function bumpKey(string $key): void
+    {
         $value = Cache::increment($key);
         if ($value === false) {
             Cache::forever($key, 1);
