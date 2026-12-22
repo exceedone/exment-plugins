@@ -180,7 +180,7 @@
     </a>
     @endif
 
-    <div class="pp-top-dd">
+    <div class="pp-top-dd pp-top-recentdd">
         <button type="button" aria-haspopup="true" aria-expanded="false">
             <i class="fa fa-history"></i><span>{{ $tt('recent') }}</span><i class="fa fa-caret-down"></i>
         </button>
@@ -210,6 +210,8 @@
         </div>
     </div>
 
+    {{-- the right part: on a second line as a whole when the bar has no room for it (topbar.css) --}}
+    <div class="pp-top-right">
     <div class="pp-top-search">
         <i class="fa fa-search"></i>
         <input id="pp-top-q" type="search" autocomplete="off" spellcheck="false"
@@ -316,6 +318,7 @@
         <i class="fa fa-exclamation-circle"></i><span>{{ $tt('upgrade_needed') }}</span>
     </a>
     @endif
+    </div>
 </nav>
 
 @if(!empty($topbar['quick']))

@@ -98,7 +98,9 @@ trait PortalAssigneeTrait
             return [];
         }
         $stamp = $this->project_table->getValueModel()->query()->selectRaw('count(*) as pm_n, max(updated_at) as pm_at')->first();
-        $key = [$ids, intval(array_get($stamp, 'pm_n', 0)), strval(array_get($stamp, 'pm_at', '')), date('YmdH')];
+        // (and the number of the saves of the portal's records: a project deleted for good takes the count
+        // and the newest change back)
+        $key = [$ids, intval(array_get($stamp, 'pm_n', 0)), strval(array_get($stamp, 'pm_at', '')), date('YmdH'), PortalIssueGen::named(PortalIssueGen::PORTAL)];
 
         return $this->pmCached('asg_people', $key, function () use ($ids) {
             $users = [];

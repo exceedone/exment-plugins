@@ -214,7 +214,7 @@ trait PortalTopbarTrait
 
         $cards = [];
         $parentColumn = CustomColumn::getEloquent('parent_project', $this->project_table) !== null ? 'parent_project' : null;
-        $projectRows = $this->project_table->getValueModel()->get();
+        $projectRows = $this->projectRowsOnce();
         // read the shares of every project once, instead of one or
         // two queries per project in each permission check below. Always the
         // whole readable set: Exment keeps the first preload for the request.
@@ -271,7 +271,7 @@ trait PortalTopbarTrait
 
         // One read, used twice - the same shape the dashboard builds its
         // cards from, so both screens name a parent project the same way.
-        $rows = $this->project_table->getValueModel()->get();
+        $rows = $this->projectRowsOnce();
         // one query for every project's shares (see topbarCards).
         $this->project_table->setGridAuthoritable($rows);
         $names = [];

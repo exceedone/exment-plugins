@@ -178,6 +178,13 @@ class Importer
 
         if ($execute && empty($this->errors)) {
             $this->write();
+            // the rows were written past Exment's models (no event raises the numbers the portal's kept
+            // lists are keyed on): every one of them moves now, so nothing kept before is used again
+            foreach ([\App\Plugins\ExmentPM\PortalIssueGen::PORTAL, \App\Plugins\ExmentPM\PortalIssueGen::COMMENTS,
+                \App\Plugins\ExmentPM\PortalIssueGen::RIGHTS, \App\Plugins\ExmentPM\PortalIssueGen::SCHEMA] as $name) {
+                \App\Plugins\ExmentPM\PortalIssueGen::raise($name);
+            }
+            \App\Plugins\ExmentPM\PortalIssueGen::raiseIssues();
         }
 
         return $this->report($execute);

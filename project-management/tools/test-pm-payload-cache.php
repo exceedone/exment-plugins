@@ -261,6 +261,26 @@ namespace App\Plugins\ExmentPM {
             return intval($GLOBALS['t']['saves'][$projectId ?? 'all'] ?? 0);
         }
 
+        const RIGHTS = 'rights';
+        const SCHEMA = 'schema';
+        const PORTAL = 'portal';
+
+        // the numbers of the store, as the real one reads them (one read), 0 for one not there
+        public static function values(array $keys)
+        {
+            return \Illuminate\Support\Facades\Cache::many($keys);
+        }
+
+        public static function bumpKey($key)
+        {
+            \Illuminate\Support\Facades\Cache::increment($key);
+        }
+
+        public static function named($name)
+        {
+            return intval($GLOBALS['t']['named'][$name] ?? 0);
+        }
+
         public static function many(array $projectIds)
         {
             $GLOBALS['t']['gen_many'] = ($GLOBALS['t']['gen_many'] ?? 0) + 1;
@@ -580,6 +600,15 @@ STUBS
     $GLOBALS['t']['asked'] = [];
     $parts();
     $check(in_array(['custom_columns', 'custom_table_id', [44, 42]], $GLOBALS['t']['asked'], true), 'the columns looked at are those of the issues\' and the projects\' tables');
+
+    // ---- a share or a member deleted for good takes the count and the newest row back: the numbers that
+    // only grow beside them (who may see what, the columns) end every copy
+    $keep();
+    $GLOBALS['t']['named']['rights'] = 1;
+    $check($state() === ['key-changed:rights-gen', 'key-changed:rights-gen'], 'who may see what changed (a number that only grows): the copy of every project is not used');
+    $keep();
+    $GLOBALS['t']['named']['schema'] = 1;
+    $check($state() === ['key-changed:schema-gen', 'key-changed:schema-gen'], 'a column changed: the copy of every project is not used');
 
     // ---- issues of other projects in the copy
     $cache::put($project, $parts(), $json, [21, 21, 20, 0]);

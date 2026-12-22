@@ -1,3 +1,11 @@
+    /* ------------------------------------------------ printing --------- */
+    // The pictures are read when they come into view (loading="lazy"): before printing, all of them, so a
+    // printed issue has every picture of it. Unhooks itself once the page is replaced (pjax).
+    window.addEventListener('beforeprint', function onPpPrint() {
+        if (!alive()) { window.removeEventListener('beforeprint', onPpPrint); return; }
+        Array.prototype.forEach.call(document.querySelectorAll('img[loading="lazy"]'), function (img) { img.loading = 'eager'; });
+    });
+
     /* ------------------------------------------------ shortcuts --------- */
     // Backlog's single-key jumps. A held modifier, focus in any field, or an
     // open form or modal all mean the key belongs to someone else. Clicks go

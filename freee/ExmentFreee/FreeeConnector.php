@@ -167,7 +167,7 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
                 $values = Mapper::item($item->values);
                 if (!isset($linked) && isset($values['item_name'])) {
                     // an item of the same name there is that one
-                    $linked = $table->getValueModel()->query()->where('value->item_name', $values['item_name'])->first();
+                    $linked = $table->getValueModel()->query()->where(static::queryKey($table, 'item_name'), $values['item_name'])->first();
                 }
                 return $this->save($linked ?? $table->getValueModel(), $values, $dry, isset($linked) ? SyncWriteResult::UPDATED : SyncWriteResult::CREATED, !isset($linked));
             default:
@@ -181,6 +181,18 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
                 }
                 return $this->save($linked, ['status' => $status], $dry, SyncWriteResult::UPDATED, false);
         }
+    }
+
+    /**
+     * The key to filter $column of $table by: ValueKey::of of Exment 8.0 (on a table that keeps its values in typed
+     * columns only, the typed column); an Exment without it: the JSON path, as before.
+     */
+    public static function queryKey(CustomTable $table, string $column): string
+    {
+        if (class_exists(\Exceedone\Exment\Services\Storage\ValueKey::class)) {
+            return \Exceedone\Exment\Services\Storage\ValueKey::of($table, $column);
+        }
+        return 'value->' . $column;
     }
 
     /**

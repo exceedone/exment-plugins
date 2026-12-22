@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentGA",
+    "app_key_secrets": "none",
     "uuid": "5bd7b440-ad8f-4a87-a9d4-74d7d0b40709",
     "plugin_view_name": "Exment Plugin GA（総務）",
     "plugin_view_name_en": "Exment Plugin GA (General affairs)",

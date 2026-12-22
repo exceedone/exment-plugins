@@ -257,6 +257,9 @@ jobs:
       # The settings tab's pane: read when the tab is shown (or a pointer rests on it), its manager's only.
       - name: ExmentPM settings pane read when its tab is shown
         run: node project-management/tools/test-pm-settings-lazy.js
+      # Opening an issue asks for each file at most once, and for a picture only when it comes into view.
+      - name: ExmentPM pictures and previews read once, when seen
+        run: node project-management/tools/test-pm-lazy-images.js
       # The issue the reader opens before the parts of a big project's list (paged): the line holds them.
       - name: ExmentPM panel before the list's parts (paged)
         run: node project-management/tools/test-pm-panel-before-paging.js
@@ -476,6 +479,11 @@ jobs:
       # freee accounting: the API (OAuth, lists, the only calls that change freee) and the mapping, against a fake freee
       - name: freee (API, mapping)
         run: php freee/tools/test-freee.php
+      # an item of freee with the name of an item there is that one, on a table with and without the JSON copy
+      - name: freee (an item found by its name)
+        run: |
+          php freee/tools/test-item-by-name.php
+          php freee/tools/test-item-by-name.php --before-8
 
       # The menu entry of the apps (Assets, CRM, GA, HR, Requests) is looked at once for an
       # installation of the plugin, not by a query on every request; made after an install or update.
@@ -821,6 +829,8 @@ jobs:
           cp plugins/project-management/tools/test-pm-issue-panel-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-read-cache-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-cold-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-home-cost-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-keys-after-commit-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-strengths-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-show-cost-db.php "$smoke/"
@@ -1006,6 +1016,25 @@ jobs:
         if: ${{ !cancelled() && (success() || steps.pmstrengths.outcome == 'failure' || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issue-cold-db.php
+
+      # ExmentPM's home on a site of some size (6,000 issues, 14,500 read marks, comments and history of others):
+      # the queries by part with nothing kept and again, the slowest statements and their plans; on the second
+      # visit what is kept until an issue, a comment or a reading changes is not read again; a save, a reading
+      # and a comment show at once (rolled back)
+      - name: ExmentPM home on a large site
+        id: pmhome
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure' || steps.pmcold.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-home-cost-db.php
+
+      # ExmentPM: the numbers the kept lists are keyed on are raised again after the commit: a comment deleted for
+      # good in an open transaction, read by somebody else on another connection, then committed - gone from the
+      # home's feed and the project's at once (two connections; its rows committed, then deleted for good)
+      - name: ExmentPM keys raised again after the commit
+        id: pmaftercommit
+        if: ${{ !cancelled() && (success() || steps.pmhome.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-keys-after-commit-db.php
 
       # ExmentPM's data migration on the site the check left (ExmentPM set up): a project exported, then
       # imported into the JSON tables, then - the tables emptied and put on typed columns (Exment 8.0) - imported

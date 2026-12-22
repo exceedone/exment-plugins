@@ -18,6 +18,8 @@
     "description_en": "Connects freee accounting with the data sync: imports and sends partners and items, sends invoices as deals of sales and imports their state of payment (a connector of the data sync of Exment 7.3.1 and later).",
     "author": "Exceedone",
     "version": "0.1.0",
+    "storage_column_ready": true,
+    "storage_physical_only_ready": true,
     "plugin_type": "page",
     "uri": "exment_freee",
     "icon": "fa-exchange",

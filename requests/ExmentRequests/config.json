@@ -1,5 +1,6 @@
 {
     "plugin_name": "ExmentRequests",
+    "app_key_secrets": "none",
     "uuid": "c4401bbe-90f4-4869-9b84-c860094845a4",
     "plugin_view_name": "Exment Plugin Requests（申請・承認）",
     "plugin_view_name_en": "Exment Plugin Requests (Requests & approvals)",

@@ -411,6 +411,10 @@ class PortalPayloadCache
                 'mine' => $gen['mine'],
                 'mine-here' => $gen['mine-here'],
                 'shares' => static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes),
+                // numbers that only grow beside the counts (a row deleted for good takes them back):
+                // who may see what, the tables' columns
+                'rights-gen' => strval(PortalIssueGen::named(PortalIssueGen::RIGHTS)),
+                'schema-gen' => strval(PortalIssueGen::named(PortalIssueGen::SCHEMA)),
                 'roles' => static::rowsStamp('role_group_user_organizations'),
                 'role-rights' => static::rowsStamp('role_group_permissions'),
                 'site-settings' => static::siteSettingsStamp(),
@@ -738,6 +742,28 @@ class PortalPayloadCache
         return $ids;
     }
 
+    /**
+     * Who may see what, as one word: the shares of the issues and the projects, who is in which role
+     * group, what a group may do (their count, newest row and newest change), and the number of the
+     * saves of people and teams. For a list kept for a reader that was read through their rights
+     * (PortalDashboardTrait): a share, a role or a team that changes ends it.
+     *
+     * @param array<int, string> $shareTypes the tables whose shares decide what the reader sees
+     */
+    public static function rightsStamp(array $shareTypes): string
+    {
+        try {
+            $people = strval(Cache::get(static::genKey('people'), 0));
+        } catch (\Throwable $e) {
+            $people = '';
+        }
+
+        // the counts and newest rows (what is written past the models: SQL) and a number that only grows
+        // (a share or a member deleted for good took the count and the newest row back)
+        return md5(PortalIssueGen::named(PortalIssueGen::RIGHTS) . '|' . static::rowsStamp('custom_value_authoritables', 'parent_type', $shareTypes) . '|'
+            . static::rowsStamp('role_group_user_organizations') . '|' . static::rowsStamp('role_group_permissions') . '|' . $people);
+    }
+
     /** The count and the newest row of a table (of some kinds of rows), or '' when it cannot be read. */
     protected static function rowsStamp(string $table, ?string $column = null, array $values = []): string
     {
@@ -798,7 +824,8 @@ class PortalPayloadCache
         foreach ($names as $part => $name) {
             $keys[$part] = static::genKey($name);
         }
-        $found = (array) Cache::many(array_values(array_unique($keys)));
+        // a number not in the store starts from the time, never again from 0 (PortalIssueGen::seed)
+        $found = PortalIssueGen::values(array_values(array_unique($keys)));
         $out = [];
         foreach ($keys as $part => $key) {
             $out[$part] = strval($found[$key] ?? 0);
@@ -815,9 +842,7 @@ class PortalPayloadCache
     protected static function bump(string $key): void
     {
         try {
-            if (Cache::increment($key) === false) {
-                Cache::forever($key, 1);
-            }
+            PortalIssueGen::bumpKey($key);
         } catch (\Throwable $e) {
             // no working store: nothing is kept either (parts)
         }

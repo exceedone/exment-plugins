@@ -320,7 +320,9 @@ class PortalI18n
         // and the newest change of each of those tables, so a renamed state is seen at once.
         // A reader's own copy: the rows are read through that reader's rights.
         try {
-            $stamp = [strval(\Exment::getUserId()), static::locale()];
+            // with the numbers of the saves of the lists' rows and of the columns, which never go back (a row
+            // deleted for good takes the count and the newest change back to what they were before)
+            $stamp = [strval(\Exment::getUserId()), static::locale(), PortalIssueGen::named(PortalIssueGen::PORTAL), PortalIssueGen::named(PortalIssueGen::SCHEMA)];
             $roles = PortalDefinition::tableRoles();
             // the master tables in one query (UNION ALL; four before), the issues' columns in one (two before):
             // the light page of an issue draws these names each time it is opened

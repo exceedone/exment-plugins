@@ -5750,7 +5750,7 @@ document.getElementById('pp-d-files').innerHTML = rows.map(function (f) {
 var href = esc(linkUrl(f.url));
 return '<div class="row"><div class="k">' +
 '<a class="th" href="' + href + '" target="_blank" rel="noopener" title="' + esc(f.name) + '">' +
-(f.img && imgSrcOk(f.url) ? '<img src="' + esc(f.url) + '" alt="' + esc(f.name) + '">'
+(f.img && imgSrcOk(f.url) ? '<img src="' + esc(f.url) + '" alt="' + esc(f.name) + '" width="72" height="54" loading="lazy" decoding="async">'
 : '<span class="ic"><i class="fa fa-file-o"></i></span>') +
 '</a></div>' +
 '<div class="v"><a class="n" href="' + href + '" target="_blank" rel="noopener">' + esc(f.name) + '</a>' + officeViewBtn(f) + attachTools(f, res) +
@@ -5811,7 +5811,7 @@ if (!imgSrcOk(unesc(href), siteOnly)) {
 return keep('<a href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' + (linkWords(alt) || href) + '</a>');
 }
 return keep('<a class="bl-cimg" href="' + href + '" target="_blank" rel="noopener"' + titleAttr(title) + '>' +
-'<img src="' + href + '" alt="' + attrWords(alt) + '"></a>');
+'<img src="' + href + '" alt="' + attrWords(alt) + '" loading="lazy" decoding="async"></a>');
 });
 html = html.replace(/\[([^\]\r\n]+)\]\(([^)\s]+)(?:[ \t]+&quot;([^\r\n]*?)&quot;)?\)/g, function (m, label, url, title) {
 var href = unlit(url);
@@ -5900,7 +5900,7 @@ ins: 1, li: 1, ol: 1, p: 1, pre: 1, s: 1, small: 1, span: 1, strike: 1,
 strong: 1, sub: 1, sup: 1, table: 1, tbody: 1, td: 1, tfoot: 1, th: 1,
 thead: 1, tr: 1, u: 1, ul: 1
 };
-var MD_ALLOW_ATTR = { href: 1, src: 1, alt: 1, title: 1, colspan: 1, rowspan: 1, start: 1 };
+var MD_ALLOW_ATTR = { href: 1, src: 1, alt: 1, title: 1, colspan: 1, rowspan: 1, start: 1, loading: 1, decoding: 1 };
 var MD_DROP_TAGS = {
 script: 1, style: 1, noscript: 1, template: 1, iframe: 1, frame: 1,
 frameset: 1, object: 1, embed: 1, applet: 1, form: 1, input: 1,
@@ -5933,6 +5933,10 @@ child.removeAttribute('href');
 } else if (n === 'src' && !imgSrcOk(child.getAttribute('src'))) {
 child.removeAttribute('src');
 }
+}
+if (tag === 'img') {
+child.setAttribute('loading', 'lazy');
+child.setAttribute('decoding', 'async');
 }
 mdSanitizeNode(child);
 }
@@ -7436,19 +7440,27 @@ return steps > 500000000;
 }
 function pvPre(text) { var pre = document.createElement('pre'); pre.className = 'pp-pvpre'; pre.textContent = text; return pre; }
 var PV_BUF = {};
-function pvLoad(href) {
+var PV_FAILED = {};
+function pvLoad(href, limit, retry) {
 if (PV_BUF[href]) { return PV_BUF[href]; }
-PV_BUF[href] = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin' }).then(function (r) {
+if (PV_FAILED[href] && !retry) { return Promise.reject(PV_FAILED[href]); }
+var stop = window.AbortController ? new AbortController() : null;
+var asked = fetch(href + (href.indexOf('?') >= 0 ? '&' : '?') + 'stream=1', { credentials: 'same-origin', signal: stop ? stop.signal : undefined }).then(function (r) {
 if (!r.ok) { throw new Error(String(r.status)); }
 var len = parseInt(r.headers.get('Content-Length') || '0', 10);
-if (len > PV_MAX) { throw new Error('big'); }
+if (len > PV_MAX) { if (stop) { stop.abort(); } throw new Error('big'); }
+if (limit && len > limit) { if (stop) { stop.abort(); } throw new Error('fold'); }
 return r.arrayBuffer();
 }).then(function (buf) {
 if (buf.byteLength > PV_MAX) { throw new Error('big'); }
 return buf;
 });
-PV_BUF[href].catch(function () { delete PV_BUF[href]; });
-return PV_BUF[href];
+PV_BUF[href] = asked;
+asked.catch(function (e) {
+delete PV_BUF[href];
+if (!(e && e.message === 'fold')) { PV_FAILED[href] = e; }
+});
+return asked;
 }
 function pvRender(bd, buf, kind, name, rows) {
 bd.textContent = '';
@@ -7511,9 +7523,21 @@ var lines = String(text).split(/\r\n|\r|\n/);
 return lines.slice(0, rows).join('\n') + (lines.length > rows ? '\n…' : '');
 }
 function pvFail(bd, e) { pvMsg(bd, e && e.message === 'big' ? P().L.pv_big : P().L.pv_fail); }
+function pvPicture(bd, href, name, lazy) {
+bd.textContent = '';
+var el = document.createElement('img');
+el.className = 'pp-pvimg';
+if (lazy) { el.loading = 'lazy'; }
+el.decoding = 'async';
+el.alt = name;
+el.onerror = function () { pvMsg(bd, P().L.pv_fail); };
+el.src = href;
+bd.appendChild(el);
+}
 function pvOpen(href, name) {
 var bd = pvBox(name, href);
-pvLoad(href).then(function (buf) { pvRender(bd, buf, pvKind(name), name, 0); }).catch(function (e) { pvFail(bd, e); });
+if (pvKind(name) === 'image') { pvPicture(bd, href, name, false); return; }
+pvLoad(href, 0, true).then(function (buf) { pvRender(bd, buf, pvKind(name), name, 0); }).catch(function (e) { pvFail(bd, e); });
 }
 var PV_FOLD_BYTES = 1024 * 1024;
 var PV_FOLD_COUNT = 3;
@@ -7523,7 +7547,7 @@ if (!en.isIntersecting) { return; }
 PV_SEEN.unobserve(en.target);
 pvCardFill(en.target, false);
 });
-}, { rootMargin: '200px' }) : null;
+}, { rootMargin: '0px' }) : null;
 function pvCard(href, name, folded) {
 var card = document.createElement('div');
 card.className = 'pp-pvcard pp-pvskip' + (folded ? ' folded' : '');
@@ -7542,18 +7566,15 @@ function pvCardFill(card, all) {
 var bd = card.querySelector('.pp-pvc-bd');
 var href = card.getAttribute('data-pv-url'), name = card.getAttribute('data-pv-name');
 bd.innerHTML = '<i class="fa fa-spinner fa-spin"></i>';
-var go = function () {
-pvLoad(href).then(function (buf) {
-if (!all && buf.byteLength > PV_FOLD_BYTES) { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; return; }
+if (pvKind(name) === 'image') { pvPicture(bd, href, name, true); return; }
+var fold = function () { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; };
+pvLoad(href, all ? 0 : PV_FOLD_BYTES, all).then(function (buf) {
+if (!all && buf.byteLength > PV_FOLD_BYTES) { fold(); return; }
 pvRender(bd, buf, pvKind(name), name, all ? 0 : 10);
-}).catch(function (e) { pvFail(bd, e); });
-};
-if (all) { go(); return; }
-fetch(href, { method: 'HEAD', credentials: 'same-origin' }).then(function (r) {
-var len = parseInt(r.headers.get('Content-Length') || '0', 10);
-if (len > PV_FOLD_BYTES) { card.classList.add('folded'); bd.textContent = ''; card.querySelector('.pp-pvc-more').textContent = P().L.pv_unfold; return; }
-go();
-}).catch(go);
+}).catch(function (e) {
+if (e && e.message === 'fold') { fold(); return; }
+pvFail(bd, e);
+});
 }
 function pvHasPicture(a) {
 if (a.querySelector('img')) { return true; }
@@ -14342,6 +14363,10 @@ try { new MutationObserver(sync).observe(prev, { attributes: true, attributeFilt
 sync();
 }
 mdCommentBox();
+window.addEventListener('beforeprint', function onPpPrint() {
+if (!alive()) { window.removeEventListener('beforeprint', onPpPrint); return; }
+Array.prototype.forEach.call(document.querySelectorAll('img[loading="lazy"]'), function (img) { img.loading = 'eager'; });
+});
 var SHORTCUT_TABS = { h: 'home', b: 'board', f: 'issues', g: 'gantt', u: 'burndown', w: 'wiki' };
 var goTimer = null;
 document.addEventListener('keydown', function onPpShortcut(ev) {

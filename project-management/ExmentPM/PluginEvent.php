@@ -201,6 +201,26 @@ class PluginEvent extends PluginEventBase
             }
         });
 
+        // Who may see what (the shares of records, the role groups, their members and rights) and the
+        // tables' columns: numbers that only grow, beside the counts the kept lists are keyed on (a share
+        // deleted for good took its count and newest id back to what they were before)
+        $raise = function (string $name, array $models) {
+            $events = [];
+            foreach ($models as $model) {
+                foreach (['saved', 'deleted', 'restored'] as $event) {
+                    $events[] = 'eloquent.' . $event . ': ' . $model;
+                }
+            }
+            Event::listen($events, function ($eventName, array $data = []) use ($name) {
+                PortalIssueGen::raise($name, $data[0] ?? null);
+            });
+        };
+        $raise(PortalIssueGen::RIGHTS, [
+            'Exceedone\\Exment\\Model\\CustomValueAuthoritable', 'Exceedone\\Exment\\Model\\RoleGroupUserOrganization',
+            'Exceedone\\Exment\\Model\\RoleGroupPermission', 'Exceedone\\Exment\\Model\\RoleGroup',
+        ]);
+        $raise(PortalIssueGen::SCHEMA, ['Exceedone\\Exment\\Model\\CustomColumn', 'Exceedone\\Exment\\Model\\CustomTable']);
+
         Event::listen('eloquent.creating: ' . NotifyNavbar::class, function ($bell) {
             return PortalNotify::allow($bell) ? null : false;
         });
@@ -216,8 +236,18 @@ class PluginEvent extends PluginEventBase
 
         // A project key lock is let go after the save commits; a save that is
         // rolled back instead lets go here.
-        Event::listen(TransactionRolledBack::class, function () {
+        Event::listen(TransactionRolledBack::class, function ($event) {
             PortalRules::rolledBack();
+            // the numbers it was to raise again after its commit (PortalIssueGen::bumpKey)
+            PortalIssueGen::rolledBack(isset($event->connectionName) ? strval($event->connectionName) : null);
+        });
+        // an outermost transaction begins: nothing from an earlier one (a job that died inside one) waits
+        Event::listen(\Illuminate\Database\Events\TransactionBeginning::class, function ($event) {
+            try {
+                PortalIssueGen::transactionBegun(strval($event->connectionName), intval($event->connection->transactionLevel()));
+            } catch (\Throwable $e) {
+                // not told: the reservations stay as they were
+            }
         });
     }
 

@@ -543,6 +543,26 @@ class Star extends ModelBase
     }
 
     /**
+     * Every reading of this user of targets of a type: target_id => when ('' = marked unread by hand), as
+     * readTimes gives them. One read of the user's rows, for a page that wants most of them anyway.
+     *
+     * @param mixed $user_id
+     * @return array<string, string>
+     */
+    public static function allReadTimes(string $target_type, $user_id): array
+    {
+        return static::where('star_type', self::TYPE_READ)
+            ->where('target_type', $target_type)
+            ->where('user_id', $user_id)
+            ->toBase()
+            ->pluck('updated_at', 'target_id')
+            ->map(function ($v) {
+                return ($v === null || $v === '') ? '' : substr(strval($v), 0, 19);
+            })
+            ->toArray();
+    }
+
+    /**
      * target_id => when this user last read it, over many targets at once;
      * '' for one marked unread by hand, nothing for one never opened.
      *
