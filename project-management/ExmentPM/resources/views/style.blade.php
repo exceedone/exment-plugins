@@ -377,6 +377,14 @@
 /* ---- related issues ---- */
 .pmportal .bl-childsum{margin-left:8px;font-size:11px;color:var(--bl-sub);font-weight:normal;}
 .pmportal .bl-related .v .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* one person proposed for an issue without an assignee */
+.pmportal .pp-ap{border-left:4px solid var(--bl-accent);border-bottom:1px solid var(--bl-line2);padding:10px 14px;}
+.pmportal .pp-ap[hidden]{display:none;}
+.pmportal .pp-ap .q{margin:0;font-size:14px;font-weight:700;color:var(--bl-ink);}
+.pmportal .pp-ap .w{margin:2px 0 8px;font-size:12.5px;color:var(--bl-sub);overflow-wrap:anywhere;}
+.pmportal .pp-ap .b{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--bl-sub);}
+.pmportal .pp-ap .b button{min-width:84px;min-height:34px;}
+@media (max-width:767px){.pmportal .pp-ap .b button{min-height:44px;}}
 .pmportal .pp-rel-del{flex-shrink:0;color:var(--bl-faint);}
 .pmportal .pp-rel-del:hover{color:var(--bl-red);}
 .pmportal .bl-relempty{color:var(--bl-faint);font-size:12px;}

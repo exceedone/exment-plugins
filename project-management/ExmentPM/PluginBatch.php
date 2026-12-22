@@ -117,6 +117,9 @@ class PluginBatch extends PluginBatchBase
             if (PortalNightly::due(IssueAutofill::option(PortalNightly::OPTION, null), intval($now->format('G')), $now->format('Y-m-d'), PortalNightly::lastDay())) {
                 return true;
             }
+            if (PortalWorkDone::batchDue()) {
+                return true;
+            }
             if (!PortalSchedule::enabled()) {
                 return false;
             }
@@ -144,6 +147,10 @@ class PluginBatch extends PluginBatchBase
         // and is run by hand only (--param1=all or a project's id, PortalSchema::BATCH_HOUR_OFF).
         if ($target === '') {
             $code = $this->schedules($dry);
+            // what was finished since the last night (the strengths feature)
+            if (!$dry && PortalWorkDone::batchDue()) {
+                PortalWorkDone::refresh(240);
+            }
             // the portal setting "Run the AI fill nightly (hour)": once a day, in that hour
             $now = now();
             $setting = IssueAutofill::option(PortalNightly::OPTION, null);

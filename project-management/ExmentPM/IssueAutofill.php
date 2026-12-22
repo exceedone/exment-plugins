@@ -521,7 +521,8 @@ class IssueAutofill
         $fillable = $this->fillable($project, $prep);
         $empty = $this->emptyFields($issue);
         $ask = array_values(array_intersect($fillable['ask'], $empty));
-        $rule = array_values(array_intersect($fillable['rule'], $empty));
+        // with proposals on, a person answers who does it: the fill leaves the assignee empty
+        $rule = PortalWorkDone::enabled() ? [] : array_values(array_intersect($fillable['rule'], $empty));
         if (empty($ask) && empty($rule)) {
             $out['skipped'] = empty($empty) ? 'nothing_empty' : 'nothing_fillable';
 

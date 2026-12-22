@@ -61,7 +61,7 @@ foreach (glob($dirPm . 'Portal*.php') as $file) {
 sort($used);
 $have = $listed[1];
 sort($have);
-ok(count($used) === 22 && $used === $have, 'every word a feature registers with is in the list read together', json_encode(array_diff($used, $have)));
+ok(count($used) === 24 && $used === $have, 'every word a feature registers with is in the list read together', json_encode(array_diff($used, $have)));
 $ja = require $dirPm . 'resources/lang/ja/pmportal.php';
 $missing = array_filter($have, function ($key) use ($ja) {
     list($group, $leaf) = explode('.', $key, 2);

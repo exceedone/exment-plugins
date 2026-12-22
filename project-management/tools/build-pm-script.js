@@ -43,6 +43,7 @@ const FILES = [
     'burndown.js',
     'issue-detail.js',     // issue detail, quick edit, related issues
     'issue-record-links.js', // the records of other tables an issue links to
+    'assign-proposal.js',  // one person proposed for an issue without an assignee: yes / no
     'wiki.js',
     'files.js',            // files, Office view
     'attach-edit.js',      // attachments edited in place, their versions

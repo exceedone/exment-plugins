@@ -270,6 +270,8 @@ jobs:
         run: node project-management/tools/test-pm-assignee.js
       - name: ExmentPM ranking over time (the script of the page)
         run: node project-management/tools/test-pm-ranking-series.js
+      - name: ExmentPM strengths and proposals (the page, the issue screen)
+        run: node project-management/tools/test-pm-strengths.js
       # The parent issue on the rows of the lists across the projects, and 「親ごと」.
       - name: ExmentPM parent issues in the lists (the scripts of the pages)
         run: node project-management/tools/test-pm-parents.js
@@ -330,6 +332,8 @@ jobs:
         run: php project-management/tools/test-pm-assignee.php
       - name: ExmentPM ranking over time (periods, sums, file; no DB)
         run: php project-management/tools/test-pm-ranking-series.php
+      - name: ExmentPM strengths and proposals (what counts as finished, the numbers, who is proposed; no DB)
+        run: php project-management/tools/test-pm-strengths.php
       - name: Parent issues in the lists across the projects (ExmentPM, no DB)
         run: php project-management/tools/test-pm-parents.php
       # Exment's messages for the next page (an expired form) drawn on the portal's screens.
@@ -828,6 +832,7 @@ jobs:
           cp plugins/project-management/tools/test-pm-home-cost-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-keys-after-commit-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-wiki-db.php "$smoke/"
+          cp plugins/project-management/tools/test-pm-strengths-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-show-cost-db.php "$smoke/"
           cd plugins
           count=0
@@ -983,6 +988,15 @@ jobs:
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-wiki-db.php
 
+      # ExmentPM: who finished what, by work type, from the history of real saves; who may see it (a member, the
+      # manager, an administrator, somebody outside); a proposal answered with Yes (an ordinary save) and No; the
+      # feature off (rolled back)
+      - name: ExmentPM strengths and assignment proposals
+        id: pmstrengths
+        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-strengths-db.php
+
       # ExmentPM: a project's page with no kept copy (2,000 issues, members, milestones, categories, related issues
       # elsewhere): its queries by part, the ones run again with the same values, its bytes; the settings pane read
       # alone, the manager's only (a member who may not manage gets none, in the page or asked for) (rolled back)
@@ -999,7 +1013,7 @@ jobs:
       # attachment, none more for a big site, no scan of a whole table (rolled back)
       - name: ExmentPM issue opened cold (a big site, a heavy issue)
         id: pmcold
-        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
+        if: ${{ !cancelled() && (success() || steps.pmstrengths.outcome == 'failure' || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmpaging.outcome == 'failure') }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-pm-issue-cold-db.php
 
@@ -1028,7 +1042,7 @@ jobs:
       # own projection makes of the JSON. It removes the data of ExmentPM: the last step on this site.
       - name: ExmentPM data migration (JSON tables and typed columns)
         # (also after a failed check of the step before: it rolled back what it made)
-        if: ${{ !cancelled() && (success() || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmcold.outcome == 'failure') }}
+        if: ${{ !cancelled() && (success() || steps.pmstrengths.outcome == 'failure' || steps.pmperf.outcome == 'failure' || steps.pmpanel.outcome == 'failure' || steps.pmwiki.outcome == 'failure' || steps.pmcold.outcome == 'failure') }}
         working-directory: docker-exment
         run: |
           for phase in prepare json check physical check timing links shared; do

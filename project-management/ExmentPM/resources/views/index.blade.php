@@ -102,6 +102,10 @@
     $lang['attributes'] = \App\Plugins\ExmentPM\PortalDefinition::trans('attributes');
     // The records of other tables the issues link to: the detail's box (L.links.*).
     $lang['links'] = \App\Plugins\ExmentPM\PortalDefinition::trans('links');
+    // One person proposed for an issue without an assignee (L.strengths.*): with the feature on only.
+    if (!empty($payload['proposals'])) {
+        $lang['strengths'] = \App\Plugins\ExmentPM\PortalDefinition::trans('strengths');
+    }
     // Wording for a failure the portal did not word itself - an expired
     // session, a proxy's error page, a dropped line - picked in the client
     // by the HTTP status (errText). Embedded once so no English transport
@@ -449,7 +453,8 @@
                  scrolled away - which issue this is, and the way back. --}}
             <div class="pp-dbar" id="pp-dbar" hidden></div>
             <div class="bl-detail">
-                <div class="bl-card-box"><div class="bl-boxbody" id="pp-d-main"><i class="fa fa-spinner fa-spin"></i></div></div>
+                {{-- pp-d-ap: one person proposed for an issue without an assignee (assign-proposal.js) --}}
+                <div class="bl-card-box"><div class="pp-ap" id="pp-d-ap" hidden aria-live="polite"></div><div class="bl-boxbody" id="pp-d-main"><i class="fa fa-spinner fa-spin"></i></div></div>
                 {{-- The boxes about the issue rather than its text. On a wide
                      screen they stand beside the description (see .pp-two), so
                      the comments follow the description directly. --}}
