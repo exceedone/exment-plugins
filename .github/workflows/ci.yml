@@ -254,6 +254,9 @@ jobs:
       # The file server's workspace in the Files tab: read when the tab is shown, never in the panel's light page.
       - name: ExmentPM file server workspace read when its tab is shown
         run: node project-management/tools/test-pm-fileserver-lazy.js
+      # The issue the reader opens before the parts of a big project's list (paged): the line holds them.
+      - name: ExmentPM panel before the list's parts (paged)
+        run: node project-management/tools/test-pm-panel-before-paging.js
       # A link to an issue through the sign-in page: ?issue=KEY (the # never reaches the server).
       - name: ExmentPM issue links after a sign-in (?issue=KEY, the script)
         run: node project-management/tools/test-pm-issue-query.js
