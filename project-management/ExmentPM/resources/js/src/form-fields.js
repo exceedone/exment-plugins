@@ -812,7 +812,8 @@
         }
         if (el.tagName === 'SELECT') { return el.value || null; }
         if (col.type === 'time') { return nedTimeNorm(el.value); }
-        return el.value;
+        // a short address of a picture of this page never goes into what is saved (signed-files.js)
+        return sfUnsign(el.value);
     }
     // A time as the form compares and sends it: HH:MM, blank as empty. The
     // form opens with what the server stored (14:30:00, 9:05) and the picker

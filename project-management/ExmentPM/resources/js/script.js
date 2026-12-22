@@ -396,6 +396,7 @@ SF.map[id] = { url: null, until: Date.now() + SF_KEEP * 1000 };
 });
 };
 var timer = setTimeout(function () { if (stop) { stop.abort(); } settle(null); }, SF_WAIT);
+SF.entry = sfEntry();
 var token = document.querySelector('meta[name="csrf-token"]');
 fetch(sfEntry(), {
 method: 'POST', credentials: 'same-origin', signal: stop ? stop.signal : undefined,
@@ -413,6 +414,59 @@ settle(body && body.urls && typeof body.urls === 'object' ? body.urls : null);
 clearTimeout(timer);
 settle(null);
 });
+}
+function sfOwnAddress(id) {
+var entry = sfEntry() || (SF.entry || '');
+var base = String(entry).replace(/\/urls(?:[?#].*)?$/, '/');
+return (/\/files\/$/.test(base) ? base : window.location.origin + '/files/') + id;
+}
+function sfUnsign(text) {
+var s = String(text == null ? '' : text);
+if (s.indexOf('http') < 0) { return s; }
+Object.keys(SF.map).forEach(function (id) {
+var e = SF.map[id];
+if (!e || !e.url) { return; }
+var html = e.url.replace(/&/g, '&amp;');
+if (s.indexOf(e.url) >= 0) { s = s.split(e.url).join(sfOwnAddress(id)); }
+if (s.indexOf(html) >= 0) { s = s.split(html).join(sfOwnAddress(id)); }
+});
+return s;
+}
+function sfCopy(ev) {
+var sel = window.getSelection ? window.getSelection() : null;
+if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !ev.clipboardData) { return; }
+var box = document.createElement('div');
+for (var i = 0; i < sel.rangeCount; i++) { box.appendChild(sel.getRangeAt(i).cloneContents()); }
+var imgs = box.querySelectorAll('img[data-pp-fnorm], img[data-pp-fsrc]');
+if (!imgs.length && sfUnsign(box.innerHTML) === box.innerHTML) { return; }
+Array.prototype.forEach.call(imgs, function (img) {
+img.setAttribute('src', img.getAttribute('data-pp-fnorm') || img.getAttribute('data-pp-fsrc'));
+img.removeAttribute('data-pp-fnorm');
+img.removeAttribute('data-pp-fsrc');
+img.removeAttribute('loading');
+img.removeAttribute('decoding');
+});
+ev.clipboardData.setData('text/html', sfUnsign(box.innerHTML));
+ev.clipboardData.setData('text/plain', sfUnsign(sel.toString()));
+ev.preventDefault();
+}
+function sfDrag(ev) {
+var img = ev.target && ev.target.closest ? ev.target.closest('img[data-pp-fnorm]') : null;
+if (!img || !ev.dataTransfer) { return; }
+var own = img.getAttribute('data-pp-fnorm');
+ev.dataTransfer.setData('text/uri-list', own);
+ev.dataTransfer.setData('text/plain', own);
+ev.dataTransfer.setData('text/html', '<img src="' + esc(own) + '" alt="' + esc(img.getAttribute('alt') || '') + '">');
+}
+function sfPaste(ev) {
+var t = ev.target;
+if (!t || !ev.clipboardData || (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT')) { return; }
+var text = ev.clipboardData.getData('text/plain');
+var own = sfUnsign(text);
+if (!text || own === text || typeof t.setRangeText !== 'function') { return; }
+ev.preventDefault();
+t.setRangeText(own, t.selectionStart, t.selectionEnd, 'end');
+t.dispatchEvent(new Event('input', { bubbles: true }));
 }
 var SF_SEEN = window.IntersectionObserver ? new IntersectionObserver(function (list) {
 list.forEach(function (en) {
@@ -435,6 +489,10 @@ if (window.MutationObserver && !/** @type {any} */ (window).__ppSfObserving) {
 new MutationObserver(function (records) {
 records.forEach(function (rec) { Array.prototype.forEach.call(rec.addedNodes, function (n) { if (n.nodeType === 1) { sfWatch(n); } }); });
 }).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('copy', sfCopy, true);
+document.addEventListener('cut', sfCopy, true);
+document.addEventListener('dragstart', sfDrag, true);
+document.addEventListener('paste', sfPaste, true);
 window.addEventListener('beforeprint', function () {
 Array.prototype.forEach.call(document.querySelectorAll('img[data-pp-fsrc]'), function (img) { sfShow(img, img.getAttribute('data-pp-fsrc'), null); });
 });
@@ -7944,7 +8002,7 @@ var issueId = currentIssue;
 var epoch = detailEpoch;
 var base = D.urls.base;
 var submittedBox = document.getElementById('pp-cmt-text');
-var text = statusOnly ? '' : submittedBox.value;
+var text = statusOnly ? '' : sfUnsign(submittedBox.value);
 var statusEl = document.getElementById('pp-cmt-status');
 var statusTo = statusOnly || (statusEl ? statusEl.value : '');
 var ours = QE.issue !== null && String(QE.issue) === String(issueId);
@@ -8640,7 +8698,7 @@ if (act) { act.hidden = false; }
 cancel.addEventListener('click', close);
 save.addEventListener('click', function () {
 if (!detailCurrent(issueId) || !wrap.isConnected) { return; }
-var next = area.value.trim();
+var next = sfUnsign(area.value).trim();
 if (!next || save.disabled) { return; }
 if (next.length > maxBody()) { toast(tooLongText(maxBody()), true); return; }
 save.disabled = true;
@@ -10575,7 +10633,7 @@ return out;
 }
 if (el.tagName === 'SELECT') { return el.value || null; }
 if (col.type === 'time') { return nedTimeNorm(el.value); }
-return el.value;
+return sfUnsign(el.value);
 }
 function nedTimeNorm(v) {
 var s = String(v == null ? '' : v).trim();

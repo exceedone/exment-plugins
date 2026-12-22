@@ -13,7 +13,8 @@
         var epoch = detailEpoch;
         var base = D.urls.base;
         var submittedBox = document.getElementById('pp-cmt-text');
-        var text = statusOnly ? '' : submittedBox.value;
+        // a short address of a picture of this page never goes into what is saved (signed-files.js)
+        var text = statusOnly ? '' : sfUnsign(submittedBox.value);
         var statusEl = document.getElementById('pp-cmt-status');
         var statusTo = statusOnly || (statusEl ? statusEl.value : '');
         var ours = QE.issue !== null && String(QE.issue) === String(issueId);

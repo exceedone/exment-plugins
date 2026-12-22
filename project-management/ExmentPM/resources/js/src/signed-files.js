@@ -133,6 +133,8 @@
             });
         };
         var timer = setTimeout(function () { if (stop) { stop.abort(); } settle(null); }, SF_WAIT);
+        // (kept to put a short address back to the picture's own: the entry's address names where /files is)
+        SF.entry = sfEntry();
         var token = document.querySelector('meta[name="csrf-token"]');
         fetch(sfEntry(), {
             method: 'POST', credentials: 'same-origin', signal: stop ? stop.signal : undefined,
@@ -151,6 +153,66 @@
             settle(null);
         });
     }
+    // A short address never goes into text that is kept: copied from the page (a selection, a picture dragged),
+    // pasted into an editor, or in what an editor of this page saves, an address this page holds is put back to
+    // the picture's own /files/<uuid> (it would show for its 15 minutes and then break, found late).
+    function sfOwnAddress(id) {
+        var entry = sfEntry() || (SF.entry || '');
+        var base = String(entry).replace(/\/urls(?:[?#].*)?$/, '/');
+        return (/\/files\/$/.test(base) ? base : window.location.origin + '/files/') + id;
+    }
+    function sfUnsign(text) {
+        var s = String(text == null ? '' : text);
+        if (s.indexOf('http') < 0) { return s; }
+        Object.keys(SF.map).forEach(function (id) {
+            var e = SF.map[id];
+            if (!e || !e.url) { return; }
+            var html = e.url.replace(/&/g, '&amp;');
+            if (s.indexOf(e.url) >= 0) { s = s.split(e.url).join(sfOwnAddress(id)); }
+            if (s.indexOf(html) >= 0) { s = s.split(html).join(sfOwnAddress(id)); }
+        });
+        return s;
+    }
+    // the selection as HTML and text, every picture of it by its own address
+    function sfCopy(ev) {
+        var sel = window.getSelection ? window.getSelection() : null;
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !ev.clipboardData) { return; }
+        var box = document.createElement('div');
+        for (var i = 0; i < sel.rangeCount; i++) { box.appendChild(sel.getRangeAt(i).cloneContents()); }
+        var imgs = box.querySelectorAll('img[data-pp-fnorm], img[data-pp-fsrc]');
+        if (!imgs.length && sfUnsign(box.innerHTML) === box.innerHTML) { return; }
+        Array.prototype.forEach.call(imgs, function (img) {
+            img.setAttribute('src', img.getAttribute('data-pp-fnorm') || img.getAttribute('data-pp-fsrc'));
+            img.removeAttribute('data-pp-fnorm');
+            img.removeAttribute('data-pp-fsrc');
+            img.removeAttribute('loading');
+            img.removeAttribute('decoding');
+        });
+        ev.clipboardData.setData('text/html', sfUnsign(box.innerHTML));
+        ev.clipboardData.setData('text/plain', sfUnsign(sel.toString()));
+        ev.preventDefault();
+    }
+    // a picture dragged out of the page: its own address
+    function sfDrag(ev) {
+        var img = ev.target && ev.target.closest ? ev.target.closest('img[data-pp-fnorm]') : null;
+        if (!img || !ev.dataTransfer) { return; }
+        var own = img.getAttribute('data-pp-fnorm');
+        ev.dataTransfer.setData('text/uri-list', own);
+        ev.dataTransfer.setData('text/plain', own);
+        ev.dataTransfer.setData('text/html', '<img src="' + esc(own) + '" alt="' + esc(img.getAttribute('alt') || '') + '">');
+    }
+    // text pasted into a field of this page (an address copied by the browser's own menu): its own address
+    function sfPaste(ev) {
+        var t = ev.target;
+        if (!t || !ev.clipboardData || (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT')) { return; }
+        var text = ev.clipboardData.getData('text/plain');
+        var own = sfUnsign(text);
+        if (!text || own === text || typeof t.setRangeText !== 'function') { return; }
+        ev.preventDefault();
+        t.setRangeText(own, t.selectionStart, t.selectionEnd, 'end');
+        t.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     // the pictures waiting for their address: asked for when they come into view (and before printing)
     var SF_SEEN = window.IntersectionObserver ? new IntersectionObserver(function (list) {
         list.forEach(function (en) {
@@ -173,6 +235,10 @@
         new MutationObserver(function (records) {
             records.forEach(function (rec) { Array.prototype.forEach.call(rec.addedNodes, function (n) { if (n.nodeType === 1) { sfWatch(n); } }); });
         }).observe(document.documentElement, { childList: true, subtree: true });
+        document.addEventListener('copy', sfCopy, true);
+        document.addEventListener('cut', sfCopy, true);
+        document.addEventListener('dragstart', sfDrag, true);
+        document.addEventListener('paste', sfPaste, true);
         window.addEventListener('beforeprint', function () {
             // printing: every picture now, by its own address (no request to wait for)
             Array.prototype.forEach.call(document.querySelectorAll('img[data-pp-fsrc]'), function (img) { sfShow(img, img.getAttribute('data-pp-fsrc'), null); });

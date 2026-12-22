@@ -73,7 +73,8 @@ function page(opts) {
     ctx.window = { location: { origin: ORIGIN, href: ORIGIN + '/plugins/exment_pm/PJ' }, parent: null, AbortController: true, IntersectionObserver: true, MutationObserver: true,
         addEventListener: () => {} };
     ctx.window.parent = ctx.window;
-    vm.runInNewContext(SRC + '\nthis.sfImgAttrs = sfImgAttrs; this.sfId = sfId; this.SF = SF; this.sfWatch = sfWatch;', ctx);
+    ctx.Event = function (name) { this.type = name; };
+    vm.runInNewContext(SRC + '\nthis.sfImgAttrs = sfImgAttrs; this.sfId = sfId; this.SF = SF; this.sfWatch = sfWatch; this.sfUnsign = sfUnsign; this.sfCopy = sfCopy; this.sfPaste = sfPaste; this.sfDrag = sfDrag;', ctx);
     const run = async () => {
         for (let k = 0; k < 5; k++) {
             const due = timers.filter((t) => t.fn && t.ms <= 30);
@@ -197,6 +198,46 @@ function page(opts) {
         assert.ok(/!config\('exment\.file_urls_batch', false\)\s*\|\| !\\Illuminate\\Support\\Facades\\Route::has\('exment\.files_urls'\)/.test(CTL));
         assert.ok(INDEX.indexOf('data-pp-files-urls="{{ \\App\\Plugins\\ExmentPM\\PmPortalController::filesUrlsEntry() ?? \'\' }}"') > 0, 'drawn with the page, not in the kept data');
         assert.ok(CTL.indexOf("'files_urls' =>") < 0, 'not in the project\'s data (kept for 10 minutes)');
+    });
+
+    await test('a short address never goes into kept text: put back to the picture\'s own (raw and in HTML)', async () => {
+        const p = page({ entry: ORIGIN + '/admin/files/urls', answer: (files) => ({ status: 200, urls: { [files[0]]: { url: 'https://s3.example.com/x?a=1&X-Amz-Signature=s', expires_in: 600 } } }) });
+        await p.see([p.img('/files/' + U(9))]);
+        const own = ORIGIN + '/admin/files/' + U(9);
+        assert.strictEqual(p.ctx.sfUnsign('see https://s3.example.com/x?a=1&X-Amz-Signature=s end'), 'see ' + own + ' end');
+        assert.strictEqual(p.ctx.sfUnsign('<img src="https://s3.example.com/x?a=1&amp;X-Amz-Signature=s">'), '<img src="' + own + '">');
+        assert.strictEqual(p.ctx.sfUnsign('no address'), 'no address');
+    });
+
+    await test('pasted into a field of the page (an address copied by the browser\'s menu): its own address', async () => {
+        const p = page({ entry: ORIGIN + '/admin/files/urls', answer: (files) => ({ status: 200, urls: { [files[0]]: { url: 'https://s3.example.com/y?X-Amz-Signature=s', expires_in: 600 } } }) });
+        await p.see([p.img('/files/' + U(10))]);
+        let put = null; let prevented = false; let events = 0;
+        const area = { tagName: 'TEXTAREA', selectionStart: 0, selectionEnd: 0, setRangeText: (t) => { put = t; }, dispatchEvent: () => { events++; } };
+        p.ctx.sfPaste({ target: area, clipboardData: { getData: () => '![p](https://s3.example.com/y?X-Amz-Signature=s)' }, preventDefault: () => { prevented = true; } });
+        assert.ok(prevented && put === '![p](' + ORIGIN + '/admin/files/' + U(10) + ')' && events === 1, put);
+        put = null; prevented = false;
+        p.ctx.sfPaste({ target: area, clipboardData: { getData: () => 'plain words' }, preventDefault: () => { prevented = true; } });
+        assert.ok(!prevented && put === null, 'other text: pasted as it is');
+    });
+
+    await test('a picture dragged out of the page carries its own address', () => {
+        const p = page();
+        const set = {};
+        const img = { getAttribute: (k) => ({ 'data-pp-fnorm': '/files/' + U(11), alt: 'p' })[k] || null };
+        p.ctx.sfDrag({ target: { closest: () => img }, dataTransfer: { setData: (k, v) => { set[k] = v; } } });
+        assert.strictEqual(set['text/uri-list'], '/files/' + U(11));
+        assert.ok(/^<img src="\/files\//.test(set['text/html']));
+    });
+
+    await test('what the editors of this page save goes through it (the issue\'s form, a comment, a comment edited)', () => {
+        const read = (n) => fs.readFileSync(path.join(PM, 'resources', 'js', 'src', n), 'utf8');
+        assert.ok(/return sfUnsign\(el\.value\);/.test(read('form-fields.js')));
+        assert.ok(/var text = statusOnly \? '' : sfUnsign\(submittedBox\.value\);/.test(read('writes.js')));
+        assert.ok(/var next = sfUnsign\(area\.value\)\.trim\(\);/.test(read('comments.js')));
+        // copying from the page: the selection by own addresses (copy and cut), and a paste and a drag
+        assert.ok(/addEventListener\('copy', sfCopy, true\)/.test(SRC) && /addEventListener\('cut', sfCopy, true\)/.test(SRC)
+            && /addEventListener\('dragstart', sfDrag, true\)/.test(SRC) && /addEventListener\('paste', sfPaste, true\)/.test(SRC));
     });
 
     console.log(failed === 0 ? 'all passed' : failed + ' failed');

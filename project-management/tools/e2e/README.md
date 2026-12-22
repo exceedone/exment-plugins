@@ -22,3 +22,6 @@ with [playwright-core](https://www.npmjs.com/package/playwright-core) and an ins
 - `pm-file-urls.e2e.js <project code>`: the pictures of an issue by Exment's short-lived addresses (POST files/urls);
   `PM_MODE` says what the entry answers on the test site (ok, some, 404, 422, slow, broken, none, real): every picture
   shown, no short-lived address in a link or in localStorage, one request for the addresses, the fallbacks.
+- `pm-file-urls-copy.e2e.js <project code>`: a short-lived address never goes into text that is kept: the issue's
+  text copied from the page carries the pictures' own addresses, and a short address pasted into the comment box
+  goes in as the picture's own.
