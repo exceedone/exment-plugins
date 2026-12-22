@@ -475,6 +475,11 @@ jobs:
       # freee accounting: the API (OAuth, lists, the only calls that change freee) and the mapping, against a fake freee
       - name: freee (API, mapping)
         run: php freee/tools/test-freee.php
+      # an item of freee with the name of an item there is that one, on a table with and without the JSON copy
+      - name: freee (an item found by its name)
+        run: |
+          php freee/tools/test-item-by-name.php
+          php freee/tools/test-item-by-name.php --before-8
 
       # The menu entry of the apps (Assets, CRM, GA, HR, Requests) is looked at once for an
       # installation of the plugin, not by a query on every request; made after an install or update.
