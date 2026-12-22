@@ -6963,6 +6963,10 @@ open.hidden = false;
 open.href = ws.url;
 open.textContent = L.fs_open || '';
 if (FS_FRAME && FS_FRAME.getAttribute('data-ws') === String(ws.id)) { return; }
+if (D.light || currentScreen !== 'files') {
+if (FS_FRAME) { FS_FRAME = null; body.innerHTML = ''; }
+return;
+}
 body.innerHTML = '';
 var frame = document.createElement('iframe');
 frame.className = 'pp-fs-frame';
@@ -12403,6 +12407,7 @@ if (scr !== 'issue') { detailEpoch++; cmtSetBusy(false); }
 ppDockShow(scr === 'issue' && !(D.project && D.project.archived));
 if (scr === 'issue') { renderDetail(issueId); recentPush(issueId); }
 if (scr === 'board' || scr === 'gantt') { ensureEmbed(scr); }
+if (scr === 'files') { renderFileServer(); }
 if (scr === 'issues') { ppListWarm(); }
 if (scr !== 'wiki') { setTitle(screenTitle(scr, issueId)); }
 var bucket = scrollBucket(scr, issueId);

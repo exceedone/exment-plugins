@@ -904,8 +904,8 @@ test('read ahead: a click while the empty light page is still loading waits for 
     assert.strictEqual(c.api._state.frame.src, LU('WEB', 'TK00003'));
 });
 
-test('read ahead: the empty light page that does not come in time (a request that hangs): the issue\'s own light page in a new frame, and the late page draws nothing', () => {
-    assert.ok(/var PP_SHELL_WAIT_MS = 2500;/.test(PANEL), 'the wait is 2.5 s');
+test('read ahead: the empty light page that does not come at all (a request that hangs): the issue\'s own light page in a new frame, and the late page draws nothing', () => {
+    assert.ok(/var PP_SHELL_WAIT_MS = 15000;/.test(PANEL), 'the wait is 15 s: only a request that hangs, not a slow server');
     const b = makeBrowser();
     const links = makeList(b, [U('WEB', 'TK00001'), U('WEB', 'TK00002')]);
     const s = b.api._state;
@@ -945,6 +945,70 @@ test('read ahead: the empty light page that does not come in time (a request tha
     c.runOnce();
     assert.deepStrictEqual(got, [LU('WEB', 'TK00003')]);
     assert.strictEqual(c.api._state.frame, sh, 'the same frame after the wait would have ended');
+});
+
+test('a slow server (every answer about 3 s), four issues opened one after another: the frame made ahead is asked for once, no whole light page (?pp_issue= without pp_part) is ever asked for', async () => {
+    const b = makeBrowser();
+    // a clock: what waits runs when its time comes
+    let now = 0;
+    let seq = 0;
+    let due = [];
+    b.win.setTimeout = (fn, ms) => { const id = ++seq; due.push({ id, at: now + (Number(ms) || 0), fn }); return id; };
+    b.win.clearTimeout = (id) => { due = due.filter((t) => t.id !== id); };
+    const advance = async (ms) => {
+        const end = now + ms;
+        for (;;) {
+            due.sort((x, y) => x.at - y.at);
+            const t = due[0];
+            if (!t || t.at > end) { break; }
+            due.shift();
+            now = t.at;
+            t.fn();
+            await Promise.resolve();
+        }
+        now = end;
+        await Promise.resolve();
+    };
+    const frames = [];
+    const make = b.doc.createElement;
+    b.doc.createElement = (tag) => { const e = make(tag); if (String(tag).toLowerCase() === 'iframe') { frames.push(e); } return e; };
+    const keys = ['TK00001', 'TK00002', 'TK00003', 'TK00004'];
+    const links = makeList(b, keys.map((k) => U('WEB', k)));
+    const s = b.api._state;
+    // a pointer rests on the first issue: the frame made ahead and its inside read ahead
+    b.move({ type: 'mousemove', target: links[0] });
+    await advance(150);
+    assert.strictEqual(frames.length, 1);
+    const shell = frames[0];
+    assert.strictEqual(shell.src, ORIGIN + BASE + '/WEB?pp_shell=1');
+    const w = frameWin(b, ORIGIN + BASE + '/WEB');
+    delete w.ppPanelFrameReady;
+    // the click, while the empty light page takes its 3 s
+    b.click(clickEvent(links[0]));
+    await advance(2850);
+    const went = [];
+    w.ppLightGo = (url) => {
+        went.push(url);
+        const key = url.match(/pp_issue=([^&#]+)/)[1];
+        return new Promise((resolve) => {
+            b.win.setTimeout(() => { resolve(); b.api.fromFrame(w, 'shown', { url: U('WEB', key), key: key, subject: key }); }, 3000);
+        });
+    };
+    shell.contentDocument = { documentElement: { classList: { add() {} }, hasAttribute: (k) => k === 'data-pp-shell' }, getElementById: () => null, head: null };
+    shell.fire('load');
+    await advance(3500);
+    // the next three, each answered in 3 s
+    for (let n = 1; n < keys.length; n++) {
+        b.api.fromFrame(w, 'next');
+        await advance(3500);
+    }
+    assert.strictEqual(s.open, true);
+    assert.strictEqual(frames.length, 1, 'one frame for the whole page view');
+    assert.strictEqual(s.frame, shell, 'the frame made ahead, used for every issue');
+    assert.deepStrictEqual(went, keys.map((k) => LU('WEB', k)), 'each issue goes into it (its inside)');
+    assert.deepStrictEqual(w.replaced, [], 'the frame\'s page is never replaced by a whole light page');
+    assert.ok(frames.every((f) => !/[?&]pp_issue=/.test(f.src)), 'no frame reads a whole light page');
+    assert.ok(b.fetched.length > 0 && b.fetched.every((u) => /[?&]pp_part=1/.test(u) && /[?&]pp_pre=1/.test(u)), 'read ahead: insides only (' + b.fetched.join(', ') + ')');
 });
 
 test('read ahead: the panel and its head are there with the click (no slide the body would come before)', () => {
