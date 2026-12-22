@@ -13,6 +13,7 @@
     "author": "Exceedone",
     "version": "0.1.0",
     "storage_column_ready": true,
+    "storage_physical_only_ready": true,
     "plugin_type": "page",
     "uri": "exment_assets",
     "exment_requires": ">=7.3.0",
