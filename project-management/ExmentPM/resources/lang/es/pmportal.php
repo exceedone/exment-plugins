@@ -2571,7 +2571,7 @@ return [
     // quick add in plain words, Today / Upcoming and the inbox
     'strengths' => [
         'feature' => 'Gestión de proyectos: puntos fuertes y propuestas de asignación',
-        'feature_help' => 'Muestra, por miembro y tipo de trabajo (la categoría o, si no hay, el tipo de incidencia), las incidencias terminadas, la parte terminada a tiempo, la diferencia entre las horas estimadas y las reales, y la parte devuelta a no terminada. Para una incidencia sin responsable se propone una persona con el motivo, y el gestor del proyecto responde Sí o No. No se asigna a nadie hasta pulsar Sí. Los números son simples recuentos y porcentajes; no se usa IA. Cada persona ve sus propios números; los de los miembros y las propuestas son para el gestor del proyecto (y para quien puede editar todos los proyectos). Mientras está activada, el rellenado nocturno con IA deja vacío el responsable.',
+        'feature_help' => 'Muestra, por miembro y tipo de trabajo (la categoría o, si no hay, el tipo de incidencia), las incidencias terminadas, la parte terminada a tiempo, la diferencia entre las horas estimadas y las reales (solo si alguien tiene 5 o más terminadas con ambas), y la parte devuelta a no terminada. Para una incidencia sin responsable se propone una persona con el motivo, y el gestor del proyecto responde Sí o No. No se asigna a nadie hasta pulsar Sí. Los números son simples recuentos y porcentajes; no se usa IA. Cada persona ve sus propios números; los de los miembros y las propuestas son para el gestor del proyecto (y para quien puede editar todos los proyectos). Mientras está activada, el rellenado nocturno con IA deja vacío el responsable.',
         'title' => 'Puntos fuertes y propuestas de asignación',
         'link' => 'Puntos fuertes',
         'purpose' => 'Esta pantalla sirve para repartir el trabajo. No es para evaluar a las personas.',
@@ -2630,6 +2630,7 @@ return [
         'priority' => 'Prioridad',
         'finished_on' => 'Terminada el',
         'help' => 'Arriba: incidencias terminadas. Abajo: la parte terminada a tiempo. Pulse una celda para ver los detalles y las incidencias.',
+        'kinds_hint' => 'Con categorías en las incidencias, los tipos de trabajo son más precisos y las propuestas mejores (aquí la mayoría de las terminadas se cuentan por su tipo).',
         'keys' => 'Teclas: Y = Sí, N = No, S = Saltar',
     ],
     'quick' => [

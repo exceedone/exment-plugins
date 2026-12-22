@@ -72,7 +72,7 @@
     if (!bootEl || !bar || !main || !more || bar.getAttribute('data-booted')) { return; }
     bar.setAttribute('data-booted', '1');
     var B = JSON.parse(bootEl.textContent), D = B.boot, L = B.L;
-    var S = { view: 'me', days: D.period, skip: [], log: [], asked: false, q: null };
+    var S = { view: 'me', days: D.period, skip: [], log: [], asked: false, q: null, hasGap: false };
     var seq = 0;
     var busy = false;
 
@@ -169,11 +169,15 @@
         main.textContent = '';
         var box = el('div', 'pp-s-box');
         main.appendChild(box);
+        S.hasGap = !!j.has_gap;
         if (!j.kinds.length) { box.appendChild(el('p', 'note', t('none'))); }
         else { box.appendChild(el('p', 'note', t('help'))); }
+        // most finished issues have no category: their work type is only the issue type
+        if (j.by_type) { box.appendChild(el('p', 'note pp-s-cat', t('kinds_hint'))); }
         var tb = el('table'), head = el('tr');
         var all = { k: '', l: t('all') };
-        [t('person')].concat(j.kinds.map(function (k) { return k.l; }), [all.l, t('open'), t('late')]).forEach(function (x) {
+        // what they have to do now, next to the name: it decides more than the work done before
+        [t('person'), t('open'), t('late')].concat(j.kinds.map(function (k) { return k.l; }), [all.l]).forEach(function (x) {
             var th = el('th', '', x);
             th.setAttribute('scope', 'col');
             head.appendChild(th);
@@ -184,8 +188,6 @@
             var tr = el('tr'), th = el('th', '', p.n);
             th.setAttribute('scope', 'row');
             tr.appendChild(th);
-            j.kinds.forEach(function (k, n) { tr.appendChild(cell(p, k, p.cells[n])); });
-            tr.appendChild(cell(p, all, p.all));
             [['open', ''], ['late', '&due=overdue']].forEach(function (w) {
                 var a = el('a', w[0] === 'late' && p.late > 0 ? 'late' : '');
                 a.href = D.open_url + '?as=' + encodeURIComponent(p.id) + w[1];
@@ -193,6 +195,8 @@
                 a.setAttribute('aria-label', p.n + ', ' + t(w[0]) + ': ' + p[w[0]]);
                 tr.appendChild(el('td')).appendChild(a);
             });
+            j.kinds.forEach(function (k, n) { tr.appendChild(cell(p, k, p.cells[n])); });
+            tr.appendChild(cell(p, all, p.all));
             body.appendChild(tr);
         });
         box.appendChild(el('div', 'pp-s-scroll')).appendChild(tb);
@@ -208,13 +212,16 @@
         });
         box.appendChild(key);
     }
-    // the four numbers of a cell, each with how many it was counted from, and its issues
+    // the numbers of a cell, each with how many it was counted from, and its issues; the gap to the
+    // estimate only on a site where somebody has enough issues with hours (has_gap)
     function detail(person, kind, numbers) {
         more.textContent = '';
         var box = el('div', 'pp-s-box'), dl = el('dl');
         box.appendChild(el('h4', '', person.n + ' / ' + kind.l));
         [['col_done', t('n', { n: numbers.n }), null], ['col_on_time', numbers.on_time === null ? null : numbers.on_time + '%', numbers.due_n],
-            ['col_gap', numbers.gap === null ? null : signed(numbers.gap), numbers.gap_n], ['col_reopened', numbers.reopened === null ? null : numbers.reopened + '%', numbers.ends]].forEach(function (r) {
+            ['col_gap', numbers.gap === null ? null : signed(numbers.gap), numbers.gap_n], ['col_reopened', numbers.reopened === null ? null : numbers.reopened + '%', numbers.ends]].filter(function (r) {
+            return r[0] !== 'col_gap' || S.hasGap;
+        }).forEach(function (r) {
             dl.appendChild(el('dt', '', t(r[0])));
             dl.appendChild(el('dd', '', (r[1] === null ? t('unknown') : r[1]) + (r[2] === null ? '' : ' (' + t('from_n', { n: r[2] }) + ')')));
         });

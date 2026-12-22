@@ -214,6 +214,9 @@ try {
     $done($make($p, [$is['category'] => [$screens], $is['assignees'] => $as($ben)], 800), 700);
     // Ann in the project of somebody else, the category with the same name
     $done($make($q, [$is['category'] => [$screensQ], $is['assignees'] => $as($ann), $is['due'] => $day(1)], 30), 4);
+    // Cat: two finished without a category (counted by their issue type): the line on categories
+    $done($make($p, [$is['assignees'] => $as($cat)], 30), 6);
+    $done($make($p, [$is['assignees'] => $as($cat)], 30), 5);
     // open now: Ben 3, one overdue
     $make($p, [$is['assignees'] => $as($ben), $is['due'] => $day(3)], 9);
     $make($p, [$is['assignees'] => $as($ben)], 9);
@@ -278,6 +281,12 @@ try {
     ok($cell('ST Ben', 'Screens') === null && $cell('ST Boss', 'Reports') === null, 'nothing from before the period, nothing for who it was handed back to');
     $row = $j['people'][array_search('ST Ben', $names, true)];
     ok($row['open'] === 3 && $row['late'] === 1, 'Ben: 3 open, 1 overdue', $row);
+    ok($j['has_gap'] === true, 'the gap to the estimate is shown: Ann has 6 with hours', $j['has_gap']);
+    ok($j['by_type'] === false, 'most of the finished issues of the members have a category: no line on categories', $j['by_type']);
+    ok(PortalWorkDone::gapKnown($issueTable, $projectTable->table_name, now()->addDay()->format('Y-m-d')) === false, 'nothing with hours since tomorrow: no gap anywhere');
+    list(, $jCat) = $ask($cat, 'strengthsData');
+    ok($jCat['by_type'] === true && $jCat['people'][0]['all']['n'] === 2, 'Cat: both finished by the issue type: the line on categories', $jCat);
+    ok($jCat['has_gap'] === true, 'the gap is shown for the whole site, also to Cat, who has no hours', $jCat['has_gap']);
     list(, $j90) = $ask($boss, 'strengthsData', [], ['who' => 'members', 'days' => 7]);
     ok($j90['days'] === 180, 'a period that is not offered: the usual one');
 
@@ -321,6 +330,7 @@ try {
     ok($code === 200 && ($j1['proposal']['user'] ?? null) === $ann, 'Screens: Ann, who did it eight times', $j1);
     $why = implode(' / ', $j1['proposal']['why'] ?? []);
     ok(strpos($why, '8') !== false && strpos($why, '88%') !== false, 'the reason holds the numbers', $why);
+    ok(strpos(strval($j1['proposal']['why'][0] ?? ''), '88%') === false && strpos(strval($j1['proposal']['why'][1] ?? ''), '88%') !== false, 'what is open now first, then the work done before', $j1['proposal']['why']);
     ok(strpos(json_encode($j1), 'ST Ben') === false && strpos(json_encode($j1), 'ST Cat') === false && count($j1['proposal']) === 4, 'nobody else is in the answer', $j1);
     $now = function ($issue) use ($issueTable, $is) {
         return PortalMembership::ids(array_get($issueTable->getValueModel()->newQueryWithoutScopes()->find($issue->id)->value, $is['assignees']));

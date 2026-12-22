@@ -2571,7 +2571,7 @@ return [
     // quick add in plain words, Today / Upcoming and the inbox
     'strengths' => [
         'feature' => 'Quản lý dự án: thế mạnh và đề xuất người phụ trách',
-        'feature_help' => 'Hiển thị theo từng thành viên và loại công việc (danh mục, nếu không có thì loại vấn đề): số vấn đề đã hoàn thành, tỷ lệ đúng hạn, chênh lệch giữa giờ dự kiến và giờ thực tế, tỷ lệ bị mở lại. Với vấn đề chưa có người phụ trách, hệ thống đề xuất một người kèm lý do và người quản lý dự án trả lời Có hoặc Không. Không ai được giao cho đến khi bấm Có. Các con số chỉ là phép đếm và tỷ lệ; không dùng AI. Mỗi người xem được số liệu của mình; số liệu của thành viên và đề xuất dành cho người quản lý dự án đó (và người có quyền sửa mọi dự án). Khi bật, việc tự động điền ban đêm bằng AI không điền người phụ trách.',
+        'feature_help' => 'Hiển thị theo từng thành viên và loại công việc (danh mục, nếu không có thì loại vấn đề): số vấn đề đã hoàn thành, tỷ lệ đúng hạn, chênh lệch giữa giờ dự kiến và giờ thực tế (chỉ khi có người có từ 5 vấn đề đã hoàn thành có cả hai), tỷ lệ bị mở lại. Với vấn đề chưa có người phụ trách, hệ thống đề xuất một người kèm lý do và người quản lý dự án trả lời Có hoặc Không. Không ai được giao cho đến khi bấm Có. Các con số chỉ là phép đếm và tỷ lệ; không dùng AI. Mỗi người xem được số liệu của mình; số liệu của thành viên và đề xuất dành cho người quản lý dự án đó (và người có quyền sửa mọi dự án). Khi bật, việc tự động điền ban đêm bằng AI không điền người phụ trách.',
         'title' => 'Thế mạnh và đề xuất người phụ trách',
         'link' => 'Thế mạnh',
         'purpose' => 'Màn hình này dùng để chia việc cho hợp lý. Không dùng để đánh giá nhân sự.',
@@ -2630,6 +2630,7 @@ return [
         'priority' => 'Độ ưu tiên',
         'finished_on' => 'Ngày hoàn thành',
         'help' => 'Trên: số vấn đề đã hoàn thành. Dưới: tỷ lệ đúng hạn. Bấm vào ô để xem chi tiết và các vấn đề.',
+        'kinds_hint' => 'Gắn danh mục cho vấn đề thì loại công việc được chia rõ hơn và đề xuất tốt hơn (hiện phần lớn vấn đề đã hoàn thành được đếm theo loại).',
         'keys' => 'Phím: Y = Có, N = Không, S = Bỏ qua',
     ],
     'quick' => [

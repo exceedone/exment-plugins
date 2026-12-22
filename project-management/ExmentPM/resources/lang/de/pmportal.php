@@ -2571,7 +2571,7 @@ return [
     // quick add in plain words, Today / Upcoming and the inbox
     'strengths' => [
         'feature' => 'Projektverwaltung: Stärken und Zuweisungsvorschläge',
-        'feature_help' => 'Zeigt je Mitglied und Arbeitsart (die Kategorie, sonst der Vorgangstyp) die erledigten Vorgänge, den Anteil der rechtzeitig erledigten, die Abweichung zwischen geschätzten und tatsächlichen Stunden und den Anteil der wieder geöffneten. Für einen Vorgang ohne Bearbeiter wird eine Person mit Begründung vorgeschlagen, und die Projektleitung antwortet mit Ja oder Nein. Erst mit Ja wird jemand zugewiesen. Die Zahlen sind einfache Anzahlen und Anteile; es wird keine KI verwendet. Jede Person sieht die eigenen Zahlen; die Zahlen der Mitglieder und die Vorschläge sieht die Projektleitung (und wer alle Projekte bearbeiten darf). Solange die Funktion an ist, lässt das nächtliche Ausfüllen durch die KI den Bearbeiter leer.',
+        'feature_help' => 'Zeigt je Mitglied und Arbeitsart (die Kategorie, sonst der Vorgangstyp) die erledigten Vorgänge, den Anteil der rechtzeitig erledigten, die Abweichung zwischen geschätzten und tatsächlichen Stunden (nur wenn jemand 5 oder mehr erledigte Vorgänge mit beiden hat) und den Anteil der wieder geöffneten. Für einen Vorgang ohne Bearbeiter wird eine Person mit Begründung vorgeschlagen, und die Projektleitung antwortet mit Ja oder Nein. Erst mit Ja wird jemand zugewiesen. Die Zahlen sind einfache Anzahlen und Anteile; es wird keine KI verwendet. Jede Person sieht die eigenen Zahlen; die Zahlen der Mitglieder und die Vorschläge sieht die Projektleitung (und wer alle Projekte bearbeiten darf). Solange die Funktion an ist, lässt das nächtliche Ausfüllen durch die KI den Bearbeiter leer.',
         'title' => 'Stärken und Zuweisungsvorschläge',
         'link' => 'Stärken',
         'purpose' => 'Diese Seite dient der Verteilung der Arbeit. Sie ist nicht zur Beurteilung von Personen gedacht.',
@@ -2630,6 +2630,7 @@ return [
         'priority' => 'Priorität',
         'finished_on' => 'Erledigt am',
         'help' => 'Oben: erledigte Vorgänge. Unten: Anteil der rechtzeitig erledigten. Ein Feld öffnet die Einzelheiten und die Vorgänge.',
+        'kinds_hint' => 'Mit Kategorien an den Vorgängen werden die Arbeitsarten feiner und die Vorschläge besser (die meisten erledigten Vorgänge werden hier nach ihrem Typ gezählt).',
         'keys' => 'Tasten: Y = Ja, N = Nein, S = Überspringen',
     ],
     'quick' => [

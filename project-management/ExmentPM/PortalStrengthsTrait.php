@@ -113,8 +113,20 @@ trait PortalStrengthsTrait
             return strcmp($a['n'], $b['n']) ?: $a['id'] <=> $b['id'];
         });
 
+        // the finished issues counted by their issue type (no category): the page asks for categories
+        // when it is half of them or more
+        $finished = $byType = 0;
+        foreach ($table['rows'] as $row) {
+            if (!empty($row['is_last'])) {
+                $finished++;
+                $byType += preg_grep('/^c/', (array) $row['kinds']) === [] ? 1 : 0;
+            }
+        }
+
         return $this->strengthsJson([
             'days' => $days,
+            'has_gap' => $this->strengthsGapKnown($days),
+            'by_type' => $finished > 0 && $byType * 2 >= $finished,
             'kinds' => array_map(function ($kind) use ($table) {
                 return ['k' => strval($kind), 'l' => $table['labels'][$kind] ?? strval($kind)];
             }, $shown),
@@ -450,6 +462,19 @@ trait PortalStrengthsTrait
     }
 
     /**
+     * Whether the gap to the estimate is shown at all: somebody on the site has enough to compare
+     * (the whole site, so that the column does not come and go with who is looking).
+     */
+    protected function strengthsGapKnown(int $days): bool
+    {
+        $since = now()->subDays($days)->format('Y-m-d');
+
+        return boolval($this->pmCached('strengths_gap', [$since, PortalWorkDone::mark(), $this->issueStamp()], function () use ($since) {
+            return PortalWorkDone::gapKnown($this->issue_table, $this->project_table->table_name, $since);
+        }));
+    }
+
+    /**
      * The work types of an issue: its categories, else its issue type. The same name in two
      * projects is one work type.
      *
@@ -635,8 +660,9 @@ trait PortalStrengthsTrait
         if ($user === $default && !$answers['training']) {
             $why[] = 'why_default';
         }
-        $why[] = $n < PortalStrengths::MIN_SAMPLE ? 'why_unknown' : ($share === null ? 'why_done' : 'why_known');
+        // what they have to do now first: on most sites it decides more than the work done before
         $why[] = $c['late'] > 0 ? 'why_open_late' : 'why_open';
+        $why[] = $n < PortalStrengths::MIN_SAMPLE ? 'why_unknown' : ($share === null ? 'why_done' : 'why_known');
 
         return ['proposal' => [
             'user' => $user,

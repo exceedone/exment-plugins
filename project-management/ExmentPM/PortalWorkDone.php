@@ -335,6 +335,30 @@ class PortalWorkDone
     // ---- what the pages read -------------------------------------------------
 
     /**
+     * Whether anybody on the site has enough finished issues with hours to compare (estimate and
+     * actual, one assignee) since a day: MIN_SAMPLE or more of one person. Without it, the page
+     * leaves the gap to the estimate out (it would be "not known yet" everywhere).
+     */
+    public static function gapKnown(CustomTable $issueTable, string $projectType, string $since): bool
+    {
+        $rows = DB::table(static::DONE . ' as w')
+            ->join(getDBTableName($issueTable) . ' as i', 'i.id', '=', 'w.issue_id')
+            ->whereNull('i.deleted_at')->where('i.parent_type', $projectType)
+            ->where('w.done_at', '>=', $since . ' 00:00:00')->where('w.not_done', false)->where('w.is_last', true)
+            ->where('w.people', 1)->where('w.estimate_h', '>', 0)->where('w.actual_h', '>', 0)
+            ->get(['w.user_id', 'w.issue_id']);
+        $parents = array_flip(static::parents($issueTable, array_values(array_unique(array_map('intval', $rows->pluck('issue_id')->all())))));
+        $counts = [];
+        foreach ($rows as $r) {
+            if (!isset($parents[intval($r->issue_id)])) {
+                $counts[intval($r->user_id)] = ($counts[intval($r->user_id)] ?? 0) + 1;
+            }
+        }
+
+        return $counts !== [] && max($counts) >= PortalStrengths::MIN_SAMPLE;
+    }
+
+    /**
      * The completions of these people in these projects since a day, of the issues that are there
      * and have no children (a parent is the sum of its children, not work of its own).
      *

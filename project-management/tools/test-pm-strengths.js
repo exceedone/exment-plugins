@@ -119,9 +119,10 @@ test('people x work types: the count and the share, "not known yet" without one,
     assert.strictEqual(p.asked[0][0], '/st/data?who=members&days=365');
     const rows = p.main.all('tbody')[0].all('tr');
     const cells = rows[0].all('td').map((t) => t.textContent);
-    assert.deepStrictEqual(cells, ['8 done88%', '1 doneNot known yet', '9 done89%', '2', '0']);
+    assert.deepStrictEqual(p.main.all('thead')[0].all('th').map((x) => x.textContent), [lang.person, lang.open, lang.late, 'Screens', '<b>Reports</b>', lang.all], 'open now and overdue next to the name');
+    assert.deepStrictEqual(cells, ['2', '0', '8 done88%', '1 doneNot known yet', '9 done89%']);
     assert.deepStrictEqual(rows[0].all('button').map((b) => b.className), ['l3', '', 'l3']);
-    assert.deepStrictEqual(rows[1].all('td').map((t) => t.textContent), ['', '', '', '5', '1']);
+    assert.deepStrictEqual(rows[1].all('td').map((t) => t.textContent), ['5', '1', '', '', '']);
     assert.strictEqual(rows[1].all('a')[1].href, '/pm/issues/assignees?as=4&due=overdue');
     assert.ok(p.main.textContent.includes('<b>Reports</b>') && p.main.textContent.includes('2 more work types.'));
 });
@@ -137,10 +138,27 @@ test('a cell opens its four numbers and its issues; an address that is a script 
     p.main.all('tbody')[0].all('button')[0].click();
     await settle();
     assert.strictEqual(p.asked[1][0], '/st/issues?who=members&days=180&user=3&kind=c1');
-    assert.deepStrictEqual(p.more.all('dd').map((x) => x.textContent), ['8 done', '88% (counted from 8)', 'Not known yet (counted from 1)', '0% (counted from 8)']);
+    assert.deepStrictEqual(p.more.all('dt').map((x) => x.textContent), [lang.col_done, lang.col_on_time, lang.col_reopened], 'no gap to the estimate: nobody on the site has enough');
+    assert.deepStrictEqual(p.more.all('dd').map((x) => x.textContent), ['8 done', '88% (counted from 8)', '0% (counted from 8)']);
     const links = p.more.all('a');
     assert.strictEqual(links[0].href, 'https://x/a');
     assert.strictEqual(links[1].href, undefined);
+});
+test('the gap to the estimate: shown when the site has enough (has_gap)', async () => {
+    const p = page({}, (url) => (url.startsWith('/st/issues') ? { ok: true, max: 100, issues: [] } : Object.assign({}, TABLE, { has_gap: true })), '?view=members');
+    await settle();
+    p.main.all('tbody')[0].all('button')[0].click();
+    await settle();
+    assert.deepStrictEqual(p.more.all('dt').map((x) => x.textContent), [lang.col_done, lang.col_on_time, lang.col_gap, lang.col_reopened]);
+    assert.deepStrictEqual(p.more.all('dd').map((x) => x.textContent), ['8 done', '88% (counted from 8)', 'Not known yet (counted from 1)', '0% (counted from 8)']);
+});
+test('the line on categories: only when half of the finished issues or more are counted by type', async () => {
+    const without = page({}, () => TABLE);
+    await settle();
+    assert.ok(!without.main.textContent.includes(lang.kinds_hint));
+    const by = page({}, () => Object.assign({}, TABLE, { by_type: true }));
+    await settle();
+    assert.ok(lang.kinds_hint && by.main.textContent.includes(lang.kinds_hint));
 });
 test('while the server reads the history the first time: said, and asked again', async () => {
     let n = 0;

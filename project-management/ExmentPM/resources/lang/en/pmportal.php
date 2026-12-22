@@ -2590,7 +2590,7 @@ return [
     // quick add in plain words, Today / Upcoming and the inbox
     'strengths' => [
         'feature' => 'Project management: strengths and assignment proposals',
-        'feature_help' => 'Shows, for each member and work type (the category, or the issue type when there is none), the finished issues, the share finished on time, the gap between estimate and actual hours, and the share put back to not done. For an issue without an assignee, one person is proposed with the reason, and the project manager answers Yes or No. Nobody is assigned until Yes is pressed. The numbers are plain counts and shares; no AI is used. Everybody sees their own numbers; the numbers of the members and the proposals are for the manager of the project (and for whoever can edit every project). While it is on, the nightly AI fill leaves the assignee empty.',
+        'feature_help' => 'Shows, for each member and work type (the category, or the issue type when there is none), the finished issues, the share finished on time, the gap between estimate and actual hours (only when somebody has 5 or more finished issues with both), and the share put back to not done. For an issue without an assignee, one person is proposed with the reason, and the project manager answers Yes or No. Nobody is assigned until Yes is pressed. The numbers are plain counts and shares; no AI is used. Everybody sees their own numbers; the numbers of the members and the proposals are for the manager of the project (and for whoever can edit every project). While it is on, the nightly AI fill leaves the assignee empty.',
         'title' => 'Strengths and assignment proposals',
         'link' => 'Strengths',
         'purpose' => 'This screen is for sharing out work. It is not for judging people.',
@@ -2649,6 +2649,7 @@ return [
         'priority' => 'Priority',
         'finished_on' => 'Finished on',
         'help' => 'Above: finished issues. Below: the share finished on time. Press a cell for the details and the issues.',
+        'kinds_hint' => 'Issues with a category give finer work types and better proposals (most finished issues here are counted by their issue type).',
         'keys' => 'Keys: Y = Yes, N = No, S = Skip',
     ],
     'quick' => [
