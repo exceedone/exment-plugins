@@ -146,6 +146,51 @@ try {
     list($note) = pm_rc_page($project, $issueId);
     ok($note === 'miss:key-changed:marks', 'with embed_details: another person\'s first reading ends the copy, as before (' . $note . ')', $note);
     config(['exment.pmportal.embed_details' => 0]);
+
+    // the number of saves of a project's issues (PortalIssueGen): a number never raised was missed by every
+    // read of every request (a dozen a page: its project and each other project it shows issues of). The first
+    // reading puts it in the store; the numbers of several projects are read together; once a request.
+    $missed = [];
+    \Illuminate\Support\Facades\Event::listen(\Illuminate\Cache\Events\CacheMissed::class, function ($e) use (&$missed) {
+        if (strpos(strval($e->key), 'pmportal_issue_gen:') === 0) {
+            $missed[] = strval($e->key);
+        }
+    });
+    $newRequest = function () {
+        app()->instance('request', \Illuminate\Http\Request::create('/'));
+    };
+    $gen = \App\Plugins\ExmentPM\PortalIssueGen::class;
+    $none = [990001, 990002, 990003];
+    $newRequest();
+    $missed = [];
+    $first = $gen::many($none);
+    $gen::get(990001);
+    // (a store without an add of its own - the array store here - reads once more before it adds)
+    ok($first === [990001 => 0, 990002 => 0, 990003 => 0] && count(array_unique($missed)) === 3, 'numbers never raised: 0, missed in their first reading', json_encode($missed));
+    $newRequest();
+    $missed = [];
+    $gen::many($none);
+    ok($missed === [], 'the next request finds them (0 missed; every request missed them before)', json_encode($missed));
+    $newRequest();
+    $missed = [];
+    pm_rc_page($project, $issueId);
+    pm_rc_page($project, $issueId);
+    ok($missed === [], 'a project\'s page: no number of saves missed', json_encode($missed));
+
+    // the names of the master rows (the light page draws them each time): their stamp in two queries, not six
+    \App\Plugins\ExmentPM\PortalI18n::masterNames();
+    $queries = 0;
+    \DB::listen(function () use (&$queries) {
+        $queries++;
+    });
+    $queries = 0;
+    $names = \App\Plugins\ExmentPM\PortalI18n::masterNames();
+    $stampQueries = $queries;
+    $readNames = new \ReflectionMethod(\App\Plugins\ExmentPM\PortalI18n::class, 'readMasterNames');
+    $readNames->setAccessible(true);
+    $read = $readNames->invoke(null);
+    ok($stampQueries <= 2, 'the master names, kept: ' . $stampQueries . ' queries (6 before)', strval($stampQueries));
+    ok($names === $read, 'and the same names as read from the rows', json_encode([$names, $read]));
 } catch (\Throwable $e) {
     ok(false, 'the check ran', get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
 } finally {
