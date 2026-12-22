@@ -108,6 +108,21 @@ namespace Illuminate\Support\Facades {
                 {
                     return 'site_db';
                 }
+
+                public function transactionLevel()
+                {
+                    return $GLOBALS['g']['level'] ?? 0;
+                }
+
+                // as Laravel: kept for the commit inside a transaction, run at once outside one
+                public function afterCommit($callback)
+                {
+                    if (($GLOBALS['g']['level'] ?? 0) > 0) {
+                        $GLOBALS['g']['after'][] = $callback;
+                    } else {
+                        $callback();
+                    }
+                }
             };
         }
     }
@@ -322,6 +337,36 @@ STUBS
     $other->custom_table = (object) ['table_name' => 'somebody_elses_table'];
     $gen::changed($other);
     $check($gen::named($gen::PORTAL) === $p0 + 2, 'a file: the portal\'s number; a record of another table: nothing');
+
+    // ---- in a transaction: raised at once, and once more after the commit (a reader between the two read
+    // the rows of before and kept them under the new number); once per key and transaction
+    $request();
+    $GLOBALS['g']['level'] = 1;
+    $GLOBALS['g']['after'] = [];
+    $start = $gen::named($gen::PORTAL);
+    for ($n = 0; $n < 50; $n++) {
+        $gen::changed($issue(70));
+    }
+    $check($gen::named($gen::PORTAL) === $start + 50 && count($GLOBALS['g']['after']) === 3,
+        'fifty saves in one transaction: raised at once each, and one raise after the commit per number (the portal, the project, all: ' . count($GLOBALS['g']['after']) . ')');
+    $GLOBALS['g']['level'] = 0;
+    foreach ($GLOBALS['g']['after'] as $callback) {
+        $callback();
+    }
+    $check($gen::named($gen::PORTAL) === $start + 51, 'the commit: raised once more, past what a reader in between kept');
+    $GLOBALS['g']['level'] = 1;
+    $GLOBALS['g']['after'] = [];
+    $gen::changed($issue(70));
+    $check(count($GLOBALS['g']['after']) === 3, 'the next transaction asks for its own raise after its commit');
+    $GLOBALS['g']['after'] = [];
+    $gen::rolledBack();
+    $gen::changed($issue(70));
+    $check(count($GLOBALS['g']['after']) === 3, 'after a rollback (its raises dropped with it): asked for again');
+    $GLOBALS['g']['level'] = 0;
+    $GLOBALS['g']['after'] = [];
+    $before = $gen::named($gen::PORTAL);
+    $gen::changed($issue(70));
+    $check($gen::named($gen::PORTAL) === $before + 1 && $GLOBALS['g']['after'] === [], 'outside a transaction: raised once, at once');
 
     // ---- the places that read it
     $cacheCode = file_get_contents(__DIR__ . '/../ExmentPM/PortalPayloadCache.php');

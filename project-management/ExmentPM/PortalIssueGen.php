@@ -227,8 +227,49 @@ class PortalIssueGen
         static::bumpKey(static::key($projectId));
     }
 
-    /** Raises the number of a key of the store (a missing one starts from the time first: seed()). */
+    /** @var array<string, true> keys raised again once the transaction they were raised in commits */
+    protected static $afterCommit = [];
+
+    /**
+     * Raises the number of a key of the store (a missing one starts from the time first: seed()): at
+     * once, and once more after the commit when this runs in a transaction (DB::afterCommit).
+     *
+     * The events of the models fire inside the transaction of their save or delete (Exment 8.0 saves
+     * every row in one; the API, the trash and the purge delete in one). A reader who came between the
+     * raise and the commit read the rows of before - a comment deleted for good still there - and kept
+     * them under the new key, which nothing changed again: they were shown until the kept copy ended (a
+     * day). Raised again after the commit, the key moves past what that reader kept. Once per key and
+     * transaction: an import of thousands of rows in one transaction is not slower for it.
+     */
     public static function bumpKey(string $key): void
+    {
+        static::bumpNow($key);
+        try {
+            $connection = DB::connection();
+            if ($connection->transactionLevel() <= 0 || isset(static::$afterCommit[$key])) {
+                return;
+            }
+            static::$afterCommit[$key] = true;
+            $connection->afterCommit(function () use ($key) {
+                unset(static::$afterCommit[$key]);
+                static::bumpNow($key);
+            });
+        } catch (\Throwable $e) {
+            // no transactions manager: raised at once only, as before
+            unset(static::$afterCommit[$key]);
+        }
+    }
+
+    /**
+     * A transaction was rolled back: the raises it was to make after its commit are dropped with it
+     * (PluginEvent), so the next transaction asks for its own.
+     */
+    public static function rolledBack(): void
+    {
+        static::$afterCommit = [];
+    }
+
+    protected static function bumpNow(string $key): void
     {
         // a store that counts up a missing key from 0 (Redis) must not start below what it was
         if (Cache::get($key) === null) {

@@ -238,6 +238,8 @@ class PluginEvent extends PluginEventBase
         // rolled back instead lets go here.
         Event::listen(TransactionRolledBack::class, function () {
             PortalRules::rolledBack();
+            // the numbers it was to raise again after its commit (PortalIssueGen::bumpKey)
+            PortalIssueGen::rolledBack();
         });
     }
 
