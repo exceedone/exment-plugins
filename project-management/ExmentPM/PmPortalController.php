@@ -209,7 +209,7 @@ class PmPortalController extends AdminControllerBase
 
         // One read, used twice: once to resolve a parent id into a name and
         // once to build the cards.
-        $rows = $this->project_table->getValueModel()->get();
+        $rows = $this->projectRowsOnce();
         // one query for every project's shares instead of one or
         // two per project in the permission checks below.
         $this->project_table->setGridAuthoritable($rows);
@@ -3032,7 +3032,7 @@ class PmPortalController extends AdminControllerBase
     protected function officeViewBase(): ?string
     {
         try {
-            $plugin = \Exceedone\Exment\Model\Plugin::where('plugin_name', 'ExmentGroupware')->where('active_flg', 1)->first();
+            $plugin = PortalAttachEdit::groupware();
             if (!isset($plugin) || version_compare(strval($plugin->version), '0.3.0', '<')) {
                 return null;
             }
@@ -3953,7 +3953,7 @@ class PmPortalController extends AdminControllerBase
         PortalTiming::mark('issues');
         $ids = $issues->pluck('id')->toArray();
         $this->issue_table->setGridAuthoritable($issues);
-        $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        $this->project_table->setGridAuthoritable($this->projectRowsOnce());
         $rows = $this->issueRowsWith(
             $project,
             $issues,
@@ -4004,7 +4004,7 @@ class PmPortalController extends AdminControllerBase
         PortalTiming::mark('issues');
         $ids = $issues->pluck('id')->toArray();
         $this->issue_table->setGridAuthoritable($issues);
-        $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        $this->project_table->setGridAuthoritable($this->projectRowsOnce());
         $within = $this->payloadTargets ? $this->projectTargets($project, true) : null;
         $rows = $this->issueRowsWith(
             $project,
@@ -4093,7 +4093,7 @@ class PmPortalController extends AdminControllerBase
         // instead of one or two queries per row. Whole sets only: Exment keeps
         // the first preload of a table for the rest of the request.
         $this->issue_table->setGridAuthoritable($issues);
-        $this->project_table->setGridAuthoritable($this->project_table->getValueModel()->get());
+        $this->project_table->setGridAuthoritable($this->projectRowsOnce());
         PortalTiming::mark('shares');
 
         list($status_meta, $status_order) = $this->selectMeta($this->issue_table, array_get($is, 'status'), $project);
@@ -5769,6 +5769,67 @@ class PmPortalController extends AdminControllerBase
         if (!isset($custom_table) || is_nullorempty($column_name)) {
             return [[], []];
         }
+        // A reading (GET) asks for the same list more than once (the done states for the stamp and the
+        // archive, then the lists of the page): read once. A write reads them again after it has written.
+        $memo = null;
+        try {
+            if (request()->isMethod('GET')) {
+                $memo = strval($custom_table->id) . '|' . strval($column_name) . '|'
+                    . (is_object($project) ? 'p' . strval($project->id) : (is_null($project) ? '-' : 'p' . strval($project)));
+            }
+        } catch (\Throwable $e) {
+            $memo = null;
+        }
+        if ($memo !== null && array_key_exists($memo, $this->select_meta)) {
+            return $this->select_meta[$memo];
+        }
+        $out = $this->selectMetaRead($custom_table, $column_name, $project);
+        if ($memo !== null) {
+            $this->select_meta[$memo] = $out;
+        }
+
+        return $out;
+    }
+
+    /** @var \Illuminate\Support\Collection|null the projects the reader may see, read once in a reading (GET) */
+    protected $project_rows_once = null;
+
+    /**
+     * The projects the reader may see (the row scope of the projects' table): read once in a reading (GET) -
+     * the shares of a project's page, the top bar and the home each read the whole table again. A write
+     * reads them each time.
+     *
+     * @return \Illuminate\Support\Collection
+     */
+    protected function projectRowsOnce()
+    {
+        $get = false;
+        try {
+            $get = request()->isMethod('GET');
+        } catch (\Throwable $e) {
+            $get = false;
+        }
+        if (!$get) {
+            return $this->project_table->getValueModel()->get();
+        }
+        if ($this->project_rows_once === null) {
+            $this->project_rows_once = $this->project_table->getValueModel()->get();
+        }
+
+        return $this->project_rows_once;
+    }
+
+    /** @var array<string, array{0: array<string, array<string, string>>, 1: array<int, string>}> selectMeta, read in this request */
+    protected $select_meta = [];
+
+    /**
+     * @param CustomTable $custom_table
+     * @param string $column_name
+     * @param \Exceedone\Exment\Model\CustomValue|int|null $project
+     * @return array{0: array<string, array<string, string>>, 1: array<int, string>}
+     */
+    protected function selectMetaRead($custom_table, $column_name, $project = null)
+    {
         $custom_column = CustomColumn::getEloquent($column_name, $custom_table);
         if (!isset($custom_column)) {
             return [[], []];

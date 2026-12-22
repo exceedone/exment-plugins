@@ -191,6 +191,45 @@ try {
     $read = $readNames->invoke(null);
     ok($stampQueries <= 2, 'the master names, kept: ' . $stampQueries . ' queries (6 before)', strval($stampQueries));
     ok($names === $read, 'and the same names as read from the rows', json_encode([$names, $read]));
+
+    // a project's page built afresh (a reading): what it asks more than once is read once - Exment Plugin
+    // Groupware (asked three times), the projects the reader may see (the shares, then the top bar), the
+    // lists of a select column (the done states, then the page's lists)
+    $seen = [];
+    $listening = true;
+    \DB::listen(function ($q) use (&$seen, &$listening) {
+        if ($listening) {
+            $key = $q->sql . '|' . json_encode($q->bindings);
+            $seen[$key] = ($seen[$key] ?? 0) + 1;
+        }
+    });
+    \Illuminate\Support\Facades\Cache::flush();
+    \Exceedone\Exment\Model\System::clearRequestSession();
+    $controller = app(\App\Plugins\ExmentPM\PmPortalController::class);
+    (function ($project) {
+        $this->wholePayload($project, true);
+        $this->topbarData(strval($project->id));
+    })->call($controller, $project);
+    $listening = false;
+    $groupware = 0;
+    $projectsRead = 0;
+    $again = [];
+    $projectSql = 'select * from `' . getDBTableName($projectTable) . '` where `' . getDBTableName($projectTable) . '`.`deleted_at` is null';
+    foreach ($seen as $key => $n) {
+        list($sql) = explode('|', $key, 2);
+        if (strpos($sql, '`plugins`') !== false && strpos($key, 'ExmentGroupware') !== false) {
+            $groupware += $n;
+        }
+        if ($sql === $projectSql) {
+            $projectsRead += $n;
+        }
+        if ($n > 1 && strpos($sql, '(`parent_id` = ? or `parent_id` is null)') !== false) {
+            $again[] = $sql;
+        }
+    }
+    ok($groupware <= 1, 'a page built afresh: Exment Plugin Groupware looked up once (' . $groupware . '; 3 before)', strval($groupware));
+    ok($projectsRead <= 1, 'the projects the reader may see read once, for the shares and the top bar (' . $projectsRead . '; 2 before)', strval($projectsRead));
+    ok($again === [], 'the list of a select column read once', json_encode($again));
 } catch (\Throwable $e) {
     ok(false, 'the check ran', get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
 } finally {
