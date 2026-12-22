@@ -216,18 +216,33 @@ try {
     \DB::commit();
     ok($afterInner > $at && $n() === $afterInner + 1, 'a comment saved in nested transactions: raised at once, and once more after the outermost commit only (' . json_encode([$afterInner - $at, $n() - $afterInner]) . ')');
     // 3. a worker: a job dies inside a transaction (its connection opened again, no rollback told of); the
-    // next job's transaction still raises after its commit
+    // next job's transaction still raises after its commit. What the dead job had asked for depends on the
+    // framework: Laravel 12 (Exment 7.3) keeps its transaction in the transactions manager after the connection
+    // is opened again (DB::purge, a reconnect), and runs its afterCommit at the next commit of the same
+    // connection - one raise more, never one less; Laravel 13 (Exment 8.0) drops it with the connection.
     $at = $n();
     \DB::beginTransaction();
     $raise();
     \DB::purge($main);
     \DB::setDefaultConnection($main);
+    $kept = 0;
+    try {
+        $kept = (function () use ($main) {
+            return $this->pendingTransactions->filter(function ($t) use ($main) {
+                return $t->connection === $main;
+            })->count();
+        })->call(app('db.transactions'));
+    } catch (\Throwable $e) {
+        $kept = 0;
+    }
     \DB::beginTransaction();
     $raise();
+    $beforeCommit = $n();
     \DB::commit();
-    // (Laravel 10, Exment 7.3: the transactions manager also keeps the dead job's transaction and runs its raise
-    // at this commit - one raise more, which does no harm)
-    ok($n() >= $at + 3 && $n() <= $at + 4, 'a job died inside a transaction (connection opened again): the next job raises after its commit (' . ($n() - $at) . ')');
+    $expected = $at + 3 + ($kept > 0 ? 1 : 0);
+    ok($beforeCommit === $at + 2 && $n() === $expected,
+        'a job died inside a transaction (connection opened again): the next job raises after its commit (' . ($n() - $at)
+        . ($kept > 0 ? '; the dead job\'s transaction kept by the framework raises at that commit too' : '') . ')', json_encode([$beforeCommit - $at, $n() - $at, $kept]));
     $at = $n();
     try {
         \DB::transaction(function () use ($raise) {
