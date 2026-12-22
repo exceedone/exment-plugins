@@ -227,10 +227,12 @@ try {
         ok($code === 404, 'off: ' . $method . ' answers 404', strval($code));
     }
     $loginAs($boss);
-    $bar = (function () {
-        return $this->topbarData(null, null);
-    });
-    ok($bar->call(app(PmPortalController::class))['strengths_url'] === '', 'off: no link in the bar');
+    $bar = function () {
+        return (function () {
+            return $this->topbarData(null, null);
+        })->call(app(PmPortalController::class));
+    };
+    ok($bar()['strengths_url'] === '', 'off: no link in the bar');
     ok(PortalWorkDone::batchDue() === false && \DB::table(PortalWorkDone::DONE)->whereIn('user_id', [$ann, $ben])->count() === 0, 'off: the batch reads nothing, nothing was copied');
     $payload = function ($project) {
         System::clearRequestSession();
@@ -245,7 +247,7 @@ try {
     $feature(true);
     ok(PortalWorkDone::enabled(), 'on');
     $loginAs($boss);
-    ok($bar->call(app(PmPortalController::class))['strengths_url'] !== '' && !empty($payload($p)['proposals']), 'on: the link, and the issue screen asks for the manager');
+    ok($bar()['strengths_url'] !== '' && !empty($payload($p)['proposals']), 'on: the link, and the issue screen asks for the manager');
     $loginAs($ann);
     ok(empty($payload($p)['proposals']), 'the issue screen of a member does not ask');
     \DB::table(PortalWorkDone::MARKS)->delete();

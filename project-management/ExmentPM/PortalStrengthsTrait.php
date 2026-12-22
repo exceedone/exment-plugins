@@ -184,7 +184,7 @@ trait PortalStrengthsTrait
         $query = $this->dashboardLean($this->issue_table->getValueModel()->query())
             ->where('parent_type', $this->project_table->table_name)
             ->whereIn('parent_id', array_values(array_filter($managed, function ($id) use ($cards) {
-                return empty($cards[strval($id)]['archived']);
+                return empty(array_get($cards, $id . '.archived'));
             })));
         $this->strengthsWhereOpen($query, $status_meta);
         $this->strengthsWhereNobody($query);
@@ -415,7 +415,7 @@ trait PortalStrengthsTrait
 
     protected function strengthsName(int $user): string
     {
-        return strval($this->usersFor([$user])[strval($user)]['n'] ?? '');
+        return strval(array_get($this->usersFor([$user]), $user . '.n', ''));
     }
 
     /**
