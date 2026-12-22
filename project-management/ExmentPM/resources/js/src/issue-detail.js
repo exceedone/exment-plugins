@@ -179,9 +179,12 @@
         var early = (more && more.length) ? null : ppEarlyTake(function (ref) {
             return String(ref) === String(id) || resolveIssueRef(ref) === String(id);
         });
-        (early ? early.then(function (res) {
+        var got = early ? early.then(function (res) {
             return (res && res.ok && res.details && own(res.details, String(id))) ? res : ask();
-        }, ask) : ask()).then(function (res) {
+        }, ask) : ask();
+        // the screen the reader opened (not a warm-up): no part of a paged list beside it (userWait)
+        if (!low && typeof ppQueue.userWait === 'function') { ppQueue.userWait(got); }
+        got.then(function (res) {
             if (!alive() || !res || !res.ok) { return; }
             $.extend(D.users, res.users || {});
             var wrote = {};
