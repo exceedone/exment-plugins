@@ -11,6 +11,7 @@ Connects **freee 会計** (freee accounting) with the data sync of Exment (7.3.1
 - Something is sent only when a person tries it and presses **Send** (the export of the data sync).
 - Only these calls change freee: creating and updating partners, items and deals. No payment, no deletion.
 - A deal uses the account item 売上高. The tax code comes from the company's taxes (taxable sales at 10 % and the reduced 8 %). Each row is a line with its amount with the tax; the total is kept as Exment has it.
+- Values of encrypted columns that are sent go to freee in plain, not masked (their names are shown when a record is tried or sent).
 - The tokens are kept encrypted in the connection. The refresh token, which freee renews each time, is kept again each time.
 
 ## How to connect

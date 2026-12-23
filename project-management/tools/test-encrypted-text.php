@@ -38,6 +38,11 @@ namespace Exceedone\Exment\Services\Encryption {
 }
 
 namespace {
+    function exmtrans(string $key): string
+    {
+        return $key;
+    }
+
     $core = in_array('--with-core', $argv, true);
     $root = realpath(__DIR__ . '/../..');
     $plugins = ['project-management/ExmentPM', 'support-desk/ExmentSupportDesk', 'sales/ExmentSales', 'crm/ExmentCRM', 'assets/ExmentAssets', 'hr/ExmentHR', 'sns/ExmentSns'];
@@ -67,6 +72,16 @@ namespace {
         $check("$name: empty", $class::changed($row, ['secret' => '']), []);
         $check("$name: null", $class::changed($row, ['secret' => null]), []);
         $check("$name: the mask with more behind it", $class::changed($row, ['secret' => '****5678 and more']), []);
+        $class::refused();
+        $check("$name: a line above it", $class::changed($row, ['secret' => "2026/12/23\n****5678"]), []);
+        $check("$name: said to the person", $class::refused(), ['secret' => 'secret']);
+        $check("$name: said once", $class::refused(), []);
+        $check("$name: the sentence of a value that cannot be read", $class::changed($row, ['secret' => 'encrypted.unreadable']), []);
+        $class::refused();
+        $class::changed($row, ['secret' => '****5678']);
+        $check("$name: the mask alone is no change, nothing to say", $class::refused(), []);
+        $check("$name: into a plain column", $class::into($row, (object) ['encrypted' => []], 'body')['secret'], '****5678');
+        $check("$name: into an encrypted column", $class::into($row, (object) ['encrypted' => ['body']], 'body')['secret'], '090-1234-5678');
         $check("$name: cleaned before (the mask taken off)", $class::changed($row, ['secret' => '5678'], ['secret' => '****5678']), []);
         $check("$name: a new value", $class::changed($row, ['secret' => '080-0000-1111']), ['secret' => '080-0000-1111']);
         $check("$name: another column that looks so", $class::changed($row, ['title' => '****']), ['title' => '****']);

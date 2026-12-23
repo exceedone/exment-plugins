@@ -65,7 +65,7 @@ class PmLink
                 continue;
             }
             $code = strval(array_get($p->value, 'project_code'));
-            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval(array_get($p->value, 'name')));
+            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval(array_get(EncryptedText::of($p), 'name')));
         }
 
         return $out;
@@ -98,7 +98,7 @@ class PmLink
 
         return [
             'url' => static::url($ids[0], $ids[1]),
-            'subject' => strval(array_get($issue->value, 'subject')),
+            'subject' => strval(array_get(EncryptedText::of($issue), 'subject')),
             'status' => $readable ? strval($issue->getValue('status', true) ?? '') : '',
         ];
     }

@@ -88,4 +88,5 @@ return [
         'note' => 'Anmerkung',
         'total' => 'Summe (inkl. Steuer)',
     ],
+    'export_encrypted' => 'Die Werte der verschlüsselten Spalten :names werden im Klartext an Misoca gesendet.',
 ];

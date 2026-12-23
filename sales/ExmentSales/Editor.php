@@ -107,7 +107,8 @@ class Editor
                 return [(int) ($a['sort_no'] ?? 0), $a['id']] <=> [(int) ($b['sort_no'] ?? 0), $b['id']];
             });
         }
-        $number = isset($value) ? $value->getValue($kind['number']) : null;
+        // the number is shown, and written into the texts of an invoice of delivery notes
+        $number = isset($value) ? array_get(EncryptedText::of($value), $kind['number']) : null;
 
         return ['header' => $header, 'lines' => $lines, 'number' => is_scalar($number) && $number !== '' ? strval($number) : null];
     }
@@ -215,7 +216,7 @@ class Editor
             foreach ($table->getValueModel()->query()->orderBy('id')->limit(self::MAX_CHOICES)->get() as $customer) {
                 $customers[] = [
                     'id' => $customer->id,
-                    'name' => strval($customer->getValue('customer_name')),
+                    'name' => strval(array_get(EncryptedText::of($customer), 'customer_name')),
                     'closing_day' => strval($customer->getValue('closing_day') ?? ''),
                     'payment_term' => strval($customer->getValue('payment_term') ?? ''),
                 ];
@@ -228,12 +229,16 @@ class Editor
                 if ($item->getValue('active') !== null && !boolval($item->getValue('active'))) {
                     continue;
                 }
+                // what goes into a line: nothing rather than a masked text
+                $shown = EncryptedText::of($item);
+                $line = array_diff_key($shown, array_flip(EncryptedText::names($table)));
                 $items[] = [
                     'id' => $item->id,
-                    'code' => strval($item->getValue('item_code') ?? ''),
-                    'name' => strval($item->getValue('item_name')),
-                    // it goes into a line: nothing rather than a masked text
-                    'unit' => in_array('unit', EncryptedText::names($table), true) ? '' : strval($item->getValue('unit') ?? ''),
+                    'code' => strval($shown['item_code'] ?? ''),
+                    'name' => strval($shown['item_name'] ?? ''),
+                    'line_code' => strval($line['item_code'] ?? ''),
+                    'line_name' => strval($line['item_name'] ?? ''),
+                    'unit' => strval($line['unit'] ?? ''),
                     'price' => strval($item->getValue('unit_price') ?? ''),
                     'rate' => strval($item->getValue('tax_rate') ?? '10'),
                 ];

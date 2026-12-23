@@ -79,7 +79,7 @@ class PublicController extends Controller
 
         return $this->page('request', [
             'catalog' => Catalog::publicItems(),
-            'item' => isset($item) ? ['id' => intval($item->id), 'name' => strval(array_get($item->value, 'name')), 'description' => strval(array_get($item->value, 'description')),
+            'item' => isset($item) ? ['id' => intval($item->id), 'name' => strval(array_get(EncryptedText::of($item), 'name')), 'description' => strval(array_get(EncryptedText::of($item), 'description')),
                 'approval' => boolval(array_get($item->value, 'needs_approval', '0')), 'fields' => Catalog::fields($item)] : null,
             'categories' => Tickets::options(Its::T_CATEGORY, 'name', function ($row) {
                 return boolval(array_get($row->value, 'public', '1'));

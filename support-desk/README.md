@@ -227,6 +227,7 @@ Postfix のパイプなど、元のメールをそのまま送れる仕組みか
 - 件名にチケット番号を書いても、**依頼した人・CC・同じ会社の人**でなければ、そのチケットには入りません（新しいチケットになります）。SPF・DKIM・DMARC が失敗したメールは「なりすましの疑い」で、お客様に見せない状態で受け付けます。
 - 自動返信・バウンス・自分のアドレスからのメールは取り込みません（メールのループを防ぐ）。
 - 満足度のリンクは、開いただけでは保存しません（メールのリンクを自動で開くセキュリティ製品が勝手に評価しないように）。
+- チケットの「件名」「内容」と、やりとりの「本文」は、暗号化して保存しないでください。担当者の画面・知らせで伏せ字になり、対応できなくなります。お客様本人のページとメールには、そのままの値が出ます。
 - パスワードらしき文字がチケットにあると、担当者の画面に注意を出します。
 
 ### ログインなしのページについて
@@ -262,6 +263,8 @@ Exment Support Desk: one Exment plugin for IT support and the inquiry desk. Rena
 **Feature management** (Exment versions that have it): Support Desk adds two features, *desk* and *customer portal* (the portal needs the desk). Every feature starts off. Turning the desk off stops the desk, the portal and the batch, and its menu entry, but the tables (tickets and so on) stay as data and can still be opened as ordinary Exment tables (by URL such as `/admin/data/sd_ticket`, from the custom table list, or from a menu an administrator adds); to hide them, remove the table permissions in the role groups.
 
 **Monitoring tools** (since 1.1.0): `/support/intake/alert` reads what Zabbix (the media type in `support-desk/tools/zabbix/`), Mackerel, Prometheus Alertmanager and Azure Monitor (common alert schema) send, as well as the generic JSON. Each sender has its own key (shown once, kept as a hash, turned off or deleted alone), sent as `X-SD-Key`, a bearer token, the password of basic auth or `?key=`, and may be limited to its addresses and, for the generic JSON and Zabbix, an HMAC-SHA256 signature (`X-SD-Timestamp`, `X-SD-Signature: sha256=hex(hmac(secret, timestamp + "." + body))`). A new sender is off until an administrator turns it on. A recovery writes "recovered" on the ticket of the same problem and, if the sender is set so, resolves or closes it; a problem back within the sender's minutes after its ticket ended opens the same ticket again (flapping); the IT asset is found by host name or IP address. The old shared key keeps working for `/support/intake/mail` and, on sites that had it, for alerts as before. `php support-desk/tools/test-alert-intake.php` checks the tools' sample bodies.
+
+**Encrypted columns** (Exment 7.3.0 or later): do not encrypt the subject and the description of the tickets, nor the body of the messages. The agents would see them masked and could not answer. The customer's own page and mails show the real values.
 
 **No-login pages**: Exment does not let a plugin's `config.json` open a route without login, on purpose. A help desk needs a door for people without an account, so this plugin registers `/support/...` itself while Exment boots (`PublicRoutes.php`), the same idea as Exment's public form: the secret in the URL opens one thing and nothing else.
 

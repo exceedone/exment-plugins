@@ -53,6 +53,7 @@ return [
         'preview_error' => 'No se pudo crear la vista previa: ',
         'preview_wait' => 'Dibujando…',
         'saved' => 'Guardado.',
+        'enter_whole' => 'No se guardó: :names. Un texto con un valor oculto (****) no se puede guardar. Escriba de nuevo el texto completo.',
         'not_saved' => 'No se guardó. Revise lo que introdujo.',
         'invoice_made' => 'Se creó la factura. Revísela y guárdela.',
     ],

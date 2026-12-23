@@ -278,7 +278,7 @@ class AssetData
         }
         $rows = [];
         foreach ($table->getValueModel()->query()->whereNull($return->getQueryKey())->limit(static::LIMIT)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $rows[] = [
                 'id' => intval($row->id),
                 'asset' => intval($v['asset'] ?? 0),
@@ -401,7 +401,7 @@ class AssetData
         }
         $out = [];
         foreach ($table->getValueModel()->query()->whereIn('id', $ids)->get() as $row) {
-            $out[intval($row->id)] = strval(array_get((array) $row->value, $column, ''));
+            $out[intval($row->id)] = strval(array_get(EncryptedText::of($row), $column, ''));
         }
 
         return $out;

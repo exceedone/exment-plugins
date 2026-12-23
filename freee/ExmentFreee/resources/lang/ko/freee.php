@@ -51,4 +51,5 @@ return [
     'sum_email' => '이메일 주소',
     'sum_registration_number' => '등록 번호',
     'sum_address' => '주소',
+    'export_encrypted' => '암호화하여 저장하는 열 ":names"의 값은 그대로 freee(으)로 보냅니다.',
 ];

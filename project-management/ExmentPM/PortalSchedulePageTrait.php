@@ -136,7 +136,7 @@ trait PortalSchedulePageTrait
         foreach ($this->issue_table->getValueModel()->query()
             ->where('parent_type', $this->project_table->table_name)->where('parent_id', $project->id)
             ->orderBy('id', 'desc')->take(300)->get() as $issue) {
-            $out[] = ['id' => intval($issue->id), 'l' => $this->issueKey($project, $issue->id) . ' ' . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), ''))];
+            $out[] = ['id' => intval($issue->id), 'l' => $this->issueKey($project, $issue->id) . ' ' . strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'subject'), ''))];
         }
 
         return $out;
@@ -146,6 +146,6 @@ trait PortalSchedulePageTrait
     {
         $issue = $this->issue_table->getValueModel()->query()->find($issueId);
 
-        return isset($issue) ? $this->issueKey($project, $issueId) . ' ' . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')) : '—';
+        return isset($issue) ? $this->issueKey($project, $issueId) . ' ' . strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'subject'), '')) : '—';
     }
 }

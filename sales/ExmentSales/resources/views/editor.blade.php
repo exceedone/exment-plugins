@@ -301,8 +301,8 @@
         pick.addEventListener('change', function () {
             var it = data.items.filter(function (x) { return String(x.id) === pick.value; })[0];
             if (!it) { return; }
-            tr.querySelector('[name$="[item_code]"]').value = it.code;
-            tr.querySelector('[name$="[item_name]"]').value = it.name;
+            tr.querySelector('[name$="[item_code]"]').value = it.line_code;
+            tr.querySelector('[name$="[item_name]"]').value = it.line_name;
             tr.querySelector('[name$="[unit]"]').value = it.unit;
             tr.querySelector('[name$="[unit_price]"]').value = it.price;
             if (data.rates[it.rate] !== undefined) { rate.value = it.rate; }

@@ -74,10 +74,10 @@ class Actions
             $amount = $value->getValue($amountColumn);
             $rows[] = [
                 'id' => $value->id,
-                'number' => strval($value->getValue($kind['number']) ?? ''),
+                'number' => strval(array_get(EncryptedText::of($value), $kind['number']) ?? ''),
                 'date' => $date instanceof \DateTimeInterface ? $date->format('Y-m-d') : strval($date ?? ''),
                 'customer' => $customer instanceof CustomValue ? strval($customer->getLabel()) : '',
-                'subject' => $kind['subject'] !== null ? strval($value->getValue($kind['subject']) ?? '') : '',
+                'subject' => $kind['subject'] !== null ? strval(array_get(EncryptedText::of($value), $kind['subject']) ?? '') : '',
                 'amount' => is_numeric($amount) ? $amount : null,
                 'state' => Listing::state(is_string($status) ? $status : null, isset($issued[$value->id]), $delivered[$value->id] ?? null),
                 'url' => Sales::url('edit', $key, strval($value->id)),
@@ -213,7 +213,7 @@ class Actions
         $skipped = [];
         $layout = Editor::layout($kind);
         foreach ($values as $value) {
-            $label = strval($value->getValue($kind['number']) ?: ('#' . $value->id));
+            $label = strval(array_get(EncryptedText::of($value), $kind['number']) ?: ('#' . $value->id));
             $customer = $value->getValue('customer');
             $to = $customer instanceof CustomValue ? strval($customer->getValue('billing_email') ?: $customer->getValue('email')) : '';
             if ($to === '' || !isset($layout)) {

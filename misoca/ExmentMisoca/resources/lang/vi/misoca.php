@@ -88,4 +88,5 @@ return [
         'note' => 'Ghi chú',
         'total' => 'Tổng (gồm thuế)',
     ],
+    'export_encrypted' => 'Giá trị của các cột được mã hóa :names được gửi nguyên văn tới Misoca.',
 ];

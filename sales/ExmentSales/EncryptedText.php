@@ -63,9 +63,49 @@ final class EncryptedText
     }
 
     /**
+     * The value of a row to copy its texts into a column of this or another table: masked, but the
+     * real values into a column that is encrypted itself.
+     *
+     * @param mixed $row (CustomValue)
+     * @param mixed $table (CustomTable)
+     * @return array<string, mixed>
+     */
+    public static function into($row, $table, string $column): array
+    {
+        return in_array($column, static::names($table), true) ? (is_array($row->value) ? $row->value : []) : static::of($row);
+    }
+
+    /**
+     * Whether a text holds a masked value, or the sentence shown for one that cannot be read (its key
+     * is missing): saved, the real value would be lost. Anywhere in the text: a line added above or below it too.
+     *
+     * @param mixed $text
+     */
+    public static function holdsMask($text): bool
+    {
+        if (!is_string($text)) {
+            return false;
+        }
+        $marks = ['****'];
+        foreach (function_exists('exmtrans') ? ['unreadable', 'unavailable'] : [] as $why) {
+            $marks[] = strval(exmtrans('encrypted.' . $why));
+        }
+        foreach ($marks as $mark) {
+            if ($mark !== '' && str_contains($text, $mark)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @var array<string, string> what changed() left out though the person wrote something: column => its name on the screen */
+    private static array $refused = [];
+
+    /**
      * What a form sent back, without the encrypted columns it did not change: as in Exment's form, empty
-     * or masked, the value stays as it is. So does one that begins with the mask ("****1234 and more"):
-     * the real value is not known on the screen, and would be lost.
+     * or masked, the value stays as it is. So does a text that holds the masked value (holdsMask()): the
+     * person is told to enter the whole text again (refused()).
      *
      * @param mixed $row (CustomValue)
      * @param array<string, mixed> $value
@@ -81,11 +121,41 @@ final class EncryptedText
                 continue;
             }
             $sent = ($sentAs ?? $value)[$name] ?? $value[$name];
-            if ($sent === null || $sent === '' || (is_string($sent) && str_starts_with($sent, '****'))) {
+            if ($sent === null || $sent === '') {
                 unset($value[$name]);
+            } elseif (static::holdsMask($sent)) {
+                unset($value[$name]);
+                if (trim($sent) !== strval(static::of($row)[$name] ?? '')) {
+                    static::$refused[$name] = static::label($row->custom_table, $name);
+                }
             }
         }
 
         return $value;
+    }
+
+    /**
+     * The columns changed() did not save since this was last asked, though the person wrote in them.
+     *
+     * @return array<string, string> column => its name on the screen
+     */
+    public static function refused(): array
+    {
+        $refused = static::$refused;
+        static::$refused = [];
+
+        return $refused;
+    }
+
+    /** @param mixed $table (CustomTable) */
+    private static function label($table, string $name): string
+    {
+        foreach ($table->custom_columns ?? [] as $column) {
+            if ($column->column_name === $name) {
+                return strval($column->column_view_name);
+            }
+        }
+
+        return $name;
     }
 }

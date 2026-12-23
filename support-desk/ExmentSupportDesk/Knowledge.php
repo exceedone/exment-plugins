@@ -31,21 +31,27 @@ class Knowledge
         if ($publicOnly) {
             $query->where(Its::key(Its::T_KNOWLEDGE, 'public'), '1');
         }
+        // an encrypted column is not searched: a hit would tell what is in it
+        $columns = array_values(array_diff(['title', 'keywords', 'body'], EncryptedText::names($table)));
+        if (empty($columns)) {
+            return [];
+        }
         // Any word may match; the ranking below prefers rows that match all.
-        $query->where(function ($w) use ($words) {
+        $query->where(function ($w) use ($words, $columns) {
             foreach ($words as $word) {
                 $like = '%' . static::escapeLike($word) . '%';
-                $w->orWhere(Its::key(Its::T_KNOWLEDGE, 'title'), 'like', $like)
-                    ->orWhere(Its::key(Its::T_KNOWLEDGE, 'keywords'), 'like', $like)
-                    ->orWhere(Its::key(Its::T_KNOWLEDGE, 'body'), 'like', $like);
+                foreach ($columns as $column) {
+                    $w->orWhere(Its::key(Its::T_KNOWLEDGE, $column), 'like', $like);
+                }
             }
         });
 
         $rows = [];
         foreach ($query->limit(200)->get() as $row) {
-            $title = mb_strtolower(strval(array_get($row->value, 'title')));
-            $keys = mb_strtolower(strval(array_get($row->value, 'keywords')));
-            $body = mb_strtolower(strval(array_get($row->value, 'body')));
+            $v = array_intersect_key((array) $row->value, array_flip($columns));
+            $title = mb_strtolower(strval($v['title'] ?? ''));
+            $keys = mb_strtolower(strval($v['keywords'] ?? ''));
+            $body = mb_strtolower(strval($v['body'] ?? ''));
             $score = 0;
             $hits = 0;
             foreach ($words as $word) {

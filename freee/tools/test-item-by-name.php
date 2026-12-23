@@ -174,6 +174,7 @@ namespace {
     require $dir . '/FreeeException.php';
     require $dir . '/FreeeApi.php';
     require $dir . '/Mapper.php';
+    require $dir . '/EncryptedSent.php';
     require $dir . '/FreeeConnector.php';
 
     use App\Plugins\ExmentFreee\FreeeConnector;

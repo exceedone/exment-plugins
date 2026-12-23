@@ -84,7 +84,7 @@ class SalesLink
             return ['url' => '', 'title' => '（消された見積）', 'total' => ''];
         }
 
-        return ['url' => static::quoteUrl(intval($id)), 'title' => strval(array_get($quote->value, 'quote_title')), 'total' => strval($quote->getValue('total', true) ?? '')];
+        return ['url' => static::quoteUrl(intval($id)), 'title' => strval(array_get(EncryptedText::of($quote), 'quote_title')), 'total' => strval($quote->getValue('total', true) ?? '')];
     }
 
     /** @return array{ok: bool, message: string, url?: string} */

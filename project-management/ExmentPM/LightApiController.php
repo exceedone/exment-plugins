@@ -1273,9 +1273,10 @@ class LightApiController
         if ($access !== true) { return $this->err(403, 'forbidden', $access); }
 
         $is = (array) array_get($def, 'issue', []);
-        $get = function ($key) use ($row, $is) {
+        $value = EncryptedText::of($row);
+        $get = function ($key) use ($value, $is) {
             $column = array_get($is, $key);
-            return is_nullorempty($column) ? null : array_get($row->value, $column);
+            return is_nullorempty($column) ? null : array_get($value, $column);
         };
         // Not map('intval'): map() passes the key as intval's base, which
         // turned every assignee after the first into 0.

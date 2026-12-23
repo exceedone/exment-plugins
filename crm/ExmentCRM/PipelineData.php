@@ -193,7 +193,7 @@ class PipelineData
         $names = [];
         foreach (array_chunk($ids, 500) as $chunk) {
             foreach ($table->getValueModel()->query()->whereIn('id', $chunk)->get() as $row) {
-                $names[strval($row->id)] = strval(array_get((array) $row->value, $column) ?? '');
+                $names[strval($row->id)] = strval(array_get(EncryptedText::of($row), $column) ?? '');
             }
         }
 

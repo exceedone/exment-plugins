@@ -444,6 +444,7 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     </div>
                     @if(\App\Plugins\ExmentPM\EncryptedText::inPortal())
                         <p class="pp-cfg-hint">{{ PD::trans('migrate.import_encrypted') }}</p>
+                        <p class="pp-cfg-hint">{{ PD::trans('migrate.do_not_encrypt') }}</p>
                     @endif
                     <div class="pp-mig-foot">
                         <button type="submit" name="action" value="dry" class="pp-cfg-btn main">

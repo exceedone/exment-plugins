@@ -35,7 +35,7 @@ class StocktakeData
         if (isset($table)) {
             $total = static::countableAssets();
             foreach ($table->getValueModel()->query()->orderByDesc('id')->limit(50)->get() as $row) {
-                $v = (array) $row->value;
+                $v = EncryptedText::of($row);
                 $p = Stocktake::progress($total, static::lines(intval($row->id)));
                 $rows[] = [
                     'id' => intval($row->id),
@@ -114,7 +114,7 @@ class StocktakeData
             $lines[$i]['asset_no'] = $byId[$line['asset']]['asset_no'] ?? '';
             $lines[$i]['asset_name'] = $byId[$line['asset']]['asset_name'] ?? ('#' . $line['asset']);
         }
-        $v = (array) $stocktake->value;
+        $v = EncryptedText::of($stocktake);
 
         return [
             'stocktake' => ['id' => intval($stocktake->id), 'name' => strval($v['stocktake_name'] ?? ''), 'date' => $v['stocktake_date'] ?? null],
@@ -158,10 +158,14 @@ class StocktakeData
             $line->parent_id = intval($stocktake->id);
             $line->parent_type = Assets::T_STOCKTAKE;
         }
-        $line->setValue(EncryptedText::changed($line, ['asset' => intval($asset->id)] + $result['values']));
+        $values = EncryptedText::changed($line, ['asset' => intval($asset->id)] + $result['values']);
+        if (count(EncryptedText::refused()) > 0) {
+            return ['ok' => false, 'error' => 'enter_whole'];
+        }
+        $line->setValue($values);
         $line->save();
 
-        return ['ok' => true, 'asset_name' => strval(array_get((array) $asset->value, 'asset_name', '')), 'result' => $result['values']['result']];
+        return ['ok' => true, 'asset_name' => strval(array_get(EncryptedText::of($asset), 'asset_name', '')), 'result' => $result['values']['result']];
     }
 
     /**
@@ -212,7 +216,7 @@ class StocktakeData
             $line = static::lineOf(intval($row->id), $assetId);
             $out[] = [
                 'id' => intval($row->id),
-                'name' => strval(array_get((array) $row->value, 'stocktake_name', '')),
+                'name' => strval(array_get(EncryptedText::of($row), 'stocktake_name', '')),
                 'result' => isset($line) ? strval(array_get((array) $line->value, 'result', '')) : null,
             ];
         }
@@ -241,7 +245,7 @@ class StocktakeData
             }
             AssetData::whereSearch($query, $q);
             foreach ($query->orderBy('id')->limit(static::LABEL_LIMIT)->get() as $row) {
-                $v = (array) $row->value;
+                $v = EncryptedText::of($row);
                 $url = Assets::url('asset', strval($row->id));
                 $labels[] = [
                     'id' => intval($row->id),
@@ -279,7 +283,7 @@ class StocktakeData
         $today = Assets::today();
         $out = [];
         foreach ($query->limit(AssetData::LIMIT)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $date = substr(strval($v[Maintenance::COLUMN] ?? ''), 0, 10);
             $out[] = [
                 'id' => intval($row->id),
@@ -366,7 +370,7 @@ class StocktakeData
         }
         $out = [];
         foreach ($items->getValueModel()->query()->orderBy('id')->limit(static::ASSET_LIMIT)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $out[] = [
                 'id' => intval($row->id),
                 'status' => strval($v['status'] ?? ''),

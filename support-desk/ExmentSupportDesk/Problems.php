@@ -92,7 +92,8 @@ class Problems
      */
     public static function resolveAll(CustomValue $problem, string $note = ''): int
     {
-        $text = trim($note) !== '' ? trim($note) : (trim(strval(array_get($problem->value, 'resolution'))) ?: trim(strval(array_get($problem->value, 'workaround'))));
+        $v = EncryptedText::into($problem, Its::table(Its::T_MESSAGE), 'body');
+        $text = trim($note) !== '' ? trim($note) : (trim(strval(array_get($v, 'resolution'))) ?: trim(strval(array_get($v, 'workaround'))));
         $n = 0;
         foreach (static::tickets($problem) as $ticket) {
             if (!in_array(strval(array_get($ticket->value, 'status')), Its::ACTIVE_STATUSES, true)) {

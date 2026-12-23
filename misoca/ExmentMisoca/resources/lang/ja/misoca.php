@@ -88,4 +88,5 @@ return [
         'note' => '備考',
         'total' => '合計（税込）',
     ],
+    'export_encrypted' => '暗号化して保存する列「:names」の値は、そのまま Misoca へ送ります。',
 ];

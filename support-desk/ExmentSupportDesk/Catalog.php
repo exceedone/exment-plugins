@@ -189,7 +189,7 @@ class Catalog
             return 0;
         }
         $have = static::query()->get()->map(function ($r) {
-            return strval(array_get($r->value, 'name'));
+            return strval(array_get(EncryptedText::of($r), 'name'));
         })->all();
         $n = 0;
         foreach (static::templates() as $i => $t) {

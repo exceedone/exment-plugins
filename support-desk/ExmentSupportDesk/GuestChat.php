@@ -320,7 +320,7 @@ class GuestChat
             throw new \InvalidArgumentException('名前・メールアドレス・お問い合わせを入れてください。');
         }
         $ticket = Tickets::create([
-            'subject' => mb_substr(strval(array_get($box->value, 'name')) . '：' . preg_replace('/\s+/u', ' ', $body), 0, 120),
+            'subject' => mb_substr(strval(array_get(EncryptedText::of($box), 'name')) . '：' . preg_replace('/\s+/u', ' ', $body), 0, 120),
             'description' => $body,
             'category' => strval($box->id),
             'channel' => 'chat',

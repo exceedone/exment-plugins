@@ -39,6 +39,7 @@ class Plugin extends PluginPageBase
         require_once __DIR__ . '/KintoneConnector.php';
         // with the export of the data sync (Exment 7.3.2 or later): the connector that can send
         if (interface_exists('\Exceedone\Exment\Services\Sync\SyncExporter')) {
+            require_once __DIR__ . '/EncryptedSent.php';
             require_once __DIR__ . '/KintoneExportConnector.php';
             \Exceedone\Exment\Services\Sync\SyncConnectors::register(new KintoneExportConnector());
             return;

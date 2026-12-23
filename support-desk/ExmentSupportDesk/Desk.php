@@ -336,6 +336,8 @@ class Desk
             'assignee' => strval($v['assignee'] ?? ''),
             'asset' => strval($assetId ?? ''),
             'tags' => strval($v['tags'] ?? ''),
+            // the fields to write in that are encrypted: shown empty, with the masked value behind them
+            'masked' => (object) array_filter(array_intersect_key($v, array_flip(array_intersect(['tags', 'cc', 'trial_key'], EncryptedText::names($ticket->custom_table)))), 'strlen'),
             // 「ExmentPM の課題にする」: the issue it became, or the projects to choose
             'pm_on' => PmLink::available(),
             'pm' => PmLink::available() ? PmLink::issueOf($ticket) : null,
@@ -676,12 +678,17 @@ class Desk
         if ($body === '' && empty($files)) {
             return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.please_write_the_body'), true);
         }
+        // an encrypted CC is shown empty: left so, the reply goes to the one that is kept
+        $cc = $request->has('cc') ? strval($request->get('cc')) : null;
+        if ($cc !== null && in_array('cc', EncryptedText::names($ticket->custom_table), true) && (trim($cc) === '' || EncryptedText::holdsMask($cc))) {
+            $cc = null;
+        }
         $result = Tickets::reply($ticket, [
             'body' => $body,
             'kind' => $request->get('kind') === 'note' ? 'note' : 'reply',
             'status' => strval($request->get('status', '')),
             'time_spent' => intval($request->get('time_spent', 0)),
-            'cc' => $request->has('cc') ? strval($request->get('cc')) : null,
+            'cc' => $cc,
         ], $files);
 
         $message = $request->get('kind') === 'note' ? Lang::t('p_desk.internal_note_added')
@@ -880,6 +887,10 @@ class Desk
         }
         $ticket->setValue(EncryptedText::changed($ticket, $values, (array) $request->all()));
         $ticket->save();
+        // a text with a masked value in it is not saved: the person enters it whole
+        if (count($refused = EncryptedText::refused()) > 0) {
+            return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.enter_whole', ['names' => implode(', ', $refused)]), true);
+        }
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['ok' => true]);
@@ -1168,6 +1179,9 @@ class Desk
         }
         $problem->setValue(EncryptedText::changed($problem, $values, (array) $request->all()));
         $problem->save();
+        if (count($refused = EncryptedText::refused()) > 0) {
+            return $this->back($url, Lang::t('p_desk.enter_whole', ['names' => implode(', ', $refused)]), true);
+        }
 
         return $this->back($url, Lang::t('p_desk.saved'));
     }
