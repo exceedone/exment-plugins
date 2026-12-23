@@ -2552,9 +2552,12 @@ class PmPortalController extends AdminControllerBase
             return $this->messageError(422, 'too_long', ['max' => number_format(PortalDefinition::maxBody())]);
         }
 
-        // a text with the masked value in it is not saved: the person enters it whole
+        // the masked value sent back as it is: nothing changed. A text with it in it is not saved: the
+        // person enters it whole
         if (EncryptedText::changed($comment, ['comment_detail' => $text]) === []) {
-            return $this->messageError(422, 'enter_whole', ['names' => implode(', ', EncryptedText::refused())]);
+            return count($refused = EncryptedText::refused()) > 0
+                ? $this->messageError(422, 'enter_whole', ['names' => implode(', ', $refused)])
+                : $this->issueDetailResponse($project, $comment->parent_id);
         }
 
         try {

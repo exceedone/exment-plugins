@@ -90,15 +90,21 @@ final class EncryptedText
     /**
      * Whether a text holds a masked value, or the sentence shown for one that cannot be read (its key
      * is missing): saved, the real value would be lost. Anywhere in the text: a line added above or below it too.
+     * Exactly four asterisks, so a line of them ("**********") and "**bold**" are texts as any other.
      *
      * @param mixed $text
+     * @param mixed $shown the masked value of now (its end may begin with an asterisk: more than four in a row)
      */
-    public static function holdsMask($text): bool
+    public static function holdsMask($text, $shown = null): bool
     {
         if (!is_string($text)) {
             return false;
         }
-        $marks = ['****'];
+        // Exment takes such a text for a masked value and does not write it
+        if (preg_match('/(?<!\*)\*{4}(?!\*)/', $text) === 1 || (class_exists(self::CORE) && self::CORE::isMaskLike($text))) {
+            return true;
+        }
+        $marks = strlen(strval($shown)) > 4 ? [strval($shown)] : [];
         foreach (function_exists('exmtrans') ? ['unreadable', 'unavailable'] : [] as $why) {
             $marks[] = strval(exmtrans('encrypted.' . $why));
         }
@@ -135,9 +141,9 @@ final class EncryptedText
             $sent = ($sentAs ?? $value)[$name] ?? $value[$name];
             if ($sent === null || $sent === '') {
                 unset($value[$name]);
-            } elseif (static::holdsMask($sent)) {
+            } elseif (static::holdsMask($sent, $shown = strval(static::of($row)[$name] ?? ''))) {
                 unset($value[$name]);
-                if (trim($sent) !== strval(static::of($row)[$name] ?? '')) {
+                if (trim($sent) !== $shown) {
                     static::$refused[$name] = static::label($row->custom_table, $name);
                 }
             }

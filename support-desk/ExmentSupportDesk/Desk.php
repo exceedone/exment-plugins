@@ -680,7 +680,7 @@ class Desk
         }
         // an encrypted CC is shown empty: left so, the reply goes to the one that is kept
         $cc = $request->has('cc') ? strval($request->get('cc')) : null;
-        if ($cc !== null && in_array('cc', EncryptedText::names($ticket->custom_table), true) && (trim($cc) === '' || EncryptedText::holdsMask($cc))) {
+        if ($cc !== null && in_array('cc', EncryptedText::names($ticket->custom_table), true) && (trim($cc) === '' || EncryptedText::holdsMask($cc, EncryptedText::of($ticket)['cc'] ?? null))) {
             $cc = null;
         }
         $result = Tickets::reply($ticket, [

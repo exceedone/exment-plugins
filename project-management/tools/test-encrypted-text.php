@@ -23,6 +23,11 @@ namespace Exceedone\Exment\Services\Encryption {
                 return $value === null || $value === '' ? '' : '****' . mb_substr(strval($value), -4);
             }
 
+            public static function isMaskLike($value): bool
+            {
+                return is_string($value) && preg_match('/^' . preg_quote('****', '/') . '.{0,4}$/u', $value) === 1;
+            }
+
             public static function maskValues($values, $table)
             {
                 foreach (static::namesOf($table) as $name) {
@@ -80,6 +85,19 @@ namespace {
         $class::refused();
         $class::changed($row, ['secret' => '****5678']);
         $check("$name: the mask alone is no change, nothing to say", $class::refused(), []);
+        $class::refused();
+        // refused: a masked value of now or of before, wherever it stands; the person is told
+        foreach (['x ****5678 y', "****0000\n****5678", 'an old one: ****9999', '（****）', "****\n", "above\nencrypted.unavailable"] as $text) {
+            $check("$name: refused " . json_encode($text, JSON_UNESCAPED_UNICODE), [$class::changed($row, ['secret' => $text]), $class::refused()], [[], ['secret' => 'secret']]);
+        }
+        // saved: lines of asterisks, bold, lists
+        foreach (["title\n**********\ntext", '**********', "*****\nnote\n*****", "a\n***\nb", '**bold** and *this*', "* one\n* two\n  * three", '2 ** 3', "/***** note *****/"] as $text) {
+            $check("$name: saved " . json_encode($text), [$class::changed($row, ['secret' => $text]), $class::refused()], [['secret' => $text], []]);
+        }
+        // a value that ends with an asterisk: its masked value has more than four in a row
+        $star = (object) ['value' => ['secret' => '090-1234-*678'], 'custom_table' => $table];
+        $check("$name: the mask of a value that ends so", $class::changed($star, ['secret' => "a line\n*****678"]), []);
+        $class::refused();
         $check("$name: into a plain column", $class::into($row, (object) ['encrypted' => []], 'body')['secret'], '****5678');
         $check("$name: into an encrypted column", $class::into($row, (object) ['encrypted' => ['body']], 'body')['secret'], '090-1234-5678');
         $check("$name: cleaned before (the mask taken off)", $class::changed($row, ['secret' => '5678'], ['secret' => '****5678']), []);
