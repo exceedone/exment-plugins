@@ -184,7 +184,7 @@ trait PortalFeedTrait
         if (!empty($named)) {
             $subject_col = strval(array_get($this->def['issue'], 'subject', 'subject'));
             foreach ($this->issue_table->getValueModel()->query()->whereIn('id', array_keys($named))->get() as $issue) {
-                $subjects[intval($issue->id)] = strval($issue->getValue($subject_col));
+                $subjects[intval($issue->id)] = strval(array_get(EncryptedText::of($issue), $subject_col));
             }
         }
         $issueEntry = function ($tp, $by, $ts, $issueId, $extra) use ($project, $subjects) {
@@ -208,7 +208,7 @@ trait PortalFeedTrait
                 continue;
             }
             $feed[] = $issueEntry('cmt', $comment->created_user_id, $comment->created_at, $comment->parent_id,
-                mb_strimwidth(strval(array_get($comment->value, 'comment_detail', '')), 0, 60, '…'));
+                mb_strimwidth(strval(array_get(EncryptedText::of($comment), 'comment_detail', '')), 0, 60, '…'));
         }
         foreach ($docs as $doc) {
             $feed[] = [
@@ -233,7 +233,7 @@ trait PortalFeedTrait
                     $feed[] = [
                         'tp' => intval($rev->revision_no) <= 1 ? 'wiki_add' : 'wiki', 'by' => intval($rev->create_user_id),
                         'ts' => strval($rev->created_at), 'kind' => 'wiki', 'id' => intval($page->id), 'key' => '',
-                        'label' => strval($page->getValue($title_col)), 'extra' => '',
+                        'label' => strval(array_get(EncryptedText::of($page), $title_col)), 'extra' => '',
                     ];
                 }
             }

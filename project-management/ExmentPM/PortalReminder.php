@@ -420,7 +420,7 @@ class PortalReminder
 
         $pkey = strtoupper(strval(array_get($project->value, array_get($def, 'project.key'), '')));
         $key = ($pkey !== '' ? $pkey : '#') . '-' . $issue->id;
-        $subject = strval(array_get($issue->value, array_get($def, 'issue.subject'), ''));
+        $subject = strval(array_get(EncryptedText::of($issue), array_get($def, 'issue.subject'), ''));
         $url = PortalDefinition::issuePageUrl($project, $issue);
         $dueText = (new \DateTimeImmutable($due))->format('n/j');
         $line = strval(PortalDefinition::trans('remind.line_' . $kind, ['n' => $n, 'due' => $dueText]));

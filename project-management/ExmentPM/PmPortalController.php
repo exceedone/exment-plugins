@@ -249,7 +249,7 @@ class PmPortalController extends AdminControllerBase
                 'id' => $value->id,
                 'name' => strval($value->getLabel()),
                 'key' => strtoupper(strval(array_get($value->value, array_get($pj, 'key'), ''))),
-                'note' => strval(array_get($value->value, array_get($pj, 'note'), '')),
+                'note' => strval(array_get(EncryptedText::of($value), array_get($pj, 'note'), '')),
                 'status' => array_get($status_meta, $status_key),
                 'parent' => $parentId === '' ? null : array_get($names, $parentId),
                 'parent_id' => $parentId,
@@ -660,7 +660,7 @@ class PmPortalController extends AdminControllerBase
         $this->setPageInfo(
             PortalDefinition::trans('title'),
             strval($project->getLabel()),
-            strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
+            strval(array_get(EncryptedText::of($project), array_get($this->def['project'], 'note'), '')),
             'fa-folder-open'
         );
 
@@ -1202,7 +1202,7 @@ class PmPortalController extends AdminControllerBase
                     'by' => intval($comment->created_user_id),
                     'at' => $this->fmtAt($comment->created_at),
                     'ts' => strval($comment->created_at),
-                    'text' => strval(array_get($comment->value, 'comment_detail', '')),
+                    'text' => strval(array_get(EncryptedText::of($comment), 'comment_detail', '')),
                     'star' => intval(array_get($comment_stars, strval($comment->id), 0)),
                     'my_star' => in_array(strval($comment->id), $my_comment_stars),
                     'rx' => (object) ($comment_reactions[strval($comment->id)] ?? []),
@@ -1292,7 +1292,7 @@ class PmPortalController extends AdminControllerBase
 
             $out[strval($issue->id)] = [
                 'description' => \Exceedone\Exment\ColumnItems\CustomColumns\Editor::replaceImgUrl(
-                    strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''))
+                    strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'description'), ''))
                 ),
                 'editable' => !$archived && PortalDefinition::enableEdit($issue, true) === true,
                 // Moving needs edit rights on the issue; the server lists the
@@ -1312,7 +1312,7 @@ class PmPortalController extends AdminControllerBase
                 'reactions' => (object) ($issue_reactions[strval($issue->id)] ?? []),
                 // Schema 25: where an imported issue came from, and the
                 // source's custom attributes. Empty for an issue made here.
-                'source' => $this->issueSource($issue->value),
+                'source' => $this->issueSource(EncryptedText::of($issue)),
                 // BC-1: root first; ok false = the reader may not open it
                 'anc' => $ancestors[intval($issue->id)] ?? [],
             ];
@@ -1600,7 +1600,7 @@ class PmPortalController extends AdminControllerBase
             'ok' => true,
             'url' => $this->issueUrl($target, $issue),
             'message' => strval(PortalDefinition::trans('message.moved', [
-                'name' => strval(array_get($target->value, array_get($this->def['project'], 'name', 'name'), '')),
+                'name' => strval(array_get(EncryptedText::of($target), array_get($this->def['project'], 'name', 'name'), '')),
             ])),
         ]);
     }
@@ -1830,7 +1830,7 @@ class PmPortalController extends AdminControllerBase
         $note = is_scalar($note) ? mb_substr(trim(strval($note)), 0, 2000) : '';
         $sender = \Exment::user();
         $sender_name = $sender && $sender->base_user ? strval($sender->base_user->getLabel()) : '';
-        $description = strval(array_get($issue->value, array_get($this->def['issue'], 'description'), ''));
+        $description = strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'description'), ''));
         $description = trim(html_entity_decode(strip_tags(preg_replace('/<br\s*\/?>|<\/p>/i', "\n", $description) ?? ''), ENT_QUOTES, 'UTF-8'));
         if (mb_strlen($description) > 1000) {
             $description = mb_substr($description, 0, 1000) . '…';
@@ -1847,7 +1847,7 @@ class PmPortalController extends AdminControllerBase
         PortalMail::afterResponseTo(
             $targets,
             $issue,
-            '[' . $this->issueKey($project, $issue->id) . '] ' . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), '')),
+            '[' . $this->issueKey($project, $issue->id) . '] ' . strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'subject'), '')),
             $body,
             $this->issueUrl($project, $issue)
         );
@@ -2155,7 +2155,7 @@ class PmPortalController extends AdminControllerBase
             $out[$pid][] = [
                 'id' => intval($kid->id),
                 'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $kid->id,
-                's' => strval(array_get($kid->value, array_get($is, 'subject'), '')),
+                's' => strval(array_get(EncryptedText::of($kid), array_get($is, 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($kid)),
                 'done' => in_array(strval(array_get($kid->value, $statusColumn)), $done, true) ? 1 : 0,
@@ -2228,7 +2228,7 @@ class PmPortalController extends AdminControllerBase
             return [
                 'id' => intval($row->id),
                 'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $row->id,
-                's' => strval(array_get($row->value, array_get($this->def['issue'], 'subject'), '')),
+                's' => strval(array_get(EncryptedText::of($row), array_get($this->def['issue'], 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($row)),
                 // for the count of the children done (the same rule as crossProjectChildren)
@@ -2386,6 +2386,14 @@ class PmPortalController extends AdminControllerBase
         }
         if (mb_strlen($text) > PortalDefinition::maxBody()) {
             return $this->messageError(422, 'too_long', ['max' => number_format(PortalDefinition::maxBody())]);
+        }
+
+        // the masked value sent back as it is: nothing changed. A text with it in it is not saved: the
+        // person enters it whole
+        if (EncryptedText::changed($comment, ['comment_detail' => $text]) === []) {
+            return count($refused = EncryptedText::refused()) > 0
+                ? $this->messageError(422, 'enter_whole', ['names' => implode(', ', $refused)])
+                : $this->issueDetailResponse($project, $comment->parent_id);
         }
 
         try {
@@ -2578,12 +2586,12 @@ class PmPortalController extends AdminControllerBase
             'parent_type' => $this->issue_table->table_name,
             'target_user_id' => $asker,
             'notify_subject' => PortalDefinition::notifySubject('[' . $this->issueKey($project, $issue->id) . '] '
-                . strval(array_get($issue->value, array_get($this->def['issue'], 'subject'), ''))),
+                . strval(array_get(EncryptedText::of($issue), array_get($this->def['issue'], 'subject'), ''))),
             // What was confirmed, under the sentence saying so: the writer may
             // have asked about several comments on the same issue.
             'notify_body' => PortalDefinition::notifyBodyWithLink(
                 strval(PortalDefinition::trans('message.review_done_body')) . "\n\n"
-                . strval(array_get($comment->value, 'comment_detail', '')),
+                . strval(array_get(EncryptedText::of($comment), 'comment_detail', '')),
                 $this->issueUrl($project, $issue)
             ),
             'trigger_user_id' => $me,
@@ -3326,7 +3334,7 @@ class PmPortalController extends AdminControllerBase
         $this->setPageInfo(
             PortalDefinition::trans('title'),
             strval($project->getLabel()),
-            strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
+            strval(array_get(EncryptedText::of($project), array_get($this->def['project'], 'note'), '')),
             'fa-folder-open'
         );
         $this->markLightRead($issueId);
@@ -3840,7 +3848,7 @@ class PmPortalController extends AdminControllerBase
                 'id' => $project->id,
                 'name' => strval($project->getLabel()),
                 'key' => strtoupper(strval(array_get($project->value, array_get($pj, 'key'), ''))),
-                'note' => strval(array_get($project->value, array_get($pj, 'note'), '')),
+                'note' => strval(array_get(EncryptedText::of($project), array_get($pj, 'note'), '')),
                 'status' => array_get($project_status_meta, $project_status_key),
                 'start' => strval(array_get($project->value, array_get($pj, 'start'), '')),
                 'end' => strval(array_get($project->value, array_get($pj, 'end'), '')),
@@ -4198,7 +4206,7 @@ class PmPortalController extends AdminControllerBase
             $key = isset($project) ? strtoupper(strval(array_get($project->value, array_get($pj, 'key'), ''))) : '';
             $out[strval($row->id)] = [
                 'key' => ($key !== '' ? $key : '#') . '-' . $row->id,
-                'subject' => strval(array_get($row->value, array_get($is, 'subject'), '')),
+                'subject' => strval(array_get(EncryptedText::of($row), array_get($is, 'subject'), '')),
                 'st_l' => strval(array_get($labels, strval(array_get($row->value, array_get($is, 'status'))), '')),
             ];
         }
@@ -4539,6 +4547,7 @@ class PmPortalController extends AdminControllerBase
         $plan['difficulty'] = $extra('difficulty');
         $plan['attributes'] = strval($extra('attributes', PortalSchema::ISSUE_COLUMNS['attributes']));
         $plan['differs'] = PortalTime::differs();
+        $plan['encrypted'] = count(EncryptedText::names($this->issue_table)) > 0;
 
         return $plan;
     }
@@ -4550,6 +4559,9 @@ class PmPortalController extends AdminControllerBase
     {
         $p = $plan ?? $this->issueRowPlan();
         $v = $issue->value;
+        if ($p['encrypted']) {
+            $v = EncryptedText::masked($this->issue_table, (array) $v);
+        }
         // id and times from the raw attributes, read once: ->id and ->updated_at go through
         // Eloquent's accessors, and ->updated_at makes a Carbon each time. The raw time is
         // the text the database gave, cut to "Y-m-d H:i:s": the same as (string) ->updated_at, which
@@ -4966,8 +4978,8 @@ class PmPortalController extends AdminControllerBase
             $out[] = [
                 'id' => $page->id,
                 'title' => strval($this->wikiLight && is_string($titleKey) && strpos($titleKey, '.') === false
-                    ? (array_key_exists($titleKey, (array) $page->value) ? $page->value[$titleKey] : $page->getLabel())
-                    : array_get($page->value, $titleKey, $page->getLabel())),
+                    ? (array_key_exists($titleKey, (array) $page->value) ? EncryptedText::of($page)[$titleKey] : $page->getLabel())
+                    : array_get(EncryptedText::of($page), $titleKey, $page->getLabel())),
                 'parent' => intval(array_get($page->value, array_get($wk, 'parent'))) ?: null,
                 'content' => strval(array_get($page->value, array_get($wk, 'content'), '')),
                 'up' => $this->fmtAt($page->updated_at ?? $page->created_at),
@@ -5582,7 +5594,7 @@ class PmPortalController extends AdminControllerBase
         $out = [];
         foreach ($records as $record) {
             $out[strval($record->id)] = [
-                'l' => strval(array_get($record->value, array_get($ms, 'name'), $record->getLabel())),
+                'l' => strval(array_get(EncryptedText::of($record), array_get($ms, 'name'), $record->getLabel())),
                 'start' => $this->rawDate(array_get($record->value, array_get($ms, 'start'))),
                 'due' => $this->rawDate(array_get($record->value, array_get($ms, 'due'))),
             ];
@@ -6145,6 +6157,8 @@ class PmPortalController extends AdminControllerBase
         if (is_nullorempty($value)) {
             return PortalDefinition::trans('empty');
         }
+        // the history keeps the encrypted text of an encrypted column: masked
+        $value = EncryptedText::shown($custom_column, $value);
         $values = is_array($value) ? $value : [$value];
 
         switch ($custom_column->column_type) {

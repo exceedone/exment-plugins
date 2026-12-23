@@ -90,7 +90,8 @@ class Exporter
         $choices = [];
         foreach (DB::table($desc['physical'])->whereNull('deleted_at')->orderBy('id')->get(['id', 'value']) as $row) {
             $value = json_decode(strval($row->value), true);
-            $value = is_array($value) ? $value : [];
+            // (read from its row in the database: encrypted there where the site encrypts it)
+            $value = \App\Plugins\ExmentPM\EncryptedText::masked(\Exceedone\Exment\Model\CustomTable::getEloquent($roles['project_table']), is_array($value) ? $value : []);
             $choices[] = [
                 'id' => intval($row->id),
                 'code' => strval($value['project_code'] ?? ''),
