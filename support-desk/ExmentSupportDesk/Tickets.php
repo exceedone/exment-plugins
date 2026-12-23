@@ -471,7 +471,8 @@ class Tickets
         } finally {
             ChatNotices::customerWriting(false);
         }
-        ChatNotices::note($ticket, 'customer', ['excerpt' => $body]);
+        // the body is not told where the site keeps it encrypted
+        ChatNotices::note($ticket, 'customer', ['excerpt' => in_array('body', EncryptedText::names(Its::table(Its::T_MESSAGE)), true) ? '' : $body]);
 
         return $ticket;
     }
@@ -482,11 +483,12 @@ class Tickets
      */
     public static function merge(CustomValue $from, CustomValue $into): void
     {
-        $lines = ['（' . array_get($from->value, 'ticket_no') . ' をこのチケットにまとめました）', '', strval(array_get($from->value, 'description'))];
+        $lines = ['（' . array_get($from->value, 'ticket_no') . ' をこのチケットにまとめました）', '', strval(array_get(EncryptedText::into($from, Its::table(Its::T_MESSAGE), 'body'), 'description'))];
         foreach (static::messages($from) as $m) {
+            $v = EncryptedText::into($m, Its::table(Its::T_MESSAGE), 'body');
             $lines[] = '';
-            $lines[] = '— ' . Its::label(Its::MESSAGE_KINDS, array_get($m->value, 'kind')) . ' / ' . array_get($m->value, 'author_name') . ' / ' . $m->created_at;
-            $lines[] = strval(array_get($m->value, 'body'));
+            $lines[] = '— ' . Its::label(Its::MESSAGE_KINDS, array_get($m->value, 'kind')) . ' / ' . array_get($v, 'author_name') . ' / ' . $m->created_at;
+            $lines[] = strval(array_get($v, 'body'));
         }
         static::addMessage($into, ['kind' => 'note', 'body' => implode("\n", $lines), 'via' => 'staff']);
 
@@ -531,7 +533,7 @@ class Tickets
 
         return [
             'id' => isset($row) ? intval($row->id) : null,
-            'name' => strval($v['name'] ?? ''),
+            'name' => isset($row) ? strval(array_get(EncryptedText::of($row), 'name')) : '',
             'default_assignee' => $v['default_assignee'] ?? null,
             'kind' => $kind,
             'group' => Queue::groupOf($kind),
@@ -818,7 +820,7 @@ class Tickets
             if ($filter !== null && !$filter($row)) {
                 continue;
             }
-            $out[strval($row->id)] = strval(array_get($row->value, $label));
+            $out[strval($row->id)] = strval(array_get(EncryptedText::of($row), $label));
         }
 
         return $out;

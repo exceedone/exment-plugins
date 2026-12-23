@@ -52,10 +52,10 @@ class Problems
     {
         $problem = Its::table(Its::T_PROBLEM)->getValueModel();
         $problem->setValue([
-            'title' => mb_substr(strval(array_get($ticket->value, 'subject')), 0, 250),
+            'title' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
             'status' => 'open',
             'assignee' => array_get($ticket->value, 'assignee'),
-            'description' => mb_substr(strval(array_get($ticket->value, 'description')), 0, 20000),
+            'description' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'description')), 0, 20000),
         ]);
         $problem->save();
         static::link($ticket, $problem);
@@ -67,7 +67,7 @@ class Problems
     {
         $ticket->setValue(['problem' => $problem->id]);
         $ticket->save();
-        Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '問題 ' . array_get($problem->value, 'problem_no') . '「' . array_get($problem->value, 'title') . '」につなぎました。', 'via' => 'staff']);
+        Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '問題 ' . array_get($problem->value, 'problem_no') . '「' . array_get(EncryptedText::of($problem), 'title') . '」につなぎました。', 'via' => 'staff']);
     }
 
     public static function unlink(CustomValue $ticket): void
@@ -92,7 +92,8 @@ class Problems
      */
     public static function resolveAll(CustomValue $problem, string $note = ''): int
     {
-        $text = trim($note) !== '' ? trim($note) : (trim(strval(array_get($problem->value, 'resolution'))) ?: trim(strval(array_get($problem->value, 'workaround'))));
+        $v = EncryptedText::into($problem, Its::table(Its::T_MESSAGE), 'body');
+        $text = trim($note) !== '' ? trim($note) : (trim(strval(array_get($v, 'resolution'))) ?: trim(strval(array_get($v, 'workaround'))));
         $n = 0;
         foreach (static::tickets($problem) as $ticket) {
             if (!in_array(strval(array_get($ticket->value, 'status')), Its::ACTIVE_STATUSES, true)) {
@@ -130,7 +131,7 @@ class Problems
         if (!isset($table)) {
             return null;
         }
-        $v = (array) $problem->value;
+        $v = EncryptedText::of($problem);
         $parts = [];
         foreach (['description' => '【起きていること】', 'root_cause' => '【原因】', 'workaround' => '【回避のしかた】', 'resolution' => '【解決のしかた】'] as $col => $head) {
             if (trim(strval($v[$col] ?? '')) !== '') {
@@ -168,7 +169,7 @@ class Problems
             $rows[] = [
                 'id' => intval($p->id),
                 'no' => strval(array_get($p->value, 'problem_no')),
-                'title' => strval(array_get($p->value, 'title')),
+                'title' => strval(array_get(EncryptedText::of($p), 'title')),
                 'status' => strval(array_get($p->value, 'status')),
                 'tickets' => $count,
                 'open' => $open,

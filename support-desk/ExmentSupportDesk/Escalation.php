@@ -97,7 +97,7 @@ class Escalation
     public static function tell(CustomValue $ticket, int $step, string $due): void
     {
         $no = strval(array_get($ticket->value, 'ticket_no'));
-        $subject = '【SLA ' . (static::STEP_LABELS[$step] ?? '') . "】{$no} " . strval(array_get($ticket->value, 'subject'));
+        $subject = '【SLA ' . (static::STEP_LABELS[$step] ?? '') . "】{$no} " . strval(array_get(EncryptedText::of($ticket), 'subject'));
         $body = '期限: ' . $due . "\n段階: {$step}（" . ['', '担当者', 'リーダー', '管理者'][$step] . 'へ）'
             . "\n優先度: " . strval(Its::PRIORITIES[strval(array_get($ticket->value, 'priority'))] ?? array_get($ticket->value, 'priority'));
         $url = Its::url('ticket', strval($ticket->id));
@@ -120,7 +120,7 @@ class Escalation
             'event' => 'sla_escalation',
             'step' => $step,
             'ticket_no' => $no,
-            'subject' => strval(array_get($ticket->value, 'subject')),
+            'subject' => strval(array_get(EncryptedText::of($ticket), 'subject')),
             'priority' => strval(array_get($ticket->value, 'priority')),
             'due' => $due,
             'url' => $url,

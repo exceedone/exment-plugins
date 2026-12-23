@@ -175,6 +175,9 @@
             <li><a href="{{ $Its::dataUrl($tn) }}">{{ $label }}</a></li>
             @endforeach
         </ul>
+        @if(class_exists('Exceedone\Exment\Services\Encryption\EncryptedColumns'))
+        <div class="sd-sub sd-foot"><i class="fa fa-lock" aria-hidden="true"></i> {{ $T('v_settings.do_not_encrypt') }}</div>
+        @endif
         <div style="margin-top:10px"><a class="sd-btn small" href="{{ $Its::url('setup') }}"><i class="fa fa-wrench" aria-hidden="true"></i>{{ $T('v_settings.setup_update_tables') }}</a></div>
     </div>
 </aside>

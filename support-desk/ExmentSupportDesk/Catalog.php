@@ -55,8 +55,8 @@ class Catalog
         }) as $row) {
             $out[] = [
                 'id' => intval($row->id),
-                'name' => strval(array_get($row->value, 'name')),
-                'description' => strval(array_get($row->value, 'description')),
+                'name' => strval(array_get(EncryptedText::of($row), 'name')),
+                'description' => strval(array_get(EncryptedText::of($row), 'description')),
                 'icon' => preg_match('/^fa-[a-z0-9-]{1,40}$/', strval(array_get($row->value, 'icon'))) ? strval(array_get($row->value, 'icon')) : 'fa-file-text-o',
                 'approval' => boolval(array_get($row->value, 'needs_approval', '0')),
             ];
@@ -121,8 +121,8 @@ class Catalog
         }
         Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '承認を待っています。承認されると、対応を始めます。', 'via' => 'staff']);
         Automation::notifyUsers($ticket, [strval(array_get($ticket->value, 'approver'))],
-            '【承認のお願い】' . array_get($ticket->value, 'ticket_no') . ' ' . array_get($ticket->value, 'subject'),
-            "次の申請の承認をお願いします。\n承認の画面: " . Its::publicUrl('approval', strval($ticket->id)) . "\n\n" . mb_substr(strval(array_get($ticket->value, 'description')), 0, 3000));
+            '【承認のお願い】' . array_get($ticket->value, 'ticket_no') . ' ' . array_get(EncryptedText::of($ticket), 'subject'),
+            "次の申請の承認をお願いします。\n承認の画面: " . Its::publicUrl('approval', strval($ticket->id)) . "\n\n" . mb_substr(strval(array_get(EncryptedText::of($ticket), 'description')), 0, 3000));
     }
 
     /** Whether the login user may decide this request: its approver, or a system administrator. */
@@ -158,7 +158,7 @@ class Catalog
             $ticket->setValue(['approval_state' => 'approved', 'status' => 'open', 'tags' => $tags]);
             $ticket->save();
             Tickets::addMessage($ticket, ['kind' => 'system', 'body' => "{$who} さんが承認しました。" . ($comment !== '' ? "\n" . $comment : ''), 'via' => 'staff']);
-            Automation::notifyAgents($ticket, '【承認されました】' . array_get($ticket->value, 'ticket_no') . ' ' . array_get($ticket->value, 'subject'), '承認されたので、対応を始めてください。');
+            Automation::notifyAgents($ticket, '【承認されました】' . array_get($ticket->value, 'ticket_no') . ' ' . array_get(EncryptedText::of($ticket), 'subject'), '承認されたので、対応を始めてください。');
 
             return true;
         }
@@ -189,7 +189,7 @@ class Catalog
             return 0;
         }
         $have = static::query()->get()->map(function ($r) {
-            return strval(array_get($r->value, 'name'));
+            return strval(array_get(EncryptedText::of($r), 'name'));
         })->all();
         $n = 0;
         foreach (static::templates() as $i => $t) {

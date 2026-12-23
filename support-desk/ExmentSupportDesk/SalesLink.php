@@ -84,7 +84,7 @@ class SalesLink
             return ['url' => '', 'title' => '（消された見積）', 'total' => ''];
         }
 
-        return ['url' => static::quoteUrl(intval($id)), 'title' => strval(array_get($quote->value, 'quote_title')), 'total' => strval($quote->getValue('total', true) ?? '')];
+        return ['url' => static::quoteUrl(intval($id)), 'title' => strval(array_get(EncryptedText::of($quote), 'quote_title')), 'total' => strval($quote->getValue('total', true) ?? '')];
     }
 
     /** @return array{ok: bool, message: string, url?: string} */
@@ -102,7 +102,7 @@ class SalesLink
         }
         $no = strval(array_get($ticket->value, 'ticket_no'));
         $values = [
-            'quote_title' => mb_substr(strval(array_get($ticket->value, 'subject')), 0, 250),
+            'quote_title' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
             'quote_date' => now()->format('Y-m-d'),
             'valid_until' => now()->addDays(30)->format('Y-m-d'),
             'note' => 'サポートデスクのチケット ' . $no . '：' . Its::url('ticket', strval($ticket->id)),

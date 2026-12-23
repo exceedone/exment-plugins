@@ -252,12 +252,12 @@ class Desk
      */
     protected function listItem(CustomValue $t, array $labels, ?CustomValue $last): array
     {
-        $v = (array) $t->value;
+        $v = EncryptedText::of($t);
         $status = strval($v['status'] ?? 'new');
         $active = in_array($status, Its::ACTIVE_STATUSES, true);
         $due = empty($v['first_responded_at']) ? ($v['first_response_due'] ?? null) : ($v['resolve_due'] ?? null);
         $assignee = strval($v['assignee'] ?? '');
-        $preview = $last ? strval(array_get($last->value, 'body')) : strval($v['description'] ?? '');
+        $preview = $last ? strval(array_get(EncryptedText::of($last), 'body')) : strval($v['description'] ?? '');
 
         return [
             'id' => intval($t->id),
@@ -313,12 +313,15 @@ class Desk
         $first = $messages->first();
         $skip = ($first && array_get($first->value, 'kind') === 'customer' && trim(strval(array_get($first->value, 'body'))) === trim(strval($v['description'] ?? ''))) ? $first->id : null;
 
+        // looked at with the values themselves, shown masked where a column is encrypted
+        $plain = $v;
+        $v = EncryptedText::of($ticket);
         $out = [
             'id' => intval($ticket->id),
             'no' => strval($v['ticket_no'] ?? ''),
             'subject' => strval($v['subject'] ?? ''),
             'description' => strval($v['description'] ?? ''),
-            'description_files' => $skip ? strval(array_get($first->value, 'attachments')) : '',
+            'description_files' => $skip ? strval(array_get(EncryptedText::of($first), 'attachments')) : '',
             'requester_name' => strval($v['requester_name'] ?? ''),
             'requester_email' => strval($v['requester_email'] ?? ''),
             'cc' => strval($v['cc'] ?? ''),
@@ -333,6 +336,8 @@ class Desk
             'assignee' => strval($v['assignee'] ?? ''),
             'asset' => strval($assetId ?? ''),
             'tags' => strval($v['tags'] ?? ''),
+            // the fields to write in that are encrypted: shown empty, with the masked value behind them
+            'masked' => (object) array_filter(array_intersect_key($v, array_flip(array_intersect(['tags', 'cc', 'trial_key'], EncryptedText::names($ticket->custom_table)))), 'strlen'),
             // 「ExmentPM の課題にする」: the issue it became, or the projects to choose
             'pm_on' => PmLink::available(),
             'pm' => PmLink::available() ? PmLink::issueOf($ticket) : null,
@@ -349,7 +354,8 @@ class Desk
             'trial_until' => SalesLink::on() ? strval($v['trial_until'] ?? '') : '',
             // the draft of the reply by the AI (BYO AI)
             'ai_on' => AiReply::on(),
-            'ai_draft' => AiReply::on() ? strval($v[AiReply::DRAFT] ?? '') : '',
+            // it goes into the reply: nothing rather than a masked text
+            'ai_draft' => AiReply::on() && !in_array(AiReply::DRAFT, EncryptedText::names($ticket->custom_table), true) ? strval($v[AiReply::DRAFT] ?? '') : '',
             'ai_memo' => AiReply::on() ? strval($v[AiReply::MEMO] ?? '') : '',
             'ai_state' => AiReply::on() ? AiReply::state($ticket) : null,
             'ai_can' => AiReply::canAsk($ticket),
@@ -362,7 +368,7 @@ class Desk
             // the problem of the ticket (Problems; null while they are not used)
             'problems_on' => Problems::enabled(),
             'problem' => Problems::enabled() && !empty($v['problem']) && ($p = Problems::find($v['problem'])) !== null
-                ? ['id' => intval($p->id), 'no' => strval(array_get($p->value, 'problem_no')), 'title' => strval(array_get($p->value, 'title')), 'status' => strval(array_get($p->value, 'status'))]
+                ? ['id' => intval($p->id), 'no' => strval(array_get($p->value, 'problem_no')), 'title' => strval(array_get(EncryptedText::of($p), 'title')), 'status' => strval(array_get($p->value, 'status'))]
                 : null,
             'csat' => intval($v['csat'] ?? 0),
             'csat_comment' => strval($v['csat_comment'] ?? ''),
@@ -380,7 +386,7 @@ class Desk
             'messages' => $messages->filter(function ($m) use ($skip) {
                 return $m->id !== $skip;
             })->map(function ($m) {
-                $mv = (array) $m->value;
+                $mv = EncryptedText::of($m);
 
                 return [
                     'id' => intval($m->id),
@@ -400,18 +406,18 @@ class Desk
             }, Tickets::files($ticket)),
             'customer_info' => $customer ? [
                 'id' => intval($customer->id),
-                'name' => strval(array_get($customer->value, 'name')),
-                'phone' => strval(array_get($customer->value, 'phone')),
-                'note' => strval(array_get($customer->value, 'note')),
+                'name' => strval(array_get(EncryptedText::of($customer), 'name')),
+                'phone' => strval(array_get(EncryptedText::of($customer), 'phone')),
+                'note' => strval(array_get(EncryptedText::of($customer), 'note')),
                 'contract_hours' => strval(array_get($customer->value, 'contract_hours')),
                 'month_minutes' => $this->minutesThisMonth(intval($customer->id)),
             ] : null,
             'asset_info' => $asset ? [
                 'id' => intval($asset->id),
-                'name' => strval(array_get($asset->value, 'name')),
+                'name' => strval(array_get(EncryptedText::of($asset), 'name')),
                 'kind' => Its::label(Its::ASSET_KINDS, array_get($asset->value, 'kind')),
-                'model' => strval(array_get($asset->value, 'maker_model')),
-                'os' => strval(array_get($asset->value, 'os')),
+                'model' => strval(array_get(EncryptedText::of($asset), 'maker_model')),
+                'os' => strval(array_get(EncryptedText::of($asset), 'os')),
                 'warranty_end' => strval(array_get($asset->value, 'warranty_end')),
                 'expires_on' => strval(array_get($asset->value, 'expires_on')),
             ] : null,
@@ -419,7 +425,7 @@ class Desk
                 return strval(array_get($row->value, 'customer')) === strval($customerId);
             }) : []),
             'related' => collect($related)->map(function ($r) {
-                return ['id' => intval($r->id), 'no' => strval(array_get($r->value, 'ticket_no')), 'subject' => strval(array_get($r->value, 'subject')), 'status' => strval(array_get($r->value, 'status'))];
+                return ['id' => intval($r->id), 'no' => strval(array_get($r->value, 'ticket_no')), 'subject' => strval(array_get(EncryptedText::of($r), 'subject')), 'status' => strval(array_get($r->value, 'status'))];
             })->values()->all(),
             'links' => count(array_filter(Tokens::listForTicket(intval($ticket->id)), function ($t) {
                 return empty($t->revoked_at);
@@ -428,8 +434,8 @@ class Desk
                 return ['at' => Carbon::parse($a->created_at)->toIso8601String(), 'action' => $a->action, 'ip' => $a->ip];
             }, Tokens::accessLog(intval($ticket->id), 8)),
             'other_editor' => Locks::other(intval($ticket->id)),
-            'suggest' => Knowledge::search(strval($v['subject'] ?? ''), false, 4),
-            'has_password' => Its::looksLikePassword($v['description'] ?? '') || $messages->contains(function ($m) {
+            'suggest' => Knowledge::search(strval($plain['subject'] ?? ''), false, 4),
+            'has_password' => Its::looksLikePassword($plain['description'] ?? '') || $messages->contains(function ($m) {
                 return Its::looksLikePassword(array_get($m->value, 'body'));
             }),
             'new_link' => session()->pull('sd_new_link'),
@@ -631,7 +637,10 @@ class Desk
         }
 
         return $table->getValueModel()->query()->withoutGlobalScope(\Exceedone\Exment\Model\CustomValueModelScope::class)->orderBy('id')->limit(200)->get()->map(function ($t) {
-            return ['id' => intval($t->id), 'name' => strval(array_get($t->value, 'name')), 'body' => strval(array_get($t->value, 'body')), 'status' => strval(array_get($t->value, 'set_status')), 'category' => strval(array_get($t->value, 'category') ?? '')];
+            // it goes into the reply: nothing rather than a masked text
+            $body = in_array('body', EncryptedText::names($t->custom_table), true) ? '' : strval(array_get($t->value, 'body'));
+
+            return ['id' => intval($t->id), 'name' => strval(array_get(EncryptedText::of($t), 'name')), 'body' => $body, 'status' => strval(array_get($t->value, 'set_status')), 'category' => strval(array_get($t->value, 'category') ?? '')];
         })->all();
     }
 
@@ -669,12 +678,17 @@ class Desk
         if ($body === '' && empty($files)) {
             return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.please_write_the_body'), true);
         }
+        // an encrypted CC is shown empty: left so, the reply goes to the one that is kept
+        $cc = $request->has('cc') ? strval($request->get('cc')) : null;
+        if ($cc !== null && in_array('cc', EncryptedText::names($ticket->custom_table), true) && (trim($cc) === '' || EncryptedText::holdsMask($cc, EncryptedText::of($ticket)['cc'] ?? null))) {
+            $cc = null;
+        }
         $result = Tickets::reply($ticket, [
             'body' => $body,
             'kind' => $request->get('kind') === 'note' ? 'note' : 'reply',
             'status' => strval($request->get('status', '')),
             'time_spent' => intval($request->get('time_spent', 0)),
-            'cc' => $request->has('cc') ? strval($request->get('cc')) : null,
+            'cc' => $cc,
         ], $files);
 
         $message = $request->get('kind') === 'note' ? Lang::t('p_desk.internal_note_added')
@@ -871,8 +885,12 @@ class Desk
         if ($request->has('time_add') && intval($request->get('time_add')) > 0) {
             $values['time_spent'] = intval(array_get($ticket->value, 'time_spent', 0)) + intval($request->get('time_add'));
         }
-        $ticket->setValue($values);
+        $ticket->setValue(EncryptedText::changed($ticket, $values, (array) $request->all()));
         $ticket->save();
+        // a text with a masked value in it is not saved: the person enters it whole
+        if (count($refused = EncryptedText::refused()) > 0) {
+            return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.enter_whole', ['names' => implode(', ', $refused)]), true);
+        }
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['ok' => true]);
@@ -924,14 +942,15 @@ class Desk
         $answer = Tickets::messages($ticket)->filter(function ($m) {
             return array_get($m->value, 'kind') === 'reply';
         })->last();
-        $body = "【困っていたこと】\n" . trim(strval(array_get($ticket->value, 'description'))) . "\n\n【解決のしかた】\n"
-            . trim(strval(isset($answer) ? array_get($answer->value, 'body') : ''));
+        $body = "【困っていたこと】\n" . trim(strval(array_get(EncryptedText::of($ticket), 'description'))) . "\n\n【解決のしかた】\n"
+            . trim(strval(isset($answer) ? array_get(EncryptedText::of($answer), 'body') : ''));
         $row = $table->getValueModel();
         $row->setValue([
-            'title' => strval(array_get($ticket->value, 'subject')),
+            // an encrypted text goes masked into another table
+            'title' => strval(array_get(EncryptedText::of($ticket), 'subject')),
             'body' => $body,
             'category' => array_get($ticket->value, 'category'),
-            'keywords' => strval(array_get($ticket->value, 'tags')),
+            'keywords' => strval(array_get(EncryptedText::of($ticket), 'tags')),
             'public' => '0',
             'source_ticket' => $ticket->id,
         ]);
@@ -1158,8 +1177,11 @@ class Desk
         if (isset($values['title']) && trim($values['title']) === '') {
             unset($values['title']);
         }
-        $problem->setValue($values);
+        $problem->setValue(EncryptedText::changed($problem, $values, (array) $request->all()));
         $problem->save();
+        if (count($refused = EncryptedText::refused()) > 0) {
+            return $this->back($url, Lang::t('p_desk.enter_whole', ['names' => implode(', ', $refused)]), true);
+        }
 
         return $this->back($url, Lang::t('p_desk.saved'));
     }
@@ -1267,7 +1289,7 @@ class Desk
 
             return [
                 'id' => $r['id'], 'title' => $r['title'], 'snippet' => $r['snippet'], 'public' => $r['public'],
-                'body' => isset($row) ? strval(array_get($row->value, 'body')) : '',
+                'body' => isset($row) ? strval(array_get(EncryptedText::of($row), 'body')) : '',
                 'url' => $r['public'] ? Its::publicUrl('faq', strval($r['id'])) : null,
                 'edit' => Its::dataUrl(Its::T_KNOWLEDGE, $r['id'], 'edit'),
             ];

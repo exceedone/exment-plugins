@@ -4,8 +4,8 @@
 @section('content')
 <div class="card">
     <a class="back" href="{{ $Its::publicUrl('faq') }}"><svg class="ic s" aria-hidden="true"><use href="#i-left"/></svg>{{ $T('v_public_faq_show.faq') }}</a>
-    <h1>{{ $row->value['title'] ?? '' }}</h1>
-    <div class="prose">{{ $row->value['body'] ?? '' }}</div>
+    <h1>{{ \App\Plugins\ExmentSupportDesk\EncryptedText::of($row)['title'] ?? '' }}</h1>
+    <div class="prose">{{ \App\Plugins\ExmentSupportDesk\EncryptedText::of($row)['body'] ?? '' }}</div>
 </div>
 <div class="card">
     @if($voted)

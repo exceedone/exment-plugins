@@ -1,7 +1,7 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @extends(\App\Plugins\ExmentSupportDesk\Its::view('public._layout'))
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
-@php($v = (array) $ticket->value)
+@php($v = \App\Plugins\ExmentSupportDesk\EncryptedText::of($ticket))
 @php($waiting = ($v['approval_state'] ?? '') === 'waiting')
 @section('mainclass', 'narrow')
 @section('content')
