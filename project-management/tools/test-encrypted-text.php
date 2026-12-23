@@ -50,7 +50,7 @@ namespace {
 
     $core = in_array('--with-core', $argv, true);
     $root = realpath(__DIR__ . '/../..');
-    $plugins = ['project-management/ExmentPM', 'support-desk/ExmentSupportDesk', 'sales/ExmentSales', 'crm/ExmentCRM', 'assets/ExmentAssets', 'hr/ExmentHR', 'sns/ExmentSns'];
+    $plugins = ['project-management/ExmentPM', 'support-desk/ExmentSupportDesk', 'sales/ExmentSales', 'crm/ExmentCRM', 'assets/ExmentAssets', 'hr/ExmentHR', 'sns/ExmentSns', 'groupware/ExmentGroupware'];
     $fail = 0;
     $check = function (string $what, $got, $want) use (&$fail) {
         $ok = $got === $want;

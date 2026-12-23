@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\EncryptedText;
 use App\Plugins\ExmentGroupware\GwText;
 use App\Plugins\ExmentGroupware\ValueKeys;
 use Exceedone\Exment\Enums\Permission;
@@ -131,8 +132,9 @@ class ChatTasks
             if (!empty(array_get($p->value, 'archived'))) {
                 continue;
             }
-            $code = strval(array_get($p->value, 'project_code'));
-            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval(array_get($p->value, 'name')));
+            $v = EncryptedText::of($p);
+            $code = strval($v['project_code'] ?? '');
+            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval($v['name'] ?? ''));
         }
 
         return $out;
