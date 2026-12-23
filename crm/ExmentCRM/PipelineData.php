@@ -88,7 +88,7 @@ class PipelineData
      */
     public static function row($row): array
     {
-        $v = (array) $row->value;
+        $v = EncryptedText::of($row);
 
         return [
             'id' => $row->id,

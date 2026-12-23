@@ -318,6 +318,7 @@ class PmIssueService
             $row->parent_id = $parent['id'];
             $row->parent_type = $parent['type'];
         }
+        $filtered = EncryptedText::changed($row, $filtered);
         $filtered = static::acceptLegacyValues($table, $filtered, $row->parent_id);
         if ($deny = static::guardIssueLink($table, $filtered, $row)) { return $deny; }
         try {

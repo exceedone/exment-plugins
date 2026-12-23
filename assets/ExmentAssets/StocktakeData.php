@@ -158,7 +158,7 @@ class StocktakeData
             $line->parent_id = intval($stocktake->id);
             $line->parent_type = Assets::T_STOCKTAKE;
         }
-        $line->setValue(['asset' => intval($asset->id)] + $result['values']);
+        $line->setValue(EncryptedText::changed($line, ['asset' => intval($asset->id)] + $result['values']));
         $line->save();
 
         return ['ok' => true, 'asset_name' => strval(array_get((array) $asset->value, 'asset_name', '')), 'result' => $result['values']['result']];
@@ -393,7 +393,7 @@ class StocktakeData
         $out = [];
         foreach ($details->getValueModel()->query()->where('parent_id', $stocktakeId)->where('parent_type', Assets::T_STOCKTAKE)
             ->orderBy('id')->limit(static::ASSET_LIMIT)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $out[] = [
                 'id' => intval($row->id),
                 'asset' => intval($v['asset'] ?? 0),

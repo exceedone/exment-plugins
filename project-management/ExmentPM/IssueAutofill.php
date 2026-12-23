@@ -924,7 +924,9 @@ class IssueAutofill
             if ($label === '') {
                 continue;
             }
-            $hint = trim(strval(array_get($row->value, array_get($map, 'ai_hint', 'ai_hint'), '')));
+            // an encrypted hint is not sent to the AI
+            $hint = in_array(array_get($map, 'ai_hint', 'ai_hint'), EncryptedText::names($table), true) ? ''
+                : trim(strval(array_get($row->value, array_get($map, 'ai_hint', 'ai_hint'), '')));
             if ($hint === '') {
                 $hint = array_get(self::DEFAULT_TYPE_HINTS, $label, $label);
             }
@@ -968,7 +970,7 @@ class IssueAutofill
             if ($label === '') {
                 continue;
             }
-            $hint = trim(strval(array_get($row->value, $hintColumn, '')));
+            $hint = in_array($hintColumn, EncryptedText::names($table), true) ? '' : trim(strval(array_get($row->value, $hintColumn, '')));
             $assignee = array_get($row->value, $assigneeColumn);
             $assignee = is_array($assignee) ? reset($assignee) : $assignee;
             $out[strval($row->id)] = [

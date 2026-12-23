@@ -1041,6 +1041,7 @@ return [
         'archived' => 'アーカイブ済み',
         'export_button' => 'ZIP をエクスポート',
         'import_title' => '2. インポート（移行先で実行）',
+        'import_encrypted' => '暗号化して保存する列があるときは、インポートのあとに「php artisan exment:encrypt-column --all」を実行してください（Exment 7.3.22・8.0.0 以降。それより前は「php artisan exment:encrypt-column テーブル名 列名」を列ごとに）。',
         'bundle' => '移行ファイル(ZIP)',
         'user_map' => 'ユーザー対応表',
         'user_map_placeholder' => "# 旧ユーザーコード=新ユーザーコード（1行に1件）\n# * は、ここに書かれていない全員に使う既定\n*=admin",

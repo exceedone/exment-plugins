@@ -71,8 +71,8 @@ class Knowledge
             $score += min(5, intval(array_get($row->value, 'helpful', 0)) - intval(array_get($row->value, 'not_helpful', 0)));
             $rows[] = [
                 'id' => intval($row->id),
-                'title' => strval(array_get($row->value, 'title')),
-                'snippet' => static::snippet(strval(array_get($row->value, 'body')), $words),
+                'title' => strval(array_get(EncryptedText::of($row), 'title')),
+                'snippet' => static::snippet(strval(array_get(EncryptedText::of($row), 'body')), $words),
                 'public' => boolval(array_get($row->value, 'public')),
                 'score' => $score,
             ];

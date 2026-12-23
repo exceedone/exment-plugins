@@ -1034,6 +1034,7 @@ return [
         'archived' => 'Đã lưu trữ',
         'export_button' => 'Xuất ZIP',
         'import_title' => '2. Nhập (chạy ở đích)',
+        'import_encrypted' => 'Có cột được mã hóa: sau khi nhập, hãy chạy "php artisan exment:encrypt-column --all" (Exment 7.3.22, 8.0.0 trở lên; bản cũ hơn: "php artisan exment:encrypt-column BẢNG CỘT" cho từng cột).',
         'bundle' => 'Tệp di chuyển (ZIP)',
         'user_map' => 'Ánh xạ người dùng',
         'user_map_placeholder' => "# mã người dùng cũ=mã người dùng mới (mỗi dòng một mục)\n# * là mặc định cho tất cả những người không được liệt kê ở đây\n*=admin",

@@ -76,7 +76,7 @@ class PluginEvent extends PluginEventBase
         if (isset($chat) && ChatNotices::enabled()) {
             $stage = strval(array_get($model->value, 'stage'));
             if ($chat['new']) {
-                ChatNotices::note($model, 'new', ['from' => strval(array_get($model->value, 'requester_name') ?: array_get($model->value, 'requester_email'))]);
+                ChatNotices::note($model, 'new', ['from' => strval(array_get(EncryptedText::of($model), 'requester_name') ?: array_get(EncryptedText::of($model), 'requester_email'))]);
             } elseif ($stage !== '' && $stage !== $chat['stage'] && !ChatNotices::customerWriting()) {
                 ChatNotices::note($model, 'stage', ['from' => $chat['stage'], 'to' => $stage, 'progress' => intval(array_get($model->value, 'progress'))]);
             }

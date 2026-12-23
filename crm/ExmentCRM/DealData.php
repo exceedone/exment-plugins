@@ -75,7 +75,7 @@ class DealData
                 'customer_name' => $customers[strval($row['customer'] ?? '')] ?? '',
                 'owner_name' => $users[strval($row['owner'] ?? '')] ?? '',
                 'lost_reason' => strval(array_get((array) $deal->value, 'lost_reason') ?? ''),
-                'detail' => strval(array_get((array) $deal->value, 'detail') ?? ''),
+                'detail' => strval(array_get(EncryptedText::of($deal), 'detail') ?? ''),
             ],
             'timeline' => Deal::timeline($activities, $comments, $quotes, $contracts, array_values(array_unique($templates))),
             'quotes' => $quotes,
@@ -142,7 +142,7 @@ class DealData
         }
 
         return array_map(function ($row) use ($map) {
-            return ['id' => $row->id] + $map((array) $row->value);
+            return ['id' => $row->id] + $map(EncryptedText::of($row));
         }, $table->getValueModel()->query()->where($model->getQueryKey(), $dealId)->limit(static::LIMIT)->get()->all());
     }
 

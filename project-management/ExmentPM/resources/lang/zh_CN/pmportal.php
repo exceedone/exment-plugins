@@ -1034,6 +1034,7 @@ return [
         'archived' => '已归档',
         'export_button' => '导出 ZIP',
         'import_title' => '2. 导入（在迁移目标上执行）',
+        'import_encrypted' => '存在加密保存的列：导入后请执行“php artisan exment:encrypt-column --all”（Exment 7.3.22、8.0.0 及以上；更早的版本请对每一列执行“php artisan exment:encrypt-column 表名 列名”）。',
         'bundle' => '迁移文件（ZIP）',
         'user_map' => '用户对应表',
         'user_map_placeholder' => "# 旧用户代码=新用户代码（每行一个）\n# * 为此处未列出的所有人的默认值\n*=admin",

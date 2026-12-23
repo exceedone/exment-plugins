@@ -322,6 +322,8 @@ jobs:
 
       - name: Recent updates pages (ExmentPM)
         run: php project-management/tools/test-pm-feed.php
+      - name: Encrypted columns are shown masked, and a mask sent back changes nothing
+        run: php project-management/tools/test-encrypted-text.php
       - name: Dashboard unread tab (ExmentPM, no DB)
         run: php project-management/tools/test-pm-unread.php
       - name: A status list held twice - copies, moves, repair plan (ExmentPM, no DB)

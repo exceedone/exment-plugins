@@ -245,7 +245,7 @@ class Actions
         $kind = Sales::KINDS['delivery'];
         $data = [];
         foreach ($deliveries as $delivery) {
-            $values = Editor::values($kind, $delivery);
+            $values = Editor::valuesFor($kind, $delivery, Sales::KINDS['invoice']['table'], Sales::KINDS['invoice']['lines']);
             $data[] = [
                 'customer' => $values['header']['customer'] ?? null,
                 'date' => $values['header'][$kind['date']] ?? null,
@@ -346,7 +346,7 @@ class Actions
             return null;
         }
         $kind = Sales::KINDS['invoice'];
-        $values = Editor::values($kind, $invoice);
+        $values = Editor::valuesFor($kind, $invoice, 'sales_invoice_schedule', 'sales_invoice_schedule_detail');
         $date = strval($values['header']['invoice_date'] ?? date('Y-m-d'));
         $day = (int) substr($date, 8, 2);
         $end = date('t', strtotime($date) ?: time()) === substr($date, 8, 2);

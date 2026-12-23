@@ -1034,6 +1034,7 @@ return [
         'archived' => 'Archiviert',
         'export_button' => 'ZIP exportieren',
         'import_title' => '2. Import (im Ziel ausführen)',
+        'import_encrypted' => 'Es gibt verschlüsselte Spalten: Führen Sie nach dem Import „php artisan exment:encrypt-column --all“ aus (ab Exment 7.3.22 bzw. 8.0.0; davor „php artisan exment:encrypt-column TABELLE SPALTE“ für jede Spalte).',
         'bundle' => 'Migrationsdatei (ZIP)',
         'user_map' => 'Benutzerzuordnung',
         'user_map_placeholder' => "# alter Benutzercode=neuer Benutzercode (einer pro Zeile)\n# * ist der Standard für alle hier nicht Aufgeführten\n*=admin",

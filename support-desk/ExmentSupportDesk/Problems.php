@@ -52,10 +52,10 @@ class Problems
     {
         $problem = Its::table(Its::T_PROBLEM)->getValueModel();
         $problem->setValue([
-            'title' => mb_substr(strval(array_get($ticket->value, 'subject')), 0, 250),
+            'title' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
             'status' => 'open',
             'assignee' => array_get($ticket->value, 'assignee'),
-            'description' => mb_substr(strval(array_get($ticket->value, 'description')), 0, 20000),
+            'description' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'description')), 0, 20000),
         ]);
         $problem->save();
         static::link($ticket, $problem);
@@ -67,7 +67,7 @@ class Problems
     {
         $ticket->setValue(['problem' => $problem->id]);
         $ticket->save();
-        Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '問題 ' . array_get($problem->value, 'problem_no') . '「' . array_get($problem->value, 'title') . '」につなぎました。', 'via' => 'staff']);
+        Tickets::addMessage($ticket, ['kind' => 'system', 'body' => '問題 ' . array_get($problem->value, 'problem_no') . '「' . array_get(EncryptedText::of($problem), 'title') . '」につなぎました。', 'via' => 'staff']);
     }
 
     public static function unlink(CustomValue $ticket): void
@@ -130,7 +130,7 @@ class Problems
         if (!isset($table)) {
             return null;
         }
-        $v = (array) $problem->value;
+        $v = EncryptedText::of($problem);
         $parts = [];
         foreach (['description' => '【起きていること】', 'root_cause' => '【原因】', 'workaround' => '【回避のしかた】', 'resolution' => '【解決のしかた】'] as $col => $head) {
             if (trim(strval($v[$col] ?? '')) !== '') {
@@ -168,7 +168,7 @@ class Problems
             $rows[] = [
                 'id' => intval($p->id),
                 'no' => strval(array_get($p->value, 'problem_no')),
-                'title' => strval(array_get($p->value, 'title')),
+                'title' => strval(array_get(EncryptedText::of($p), 'title')),
                 'status' => strval(array_get($p->value, 'status')),
                 'tickets' => $count,
                 'open' => $open,

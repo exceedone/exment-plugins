@@ -101,7 +101,7 @@
                 @if($definition['subject'])
                 <div class="form-group mb-2">
                     <label for="sales-subject">{{ $label($definition['subject']) }}</label>
-                    <input type="text" class="form-control" id="sales-subject" name="header[{{ $definition['subject'] }}]" value="{{ $h[$definition['subject']] ?? '' }}" maxlength="256" data-sales-value="{{ $definition['subject'] }}">
+                    <input type="text" class="form-control" id="sales-subject" name="header[{{ $definition['subject'] }}]" value="{{ $h[$definition['subject']] ?? '' }}" placeholder="{{ $values['masked'][$definition['subject']] ?? '' }}" maxlength="256" data-sales-value="{{ $definition['subject'] }}">
                 </div>
                 @endif
 
@@ -113,7 +113,7 @@
                     </div>
                     <div class="col-sm-6 form-group mb-2">
                         <label for="sales-receipt_for">{{ $label('receipt_for') }}</label>
-                        <input type="text" class="form-control" id="sales-receipt_for" name="header[receipt_for]" value="{{ $h['receipt_for'] ?? '' }}" maxlength="256" data-sales-value="receipt_for">
+                        <input type="text" class="form-control" id="sales-receipt_for" name="header[receipt_for]" value="{{ $h['receipt_for'] ?? '' }}" placeholder="{{ $values['masked']['receipt_for'] ?? '' }}" maxlength="256" data-sales-value="receipt_for">
                     </div>
                 </div>
                 @endif
@@ -171,7 +171,7 @@
 
                 <div class="form-group mb-2" style="margin-top:10px">
                     <label for="sales-note">{{ $label('note') }}</label>
-                    <textarea class="form-control" id="sales-note" name="header[note]" rows="3" data-sales-value="note">{{ $h['note'] ?? '' }}</textarea>
+                    <textarea class="form-control" id="sales-note" name="header[note]" rows="3" placeholder="{{ $values['masked']['note'] ?? '' }}" data-sales-value="note">{{ $h['note'] ?? '' }}</textarea>
                 </div>
 
                 <div style="margin-top:12px">
@@ -277,10 +277,10 @@
         pick.appendChild(option('', data.words.choose, !line.item));
         data.items.forEach(function (it) { pick.appendChild(option(it.id, (it.code ? it.code + ' ' : '') + it.name, String(line.item || '') === String(it.id))); });
         var td = cell('sales-more'); td.appendChild(pick); tr.appendChild(td);
-        td = cell('sales-more'); td.appendChild(input(base + '[item_code]', 'text', line.item_code, { maxlength: 256 })); tr.appendChild(td);
+        td = cell('sales-more'); td.appendChild(input(base + '[item_code]', 'text', line.item_code, { maxlength: 256, placeholder: (line.masked || {}).item_code || '' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[item_name]', 'text', line.item_name, { maxlength: 256, 'aria-label': 'item_name' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[quantity]', 'number', line.quantity, { step: '0.01', 'class': 'form-control input-sm form-control-sm sales-num' })); tr.appendChild(td);
-        td = cell(); td.appendChild(input(base + '[unit]', 'text', line.unit, { maxlength: 256 })); tr.appendChild(td);
+        td = cell(); td.appendChild(input(base + '[unit]', 'text', line.unit, { maxlength: 256, placeholder: (line.masked || {}).unit || '' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[unit_price]', 'number', line.unit_price, { step: '1', 'class': 'form-control input-sm form-control-sm sales-num' })); tr.appendChild(td);
         var rate = document.createElement('select'); rate.className = 'form-control form-select input-sm form-control-sm'; rate.name = base + '[tax_rate]';
         // a line of text has no tax rate: an empty choice, chosen for it
@@ -291,7 +291,7 @@
         var type = document.createElement('select'); type.className = 'form-control form-select input-sm form-control-sm'; type.name = base + '[line_type]';
         Object.keys(data.lineTypes).forEach(function (t) { type.appendChild(option(t, data.lineTypes[t], String(line.line_type || 'normal') === t)); });
         td = cell('sales-more'); td.appendChild(type); tr.appendChild(td);
-        td = cell('sales-more'); td.appendChild(input(base + '[note]', 'text', line.note, { maxlength: 256 })); tr.appendChild(td);
+        td = cell('sales-more'); td.appendChild(input(base + '[note]', 'text', line.note, { maxlength: 256, placeholder: (line.masked || {}).note || '' })); tr.appendChild(td);
         var remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn btn-sm btn-link'; remove.title = data.words.remove;
         remove.setAttribute('aria-label', data.words.remove); remove.innerHTML = '<i class="fa fa-times" aria-hidden="true"></i>';
         remove.addEventListener('click', function () { tr.parentNode.removeChild(tr); changed(); });

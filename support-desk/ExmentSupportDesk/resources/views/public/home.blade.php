@@ -19,7 +19,7 @@
 <div class="card list">
     <h2><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>{{ $T('v_public_home.faq') }}</h2>
     @foreach($popular as $k)
-    <a class="item" href="{{ $Its::publicUrl('faq', (string) $k->id) }}"><span class="q" aria-hidden="true">Q</span><span class="m"><b>{{ $k->value['title'] ?? '' }}</b></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
+    <a class="item" href="{{ $Its::publicUrl('faq', (string) $k->id) }}"><span class="q" aria-hidden="true">Q</span><span class="m"><b>{{ \App\Plugins\ExmentSupportDesk\EncryptedText::of($k)['title'] ?? '' }}</b></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
     @endforeach
 </div>
 @endif

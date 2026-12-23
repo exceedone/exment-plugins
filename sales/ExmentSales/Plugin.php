@@ -294,7 +294,7 @@ class Plugin extends PluginPageBase
             'definition' => $definition,
             'title' => strval($table->table_view_name),
             'value' => $value,
-            'values' => Editor::values($definition, $value),
+            'values' => Editor::formValues($definition, $value),
             'choices' => Editor::choices(),
             'columns' => Editor::columns($definition['table']),
             'lineColumns' => Editor::columns($definition['lines']),

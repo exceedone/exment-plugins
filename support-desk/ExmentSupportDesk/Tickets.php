@@ -531,7 +531,7 @@ class Tickets
 
         return [
             'id' => isset($row) ? intval($row->id) : null,
-            'name' => strval($v['name'] ?? ''),
+            'name' => isset($row) ? strval(array_get(EncryptedText::of($row), 'name')) : '',
             'default_assignee' => $v['default_assignee'] ?? null,
             'kind' => $kind,
             'group' => Queue::groupOf($kind),
@@ -815,7 +815,7 @@ class Tickets
             if ($filter !== null && !$filter($row)) {
                 continue;
             }
-            $out[strval($row->id)] = strval(array_get($row->value, $label));
+            $out[strval($row->id)] = strval(array_get(EncryptedText::of($row), $label));
         }
 
         return $out;

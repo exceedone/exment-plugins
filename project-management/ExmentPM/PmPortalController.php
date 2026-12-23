@@ -250,7 +250,7 @@ class PmPortalController extends AdminControllerBase
                 'id' => $value->id,
                 'name' => strval($value->getLabel()),
                 'key' => strtoupper(strval(array_get($value->value, array_get($pj, 'key'), ''))),
-                'note' => strval(array_get($value->value, array_get($pj, 'note'), '')),
+                'note' => strval(array_get(EncryptedText::of($value), array_get($pj, 'note'), '')),
                 'status' => array_get($status_meta, $status_key),
                 'parent' => $parentId === '' ? null : array_get($names, $parentId),
                 'parent_id' => $parentId,
@@ -670,7 +670,7 @@ class PmPortalController extends AdminControllerBase
         $this->setPageInfo(
             PortalDefinition::trans('title'),
             strval($project->getLabel()),
-            strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
+            strval(array_get(EncryptedText::of($project), array_get($this->def['project'], 'note'), '')),
             'fa-folder-open'
         );
 
@@ -1405,7 +1405,7 @@ class PmPortalController extends AdminControllerBase
                 'reactions' => (object) ($issue_reactions[strval($issue->id)] ?? []),
                 // Schema 25: where an imported issue came from, and the
                 // source's custom attributes. Empty for an issue made here.
-                'source' => $this->issueSource($issue->value),
+                'source' => $this->issueSource(EncryptedText::of($issue)),
                 // BC-1: root first; ok false = the reader may not open it
                 'anc' => $ancestors[intval($issue->id)] ?? [],
                 // CP-1: how many comments the issue has, and the earlier ones not sent (n, before: the comment they come before)
@@ -3490,7 +3490,7 @@ class PmPortalController extends AdminControllerBase
         $this->setPageInfo(
             PortalDefinition::trans('title'),
             strval($project->getLabel()),
-            strval(array_get($project->value, array_get($this->def['project'], 'note'), '')),
+            strval(array_get(EncryptedText::of($project), array_get($this->def['project'], 'note'), '')),
             'fa-folder-open'
         );
         $this->markLightRead($issueId);
@@ -4266,7 +4266,7 @@ class PmPortalController extends AdminControllerBase
                 'id' => $project->id,
                 'name' => strval($project->getLabel()),
                 'key' => strtoupper(strval(array_get($project->value, array_get($pj, 'key'), ''))),
-                'note' => strval(array_get($project->value, array_get($pj, 'note'), '')),
+                'note' => strval(array_get(EncryptedText::of($project), array_get($pj, 'note'), '')),
                 'status' => array_get($project_status_meta, $project_status_key),
                 'start' => strval(array_get($project->value, array_get($pj, 'start'), '')),
                 'end' => strval(array_get($project->value, array_get($pj, 'end'), '')),
@@ -4967,6 +4967,7 @@ class PmPortalController extends AdminControllerBase
         $plan['difficulty'] = $extra('difficulty');
         $plan['attributes'] = strval($extra('attributes', PortalSchema::ISSUE_COLUMNS['attributes']));
         $plan['differs'] = PortalTime::differs();
+        $plan['encrypted'] = count(EncryptedText::names($this->issue_table)) > 0;
 
         return $plan;
     }
@@ -4978,6 +4979,9 @@ class PmPortalController extends AdminControllerBase
     {
         $p = $plan ?? $this->issueRowPlan();
         $v = $issue->value;
+        if ($p['encrypted']) {
+            $v = EncryptedText::masked($this->issue_table, (array) $v);
+        }
         // id and times from the raw attributes, read once: ->id and ->updated_at go through
         // Eloquent's accessors, and ->updated_at makes a Carbon each time. The raw time is
         // the text the database gave, cut to "Y-m-d H:i:s": the same as (string) ->updated_at, which
@@ -6696,6 +6700,8 @@ class PmPortalController extends AdminControllerBase
         if (is_nullorempty($value)) {
             return PortalDefinition::trans('empty');
         }
+        // the history keeps the encrypted text of an encrypted column: masked
+        $value = EncryptedText::shown($custom_column, $value);
         $values = is_array($value) ? $value : [$value];
 
         switch ($custom_column->column_type) {

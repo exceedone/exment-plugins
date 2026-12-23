@@ -1034,6 +1034,7 @@ return [
         'archived' => '보관됨',
         'export_button' => 'ZIP 내보내기',
         'import_title' => '2. 가져오기 (대상에서 실행)',
+        'import_encrypted' => '암호화하여 저장하는 열이 있습니다. 가져온 뒤 "php artisan exment:encrypt-column --all"을 실행하세요(Exment 7.3.22, 8.0.0 이상. 그 이전 버전에서는 열마다 "php artisan exment:encrypt-column 테이블명 열명").',
         'bundle' => '마이그레이션 파일 (ZIP)',
         'user_map' => '사용자 매핑',
         'user_map_placeholder' => "# 이전 사용자 코드=새 사용자 코드 (한 줄에 하나)\n# *는 여기에 없는 모든 사용자의 기본값\n*=admin",

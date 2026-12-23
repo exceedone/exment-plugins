@@ -163,7 +163,7 @@ class Roster
      */
     protected static function row($row): array
     {
-        $v = (array) $row->value;
+        $v = EncryptedText::of($row);
         $out = ['id' => intval($row->id), 'user' => intval($v['user'] ?? 0), 'manager' => intval($v['manager'] ?? 0)];
         foreach (array_merge(Privacy::DIRECTORY_FIELDS, Privacy::PERSONAL_FIELDS) as $field) {
             if (in_array($field, ['name', 'department_name', 'manager_name', 'manager'], true)) {

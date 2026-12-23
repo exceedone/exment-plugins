@@ -304,7 +304,7 @@ class AssetData
      */
     protected static function assetRow($row): array
     {
-        $v = (array) $row->value;
+        $v = EncryptedText::of($row);
 
         return [
             'id' => intval($row->id),
@@ -345,7 +345,7 @@ class AssetData
         }
 
         return array_map(function ($row) use ($map) {
-            return ['id' => intval($row->id)] + $map((array) $row->value);
+            return ['id' => intval($row->id)] + $map(EncryptedText::of($row));
         }, $table->getValueModel()->query()->where($column->getQueryKey(), $assetId)->limit(static::LIMIT)->get()->all());
     }
 

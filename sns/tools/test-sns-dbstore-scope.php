@@ -210,6 +210,7 @@ namespace SnsTest {
     require __DIR__ . '/sns-test-lib.php';
     $dir = dirname(__DIR__) . '/ExmentSns';
     require_once $dir . '/Sns.php';
+    require_once $dir . '/EncryptedText.php';
     require_once $dir . '/DbStore.php';
 
     use App\Plugins\ExmentSns\DbStore;

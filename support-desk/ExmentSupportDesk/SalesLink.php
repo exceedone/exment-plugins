@@ -102,7 +102,7 @@ class SalesLink
         }
         $no = strval(array_get($ticket->value, 'ticket_no'));
         $values = [
-            'quote_title' => mb_substr(strval(array_get($ticket->value, 'subject')), 0, 250),
+            'quote_title' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
             'quote_date' => now()->format('Y-m-d'),
             'valid_until' => now()->addDays(30)->format('Y-m-d'),
             'note' => 'サポートデスクのチケット ' . $no . '：' . Its::url('ticket', strval($ticket->id)),

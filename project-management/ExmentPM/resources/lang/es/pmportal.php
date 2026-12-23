@@ -1034,6 +1034,7 @@ return [
         'archived' => 'Archivado',
         'export_button' => 'Exportar ZIP',
         'import_title' => '2. Importar (ejecutar en el destino)',
+        'import_encrypted' => 'Hay columnas cifradas: después de importar, ejecute "php artisan exment:encrypt-column --all" (Exment 7.3.22, 8.0.0 o posterior; antes, "php artisan exment:encrypt-column TABLA COLUMNA" para cada columna).',
         'bundle' => 'Archivo de migración (ZIP)',
         'user_map' => 'Correspondencia de usuarios',
         'user_map_placeholder' => "# código de usuario antiguo=código de usuario nuevo (uno por línea)\n# * es el valor predeterminado para todos los que no aparecen aquí\n*=admin",

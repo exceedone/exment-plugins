@@ -1,6 +1,6 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
-@php($v = (array) $problem->value)
+@php($v = \App\Plugins\ExmentSupportDesk\EncryptedText::of($problem))
 @php($open = $tickets->filter(function ($t) use ($Its) { return in_array((string) array_get($t->value, 'status'), $Its::ACTIVE_STATUSES, true); })->count())
 <div class="sd sd-page">
 @include($Its::view('_nav'), ['tab' => 'problems'])
@@ -40,7 +40,7 @@
         <ul class="sd-list">
             @foreach($tickets as $t)
             <li class="sd-row" style="justify-content:space-between">
-                <span><a href="{{ $Its::url('ticket', (string) $t->id) }}">{{ array_get($t->value, 'ticket_no') }}</a> {{ array_get($t->value, 'subject') }} <span class="sd-pill">{{ $ticketStatuses[(string) array_get($t->value, 'status')] ?? '' }}</span></span>
+                <span><a href="{{ $Its::url('ticket', (string) $t->id) }}">{{ array_get($t->value, 'ticket_no') }}</a> {{ array_get(\App\Plugins\ExmentSupportDesk\EncryptedText::of($t), 'subject') }} <span class="sd-pill">{{ $ticketStatuses[(string) array_get($t->value, 'status')] ?? '' }}</span></span>
                 <form method="post" action="{{ $Its::url('problem', (string) $problem->id) }}">@csrf<input type="hidden" name="action" value="unlink"><input type="hidden" name="ticket" value="{{ $t->id }}"><button class="sd-btn small ghost" type="submit">{{ $T('v_problem.unlink') }}</button></form>
             </li>
             @endforeach

@@ -153,7 +153,7 @@ class ChatNotices
                 $box = Tickets::boxOf(array_get($ticket->value, 'category'));
                 $t = [
                     'no' => strval(array_get($ticket->value, 'ticket_no')) ?: '#' . $ticket->id,
-                    'subject' => strval(array_get($ticket->value, 'subject')),
+                    'subject' => strval(array_get(EncryptedText::of($ticket), 'subject')),
                     'box' => $box['id'] ? $box['name'] : '',
                     'url' => Its::url('ticket', strval($ticket->id)),
                 ];

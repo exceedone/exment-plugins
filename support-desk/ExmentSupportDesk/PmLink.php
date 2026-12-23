@@ -128,8 +128,9 @@ class PmLink
         }
         $no = strval(array_get($ticket->value, 'ticket_no'));
         $values = [
-            'subject' => mb_substr('[' . $no . '] ' . strval(array_get($ticket->value, 'subject')), 0, 250),
-            'description' => trim(strval(array_get($ticket->value, 'description'))) . "\n\n---\nサポートデスクのチケット " . $no . '：' . Its::url('ticket', strval($ticket->id)),
+            // an encrypted text goes masked into another table
+            'subject' => mb_substr('[' . $no . '] ' . strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
+            'description' => trim(strval(array_get(EncryptedText::of($ticket), 'description'))) . "\n\n---\nサポートデスクのチケット " . $no . '：' . Its::url('ticket', strval($ticket->id)),
         ];
         foreach (static::SCOPED as $col) {
             $first = static::firstOfProject($issues, $col, $projectId);

@@ -442,6 +442,9 @@ use App\Plugins\ExmentPM\PortalDefinition as PD;
                     <div class="pp-mig-field">
                         <label class="pp-mig-opt"><input type="checkbox" name="confirm" value="1"> {{ PD::trans('migrate.confirm') }}</label>
                     </div>
+                    @if(\App\Plugins\ExmentPM\EncryptedText::inPortal())
+                        <p class="pp-cfg-hint">{{ PD::trans('migrate.import_encrypted') }}</p>
+                    @endif
                     <div class="pp-mig-foot">
                         <button type="submit" name="action" value="dry" class="pp-cfg-btn main">
                             <i class="fa fa-search"></i> {{ PD::trans('migrate.dry_button') }}
