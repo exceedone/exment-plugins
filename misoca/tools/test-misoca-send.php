@@ -1,0 +1,148 @@
+<?php
+// ExmentMisoca: what the connector really sends (MisocaConnector::api(), Laravel's HTTP client) to a fake
+// Misoca: the method, the address and the body of each call, and an error answer. Nothing leaves this
+// machine: the HTTP client is faked and any request the fake does not answer fails the test
+// (preventStrayRequests).
+//
+//   php misoca/tools/test-misoca-send.php   (Exment from .github/ci/vendor; composer update there first)
+
+require __DIR__ . '/../../.github/ci/bootstrap.php';
+
+use App\Plugins\ExmentMisoca\MisocaConnector;
+use App\Plugins\ExmentMisoca\MisocaException;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Http;
+
+$failed = 0;
+function check(string $name, bool $ok, $extra = null): void
+{
+    global $failed;
+    echo ($ok ? 'ok   ' : 'FAIL ') . $name . ($ok || $extra === null ? '' : '  ' . json_encode($extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "\n";
+    $failed += $ok ? 0 : 1;
+}
+
+foreach (['\Exceedone\Exment\Services\Sync\SyncConnector', '\Exceedone\Exment\Services\Sync\SyncWriter', '\Exceedone\Exment\Services\Sync\SyncFinisher'] as $interface) {
+    if (!interface_exists($interface)) {
+        echo "This Exment has no $interface (the data sync of 7.3.1 or later). Nothing to check.\n";
+        exit(0);
+    }
+}
+if (!method_exists(Factory::class, 'preventStrayRequests')) {
+    echo "This Laravel cannot refuse the requests a fake does not answer. Nothing is checked.\n";
+    exit(0);
+}
+
+$dir = __DIR__ . '/../ExmentMisoca';
+foreach (['MisocaException', 'MisocaApi', 'Lang', 'Mapper', 'MisocaConnector'] as $class) {
+    require_once "$dir/$class.php";
+}
+
+// the least of an application: app()->runningInConsole() and the Http facade
+$app = new Illuminate\Foundation\Application(sys_get_temp_dir());
+Facade::setFacadeApplication($app);
+$app->instance(Factory::class, new Factory());
+
+const FAKE = 'https://misoca.invalid';
+const TOKEN = 'made-up-token';
+
+// the fake Misoca: every call is written down; an answer chosen by the test for the states
+$calls = [];
+$stateAnswer = [200, '{}'];
+Http::preventStrayRequests();
+Http::fake(function (Request $request) use (&$calls, &$stateAnswer) {
+    $url = $request->url();
+    $calls[] = ['method' => $request->method(), 'url' => $url, 'body' => $request->body()];
+    if (strpos($url, FAKE . '/') !== 0) {
+        throw new \LogicException('the test called an address that is not the fake Misoca: ' . $url);
+    }
+    $path = strval(parse_url($url, PHP_URL_PATH));
+    if (preg_match('#^/api/v3/invoice/\d+/(paid|submitted)$#', $path) === 1) {
+        // the state calls: only PUT (set) and DELETE (unset) change a state in Misoca
+        if (!in_array($request->method(), ['PUT', 'DELETE'], true)) {
+            return Http::response('{"error":"not found"}', 404);
+        }
+        return Http::response($stateAnswer[1], $stateAnswer[0]);
+    }
+    if ($request->method() === 'POST' && $path === '/api/v3/invoice') {
+        return Http::response('{"id":71}', 200);
+    }
+    if ($request->method() === 'GET' && $path === '/api/v3/contacts') {
+        return Http::response('[]', 200);
+    }
+    return Http::response('{"error":"not found"}', 404);
+});
+
+MisocaConnector::$base = FAKE;
+MisocaConnector::$send = null; // the connector's own HTTP call
+$api = (new MisocaConnector())->api();
+$last = function () use (&$calls): array {
+    return $calls[count($calls) - 1] ?? [];
+};
+// a call that fails is a failed check, not the end of the test
+$safe = function (string $name, callable $call) {
+    try {
+        return $call();
+    } catch (\Throwable $e) {
+        check($name . ': answered', false, get_class($e) . ': ' . $e->getMessage());
+        return null;
+    }
+};
+
+// set paid: PUT with a body ({} : Misoca takes the due date)
+$calls = [];
+$safe('paid on', fn () => $api->state(TOKEN, 'PUT', 'invoice/5/paid'));
+check('paid on: sent as PUT', ($last()['method'] ?? null) === 'PUT', $last());
+check('paid on: to invoice/5/paid', ($last()['url'] ?? null) === FAKE . '/api/v3/invoice/5/paid', $last());
+check('paid on: with the body {}', ($last()['body'] ?? null) === '{}', $last());
+
+// unset submitted: DELETE without a body
+$calls = [];
+$safe('submitted off', fn () => $api->state(TOKEN, 'DELETE', 'invoice/5/submitted'));
+check('submitted off: sent as DELETE', ($last()['method'] ?? null) === 'DELETE', $last());
+check('submitted off: to invoice/5/submitted', ($last()['url'] ?? null) === FAKE . '/api/v3/invoice/5/submitted', $last());
+check('submitted off: no body', ($last()['body'] ?? null) === '', $last());
+
+// set submitted, unset paid
+$calls = [];
+$safe('submitted on', fn () => $api->state(TOKEN, 'PUT', 'invoice/6/submitted'));
+$safe('paid off', fn () => $api->state(TOKEN, 'DELETE', 'invoice/6/paid'));
+check('submitted on, paid off: PUT then DELETE', array_column($calls, 'method') === ['PUT', 'DELETE'], $calls);
+check('submitted on: no body', ($calls[0]['body'] ?? null) === '', $calls);
+
+// the other calls as before: a create is a POST with the JSON, a list a GET
+$calls = [];
+$made = $safe('create', fn () => $api->post(TOKEN, 'invoice', ['subject' => 'made-up']));
+check('create: POST with the JSON', ($last()['method'] ?? null) === 'POST' && ($last()['body'] ?? null) === '{"subject":"made-up"}' && ($made['id'] ?? null) === 71, $last());
+$calls = [];
+$safe('list', fn () => $api->get(TOKEN, 'contacts', ['page' => 1, 'per_page' => 1]));
+check('list: GET', ($last()['method'] ?? null) === 'GET' && strpos(strval($last()['url'] ?? ''), FAKE . '/api/v3/contacts?') === 0, $last());
+
+// an error answer is not "done": the state call stops with the reason (the export of the invoice fails)
+foreach ([[422, '{"error":"unprocessable"}'], [500, ''], [401, '{"error":"unauthorized"}']] as $answer) {
+    $stateAnswer = $answer;
+    $calls = [];
+    $error = null;
+    try {
+        $api->state(TOKEN, 'PUT', 'invoice/7/paid');
+    } catch (MisocaException $e) {
+        $error = $e;
+    }
+    check('an answer ' . $answer[0] . ' stops the state call', $error !== null, $calls);
+    check('an answer ' . $answer[0] . ': the token is not in the message', $error === null || strpos($error->getMessage(), TOKEN) === false);
+}
+$stateAnswer = [200, '{}'];
+
+// a refused call is refused before it is sent
+$calls = [];
+try {
+    $api->state(TOKEN, 'PUT', 'invoice/8/send_by_postal_mail');
+    check('a call that is not a state is refused', false);
+} catch (MisocaException $e) {
+    check('a call that is not a state is refused', true);
+}
+check('and nothing was sent', $calls === [], $calls);
+
+echo $failed === 0 ? "all ok\n" : "$failed failed\n";
+exit($failed === 0 ? 0 : 1);
