@@ -351,7 +351,8 @@ class PluginPage extends PluginPageBase
         }
         $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
 
-        $lock = \Illuminate\Support\Facades\Cache::lock('exment_groupware_attachment_' . strval($file->uuid), 30);
+        // longer than a save takes on a slow storage; a save that takes even longer looks at the file again below
+        $lock = \Illuminate\Support\Facades\Cache::lock('exment_groupware_attachment_' . strval($file->uuid), 120);
         if (!$lock->get()) {
             return response()->json(['result' => false, 'message' => GwText::get('office_err.locked')], 423);
         }
@@ -361,15 +362,47 @@ class PluginPage extends PluginPageBase
                 return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
             }
             // what it was: kept on the same record, not listed as an attachment
-            $previous = \Exceedone\Exment\Model\File::storeAs($file->file_type, $current, strval($file->local_dirname), strval($file->filename), [
-                'options' => ['exment_groupware_previous_of' => strval($file->uuid), 'saved_at' => now()->toDateTimeString()],
-            ]);
+            try {
+                $previous = \Exceedone\Exment\Model\File::storeAs($file->file_type, $current, strval($file->local_dirname), strval($file->filename), [
+                    'options' => ['exment_groupware_previous_of' => strval($file->uuid), 'saved_at' => now()->toDateTimeString()],
+                ]);
+                // an Exment that does not say itself that the storage did not take a file
+                if (!$disk->exists($previous->path)) {
+                    \Exceedone\Exment\Model\File::deleteFileInfo($previous);
+                    throw new \RuntimeException('the storage does not have the file');
+                }
+            } catch (\Throwable $e) {
+                // nothing is written over what could not be kept
+                \Log::error('[ExmentGroupware] could not keep the content of attachment ' . $file->uuid . ' before a save: ' . $e->getMessage(), ['exception' => $e]);
+                return response()->json(['result' => false, 'message' => GwText::get('office_err.not_stored')], 500);
+            }
             $previous->parent_id = $file->parent_id;
             $previous->parent_type = $file->parent_type;
             $previous->save();
-            $this->addOlderVersion($file, $previous);
 
-            $disk->put($file->path, $bytes);
+            // the lock may have ended while the copy was stored: another person's save stays
+            if (!static::holds($disk, strval($file->path), $current)) {
+                static::dropPrevious($previous);
+                return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
+            }
+
+            if (!static::write($disk, strval($file->path), $bytes)) {
+                if (static::savedByAnother($disk, strval($file->path), $current, $bytes)) {
+                    static::dropPrevious($previous);
+                    return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
+                }
+                // a write that stopped half way may have damaged the file: what it was, again
+                if (static::holds($disk, strval($file->path), $current)
+                    || (static::write($disk, strval($file->path), $current) && static::holds($disk, strval($file->path), $current))) {
+                    static::dropPrevious($previous);
+                    return response()->json(['result' => false, 'message' => GwText::get('office_err.not_stored')], 500);
+                }
+                // the only copy that is sure: it stays, as the older version
+                $this->addOlderVersion($file, $previous);
+                \Log::error('[ExmentGroupware] attachment ' . $file->uuid . ' may be damaged; its content before the save is the file ' . $previous->uuid);
+                return response()->json(['result' => false, 'message' => GwText::get('office_err.not_restored')], 500);
+            }
+            $this->addOlderVersion($file, $previous);
             $file->touch();
         } finally {
             $lock->release();
@@ -433,6 +466,70 @@ class PluginPage extends PluginPageBase
             return $record->enableEdit(true) === true;
         } catch (\Throwable $e) {
             return false;
+        }
+    }
+
+    /**
+     * Write a file: false when the storage does not take it, whether it says so or throws.
+     *
+     * @param \Illuminate\Contracts\Filesystem\Filesystem $disk
+     */
+    protected static function write($disk, string $path, string $bytes): bool
+    {
+        try {
+            if ($disk->put($path, $bytes)) {
+                return true;
+            }
+            \Log::error('[ExmentGroupware] the storage did not take ' . $path);
+        } catch (\Throwable $e) {
+            \Log::error('[ExmentGroupware] the storage did not take ' . $path . ': ' . $e->getMessage(), ['exception' => $e]);
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the file has exactly this content.
+     *
+     * @param \Illuminate\Contracts\Filesystem\Filesystem $disk
+     */
+    protected static function holds($disk, string $path, string $bytes): bool
+    {
+        try {
+            return $disk->get($path) === $bytes;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the file has another content than the one before and than (a part of) the one written:
+     * another person saved it meanwhile, and nothing is written over that.
+     *
+     * @param \Illuminate\Contracts\Filesystem\Filesystem $disk
+     */
+    protected static function savedByAnother($disk, string $path, string $before, string $written): bool
+    {
+        try {
+            $now = $disk->get($path);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return is_string($now) && $now !== $before && strncmp($written, $now, strlen($now)) !== 0;
+    }
+
+    /**
+     * The copy of the content before a save that did not happen: not kept twice.
+     *
+     * @param \Exceedone\Exment\Model\File $previous
+     */
+    protected static function dropPrevious($previous): void
+    {
+        try {
+            \Exceedone\Exment\Model\File::deleteFileInfo($previous);
+        } catch (\Throwable $e) {
+            \Log::warning('[ExmentGroupware] could not remove the copy of a save that did not happen: ' . $e->getMessage());
         }
     }
 

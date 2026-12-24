@@ -820,6 +820,7 @@ jobs:
           cp plugins/.github/ci/install-smoke/*.php "$smoke/"
           cp plugins/project-management/tools/rewrite-old-links.php "$smoke/"
           cp plugins/support-desk/tools/test-physical-only-db.php "$smoke/"
+          cp plugins/groupware/tools/test-gw-office-not-stored-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issues-perf-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-comment-paging-db.php "$smoke/"
           cp plugins/project-management/tools/test-pm-issue-panel-db.php "$smoke/"
@@ -940,6 +941,13 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: docker-exment
         run: docker compose -f docker-compose.yml exec -T php php _smoke/test-physical-only-db.php
+
+      # ExmentGroupware: a save of the Office editor that the storage does not take says so, and keeps the file and
+      # its versions as they were (rolled back)
+      - name: Office save that is not stored (ExmentGroupware)
+        if: ${{ !cancelled() }}
+        working-directory: docker-exment
+        run: docker compose -f docker-compose.yml exec -T php php _smoke/test-gw-office-not-stored-db.php
 
       # ExmentPM: a project of 3,000 issues opens with about the queries of one of 30 (no query per issue);
       # the time, the queries and the bytes are printed (made in a transaction and rolled back)
