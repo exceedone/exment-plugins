@@ -22,6 +22,7 @@ return [
     'export_lines' => 'Líneas',
     'export_states' => 'Estado',
     'export_states_only' => 'Misoca no permite modificar el contenido: solo se sincronizan los estados facturado y pagado.',
+    'export_state_failed' => 'La factura se creó en Misoca (ID :id), pero no se pudo establecer su estado (facturado, pagado): :message. El registro ya está vinculado a ella: vuelva a enviar para establecer solo el estado (no se crea una segunda factura).',
     'export_state_paid_on' => 'Marcar como pagado',
     'export_state_paid_off' => 'Volver a no pagado',
     'export_state_submitted_on' => 'Marcar como facturado',

@@ -22,6 +22,7 @@ return [
     'export_lines' => 'Lines',
     'export_states' => 'State',
     'export_states_only' => 'Misoca cannot change the contents: only the states submitted and paid are set.',
+    'export_state_failed' => 'The invoice was made in Misoca (ID :id), but its state (submitted, paid) could not be set: :message. The record is linked to it: send again to set only the state (no second invoice is made).',
     'export_state_paid_on' => 'mark as paid',
     'export_state_paid_off' => 'mark as unpaid',
     'export_state_submitted_on' => 'mark as submitted',

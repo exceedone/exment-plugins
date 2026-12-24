@@ -6,6 +6,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\SyncLink;
 use Exceedone\Exment\Model\SyncMapping;
+use Exceedone\Exment\Services\Sync\SyncException;
 use Exceedone\Exment\Services\Sync\SyncExporter;
 use Exceedone\Exment\Services\Sync\SyncExportResult;
 
@@ -124,11 +125,35 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         if ($object === 'invoices' && is_array($want)) {
             $calls = Mapper::stateCalls(strval($id), $want, ['submitted' => false, 'paid' => false]);
             if ($calls !== []) {
-                $this->setStates($mapping, $calls);
+                try {
+                    $this->setStates($mapping, $calls);
+                } catch (\Throwable $e) {
+                    // The invoice is in Misoca now. Without a link a send again would make a second one: the record is
+                    // linked to it at once, so that a send again only sets its states (Misoca creates only).
+                    $this->linkCreated($mapping, $record, strval($id));
+                    $message = $e instanceof MisocaException ? $e->getMessage() : get_class($e);
+                    throw new SyncException(Lang::t('export_state_failed', ['id' => strval($id), 'message' => $message]));
+                }
             }
         }
 
         return new SyncExportResult(SyncExportResult::CREATED, strval($id), null, $notes, $summary);
+    }
+
+    /**
+     * The link of a record to the document made for it in Misoca, kept before the send has ended (a state of the
+     * invoice could not be set). No hash of what was sent is kept: the next send is not "unchanged", it sets the
+     * states of the linked invoice.
+     */
+    protected function linkCreated(SyncMapping $mapping, CustomValue $record, string $remoteId): void
+    {
+        $link = SyncLink::query()->where('sync_mapping_id', $mapping->id)->where('remote_id', $remoteId)->first()
+            ?? new SyncLink(['sync_mapping_id' => $mapping->id, 'remote_id' => $remoteId, 'direction' => 'export']);
+        $link->custom_value_id = $record->id;
+        $link->export_hash = null;
+        $link->exported_at = \Carbon\Carbon::now();
+        $link->local_updated_at = \Carbon\Carbon::now();
+        $link->save();
     }
 
     /** The key of the state of an invoice in the values (not sent in the body). */

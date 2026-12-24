@@ -22,6 +22,7 @@ return [
     'export_lines' => '明細の行',
     'export_states' => '状態',
     'export_states_only' => 'Misoca では中身を直せないので、請求済・入金済の状態だけを合わせます。',
+    'export_state_failed' => '請求書は Misoca に作りました（ID :id）が、請求済・入金済の状態を送れませんでした: :message。この請求書とはもう結びついているので、もう一度送ると状態だけを送ります（請求書は増えません）。',
     'export_state_paid_on' => '入金済にする',
     'export_state_paid_off' => '未入金にもどす',
     'export_state_submitted_on' => '請求済にする',

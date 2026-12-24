@@ -22,6 +22,7 @@ return [
     'export_lines' => 'Các dòng chi tiết',
     'export_states' => 'Trạng thái',
     'export_states_only' => 'Misoca không cho sửa nội dung, nên chỉ đồng bộ trạng thái đã gửi hóa đơn và đã thanh toán.',
+    'export_state_failed' => 'Hóa đơn đã được tạo trên Misoca (ID :id), nhưng không gửi được trạng thái đã gửi hóa đơn/đã thanh toán: :message. Bản ghi đã được liên kết với hóa đơn này: gửi lại sẽ chỉ gửi trạng thái (không tạo thêm hóa đơn).',
     'export_state_paid_on' => 'Đánh dấu đã thanh toán',
     'export_state_paid_off' => 'Đưa về chưa thanh toán',
     'export_state_submitted_on' => 'Đánh dấu đã gửi hóa đơn',
