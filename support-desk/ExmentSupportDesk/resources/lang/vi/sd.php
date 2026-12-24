@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => 'Không đọc được tín hiệu.',
         'the_customer_has_no_mail' => 'Khách hàng không có địa chỉ email nên không gửi được liên kết.',
         'saved_the_customer_has_no' => 'Đã lưu (khách hàng không có địa chỉ email nên không gửi email).',
+        'reply_file_not_stored' => 'Chưa lưu và chưa gửi gì: không đính kèm được ":name". Nội dung bạn viết vẫn còn. Hãy gửi lại hoặc bỏ tệp đó ra (mỗi tệp tối đa 25 MB, tối đa 10 tệp). Nếu vẫn bị, hãy báo cho quản trị viên.',
         'saved_but_the_mail_could' => 'Đã lưu, nhưng không gửi được email (hãy kiểm tra cài đặt email).',
         'sent_to_the_customer_by' => 'Đã gửi cho khách hàng qua email.',
         'internal_note_added' => 'Đã thêm ghi chú nội bộ.',

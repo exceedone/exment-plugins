@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => '无法读取信号。',
         'the_customer_has_no_mail' => '客户没有邮件地址，无法发送链接。',
         'saved_the_customer_has_no' => '已保存（客户没有邮件地址，未发送邮件）。',
+        'reply_file_not_stored' => '无法附加“:name”，因此未保存也未发送。您写的内容仍然保留。请重新发送，或移除该文件（每个最大 25 MB，最多 10 个）。如果仍然出现，请告知管理员。',
         'saved_but_the_mail_could' => '已保存，但邮件发送失败（请检查邮件设置）。',
         'sent_to_the_customer_by' => '已通过邮件发送给客户。',
         'internal_note_added' => '已添加内部备注。',

@@ -661,10 +661,17 @@ class Desk
         }
         $body = trim(strval($request->get('body', '')));
         $files = [];
+        $refused = null;
         foreach ((array) $request->file('files', []) as $file) {
             if ($file && $file->isValid() && count($files) < 10) {
                 $files[] = ['name' => $file->getClientOriginalName(), 'content' => file_get_contents($file->getRealPath())];
+            } elseif ($file) {
+                // not received (larger than the server takes), or the eleventh
+                $refused = $refused ?? $file->getClientOriginalName();
             }
+        }
+        if ($refused !== null) {
+            return $this->notSent($ticket, $refused);
         }
         if ($body === '' && empty($files)) {
             return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.please_write_the_body'), true);
@@ -677,10 +684,31 @@ class Desk
             'cc' => $request->has('cc') ? strval($request->get('cc')) : null,
         ], $files);
 
+        if ($result['not_stored'] !== null) {
+            return $this->notSent($ticket, $result['not_stored']);
+        }
+
         $message = $request->get('kind') === 'note' ? Lang::t('p_desk.internal_note_added')
             : ($result['mailed'] === true ? Lang::t('p_desk.sent_to_the_customer_by') : ($result['mailed'] === false ? Lang::t('p_desk.saved_but_the_mail_could') : Lang::t('p_desk.saved_the_customer_has_no')));
 
         return $this->back(Its::url('ticket', strval($ticket->id)), $message, $result['mailed'] === false);
+    }
+
+    /**
+     * A reply with a file that could not be attached: nothing was saved or sent ("kept": the page
+     * keeps what was written).
+     *
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected function notSent(CustomValue $ticket, string $name)
+    {
+        $url = Its::url('ticket', strval($ticket->id));
+        $message = Lang::t('p_desk.reply_file_not_stored', ['name' => mb_substr($name, 0, 200)]);
+        if (request()->ajax() || request()->wantsJson()) {
+            return response()->json(['ok' => false, 'kept' => true, 'message' => $message, 'redirect' => $url], 422);
+        }
+
+        return $this->back($url, $message, true);
     }
 
     public function postPmIssue(Request $request, $id)

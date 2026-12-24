@@ -276,7 +276,7 @@ class Tickets
      * other Exment file. A file the storage did not take is an error (an
      * Exment that does not say so itself: looked at here).
      *
-     * @return array{name: string, uuid: string}|null
+     * @return array{name: string, uuid: string, path: string}|null
      */
     public static function attach(CustomValue $ticket, string $name, string $content): ?array
     {
@@ -293,7 +293,46 @@ class Tickets
         $file = $file->saveCustomValue($ticket->id, null, $table);
         $file->saveDocumentModel($ticket, $name);
 
-        return ['name' => $name, 'uuid' => strval($file->uuid)];
+        return ['name' => $name, 'uuid' => strval($file->uuid), 'path' => strval($file->path)];
+    }
+
+    /**
+     * All of the files as attachments of the ticket, or none of them.
+     *
+     * @param array<int, array{name: string, content: string}> $files
+     * @return array{0: array<int, array{name: string, uuid: string, path: string}>, 1: ?string} the
+     *   attachments, and the name of the file that could not be stored
+     */
+    protected static function attachAll(CustomValue $ticket, array $files): array
+    {
+        $stored = [];
+        $name = '';
+        try {
+            DB::transaction(function () use ($ticket, $files, &$stored, &$name) {
+                foreach ($files as $file) {
+                    $name = strval($file['name']);
+                    $saved = static::attach($ticket, $name, strval($file['content']));
+                    if ($saved === null) {
+                        throw new \RuntimeException('an empty file, or one over 25 MB');
+                    }
+                    $stored[] = $saved;
+                }
+            });
+        } catch (\Throwable $e) {
+            Log::error('ExmentSupportDesk: a reply to ticket ' . $ticket->id . ' was not sent, a file was not stored: ' . $e->getMessage(), ['exception' => $e]);
+            // the rows went back with the transaction; the files stored before it do not
+            foreach ($stored as $saved) {
+                try {
+                    Storage::disk(config('admin.upload.disk'))->delete($saved['path']);
+                } catch (\Throwable $left) {
+                    Log::warning('ExmentSupportDesk: a file of a reply that was not sent is left: ' . $saved['path']);
+                }
+            }
+
+            return [[], $name];
+        }
+
+        return [$stored, null];
     }
 
     /**
@@ -357,11 +396,13 @@ class Tickets
 
     /**
      * An agent answers. A public reply is mailed to the requester (and CC);
-     * a note stays inside.
+     * a note stays inside. A file that cannot be stored stops it: nothing is
+     * saved and nothing is mailed (the customer would read of a file that is
+     * not there), and the answer names the file (not_stored).
      *
      * @param array{body: string, kind?: string, status?: string, time_spent?: int, cc?: string} $input
      * @param array<int, array{name: string, content: string}> $files
-     * @return array{message: CustomValue, mailed: ?bool}
+     * @return array{message: ?CustomValue, mailed: ?bool, not_stored: ?string}
      */
     public static function reply(CustomValue $ticket, array $input, array $files = []): array
     {
@@ -371,6 +412,10 @@ class Tickets
         $minutes = max(0, intval($input['time_spent'] ?? 0));
         $now = Carbon::now()->format('Y-m-d H:i:s');
 
+        [$stored, $notStored] = static::attachAll($ticket, $files);
+        if ($notStored !== null) {
+            return ['message' => null, 'mailed' => null, 'not_stored' => $notStored];
+        }
         $message = static::addMessage($ticket, [
             'kind' => $kind,
             'body' => $body,
@@ -378,7 +423,9 @@ class Tickets
             'author_email' => isset($user) ? strval(optional($user->base_user)->getValue('email')) : '',
             'via' => 'staff',
             'time_spent' => $minutes,
-        ], $files);
+            'attachments' => empty($stored) ? null : implode(', ', array_column($stored, 'name')),
+            'attachment_uuids' => empty($stored) ? null : implode(',', array_column($stored, 'uuid')),
+        ]);
 
         $mailed = null;
         $values = [];
@@ -428,7 +475,7 @@ class Tickets
         }
         Locks::release(intval($ticket->id));
 
-        return ['message' => $message, 'mailed' => $mailed];
+        return ['message' => $message, 'mailed' => $mailed, 'not_stored' => null];
     }
 
     /**

@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => 'No se pudo leer la señal.',
         'the_customer_has_no_mail' => 'El cliente no tiene dirección de correo, así que no se puede enviar el enlace.',
         'saved_the_customer_has_no' => 'Guardado (el cliente no tiene dirección de correo, así que no se envió ningún correo).',
+        'reply_file_not_stored' => 'No se guardó ni se envió nada: no se pudo adjuntar «:name». Lo que escribió sigue aquí. Vuelva a enviarlo o quite el archivo (hasta 25 MB cada uno, 10 archivos). Si continúa, avise al administrador.',
         'saved_but_the_mail_could' => 'Guardado, pero no se pudo enviar el correo (compruebe la configuración del correo).',
         'sent_to_the_customer_by' => 'Enviado al cliente por correo.',
         'internal_note_added' => 'Nota interna añadida.',

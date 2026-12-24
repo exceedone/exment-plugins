@@ -3,7 +3,8 @@
 // ExmentSupportDesk set up (install-smoke runs it after smoke.php), from the root of the Exment:
 //   php /path/to/support-desk/tools/test-file-not-stored-db.php
 // A mail with such a file is fetched twice from an IMAP server made here (127.0.0.1): one ticket, with the text of the
-// mail and a note that names the file, and the mail is read. Mails that Exment sends stay in the memory (mailer "array").
+// mail and a note that names the file, and the mail is read. Then an agent's reply with such a file: nothing is saved and
+// nothing is mailed. Mails that Exment sends stay in the memory (mailer "array").
 // What the test makes in the database is rolled back.
 require getcwd() . '/vendor/autoload.php';
 $app = require getcwd() . '/bootstrap/app.php';
@@ -124,6 +125,38 @@ foreach ([false, true] as $throw) {
         $check('the attachments of the ticket: the file that was taken', $documents === ['good.txt'], json_encode($documents));
         $rows = \Exceedone\Exment\Model\File::query()->get()->filter(fn ($f) => $f->filename === 'lost.txt' && !Storage::disk($disk)->exists($f->path) && $f->parent_id == ($ticket->id ?? 0));
         $check('no file is named that is not there', count($rows) === 0);
+
+        // the reply of an agent, as the desk sends it
+        if ($ticket) {
+            $sent = fn () => collect(app('mailer')->getSymfonyTransport()->messages())->map(fn ($m) => $m->getOriginalMessage()->getTextBody() . $m->getOriginalMessage()->getHtmlBody());
+            $state = fn () => [$Tickets::messages($ticket)->count(), $ticket->getDocuments(['count' => 100])->count(), \Exceedone\Exment\Model\File::query()->count(), count(Storage::disk($disk)->allFiles()), count($sent())];
+            $desk = (new ReflectionClass('App\Plugins\ExmentSupportDesk\Desk'))->newInstanceWithoutConstructor();
+            $reply = function (string $kind, string $text, array $files) use ($desk, $ticket, $app, $dir) {
+                $uploads = [];
+                foreach ($files as $name => $content) {
+                    $path = "$dir/" . bin2hex(random_bytes(4));
+                    file_put_contents($path, strval($content));
+                    $uploads[] = new Illuminate\Http\UploadedFile($path, $name, null, $content === null ? UPLOAD_ERR_INI_SIZE : null, true);
+                }
+                $request = Illuminate\Http\Request::create('/', 'POST', ['body' => $text, 'kind' => $kind, 'status' => 'pending'], [], ['files' => $uploads], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest', 'HTTP_ACCEPT' => 'application/json']);
+                $app->instance('request', $request);
+                $response = $desk->postReply($request, $ticket->id);
+                return [$response->getStatusCode(), (array) json_decode(strval($response->getContent()), true)];
+            };
+            $before = $state();
+            foreach (['reply', 'note'] as $kind) {
+                foreach (['a file that is refused' => ['good2.txt' => 'taken', 'lost2.txt' => 'refused'], 'an empty file' => ['lost2.txt' => ''], 'a file that was not received' => ['good2.txt' => 'taken', 'lost2.txt' => null]] as $what => $files) {
+                    [$status, $json] = $reply($kind, "see the file $mark", $files);
+                    $check("$kind with $what: the agent is told which", $status === 422 && ($json['ok'] ?? null) === false && ($json['kept'] ?? null) === true && str_contains($json['message'] ?? '', 'lost2.txt'), $status . ' ' . json_encode($json, JSON_UNESCAPED_UNICODE));
+                    $check("$kind with $what: no message, no attachment, no file, no mail", $state() === $before, json_encode([$before, $state()]));
+                    $check("$kind with $what: the ticket is as it was", strval($Tickets::find($ticket->id)->getValue('status')) === 'new', strval($Tickets::find($ticket->id)->getValue('status')));
+                }
+            }
+            [$status, $json] = $reply('reply', "with the file $mark", ['good2.txt' => 'taken', 'good3.txt' => 'taken too']);
+            $last = $Tickets::messages($ticket)->last();
+            $check('a reply with files that are stored is saved with them', $status === 200 && ($json['ok'] ?? null) === true && strval($last->getValue('attachments')) === 'good2.txt, good3.txt' && $state()[1] === $before[1] + 2, $status . ' ' . json_encode([$json, $last->value, $state()], JSON_UNESCAPED_UNICODE));
+            $check('and it is mailed once', count($sent()) === $before[4] + 1 && str_contains($sent()->last(), "with the file $mark"), strval(count($sent())));
+        }
     } finally {
         DB::rollBack();
         System::clearCache();

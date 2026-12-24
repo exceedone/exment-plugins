@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => '合図を読めませんでした。',
         'the_customer_has_no_mail' => 'お客様のメールアドレスがないので、リンクを送れません。',
         'saved_the_customer_has_no' => '保存しました（お客様のメールアドレスがないので、メールは送っていません）。',
+        'reply_file_not_stored' => '「:name」を付けられなかったため、保存も送信もしていません。書いた文はそのまま残っています。もう一度送るか、ファイルを外してください（1 つ 25 MB まで、10 個まで）。続くときは管理者に知らせてください。',
         'saved_but_the_mail_could' => '保存しましたが、メールを送れませんでした（メールの設定を確認してください）。',
         'sent_to_the_customer_by' => 'お客様にメールで送りました。',
         'internal_note_added' => '社内メモを残しました。',

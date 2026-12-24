@@ -617,6 +617,9 @@ jobs:
       # the 受付箱 of the support desk: kinds, flows, progress
       - name: Support desk boxes (Support Desk)
         run: php support-desk/tools/test-queue.php
+      # the reply box keeps the text when a file of the reply could not be stored
+      - name: Reply kept in the box (Support Desk)
+        run: node support-desk/tools/test-desk-reply-kept.js
 
       # what the support desk tells a chat, and Slack's marks kept as text
       - name: Support desk chat notices (Support Desk)
