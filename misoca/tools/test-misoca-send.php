@@ -81,6 +81,9 @@ $api = (new MisocaConnector())->api();
 $last = function () use (&$calls): array {
     return $calls[count($calls) - 1] ?? [];
 };
+$nth = function (int $i) use (&$calls): array {
+    return $calls[$i] ?? [];
+};
 // a call that fails is a failed check, not the end of the test
 $safe = function (string $name, callable $call) {
     try {
@@ -110,7 +113,7 @@ $calls = [];
 $safe('submitted on', fn () => $api->state(TOKEN, 'PUT', 'invoice/6/submitted'));
 $safe('paid off', fn () => $api->state(TOKEN, 'DELETE', 'invoice/6/paid'));
 check('submitted on, paid off: PUT then DELETE', array_column($calls, 'method') === ['PUT', 'DELETE'], $calls);
-check('submitted on: no body', ($calls[0]['body'] ?? null) === '', $calls);
+check('submitted on: no body', ($nth(0)['body'] ?? null) === '', $calls);
 
 // the other calls as before: a create is a POST with the JSON, a list a GET
 $calls = [];
@@ -152,7 +155,7 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
     require_once "$dir/MisocaExportConnector.php";
     $exporter = new class () extends \App\Plugins\ExmentMisoca\MisocaExportConnector {
         /** @var array<int, array{0: int, 1: string}> */
-        public array $linked = [];
+        public array $madeLinks = [];
 
         public function token(?\Exceedone\Exment\Model\SyncConnection $connection): string
         {
@@ -161,7 +164,7 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
 
         protected function linkCreated(\Exceedone\Exment\Model\SyncMapping $mapping, \Exceedone\Exment\Model\CustomValue $record, string $remoteId): void
         {
-            $this->linked[] = [intval($record->id), $remoteId];
+            $this->madeLinks[] = [intval($record->id), $remoteId];
         }
 
         protected static function customerName(\Exceedone\Exment\Model\CustomValue $record): ?string
@@ -178,7 +181,9 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
     $mapping->remote_object = 'invoices';
     $mapping->setRelation('connection', new \Exceedone\Exment\Model\SyncConnection());
     /** @var \Exceedone\Exment\Model\CustomValue $record */
-    $record = (new ReflectionClass(\Exceedone\Exment\Model\CustomValue::class))->newInstanceWithoutConstructor();
+    // a record of no table, without the database
+    $record = new class () extends \Exceedone\Exment\Model\CustomValue {
+    };
     $record->setRawAttributes(['id' => 31]);
     $values = ['contact_id' => '11', 'issue_date' => '2026-12-01', 'items' => [], '_state' => ['submitted' => true, 'paid' => false]];
 
@@ -192,19 +197,19 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
         $error = $e;
     }
     $stateAnswer = [200, '{}'];
-    check('state failed: the invoice was made (POST invoice)', ($calls[0]['method'] ?? null) === 'POST' && ($calls[0]['url'] ?? null) === FAKE . '/api/v3/invoice', $calls);
-    check('state failed: then PUT invoice/71/submitted', ($calls[1]['method'] ?? null) === 'PUT' && ($calls[1]['url'] ?? null) === FAKE . '/api/v3/invoice/71/submitted', $calls);
+    check('state failed: the invoice was made (POST invoice)', ($nth(0)['method'] ?? null) === 'POST' && ($nth(0)['url'] ?? null) === FAKE . '/api/v3/invoice', $calls);
+    check('state failed: then PUT invoice/71/submitted', ($nth(1)['method'] ?? null) === 'PUT' && ($nth(1)['url'] ?? null) === FAKE . '/api/v3/invoice/71/submitted', $calls);
     check('state failed: the send is told as failed', $error instanceof \Exceedone\Exment\Services\Sync\SyncException, $error === null ? null : get_class($error));
     check('state failed: the message says the invoice was made', $error !== null && str_contains($error->getMessage(), 'export_state_failed'), $error === null ? null : $error->getMessage());
-    check('state failed: the record is linked to the invoice made', $exporter->linked === [[31, '71']], $exporter->linked);
+    check('state failed: the record is linked to the invoice made', $exporter->madeLinks === [[31, '71']], $exporter->madeLinks);
 
     // the state answered: no link kept by the connector (the engine keeps it), the result "created"
-    $exporter->linked = [];
+    $exporter->madeLinks = [];
     $calls = [];
     $result = $safe('state set', fn () => $exporter->export($mapping, $record, $values, null, false));
     check('state set: created, with the id', $result !== null && $result->kind === 'created' && $result->remoteId === '71', $result);
     check('state set: POST then PUT', array_column($calls, 'method') === ['POST', 'PUT'], $calls);
-    check('state set: no link of the connector', $exporter->linked === [], $exporter->linked);
+    check('state set: no link of the connector', $exporter->madeLinks === [], $exporter->madeLinks);
 } else {
     echo "This Exment has no OAuth or export of the data sync: the send of an invoice is not checked.\n";
 }
