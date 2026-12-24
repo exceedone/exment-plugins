@@ -1560,4 +1560,5 @@ Si sigue sin conectarse, contáctenos con el formulario.',
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'No se pudieron almacenar estos archivos (:names). No están adjuntos a este tique. Un archivo recibido por correo sigue en el correo original; pida al remitente que vuelva a enviar los demás.',
 ];

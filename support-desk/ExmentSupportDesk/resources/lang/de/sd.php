@@ -1560,4 +1560,5 @@ Wenn es weiterhin nicht geht, melden Sie sich über das Anfrageformular.',
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'Diese Dateien konnten nicht abgelegt werden (:names). Sie sind diesem Ticket nicht angehängt. Eine per Mail gesendete Datei ist noch in der ursprünglichen Mail; andere bitte vom Absender erneut senden lassen.',
 ];

@@ -1560,4 +1560,5 @@ return [
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => '无法存放附件（:names）。这些文件没有附在此工单上。通过邮件发来的文件仍保留在原邮件中；其他文件请让发送者重新发送。',
 ];

@@ -1560,4 +1560,5 @@ If it still does not connect, contact us with the request form.',
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'These files could not be stored (:names). They are not attached to this ticket. A file that came by mail is still in the original mail; ask the sender to send any other one again.',
 ];

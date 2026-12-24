@@ -9,6 +9,8 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * What happens to a ticket, whichever door it came in by.
@@ -230,8 +232,17 @@ class Tickets
     {
         $names = [];
         $uuids = [];
+        $missing = [];
         foreach ($files as $file) {
-            $saved = static::attach($ticket, strval($file['name']), strval($file['content']));
+            try {
+                $saved = static::attach($ticket, strval($file['name']), strval($file['content']));
+            } catch (\Throwable $e) {
+                // the message is kept without it (the ticket is there already: a mail that stops here is
+                // read again at the next fetch, and makes one more ticket each time)
+                Log::error('ExmentSupportDesk: a file of ticket ' . $ticket->id . ' was not stored: ' . $e->getMessage(), ['exception' => $e]);
+                $missing[] = mb_substr(strval($file['name']), 0, 200);
+                continue;
+            }
             if ($saved !== null) {
                 $names[] = $saved['name'];
                 $uuids[] = $saved['uuid'];
@@ -251,13 +262,19 @@ class Tickets
         }), empty($names) ? [] : ['attachments' => implode(', ', $names), 'attachment_uuids' => implode(',', $uuids)]));
         $message->save();
 
+        // who works on the ticket must not think there was no file; not shown to the customer
+        if (count($missing) > 0) {
+            static::addMessage($ticket, ['kind' => 'system', 'body' => Lang::t('file_not_stored', ['names' => implode(', ', $missing)]), 'via' => 'staff']);
+        }
+
         return $message;
     }
 
     /**
      * Store a file as a document of the ticket (Exment's attachment box on
      * the data screen), so it is backed up and permission-checked like any
-     * other Exment file.
+     * other Exment file. A file the storage did not take is an error (an
+     * Exment that does not say so itself: looked at here).
      *
      * @return array{name: string, uuid: string}|null
      */
@@ -268,8 +285,12 @@ class Tickets
         }
         $name = trim(preg_replace('/[\\\\\/:*?"<>|\x00-\x1F]/u', '_', $name) ?? '') ?: 'file';
         $table = static::table();
-        $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $content, $table->table_name, $name)
-            ->saveCustomValue($ticket->id, null, $table);
+        $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $content, $table->table_name, $name);
+        if (!Storage::disk(config('admin.upload.disk'))->exists($file->path)) {
+            ExmentFile::deleteFileInfo($file);
+            throw new \RuntimeException('the storage does not have the file');
+        }
+        $file = $file->saveCustomValue($ticket->id, null, $table);
         $file->saveDocumentModel($ticket, $name);
 
         return ['name' => $name, 'uuid' => strval($file->uuid)];

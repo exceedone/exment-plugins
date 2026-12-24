@@ -1560,4 +1560,5 @@ Nếu vẫn không kết nối được, hãy liên hệ qua biểu mẫu tiếp
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'Không thể lưu trữ các tệp này (:names). Các tệp không được đính kèm vào phiếu này. Tệp gửi qua thư vẫn còn trong thư gốc; với tệp khác, vui lòng nhờ người gửi gửi lại.',
 ];
