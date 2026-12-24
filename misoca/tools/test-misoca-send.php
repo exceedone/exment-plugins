@@ -51,8 +51,10 @@ const TOKEN = 'made-up-token';
 // the fake Misoca: every call is written down; an answer chosen by the test for the states
 $calls = [];
 $stateAnswer = [200, '{}'];
+// true: the creation of an invoice gets no answer (a time-out)
+$noAnswer = false;
 Http::preventStrayRequests();
-Http::fake(function (Request $request) use (&$calls, &$stateAnswer) {
+Http::fake(function (Request $request) use (&$calls, &$stateAnswer, &$noAnswer) {
     $url = $request->url();
     $calls[] = ['method' => $request->method(), 'url' => $url, 'body' => $request->body()];
     if (strpos($url, FAKE . '/') !== 0) {
@@ -67,6 +69,9 @@ Http::fake(function (Request $request) use (&$calls, &$stateAnswer) {
         return Http::response($stateAnswer[1], $stateAnswer[0]);
     }
     if ($request->method() === 'POST' && $path === '/api/v3/invoice') {
+        if ($noAnswer) {
+            throw new \Illuminate\Http\Client\ConnectionException('made-up: timed out');
+        }
         return Http::response('{"id":71}', 200);
     }
     if ($request->method() === 'GET' && $path === '/api/v3/contacts') {
@@ -157,6 +162,9 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
         /** @var array<int, array{0: int, 1: string}> */
         public array $madeLinks = [];
 
+        /** @var array<int, int> the links made when the states were sent, at each send of them */
+        public array $linksAtStates = [];
+
         public function token(?\Exceedone\Exment\Model\SyncConnection $connection): string
         {
             return TOKEN;
@@ -165,6 +173,12 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
         protected function linkCreated(\Exceedone\Exment\Model\SyncMapping $mapping, \Exceedone\Exment\Model\CustomValue $record, string $remoteId): void
         {
             $this->madeLinks[] = [intval($record->id), $remoteId];
+        }
+
+        protected function setStates(\Exceedone\Exment\Model\SyncMapping $mapping, array $calls): void
+        {
+            $this->linksAtStates[] = count($this->madeLinks);
+            parent::setStates($mapping, $calls);
         }
 
         protected static function customerName(\Exceedone\Exment\Model\CustomValue $record): ?string
@@ -202,14 +216,34 @@ if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncOAuth') && interf
     check('state failed: the send is told as failed', $error instanceof \Exceedone\Exment\Services\Sync\SyncException, $error === null ? null : get_class($error));
     check('state failed: the message says the invoice was made', $error !== null && str_contains($error->getMessage(), 'export_state_failed'), $error === null ? null : $error->getMessage());
     check('state failed: the record is linked to the invoice made', $exporter->madeLinks === [[31, '71']], $exporter->madeLinks);
+    check('state failed: linked before the states were sent', $exporter->linksAtStates === [1], $exporter->linksAtStates);
 
     // the state answered: no link kept by the connector (the engine keeps it), the result "created"
     $exporter->madeLinks = [];
+    $exporter->linksAtStates = [];
     $calls = [];
     $result = $safe('state set', fn () => $exporter->export($mapping, $record, $values, null, false));
     check('state set: created, with the id', $result !== null && $result->kind === 'created' && $result->remoteId === '71', $result);
     check('state set: POST then PUT', array_column($calls, 'method') === ['POST', 'PUT'], $calls);
-    check('state set: no link of the connector', $exporter->madeLinks === [], $exporter->madeLinks);
+    // linked as soon as Misoca gave the id: a process that ends while the states are sent leaves the link
+    check('state set: linked to the invoice made', $exporter->madeLinks === [[31, '71']], $exporter->madeLinks);
+    check('state set: linked before the states were sent', $exporter->linksAtStates === [1], $exporter->linksAtStates);
+
+    // no answer to the creation: maybe made in Misoca; told so, and no link (there is no id)
+    $exporter->madeLinks = [];
+    $exporter->linksAtStates = [];
+    $noAnswer = true;
+    $calls = [];
+    $error = null;
+    try {
+        $exporter->export($mapping, $record, $values, null, false);
+    } catch (\Throwable $e) {
+        $error = $e;
+    }
+    $noAnswer = false;
+    check('no answer: the send is told as failed', $error instanceof \Exceedone\Exment\Services\Sync\SyncException, $error === null ? null : get_class($error));
+    check('no answer: the message says it may be in Misoca', $error !== null && str_contains($error->getMessage(), 'export_no_answer'), $error === null ? null : $error->getMessage());
+    check('no answer: no link, no state sent', $exporter->madeLinks === [] && $exporter->linksAtStates === [], [$exporter->madeLinks, $calls]);
 } else {
     echo "This Exment has no OAuth or export of the data sync: the send of an invoice is not checked.\n";
 }

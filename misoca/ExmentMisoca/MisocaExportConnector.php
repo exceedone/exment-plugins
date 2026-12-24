@@ -116,11 +116,24 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
         }
 
         $one = static::one($object);
-        $json = $this->api()->post($this->token($mapping->connection), $one, $values);
+        $token = $this->token($mapping->connection);
+        try {
+            $json = $this->api()->post($token, $one, $values);
+        } catch (MisocaException $e) {
+            // Misoca answered (an error): nothing was made
+            throw $e;
+        } catch (\Throwable $e) {
+            // no answer (a time-out, the connection lost): the document may have been made in Misoca all the same
+            throw new SyncException(Lang::t('export_no_answer'));
+        }
         $id = $json['id'] ?? null;
         if (!is_scalar($id) || strval($id) === '') {
             throw new MisocaException('json', $one);
         }
+        // The document is in Misoca now: the record is linked to it at once, before anything else can go wrong (an
+        // error, the end of the process, a send of the same record by somebody else). The engine keeps this link when
+        // the send ends (SyncExport::keep finds it by its id); a send again only sets the states of an invoice.
+        $this->linkCreated($mapping, $record, strval($id));
         // a new invoice is unsubmitted and unpaid: its state as Exment has it
         if ($object === 'invoices' && is_array($want)) {
             $calls = Mapper::stateCalls(strval($id), $want, ['submitted' => false, 'paid' => false]);
@@ -128,9 +141,6 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
                 try {
                     $this->setStates($mapping, $calls);
                 } catch (\Throwable $e) {
-                    // The invoice is in Misoca now. Without a link a send again would make a second one: the record is
-                    // linked to it at once, so that a send again only sets its states (Misoca creates only).
-                    $this->linkCreated($mapping, $record, strval($id));
                     $message = $e instanceof MisocaException ? $e->getMessage() : get_class($e);
                     throw new SyncException(Lang::t('export_state_failed', ['id' => strval($id), 'message' => $message]));
                 }
@@ -141,9 +151,9 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
     }
 
     /**
-     * The link of a record to the document made for it in Misoca, kept before the send has ended (a state of the
-     * invoice could not be set). No hash of what was sent is kept: the next send is not "unchanged", it sets the
-     * states of the linked invoice.
+     * The link of a record to the document made for it in Misoca, kept as soon as Misoca answered with its id, before
+     * the send has ended. No hash of what was sent is kept: if the send does not end well, the next send is not
+     * "unchanged", it sets the states of the linked invoice; if it ends well, the engine completes this link.
      */
     protected function linkCreated(SyncMapping $mapping, CustomValue $record, string $remoteId): void
     {
