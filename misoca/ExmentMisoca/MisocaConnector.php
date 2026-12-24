@@ -493,9 +493,12 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
     {
         $send = static::$send ?? function (string $method, string $url, array $headers, ?string $body) {
             $request = Http::withHeaders($headers)->timeout(60)->connectTimeout(10);
-            $response = $method === 'POST'
-                ? $request->withBody(strval($body), $headers['Content-Type'] ?? 'application/x-www-form-urlencoded')->post($url)
-                : $request->get($url);
+            if ($body !== null) {
+                $request = $request->withBody($body, $headers['Content-Type'] ?? 'application/x-www-form-urlencoded');
+            }
+            // each method as it is: the states of an invoice are PUT (set) and DELETE (unset); sent as GET,
+            // Misoca did not change them
+            $response = $request->send(strtoupper($method), $url);
             $out = [];
             foreach ($response->headers() as $name => $values) {
                 $out[strtolower($name)] = is_array($values) ? implode(', ', $values) : strval($values);

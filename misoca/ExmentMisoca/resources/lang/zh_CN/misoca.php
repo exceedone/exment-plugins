@@ -22,6 +22,8 @@ return [
     'export_lines' => '明细行',
     'export_states' => '状态',
     'export_states_only' => 'Misoca 无法修改内容，因此只同步已请款和已收款的状态。',
+    'export_state_failed' => '已在 Misoca 中创建发票（ID :id），但无法设置其状态（已请款、已收款）：:message。该记录已与此发票关联：再次发送时只发送状态（不会再创建发票）。',
+    'export_no_answer' => 'Misoca 没有响应。单据可能已在 Misoca 中创建：请先确认后再发送。',
     'export_state_paid_on' => '设为已收款',
     'export_state_paid_off' => '恢复为未收款',
     'export_state_submitted_on' => '设为已请款',

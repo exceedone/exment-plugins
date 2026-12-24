@@ -22,6 +22,8 @@ return [
     'export_lines' => 'Positionen',
     'export_states' => 'Status',
     'export_states_only' => 'In Misoca kann der Inhalt nicht geändert werden, daher werden nur die Status „abgerechnet“ und „bezahlt“ abgeglichen.',
+    'export_state_failed' => 'Die Rechnung wurde in Misoca angelegt (ID :id), aber ihr Status (abgerechnet, bezahlt) konnte nicht gesetzt werden: :message. Der Datensatz ist mit ihr verknüpft: Senden Sie erneut, um nur den Status zu setzen (es wird keine zweite Rechnung angelegt).',
+    'export_no_answer' => 'Misoca hat nicht geantwortet. Das Dokument wurde möglicherweise trotzdem in Misoca angelegt: Prüfen Sie es dort, bevor Sie erneut senden.',
     'export_state_paid_on' => 'Als bezahlt markieren',
     'export_state_paid_off' => 'Auf unbezahlt zurücksetzen',
     'export_state_submitted_on' => 'Als abgerechnet markieren',
