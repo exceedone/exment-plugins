@@ -351,7 +351,8 @@ class PluginPage extends PluginPageBase
         }
         $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
 
-        $lock = \Illuminate\Support\Facades\Cache::lock('exment_groupware_attachment_' . strval($file->uuid), 30);
+        // longer than a save takes on a slow storage; a save that takes even longer looks at the file again below
+        $lock = \Illuminate\Support\Facades\Cache::lock('exment_groupware_attachment_' . strval($file->uuid), 120);
         if (!$lock->get()) {
             return response()->json(['result' => false, 'message' => GwText::get('office_err.locked')], 423);
         }
@@ -379,7 +380,17 @@ class PluginPage extends PluginPageBase
             $previous->parent_type = $file->parent_type;
             $previous->save();
 
+            // the lock may have ended while the copy was stored: another person's save stays
+            if (!static::holds($disk, strval($file->path), $current)) {
+                static::dropPrevious($previous);
+                return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
+            }
+
             if (!static::write($disk, strval($file->path), $bytes)) {
+                if (static::savedByAnother($disk, strval($file->path), $current, $bytes)) {
+                    static::dropPrevious($previous);
+                    return response()->json(['result' => false, 'message' => GwText::get('office_err.changed')], 409);
+                }
                 // a write that stopped half way may have damaged the file: what it was, again
                 if (static::holds($disk, strval($file->path), $current)
                     || (static::write($disk, strval($file->path), $current) && static::holds($disk, strval($file->path), $current))) {
@@ -489,6 +500,23 @@ class PluginPage extends PluginPageBase
         } catch (\Throwable $e) {
             return false;
         }
+    }
+
+    /**
+     * Whether the file has another content than the one before and than (a part of) the one written:
+     * another person saved it meanwhile, and nothing is written over that.
+     *
+     * @param \Illuminate\Contracts\Filesystem\Filesystem $disk
+     */
+    protected static function savedByAnother($disk, string $path, string $before, string $written): bool
+    {
+        try {
+            $now = $disk->get($path);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return is_string($now) && $now !== $before && strncmp($written, $now, strlen($now)) !== 0;
     }
 
     /**

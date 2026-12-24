@@ -39,15 +39,24 @@ Auth::shouldUse('admin');
 config(['mail.default' => 'array', 'queue.default' => 'sync', 'cache.default' => 'array']);
 $text = fn (string $key) => call_user_func(['App\Plugins\ExmentGroupware\GwText', 'get'], 'office_err.' . $key);
 
-/** what the next writes do: "take", "refuse", or "half" (a part is written, then it fails); then it takes all */
+/**
+ * what the next writes do: "take", "refuse", or "half" (a part is written, then it fails); then it takes all.
+ * "other take" and "other refuse": another person's save of the file comes in just before (the lock ended)
+ */
 class ScriptedAdapter extends LocalFilesystemAdapter
 {
     /** @var array<int, string> */
     public array $next = [];
+    public string $path = '';
+    public string $other = '';
 
     public function write(string $path, string $contents, Config $config): void
     {
         $how = array_shift($this->next) ?? 'take';
+        if (str_starts_with($how, 'other ')) {
+            parent::write($this->path, $this->other, $config);
+            $how = substr($how, 6);
+        }
         if ($how !== 'refuse') {
             parent::write($path, $how === 'half' ? substr($contents, 0, 6) : $contents, $config);
         }
@@ -65,12 +74,15 @@ $new = "PK\x03\x04 the content of the editor";
 file_put_contents("$dir/new.xlsx", $new);
 
 // what happens to: the copy of the content before, the new content, the content before written back
+$other = "PK\x03\x04 the content of another person";
 $cases = [
     'the storage takes everything' => [[], 200, null],
     'the copy of the content before is refused' => [['refuse'], 500, 'not_stored'],
     'the new content is refused' => [['take', 'refuse'], 500, 'not_stored'],
     'the new content is written half' => [['take', 'half'], 500, 'not_stored'],
     'the new content is written half, and the content before cannot be written back' => [['take', 'half', 'refuse'], 500, 'not_restored'],
+    'another person saves while the copy is stored' => [['other take'], 409, 'changed'],
+    'another person saves while the new content is refused' => [['take', 'other refuse'], 409, 'changed'],
 ];
 foreach ([false, true] as $throw) {
     foreach ($cases as $case => [$writes, $status, $message]) {
@@ -101,6 +113,8 @@ foreach ([false, true] as $throw) {
             $content = fn () => strval(Storage::disk($disk)->get($file->path));
 
             $adapter->next = $writes;
+            $adapter->path = strval($file->path);
+            $adapter->other = $other;
             [$got, $json] = $save();
             $adapter->next = [];
             $check("the answer is $status", $got === $status, $got . ' ' . json_encode($json, JSON_UNESCAPED_UNICODE));
@@ -121,6 +135,11 @@ foreach ([false, true] as $throw) {
                 $check('no version and no comment of a save that did not happen', in_array($versions(), [0, null], true) && $comments() === 0, $versions() . ' and ' . $comments());
                 [$again, $json] = $save();
                 $check('the same save again is taken, when the storage takes files again', $again === 200 && $content() === $new, $again . ' ' . json_encode($json, JSON_UNESCAPED_UNICODE));
+            }
+            if ($message === 'changed') {
+                $check('the content of the other person stays', $content() === $other, $content());
+                $check('no copy, no version, no comment of the save that did not happen', count($others()) === 0 && count(Storage::disk($disk)->allFiles($table->table_name)) === 1 && in_array($versions(), [0, null], true) && $comments() === 0, count($others()) . ' ' . $versions() . ' ' . $comments());
+                continue;
             }
             // now once saved, or the content before kept because the file is damaged
             $check('the content before is kept once', count($others()) === 1 && strval(Storage::disk($disk)->get($others()->first()->path)) === $old, strval(count($others())));
