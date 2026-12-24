@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => 'Could not read the signal.',
         'the_customer_has_no_mail' => 'The customer has no mail address, so the link cannot be sent.',
         'saved_the_customer_has_no' => 'Saved (the customer has no mail address, so no mail was sent).',
+        'reply_file_not_stored' => 'Nothing was saved or sent: ":name" could not be attached. What you wrote is still here. Send it again, or take the file out (up to 25 MB each, 10 files). If it goes on, tell the administrator.',
         'saved_but_the_mail_could' => 'Saved, but the mail could not be sent (check the mail settings).',
         'sent_to_the_customer_by' => 'Sent to the customer by mail.',
         'internal_note_added' => 'Internal note added.',
@@ -1560,4 +1561,5 @@ If it still does not connect, contact us with the request form.',
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'These files could not be stored (:names). They are not attached to this ticket. A file that came by mail is still in the original mail; ask the sender to send any other one again.',
 ];

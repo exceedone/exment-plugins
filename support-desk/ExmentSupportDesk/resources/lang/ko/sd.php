@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => '신호를 읽지 못했습니다.',
         'the_customer_has_no_mail' => '고객의 메일 주소가 없어서 링크를 보낼 수 없습니다.',
         'saved_the_customer_has_no' => '저장했습니다(고객의 메일 주소가 없어서 메일은 보내지 않았습니다).',
+        'reply_file_not_stored' => '":name"을(를) 첨부하지 못해 저장도 전송도 하지 않았습니다. 작성한 내용은 그대로 남아 있습니다. 다시 보내거나 파일을 빼 주세요(파일당 25 MB, 10개까지). 계속되면 관리자에게 알려 주세요.',
         'saved_but_the_mail_could' => '저장했지만 메일을 보내지 못했습니다(메일 설정을 확인하세요).',
         'sent_to_the_customer_by' => '고객에게 메일로 보냈습니다.',
         'internal_note_added' => '내부 메모를 남겼습니다.',
@@ -1560,4 +1561,5 @@ return [
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => '첨부 파일을 보관하지 못했습니다(:names). 이 티켓에는 첨부되어 있지 않습니다. 메일로 온 파일은 원래 메일에 남아 있습니다. 그 밖의 파일은 보낸 사람에게 다시 보내 달라고 요청해 주세요.',
 ];

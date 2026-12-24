@@ -1043,6 +1043,7 @@ return [
         'could_not_read_the_signal' => 'Das Signal konnte nicht gelesen werden.',
         'the_customer_has_no_mail' => 'Der Kunde hat keine E-Mail-Adresse, daher kann der Link nicht gesendet werden.',
         'saved_the_customer_has_no' => 'Gespeichert (der Kunde hat keine E-Mail-Adresse, daher wurde keine E-Mail gesendet).',
+        'reply_file_not_stored' => 'Nichts wurde gespeichert oder gesendet: „:name“ konnte nicht angehängt werden. Ihr Text ist noch da. Senden Sie erneut oder entfernen Sie die Datei (je bis 25 MB, bis zu 10 Dateien). Tritt es weiter auf, informieren Sie den Administrator.',
         'saved_but_the_mail_could' => 'Gespeichert, aber die E-Mail konnte nicht gesendet werden (prüfen Sie die E-Mail-Einstellungen).',
         'sent_to_the_customer_by' => 'Per E-Mail an den Kunden gesendet.',
         'internal_note_added' => 'Interne Notiz hinzugefügt.',
@@ -1560,4 +1561,5 @@ Wenn es weiterhin nicht geht, melden Sie sich über das Anfrageformular.',
         'more' => 'Learn more',
         'close' => 'Close',
     ],
+    'file_not_stored' => 'Diese Dateien konnten nicht abgelegt werden (:names). Sie sind diesem Ticket nicht angehängt. Eine per Mail gesendete Datei ist noch in der ursprünglichen Mail; andere bitte vom Absender erneut senden lassen.',
 ];

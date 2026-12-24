@@ -843,6 +843,8 @@ function send() {
     api(u('reply', S.sel), fd).then(function (r) {
         btn.disabled = false;
         toast(r.message || (r.ok ? SDL['sent'] : SDL['could_not_send']), r.ok === false);
+        // nothing was saved or sent: the text and the files stay in the box
+        if (r.kept) { setKind(S.kind); return; }
         $('d-body').value = ''; try { localStorage.removeItem(draftKey(S.sel)); } catch (e) {}
         load(true); openTicket(S.sel, true);
     }).catch(function () { btn.disabled = false; setKind(S.kind); toast(SDL['could_not_send_check_your'], true); });
