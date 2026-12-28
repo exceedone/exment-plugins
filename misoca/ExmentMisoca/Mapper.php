@@ -188,6 +188,78 @@ class Mapper
         return ['header' => $header, 'lines' => $lines, 'unknown_tax' => array_values(array_unique($unknown))];
     }
 
+    /** what tells whether a line is the same (all but its place) */
+    const LINE_KEYS = ['item_name', 'quantity', 'unit', 'unit_price', 'tax_rate', 'note', 'line_type'];
+
+    /**
+     * Which line of Exment each line of Misoca is (told by what is in it: no id of a line of Misoca is kept):
+     *
+     * 1. the same in everything, wherever it is now (lines added, taken out, moved)
+     * 2. the same name (its quantity, price... changed)
+     * 3. another name at the same place, with the same quantity and price (renamed)
+     *
+     * Two lines alike are taken in their order, first the one at the same place. A line that is
+     * none of these is a new one: a record is not given to another thing.
+     *
+     * @param array<int, array<string, mixed>> $old the lines there: id => values
+     * @param array<int, array<string, mixed>> $new the lines of Misoca (document())
+     * @return array<int, int|null> for each line of Misoca: the id of the line there, or null
+     */
+    public static function matchLines(array $old, array $new): array
+    {
+        uksort($old, fn ($a, $b) => [(int) ($old[$a]['sort_no'] ?? 0), $a] <=> [(int) ($old[$b]['sort_no'] ?? 0), $b]);
+        $matched = array_fill_keys(array_keys($new), null);
+        $text = function (array $line, array $keys): string {
+            return strval(json_encode(array_map(function ($key) use ($line) {
+                $value = $line[$key] ?? null;
+
+                return in_array($key, ['quantity', 'unit_price', 'tax_rate'], true) && is_numeric($value) ? strval((float) $value) : (is_scalar($value) ? trim(strval($value)) : '');
+            }, $keys)));
+        };
+        $place = fn (array $line): int => (int) ($line['sort_no'] ?? 0);
+        $all = fn (array $line): string => $text($line, self::LINE_KEYS);
+        $name = fn (array $line): ?string => trim(strval($line['item_name'] ?? '')) !== '' ? $text($line, ['item_name']) : null;
+        $renamed = fn (array $line): ?string => is_numeric($line['quantity'] ?? null) && is_numeric($line['unit_price'] ?? null)
+            ? $text($line, ['sort_no', 'quantity', 'unit_price']) : null;
+        // each rule first at the same place, then anywhere
+        foreach ([$all, $name, $renamed] as $key) {
+            foreach ([true, false] as $samePlace) {
+                foreach ($new as $index => $line) {
+                    $wanted = $matched[$index] === null ? $key($line) : null;
+                    if ($wanted === null) {
+                        continue;
+                    }
+                    foreach ($old as $id => $there) {
+                        if ($key($there) === $wanted && (!$samePlace || $place($there) === $place($line))) {
+                            $matched[$index] = $id;
+                            unset($old[$id]);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
+     * What is written into a line that is kept: the line of Misoca, and
+     *
+     * - no amount: Exment writes it when there is a quantity and a price, and leaves the one there when there is none (a line that is now a text)
+     * - no item, when the name is another one: the item there was chosen for the name before
+     *
+     * @param array<string, mixed> $old the values there
+     * @param array<string, mixed> $line the line of Misoca (document())
+     * @return array<string, mixed>
+     */
+    public static function keptLine(array $old, array $line): array
+    {
+        $name = fn (array $line): string => is_scalar($line['item_name'] ?? null) ? trim(strval($line['item_name'])) : '';
+
+        return $line + ['amount' => null] + ($name($old) !== $name($line) ? ['item' => null, 'item_code' => null] : []);
+    }
+
     /**
      * The value of invoice_status / payment_status of Misoca that means submitted (請求済) / paid
      * (入金済). The API spec gives only "enum [0, 1]"; its filter of the list orders them
