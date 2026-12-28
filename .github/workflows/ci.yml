@@ -537,6 +537,8 @@ jobs:
         run: php misoca/tools/test-misoca-api.php
       - name: Misoca data (Misoca)
         run: php misoca/tools/test-mapper.php
+      - name: Misoca lines written again (Misoca)
+        run: php misoca/tools/test-lines.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.

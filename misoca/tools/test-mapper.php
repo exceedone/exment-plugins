@@ -62,6 +62,23 @@ $check('two rates: 50,000 + 3,240 + 5,000 + 259 = 58,499', Mapper::exmentTotal($
 $check('the tax included', Mapper::exmentTotal([['quantity' => 1, 'unit_price' => 11000, 'tax_rate' => '10']], true) === 11000);
 $check('a total of Misoca that differs', Mapper::misocaTotal(['body' => ['total_amount_including_tax' => 58500]]) !== Mapper::exmentTotal($lines));
 
+// which line there each line of Misoca is
+$line = fn (int $no, ?string $name, $quantity = 1, $price = 100, string $rate = '10') => ['sort_no' => $no, 'item_name' => $name, 'quantity' => $quantity, 'unit' => null,
+    'unit_price' => $price, 'tax_rate' => $rate, 'note' => null, 'line_type' => $quantity === null ? 'text' : 'normal'];
+$old = [21 => $line(1, 'A', '1', '100.00'), 22 => $line(2, 'B', 2, 200), 23 => $line(3, 'C', 3, 300)];
+$check('the same lines: the same records (numbers as text too)', Mapper::matchLines($old, [$line(1, 'A'), $line(2, 'B', 2, 200), $line(3, 'C', 3, 300)]) === [21, 22, 23]);
+$check('a line added in the middle: a new one', Mapper::matchLines($old, [$line(1, 'A'), $line(2, 'X', 9, 900), $line(3, 'B', 2, 200), $line(4, 'C', 3, 300)]) === [21, null, 22, 23]);
+$check('a line taken out: the others keep theirs', Mapper::matchLines($old, [$line(1, 'B', 2, 200), $line(2, 'C', 3, 300)]) === [22, 23]);
+$check('the lines in another order', Mapper::matchLines($old, [$line(1, 'C', 3, 300), $line(2, 'A'), $line(3, 'B', 2, 200)]) === [23, 21, 22]);
+$check('another price, and moved', Mapper::matchLines($old, [$line(1, 'B', 5, 250), $line(2, 'A'), $line(3, 'C', 3, 300)]) === [22, 21, 23]);
+$check('renamed at its place', Mapper::matchLines($old, [$line(1, 'A'), $line(2, 'B (new name)', 2, 200), $line(3, 'C', 3, 300)]) === [21, 22, 23]);
+$check('another thing at the place of a line taken out: a new record', Mapper::matchLines($old, [$line(1, 'A'), $line(2, 'Y', 7, 700), $line(3, 'C', 3, 300)]) === [21, null, 23]);
+$same = [31 => $line(1, 'A'), 32 => $line(2, 'A'), 33 => $line(3, 'A', 5)];
+$check('lines alike: each record once, those at the same place first', Mapper::matchLines($same, [$line(1, 'A'), $line(2, 'A', 5), $line(3, 'A')]) === [31, 33, 32]
+    && Mapper::matchLines($same, [$line(1, 'A'), $line(2, 'A'), $line(3, 'A'), $line(4, 'A')]) === [31, 32, 33, null]);
+$check('a text line changed: a new one; 007 is not 7', Mapper::matchLines([41 => $line(1, 'text', null, null), 42 => $line(2, '7', 1, 5)], [$line(1, 'another text', null, null), $line(2, '007', 1, 6)]) === [null, null]);
+$check('nothing there, and nothing in Misoca', Mapper::matchLines([], [$line(1, 'A')]) === [null] && Mapper::matchLines($old, []) === []);
+
 // an estimate and a delivery slip
 $e = Mapper::document('estimates', ['estimate_number' => 'E-1', 'issue_date' => '2026-11-01', 'expire_date' => '2026-11-30', 'subject' => '見積',
     'items' => [['name' => 'x', 'quantity' => 1, 'unit_price' => 100, 'tax_type' => 'NEW_TAX_12']]]);

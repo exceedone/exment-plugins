@@ -304,15 +304,26 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
             $value = $linked ?? $table->getValueModel();
             $value->setValue($header);
             $value->save();
-            // the lines as Misoca has them now
-            foreach ($lineTable->getValueModel()->query()->where('parent_id', $value->id)->where('parent_type', $table->table_name)->get() as $old) {
+            // the lines as Misoca has them now: a line that is there keeps its record (its id, and
+            // what a person added to it); one that is gone is deleted, a new one is made
+            $rows = [];
+            foreach ($lineTable->getValueModel()->query()->where('parent_id', $value->id)->where('parent_type', $table->table_name)->orderBy('id')->get() as $old) {
+                $rows[$old->id] = $old;
+            }
+            $kept = Mapper::matchLines(array_map(fn ($old) => is_array($old->value) ? $old->value : [], $rows), $document['lines']);
+            foreach (array_diff_key($rows, array_flip(array_filter($kept, fn ($id) => $id !== null))) as $old) {
                 $old->delete();
             }
-            foreach ($document['lines'] as $line) {
-                $row = $lineTable->getValueModel();
-                $row->parent_id = $value->id;
-                $row->parent_type = $table->table_name;
-                $row->setValue(array_filter($line, fn ($v) => $v !== null));
+            foreach ($document['lines'] as $index => $line) {
+                $row = $kept[$index] !== null ? $rows[$kept[$index]] : null;
+                if ($row === null) {
+                    $row = $lineTable->getValueModel();
+                    $row->parent_id = $value->id;
+                    $row->parent_type = $table->table_name;
+                    $line = array_filter($line, fn ($v) => $v !== null);
+                }
+                // (a line kept: also what Misoca has no more, as a unit taken out)
+                $row->setValue($line);
                 $row->save();
             }
 
