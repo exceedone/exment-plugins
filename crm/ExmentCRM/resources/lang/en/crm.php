@@ -68,7 +68,7 @@ return [
         'no_next_more' => ':count more (the nearest expected dates are shown).',
         'set_tomorrow' => 'Set to tomorrow',
         'expected' => 'expected :date',
-        'error_not_found' => 'Not found (you may not see it, or it was deleted).',
+        'error_not_found' => 'Not found (you do not have permission to see it, or it was deleted).',
         'error_permission' => 'You may not change it.',
         'error_workflow' => 'A workflow locks it.',
         'error_choice' => 'Unknown date choice.',
@@ -129,7 +129,7 @@ return [
     'pipeline' => [
         'title' => 'Pipeline',
         'home' => 'Home',
-        'lead' => 'Drag a card to another stage to change the stage of the deal (or use "Move to" on the card). The won and lost columns show only the period.',
+        'lead' => 'Drag a card to another stage to change the stage of the deal (or use "Move to" on the card). The won and lost columns show only the deals of the chosen period.',
         'workflow_note' => 'A workflow runs on the deals: a deal it locks cannot be moved.',
         'read_only' => 'You may not change deals: read only.',
         'period' => 'Period of won and lost',
@@ -164,7 +164,7 @@ return [
     ],
 
     'deal' => [
-        'not_found' => 'The deal was not found (it was removed, or you may not see it).',
+        'not_found' => 'The deal was not found (it was deleted, or you do not have permission to see it).',
         'open_data' => 'Open in Exment',
         'edit' => 'Edit',
         'stage' => 'Stage',
@@ -196,7 +196,7 @@ return [
         'quotes' => 'Quotes',
         'quotes_none' => 'This deal has no quote.',
         'new_quote' => 'New quote',
-        'quote_title' => 'Title',
+        'quote_title' => 'Subject',
         'valid_until' => 'Valid until',
         'total' => 'Total',
         'contracts' => 'Contracts',

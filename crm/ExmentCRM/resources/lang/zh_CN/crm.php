@@ -10,7 +10,7 @@ return [
 
     'home' => [
         'title' => '销售应用',
-        'no_pack' => '没有销售的表。请在功能管理中启用“销售（CRM・SFA）”。',
+        'no_pack' => '没有销售表。请在功能管理中启用“销售（CRM・SFA）”。',
         'setup' => '初始设置',
         'scope' => '谁的数字',
         'scope_mine' => '我的',
@@ -25,7 +25,7 @@ return [
         'chart_forecast' => '预计',
         'todo' => '今天要做的事',
         'todo_none' => '今天没有安排，也没有过期的跟进。',
-        'tables' => '销售的表',
+        'tables' => '销售表',
     ],
 
     'tiles' => [
@@ -105,10 +105,10 @@ return [
 
     'setup' => [
         'title' => '销售应用的初始设置',
-        'lead' => '点击按钮后，会创建目标的表（销售目标），并且只在销售的表中添加缺少的列。现有的列、数据以及在 Exment 画面中更改过的内容保持不变。',
+        'lead' => '点击按钮后，会创建目标表（销售目标），并且只在销售表中添加缺少的列。现有的列、数据以及在 Exment 画面中更改过的内容保持不变。',
         'columns_lead' => '要添加到销售表的列（已有同名的列时不添加）：',
-        'columns_none' => '销售的表没有需要添加的列。',
-        'no_pack' => '还没有销售的表。在功能管理中启用“销售（CRM・SFA）”后会创建表。之后再次打开此页，即可添加缺少的列。',
+        'columns_none' => '销售表没有需要添加的列。',
+        'no_pack' => '还没有销售表。在功能管理中启用“销售（CRM・SFA）”后会创建表。之后再次打开此页，即可添加缺少的列。',
         'feature_link' => '打开功能管理',
         'run' => '执行设置',
         'update' => '更新表',
@@ -120,9 +120,9 @@ return [
         'failed' => '设置失败（日志编号：:ref）。',
         'step_tables' => '已创建表（已有的表和列保持不变）。',
         'step_columns' => '已在 :table 中添加列：:columns',
-        'step_no_pack' => '还没有销售的表，因此没有添加列。',
+        'step_no_pack' => '还没有销售表，因此没有添加列。',
         'step_forms' => '已把添加的列中的 :count 个放到表单的最后。',
-        'step_roles' => '角色组“销售”现在可以使用销售应用和目标的表。',
+        'step_roles' => '角色组“销售”现在可以使用销售应用和目标表。',
         'step_copies' => '已创建从商机制作报价和合同的复制设置（打开的新建画面中已填入商机、客户等）。',
     ],
 
@@ -189,7 +189,7 @@ return [
         'activity_at' => '日期时间',
         'status' => '状态',
         'status_auto' => '按日期时间决定',
-        'subject' => '标题',
+        'subject' => '主题',
         'note' => '备注',
         'save_activity' => '保存活动',
         'activity_added' => '已添加活动。',
@@ -207,7 +207,7 @@ return [
         'auto_renewal' => '自动续约',
         'error_permission' => '没有添加活动的权限。',
         'error_type' => '请选择类型。',
-        'error_subject' => '请输入标题（最多 200 个字符）。',
+        'error_subject' => '请输入主题（最多 200 个字符）。',
         'error_activity_at' => '日期时间不正确。',
         'error_note' => '备注太长。',
         'error_status' => '状态不正确。',

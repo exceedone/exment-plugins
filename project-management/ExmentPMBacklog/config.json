@@ -12,7 +12,7 @@
     "description_en": "Imports the issues and comments of Backlog projects into Exment PM projects at a fixed interval.",
     "description_de": "Importiert die Tickets und Kommentare von Backlog-Projekten in festen Abständen in Projekte von Exment PM.",
     "description_es": "Importa las incidencias y los comentarios de proyectos de Backlog a proyectos de Exment PM con un intervalo fijo.",
-    "description_ko": "Backlog 프로젝트의 이슈와 댓글을 정해진 간격으로 Exment PM 프로젝트에 가져옵니다.",
+    "description_ko": "Backlog 프로젝트의 이슈와 코멘트를 정해진 간격으로 Exment PM 프로젝트에 가져옵니다.",
     "description_vi": "Nhập vấn đề và bình luận của dự án Backlog vào dự án của Exment PM theo khoảng thời gian cố định.",
     "description_zh_CN": "按固定间隔把 Backlog 项目的任务和评论导入 Exment PM 的项目。",
     "author": "Exceedone",

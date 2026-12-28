@@ -4,7 +4,7 @@ return [
     'menu_title' => '销售管理',
     'feature' => [
         'app' => '销售管理',
-        'app_help' => '一边查看右侧的 A4 一边制作报价单、订单确认书、送货单、请求书、收据的画面。数据保存在营业包的表中，谁可以使用由这些表的权限决定。',
+        'app_help' => '一边查看右侧的 A4 一边制作报价单、订单确认书、送货单、发票、收据的画面。数据保存在销售包的表中，谁可以使用由这些表的权限决定。',
     ],
 
     'title' => '销售管理',
@@ -12,12 +12,12 @@ return [
 
     'index' => [
         'title' => '销售管理',
-        'help' => '在左侧填写报价单、订单确认书、送货单、请款单和收据，右侧同时显示 A4 页面。数据保存在销售包的表中。',
+        'help' => '在左侧填写报价单、订单确认书、送货单、发票和收据，右侧同时显示 A4 页面。数据保存在销售包的表中。',
         'new' => '新建',
         'recent' => '最近',
         'none' => '暂无。',
-        'no_pack' => '没有销售包的单据表。请在 Exment 7.3.1 及以上版本的功能管理中启用"销售（CRM/SFA）"。',
-        'layouts' => '单据布局',
+        'no_pack' => '没有销售包的单据表。请在 Exment 7.3.1 及以上版本的功能管理中启用“销售（CRM・SFA）”。',
+        'layouts' => '单据版式',
         'number_none' => '（无编号）',
     ],
 
@@ -35,7 +35,7 @@ return [
         'simple' => '简单',
         'more' => '详细',
         'save' => '保存',
-        'save_invoice' => '保存并生成请款单',
+        'save_invoice' => '保存并生成发票',
         'pdf' => 'PDF',
         'back' => '列表',
         'subtotal' => '小计',
@@ -50,18 +50,18 @@ return [
         'issuer_items' => [
             'name' => '名称',
             'address' => '地址',
-            'registration_number' => '登记编号',
+            'registration_number' => '登记号码',
             'bank_account' => '收款账户',
         ],
         'preview' => '预览',
         'input' => '输入',
-        'preview_none' => '此类单据没有启用的布局，无法预览。管理员在"单据布局"中创建并启用后，这里会显示 A4 页面。',
+        'preview_none' => '此类单据没有启用的版式，无法预览。管理员在“单据版式”中创建并启用后，这里会显示 A4 页面。',
         'preview_error' => '无法生成预览：',
         'preview_wait' => '正在生成…',
         'saved' => '已保存。',
         'enter_whole' => '未保存：:names。含有被遮盖的值（****）的内容无法保存。请重新输入全文。',
         'not_saved' => '未能保存。请检查输入内容。',
-        'invoice_made' => '已生成请款单。请确认内容后保存。',
+        'invoice_made' => '已生成发票。请确认内容后保存。',
     ],
 
     'denied' => [
@@ -89,27 +89,27 @@ return [
             'issued' => '已开具',
             'sent' => '已发送',
             'opened' => '已打开',
-            'paid' => '已收款',
+            'paid' => '已付款',
         ],
         'total' => '合计（:count 件）',
         'max' => '最多显示 :max 件。请按期间或客户筛选。',
         'bulk_pdf' => '所选项的 PDF（zip）',
         'bulk_send' => '通过邮件发送所选项',
-        'bulk_send_confirm' => '将所选单据发送到客户的请款邮箱吗？（未开具的会先开具再发送）',
+        'bulk_send_confirm' => '将所选单据发送到客户的发票接收邮箱吗？（未开具的会先开具再发送）',
         'none_chosen' => '请选择单据。',
         'sent' => '已发送 :count 件。',
         'skipped' => '未能发送（无邮箱、无权限等）：:items',
-        'no_pdf' => '无法生成 PDF（请检查单据布局）。',
+        'no_pdf' => '无法生成 PDF（请检查单据版式）。',
     ],
 
     'merge' => [
-        'button' => '将所选送货单合并为一张请款单',
+        'button' => '将所选送货单合并为一张发票',
         'two' => '请选择两张以上的送货单。',
         'too_many' => '一次最多合并 :max 张。',
         'one_customer' => '只能合并同一客户的送货单。',
         'heading' => ':date 送货（:number）',
         'note' => '合并送货单 :numbers',
-        'done' => '已将 :count 张送货单合并为一张请款单（草稿）。请确认后开具。',
+        'done' => '已将 :count 张送货单合并为一张发票（草稿）。请确认后开具。',
     ],
 
     'convert' => [
@@ -118,13 +118,13 @@ return [
         'to' => [
             'order' => '生成订单',
             'delivery' => '生成送货单',
-            'invoice' => '生成请款单',
+            'invoice' => '生成发票',
             'receipt' => '生成收据',
         ],
     ],
 
     'schedule' => [
-        'made' => '已根据此请款单创建每月自动生成计划（目前为停止状态）。请确认后启用。',
+        'made' => '已根据此发票创建每月自动生成计划（目前为停止状态）。请确认后启用。',
     ],
     // the select of the customer, when there are many
     'customer' => [
