@@ -15,13 +15,26 @@ Exment 7.3 の資産パック（資産・資産の申請・棚卸・貸出）の
 | [`ExmentAssets/`](ExmentAssets/) | Exment Plugin Assets（資産の管理） — 内部名 `ExmentAssets`・URL `/admin/plugins/exment_assets` |
 
 - 動く Exment: 7.3.0 以上（PHP 8.2）。config.json の `exment_requires` にも書いてあります。
-- 開発中です。いまあるのは、ホーム・貸し出しと返却・棚卸し（QR）・QR ラベル・保守の期限・資産のページです。
+- 開発中です（まだ公開していません）。
 
-## 使いはじめる
+<!-- photo: assets-home-ja.png : ホーム（数字のタイル・貸出中・保守の期限） -->
 
-1. テンプレートの「資産パック」を入れます（管理者。資産パックが無いと、アプリはその案内を出します）。
-2. このプラグインを入れて、管理者設定の「機能の管理」で「資産のアプリ」をオンにします（はじめはオフ）。
-3. 左のメニューの「資産」のグループの先頭に「資産のアプリ」が出ます。
+## 入れ方（管理者）
+
+1. テンプレートの「資産パック」を入れます。資産を扱う人を、資産パックの役割グループ「資産管理者」「資産の利用者」に入れます。
+2. [GitHub の Releases](https://github.com/exceedone/exment-plugins/releases?q=ExmentAssets&expanded=true) から `ExmentAssets-<版>.zip` をダウンロードして、**管理者設定 → プラグイン** でアップロードします。ファイルを直接コピーするのではなく、zip をアップロードしてください。
+3. 「機能の管理」で「資産のアプリ（資産の管理）」をオンにします（はじめはオフ）。左のメニューの「資産」のグループの先頭に「資産のアプリ」が出ます。
+4. 「資産のアプリ」を開きます。「このアプリを使う権限」の欄が出たら、「これらの役割グループに権限を付ける」を押します。押すまで、管理者でない人はアプリを開けません。付けた権限は、あとで役割グループの画面で変えられます。
+5. 保守の期限も使うときは、ホームの「『次の保守の日』の列を足す」を押します。
+
+## 使い方
+
+1. **貸し出す**：「貸し出し・返却」で資産番号か名前を探し、借りる人と返却予定日を入れて「貸し出す」を押します。
+2. **返す**：貸出中の一覧の「返却する」を押します。
+3. **棚卸しをする**：「棚卸し」で棚卸名と実施日を入れて始め、資産番号を入れるか QR ラベルを読んで「記録する」を押します。最後に、残りを「見つからない」にします。
+4. **ラベルを貼る**：「QR ラベル」で資産を絞って「印刷する」を押します。
+5. **直す・書き出す**：資産の登録や変更、CSV や Excel への書き出しは、Exment のいつもの画面でします。
+
 
 使える人と、できることは、資産パックのテーブルの権限で決まります（役割グループ「資産管理者」「資産の利用者」）。
 
@@ -59,6 +72,19 @@ Exment 7.3 の資産パック（資産・資産の申請・棚卸・貸出）の
 
 - 資産の項目・保守の日・貸出の記録（新しい順）・申請。ここからも貸し出し・返却と、棚卸しの記録ができます。「データの画面で開く」で Exment のふつうの画面に行きます。
 
+<!-- photo: assets-stocktake-ja.png : 棚卸しのページ（進み具合・まだの資産） -->
+
+<!-- photo: assets-labels-ja.png : QR ラベル -->
+
+## できないこと・注意
+
+- 資産パックが無いと使えません。
+- 修理中・廃棄済み・貸出中の資産は、貸し出せません。返却予定日は、今日から 1 年以内です。
+- 返す日や保守の日が近づいても、メールは送りません。ホームで見るか、Exment の通知の設定を使います。
+- 「カメラで読む」は、バーコードを読む機能（BarcodeDetector）のあるブラウザーだけで使えます。無いときは、スマホのカメラで QR ラベルを読んで、資産のページから記録します。
+- QR ラベルは 1 回に 200 件まで、1 回の棚卸しで扱うのは 5,000 件までです。まだの資産は、最初の 200 件を表示します。貸し出せる資産を探す画面は 50 件まで表示するので、多いときは絞ってください。
+- 減価償却などの会計の計算はしません。
+
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。資産番号・資産名・棚卸名は、見分けられなくなるので暗号化しないでください。
 
 ## 言葉
@@ -91,13 +117,26 @@ The asset app on the asset pack of Exment 7.3 (assets, asset requests, stocktake
 | [`ExmentAssets/`](ExmentAssets/) | Exment Plugin Assets — plugin name `ExmentAssets`, URL `/admin/plugins/exment_assets` |
 
 - Needs Exment 7.3.0 or later (PHP 8.2); also in `exment_requires` of config.json.
-- In development: the home, lending and returning, stocktakes (QR), QR labels, maintenance dates, and the page of an asset.
+- In development (not released yet).
 
-## Getting started
+<!-- photo: assets-home-en.png : the home (tiles, open lendings, maintenance dates) -->
 
-1. Install the template "Asset pack" (an administrator; without it the app says so).
-2. Install this plugin and turn on "Asset app" in Admin setting → Feature management (off at first).
-3. "Asset app" appears first in the group "Assets" of the left menu.
+## Installing (an administrator)
+
+1. Install the template "Asset pack", and put the people who handle assets in its role groups "Asset managers" and "Asset users".
+2. Download `ExmentAssets-<version>.zip` from the [releases on GitHub](https://github.com/exceedone/exment-plugins/releases?q=ExmentAssets&expanded=true) and upload it in **Admin setting → Plugins**. Upload the zip; do not copy the files.
+3. Turn on "Asset app (asset management)" in Feature management (off at first). "Asset app" appears first in the group "Assets" of the left menu.
+4. Open "Asset app". When the box "Permission to use this app" is shown, press "Give these role groups the permission". Until then, only administrators can open the app. The permission can be changed later on the page of the role group.
+5. To use maintenance dates, press "Add the column 'Next maintenance'" on the home.
+
+## How to use it
+
+1. **Lend**: on "Lend and return", find the asset by its number or name, enter the borrower and the due date, and press "Lend".
+2. **Return**: press "Return" in the list "Lent now".
+3. **Take stock**: start one on "Stocktakes" with a name and a date, then type an asset number or read a QR label and press "Record". At the end, record the rest as missing.
+4. **Label**: narrow the assets on "QR labels" and press "Print".
+5. **Edit and export**: add and edit assets, and export them as CSV or Excel, on Exment's ordinary pages.
+
 
 Who may use it and what they may do is decided by the permissions of the tables of the asset pack (the role groups "Asset managers" and "Asset users").
 
@@ -136,6 +175,19 @@ Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these s
 ## The page of an asset
 
 - Its values, its maintenance date, its lendings (newest first) and its requests; lend, return or record it in a stocktake from there too. "Open in the data page" goes to Exment's ordinary page.
+
+<!-- photo: assets-stocktake-en.png : the page of a stocktake (progress, the assets left) -->
+
+<!-- photo: assets-labels-en.png : QR labels -->
+
+## Limits and notes
+
+- It needs the asset pack.
+- An asset in repair, disposed or already lent cannot be lent. The due date is within a year from today.
+- No mail is sent when a due date or a maintenance date is near. Look at the home, or set up a notification in Exment.
+- "Read with the camera" works only in browsers that can read barcodes (BarcodeDetector). In others, read the QR label with the phone's camera and record it on the page of the asset.
+- Up to 200 QR labels at a time, and up to 5,000 assets in a stocktake; the first 200 of the assets left are listed. The search for assets to lend lists up to 50, so narrow it when there are more.
+- It makes no accounting calculations such as depreciation.
 
 ## Languages
 

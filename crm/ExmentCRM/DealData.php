@@ -66,8 +66,9 @@ class DealData
         $customers = PipelineData::namesOf(Crm::T_CUSTOMER, [$row['customer']], 'customer_name');
 
         $templates = [];
-        foreach (['ja', 'en'] as $locale) {
-            $templates[] = strval(trans(Crm::LANG . 'pipeline.changed', [], $locale));
+        // the comment is in the language of the person who changed the stage: every language of the plugin
+        foreach (glob(__DIR__ . '/resources/lang/*/crm.php') ?: [] as $file) {
+            $templates[] = strval(trans(Crm::LANG . 'pipeline.changed', [], basename(dirname($file))));
         }
 
         return [
