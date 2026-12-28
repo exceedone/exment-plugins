@@ -195,6 +195,14 @@ class Plugin extends PluginPageBase
         return response()->json(Editor::findCustomers(is_string($words) ? $words : ''));
     }
 
+    /** The items of a code or a name (JSON), for the item of a line. */
+    public function items()
+    {
+        $words = request()->query('q', '');
+
+        return response()->json(Editor::findItems(is_string($words) ? $words : ''));
+    }
+
     /**
      * Many documents of the list at once: their PDFs in one zip, or sent by mail.
      *
@@ -310,7 +318,8 @@ class Plugin extends PluginPageBase
             'title' => strval($table->table_view_name),
             'value' => $value,
             'values' => $values,
-            'choices' => Editor::choices($values['header']['customer'] ?? null),
+            'customers' => Editor::customers($values['header']['customer'] ?? null),
+            'items' => $definition['lines'] !== null ? Editor::items(array_column($values['lines'], 'item')) : null,
             'columns' => Editor::columns($definition['table']),
             'lineColumns' => Editor::columns($definition['lines']),
             'issuerMissing' => Editor::issuerMissing($kind),

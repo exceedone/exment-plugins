@@ -19,14 +19,17 @@ use Exceedone\Exment\Services\Document\DocumentLayouts;
  */
 class Editor
 {
-    /** the most choices of items in the form (and of customers whose names cannot be searched) */
+    /** the most choices in the form when the names cannot be searched (encrypted, or without an index) */
     const MAX_CHOICES = 2000;
 
-    /** up to so many customers are all in the select; with more, they are searched by name */
-    const ALL_CUSTOMERS = 200;
+    /** up to so many customers, or items, are all in the form; with more, they are searched by name */
+    const ALL_CHOICES = 200;
 
-    /** with a search: the newest customers shown before it, and the most a search gives */
-    const FEW_CUSTOMERS = 30;
+    /** with a search: the newest ones shown before it, and the most a search gives */
+    const FEW_CHOICES = 30;
+
+    /** the most records a search reads to leave out the items not in use */
+    const MAX_SEARCHED = 1000;
 
     public static function table(string $name): ?CustomTable
     {
@@ -218,53 +221,146 @@ class Editor
      */
     public static function customers($chosen = null): array
     {
-        $table = static::table(Sales::T_CUSTOMER);
-        if (!isset($table)) {
-            return ['rows' => [], 'search' => false];
-        }
-        $query = fn () => $table->getValueModel()->query();
-        // an encrypted name cannot be searched by a part of it
-        $searchable = !in_array('customer_name', EncryptedText::names($table), true);
-        $rows = $query()->orderBy('id')->limit($searchable ? self::ALL_CUSTOMERS + 1 : self::MAX_CHOICES)->get();
-        $search = $searchable && count($rows) > self::ALL_CUSTOMERS;
-        if ($search) {
-            $rows = $query()->orderByDesc('id')->limit(self::FEW_CUSTOMERS)->get();
-        }
-        $customers = [];
-        // the one chosen, also when it is not among them
-        $first = is_numeric($chosen) ? $query()->find((int) $chosen) : null;
-        if ($first instanceof CustomValue) {
-            $customers[$first->id] = $first;
-        }
-        foreach ($rows as $row) {
-            $customers[$row->id] = $row;
-        }
-        if (!$search) {
-            ksort($customers);
+        $found = static::some(static::table(Sales::T_CUSTOMER), ['customer_name'], is_scalar($chosen) ? [$chosen] : []);
+
+        $rows = $found['chosen'] + $found['rows'];
+        if (!$found['search']) {
+            ksort($rows);
         }
 
-        return ['rows' => array_values(array_map([static::class, 'customerRow'], $customers)), 'search' => $search];
+        return ['rows' => array_values(array_map([static::class, 'customerRow'], $rows)), 'search' => $found['search']];
     }
 
     /**
-     * The customers of a name, as Exment searches the table by words (its columns, and the setting
-     * of the site: from the beginning of the text, or any part of it), the ones the user may see.
+     * The items in use to choose from, the same way, and the names of the ones the lines have
+     * (also when they are not in use any more, or not among those to choose from).
+     *
+     * @param array<int, mixed> $chosen the ids of the items of the lines
+     * @return array{rows: array<int, array<string, string>>, search: bool, chosen: array<string, string>}
+     */
+    public static function items(array $chosen = []): array
+    {
+        $found = static::some(static::table(Sales::T_ITEM), ['item_code', 'item_name'], $chosen);
+        $names = [];
+        foreach ($found['chosen'] as $id => $item) {
+            $names[strval($id)] = static::itemRow($item)['label'];
+        }
+
+        return ['rows' => array_values(array_map([static::class, 'itemRow'], array_filter($found['rows'], [static::class, 'inUse']))), 'search' => $found['search'], 'chosen' => $names];
+    }
+
+    /**
+     * The customers of a name, the ones the user may see.
      *
      * @return array{rows: array<int, array<string, string>>, more: bool} more: there are others
      */
     public static function findCustomers(string $words): array
     {
+        $found = static::search(static::table(Sales::T_CUSTOMER), ['customer_name'], $words);
+
+        return ['rows' => array_map([static::class, 'customerRow'], $found['rows']), 'more' => $found['more']];
+    }
+
+    /**
+     * The items in use of a code or a name.
+     *
+     * @return array{rows: array<int, array<string, string>>, more: bool}
+     */
+    public static function findItems(string $words): array
+    {
+        $found = static::search(static::table(Sales::T_ITEM), ['item_code', 'item_name'], $words, [static::class, 'inUse']);
+
+        return ['rows' => array_map([static::class, 'itemRow'], $found['rows']), 'more' => $found['more']];
+    }
+
+    /**
+     * The records of a table for the form: all of them in their order, or, when they are many, the newest ones and a search.
+     *
+     * @param array<int, string> $names the columns searched
+     * @param array<int, mixed> $chosen ids
+     * @return array{rows: array<int, CustomValue>, chosen: array<int, CustomValue>, search: bool} by id; chosen: the ones of $chosen the user may see
+     */
+    protected static function some(?CustomTable $table, array $names, array $chosen): array
+    {
+        if (!isset($table)) {
+            return ['rows' => [], 'chosen' => [], 'search' => false];
+        }
+        $query = fn () => $table->getValueModel()->query();
+        $byId = function ($values): array {
+            $rows = [];
+            foreach ($values as $value) {
+                $rows[$value->id] = $value;
+            }
+
+            return $rows;
+        };
+        $searchable = count(array_intersect($names, array_keys(static::searched($table, $names)))) === count($names);
+        $rows = $byId($query()->orderBy('id')->limit($searchable ? self::ALL_CHOICES + 1 : self::MAX_CHOICES)->get());
+        $search = $searchable && count($rows) > self::ALL_CHOICES;
+        if ($search) {
+            $rows = $byId($query()->orderByDesc('id')->limit(self::FEW_CHOICES)->get());
+        }
+        $ids = array_values(array_unique(array_map('intval', array_filter($chosen, 'is_numeric'))));
+
+        return ['rows' => $rows, 'chosen' => $ids === [] ? [] : $byId($query()->whereIn('id', $ids)->get()), 'search' => $search];
+    }
+
+    /**
+     * The columns a search by words reads: the ones of the table's own search, and $names. Not one
+     * the site keeps without an index (Exment searches the index), nor an encrypted one (a part of
+     * it finds nothing).
+     *
+     * @param array<int, string> $names
+     * @return array<string, mixed> by name (CustomColumn)
+     */
+    protected static function searched(CustomTable $table, array $names): array
+    {
+        $columns = [];
+        foreach ($table->custom_columns as $column) {
+            if (boolval($column->index_enabled) && (in_array($column->column_name, $names, true) || boolval($column->getOption('freeword_search')))) {
+                $columns[$column->column_name] = $column;
+            }
+        }
+
+        return array_diff_key($columns, array_flip(EncryptedText::names($table)));
+    }
+
+    /**
+     * Records by words, as the search box of Exment's list: the columns the table searches by words
+     * and $names, from the beginning of the text or any part of it (the setting of the site), the
+     * records the user may see, in the order of their ids.
+     *
+     * @param array<int, string> $names
+     * @param callable|null $keep which of them
+     * @return array{rows: array<int, CustomValue>, more: bool}
+     */
+    protected static function search(?CustomTable $table, array $names, string $words, ?callable $keep = null): array
+    {
         $words = trim(mb_substr($words, 0, 100));
-        $table = static::table(Sales::T_CUSTOMER);
         if ($words === '' || !isset($table)) {
             return ['rows' => [], 'more' => false];
         }
-        $found = [];
-        foreach ($table->searchValue($words, ['maxCount' => self::FEW_CUSTOMERS + 1]) ?? [] as $customer) {
-            $found[] = static::customerRow($customer);
+        $columns = array_values(static::searched($table, $names));
+        if ($columns === []) {
+            return ['rows' => [], 'more' => false];
+        }
+        $rows = [];
+        $size = 100;
+        for ($from = 0; $from < self::MAX_SEARCHED && count($rows) <= self::FEW_CHOICES; $from += $size) {
+            $query = $table->getValueModel()->query();
+            $table->getValueModel()->setSearchQueryOrWhere($query, $words, ['searchColumns' => $columns]);
+            $values = $query->orderBy('id')->offset($from)->limit($size)->get();
+            foreach ($values as $value) {
+                if ($keep === null || $keep($value)) {
+                    $rows[] = $value;
+                }
+            }
+            if (count($values) < $size) {
+                break;
+            }
         }
 
-        return ['rows' => array_slice($found, 0, self::FEW_CUSTOMERS), 'more' => count($found) > self::FEW_CUSTOMERS];
+        return ['rows' => array_slice($rows, 0, self::FEW_CHOICES), 'more' => count($rows) > self::FEW_CHOICES];
     }
 
     /**
@@ -282,38 +378,30 @@ class Editor
         ];
     }
 
-    /**
-     * The customers the user may see (with their billing terms) and the items in use.
-     *
-     * @param mixed $customer the id of the customer of the document
-     * @return array{customers: array{rows: array<int, array<string, string>>, search: bool}, items: array<int, array<string, mixed>>}
-     */
-    public static function choices($customer = null): array
+    protected static function inUse(CustomValue $item): bool
     {
-        $items = [];
-        $table = static::table(Sales::T_ITEM);
-        if (isset($table)) {
-            foreach ($table->getValueModel()->query()->orderBy('id')->limit(self::MAX_CHOICES)->get() as $item) {
-                if ($item->getValue('active') !== null && !boolval($item->getValue('active'))) {
-                    continue;
-                }
-                // what goes into a line: nothing rather than a masked text
-                $shown = EncryptedText::of($item);
-                $line = array_diff_key($shown, array_flip(EncryptedText::names($table)));
-                $items[] = [
-                    'id' => $item->id,
-                    'code' => strval($shown['item_code'] ?? ''),
-                    'name' => strval($shown['item_name'] ?? ''),
-                    'line_code' => strval($line['item_code'] ?? ''),
-                    'line_name' => strval($line['item_name'] ?? ''),
-                    'unit' => strval($line['unit'] ?? ''),
-                    'price' => strval($item->getValue('unit_price') ?? ''),
-                    'rate' => strval($item->getValue('tax_rate') ?? '10'),
-                ];
-            }
-        }
+        return $item->getValue('active') === null || boolval($item->getValue('active'));
+    }
 
-        return ['customers' => static::customers($customer), 'items' => $items];
+    /**
+     * An item: how it is shown, and what goes into a line (nothing rather than a masked text).
+     *
+     * @return array<string, string>
+     */
+    protected static function itemRow(CustomValue $item): array
+    {
+        $shown = EncryptedText::of($item);
+        $line = array_diff_key($shown, array_flip(EncryptedText::names($item->custom_table)));
+
+        return [
+            'id' => strval($item->id),
+            'label' => trim(strval($shown['item_code'] ?? '') . ' ' . strval($shown['item_name'] ?? '')),
+            'line_code' => strval($line['item_code'] ?? ''),
+            'line_name' => strval($line['item_name'] ?? ''),
+            'unit' => strval($line['unit'] ?? ''),
+            'price' => strval($item->getValue('unit_price') ?? ''),
+            'rate' => strval($item->getValue('tax_rate') ?? '10'),
+        ];
     }
 
     /**

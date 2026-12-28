@@ -129,4 +129,12 @@ return [
         'none' => 'No customer was found.',
         'error' => 'The search failed. Please try again.',
     ],
+    // the item of a line
+    'item' => [
+        'search' => 'Search by code or name',
+        'recent' => 'The newest items are shown. Search for the others in the box above.',
+        'none_chosen' => '(no item)',
+        'none' => 'No item was found.',
+        'other' => '(an item you cannot see)',
+    ],
 ];

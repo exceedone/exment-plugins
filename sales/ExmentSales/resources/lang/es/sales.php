@@ -129,4 +129,12 @@ return [
         'none' => 'No se encontró ningún cliente.',
         'error' => 'La búsqueda falló. Inténtelo de nuevo.',
     ],
+    // the item of a line
+    'item' => [
+        'search' => 'Buscar por código o nombre',
+        'recent' => 'Se muestran los artículos más recientes. Busque los demás en el cuadro de arriba.',
+        'none_chosen' => '(sin artículo)',
+        'none' => 'No se encontró ningún artículo.',
+        'other' => '(un artículo que no puede ver)',
+    ],
 ];

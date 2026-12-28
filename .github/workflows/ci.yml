@@ -521,8 +521,8 @@ jobs:
         run: php sales/tools/test-editor.php
       - name: Document list and merge (Sales)
         run: php sales/tools/test-list.php
-      - name: Customers to choose from (Sales)
-        run: php sales/tools/test-customers.php
+      - name: Customers and items to choose from (Sales)
+        run: php sales/tools/test-choices.php
       # ExmentMisoca: the API of Misoca against a fake one (https://misoca.invalid: no real call),
       # and Misoca's data as the values of the sales pack
       - name: Misoca API (Misoca)

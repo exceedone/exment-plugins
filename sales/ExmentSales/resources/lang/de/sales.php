@@ -129,4 +129,12 @@ return [
         'none' => 'Kein Kunde gefunden.',
         'error' => 'Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
     ],
+    // the item of a line
+    'item' => [
+        'search' => 'Nach Code oder Name suchen',
+        'recent' => 'Die neuesten Artikel werden angezeigt. Andere Artikel suchen Sie im Feld oben.',
+        'none_chosen' => '(kein Artikel)',
+        'none' => 'Kein Artikel gefunden.',
+        'other' => '(ein Artikel, den Sie nicht sehen können)',
+    ],
 ];

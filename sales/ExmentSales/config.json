@@ -59,6 +59,11 @@
             "function": "customers"
         },
         {
+            "method": "get",
+            "uri": "items",
+            "function": "items"
+        },
+        {
             "method": "post",
             "uri": "bulk/{kind}",
             "function": "bulk"

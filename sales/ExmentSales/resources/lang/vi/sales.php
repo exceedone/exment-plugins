@@ -129,4 +129,12 @@ return [
         'none' => 'Không tìm thấy khách hàng nào.',
         'error' => 'Không tìm được. Vui lòng thử lại.',
     ],
+    // the item of a line
+    'item' => [
+        'search' => 'Tìm theo mã hoặc tên',
+        'recent' => 'Đang hiển thị các mặt hàng mới nhất. Hãy tìm mặt hàng khác ở ô phía trên.',
+        'none_chosen' => '(không chọn mặt hàng)',
+        'none' => 'Không tìm thấy mặt hàng nào.',
+        'other' => '(mặt hàng không hiển thị được)',
+    ],
 ];
