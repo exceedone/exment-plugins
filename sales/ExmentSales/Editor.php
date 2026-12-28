@@ -77,14 +77,9 @@ class Editor
         $header = [];
         $columns = array_merge(['customer', 'note', $kind['date']], $kind['dates'], $kind['more'], array_filter([$kind['subject']]),
             $kind['lines'] === null ? ['amount', 'receipt_for'] : []);
+        $targets = isset($value) ? static::targets($kind['table']) : [];
         foreach ($columns as $column) {
-            $raw = isset($value) ? $value->getValue($column) : null;
-            if ($raw instanceof CustomValue) {
-                $raw = $raw->id;
-            } elseif ($raw instanceof \DateTimeInterface) {
-                $raw = $raw->format('Y-m-d');
-            }
-            $header[$column] = is_scalar($raw) ? strval($raw) : null;
+            $header[$column] = isset($value) ? static::plain($value, $column, $targets) : null;
         }
         if (!isset($value)) {
             $header[$kind['date']] = date('Y-m-d');
@@ -95,11 +90,11 @@ class Editor
             $lineTable = static::table($kind['lines']);
             $rows = isset($lineTable) ? $lineTable->getValueModel()->query()
                 ->where('parent_id', $value->id)->where('parent_type', $kind['table'])->get() : collect();
+            $targets = static::targets($kind['lines']);
             foreach ($rows as $row) {
                 $line = ['id' => $row->id];
                 foreach (array_merge(Sales::LINE_COLUMNS, ['sort_no']) as $column) {
-                    $raw = $row->getValue($column);
-                    $line[$column] = $raw instanceof CustomValue ? $raw->id : (is_scalar($raw) ? strval($raw) : null);
+                    $line[$column] = static::plain($row, $column, $targets);
                 }
                 $lines[] = $line;
             }
@@ -114,8 +109,67 @@ class Editor
     }
 
     /**
+     * A value as the form has it: a record selected by its id, a date as text. A record the user does not
+     * see is empty: Exment gives a text in its place, which is not a value of the column.
+     *
+     * @param array<string, string> $targets the columns of the table that select a record (targets())
+     */
+    protected static function plain(CustomValue $row, string $column, array $targets): ?string
+    {
+        $raw = $row->getValue($column);
+        if ($raw instanceof CustomValue) {
+            return strval($raw->id);
+        }
+        if (isset($targets[$column])) {
+            return null;
+        }
+        if ($raw instanceof \DateTimeInterface) {
+            return $raw->format('Y-m-d');
+        }
+
+        return is_scalar($raw) ? strval($raw) : null;
+    }
+
+    /**
+     * The columns that select a record, though the form shows none: one the user does not see, or that is not there any more.
+     *
+     * @param array<string, string> $targets the columns of the table that select a record (targets())
+     * @return array<int, string>
+     */
+    protected static function unseen(CustomValue $row, array $targets): array
+    {
+        $stored = is_array($row->value) ? $row->value : [];
+
+        return array_values(array_filter(array_keys($targets), fn ($column) => !in_array($stored[$column] ?? null, [null, '', []], true)
+            && !$row->getValue($column) instanceof CustomValue));
+    }
+
+    /**
+     * What a form sent back, with an id or nothing in the columns that select a record; one the form
+     * could not show (unseen()) and that is still empty stays as it is.
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, string> $targets the columns of the table that select a record (targets())
+     * @return array<string, mixed>
+     */
+    protected static function keepUnseen(CustomValue $row, array $values, array $targets): array
+    {
+        foreach (array_intersect_key($values, $targets) as $column => $id) {
+            $values[$column] = is_scalar($id) && ctype_digit(strval($id)) ? $id : null;
+        }
+        foreach (static::unseen($row, $targets) as $column) {
+            if (!isset($values[$column])) {
+                unset($values[$column]);
+            }
+        }
+
+        return $values;
+    }
+
+    /**
      * values() for the form: an encrypted column is empty, with the masked value beside it ("masked": the
-     * placeholder); left empty, it stays as it is (save()).
+     * placeholder); left empty, it stays as it is (save()). So does a record the user does not see, with
+     * words that say so in place of its number.
      *
      * @param array<string, mixed> $kind
      * @return array{header: array<string, mixed>, lines: array<int, array<string, mixed>>, number: string|null, masked: array<string, string>}
@@ -124,8 +178,14 @@ class Editor
     {
         $values = static::values($kind, $value);
         [$values['header'], $masked] = static::blank(static::table($kind['table']), $values['header']);
+        $words = fn (array $columns): array => $columns === [] ? [] : array_fill_keys($columns, strval(exmtrans('common.message.notfound_or_deny')));
+        $masked += isset($value) ? $words(static::unseen($value, array_intersect_key(static::targets($kind['table']), $values['header']))) : [];
+        $lineTable = $values['lines'] !== [] ? static::table($kind['lines']) : null;
+        $targets = isset($lineTable) ? array_intersect_key(static::targets($kind['lines']), array_flip(Sales::LINE_COLUMNS)) : [];
+        $rows = $targets !== [] ? $lineTable->getValueModel()->query()->whereIn('id', array_column($values['lines'], 'id'))->get()->keyBy('id') : [];
         foreach ($values['lines'] as $i => $line) {
-            [$line, $line['masked']] = static::blank(static::table($kind['lines']), $line);
+            [$line, $line['masked']] = static::blank($lineTable, $line);
+            $line['masked'] += isset($rows[$line['id']]) ? $words(static::unseen($rows[$line['id']], $targets)) : [];
             $values['lines'][$i] = $line;
         }
 
@@ -295,7 +355,7 @@ class Editor
 
         return \DB::transaction(function () use ($kind, $table, $value, $data) {
             $value ??= $table->getValueModel();
-            $value->setValue(EncryptedText::changed($value, $data['header']));
+            $value->setValue(static::keepUnseen($value, EncryptedText::changed($value, $data['header']), static::targets($kind['table'])));
             $value->save();
 
             if ($kind['lines'] !== null) {
@@ -304,6 +364,7 @@ class Editor
                     throw new \RuntimeException('no table of the lines');
                 }
                 $kept = [];
+                $targets = static::targets($kind['lines']);
                 foreach ($data['lines'] as $index => $line) {
                     $row = null;
                     if (isset($line['id'])) {
@@ -314,7 +375,7 @@ class Editor
                         $row->parent_id = $value->id;
                         $row->parent_type = $kind['table'];
                     }
-                    $row->setValue(EncryptedText::changed($row, array_intersect_key($line, array_flip(Sales::LINE_COLUMNS)) + ['sort_no' => $index + 1]));
+                    $row->setValue(static::keepUnseen($row, EncryptedText::changed($row, array_intersect_key($line, array_flip(Sales::LINE_COLUMNS)) + ['sort_no' => $index + 1]), $targets));
                     $row->save();
                     $kept[] = $row->id;
                 }

@@ -80,8 +80,8 @@
 
                 <div class="form-group mb-2">
                     <label for="sales-customer">{{ $label('customer') }} *</label>
-                    <select class="form-control form-select" id="sales-customer" name="header[customer]" required data-sales-value="customer">
-                        <option value="">{{ $Sales::trans('editor.choose') }}</option>
+                    <select class="form-control form-select" id="sales-customer" name="header[customer]" {{ isset($values['masked']['customer']) ? '' : 'required' }} data-sales-value="customer">
+                        <option value="">{{ $values['masked']['customer'] ?? $Sales::trans('editor.choose') }}</option>
                         @foreach($choices['customers'] as $customer)
                             <option value="{{ $customer['id'] }}" {{ (string) ($h['customer'] ?? '') === (string) $customer['id'] ? 'selected' : '' }}>{{ $customer['name'] }}</option>
                         @endforeach
@@ -130,7 +130,7 @@
                                 @endforeach
                             </select>
                         @else
-                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" data-sales-value="{{ $column }}">
+                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" placeholder="{{ $values['masked'][$column] ?? '' }}" data-sales-value="{{ $column }}">
                         @endif
                     </div>
                     @endforeach
@@ -274,7 +274,7 @@
         var hidden = input(base + '[id]', 'hidden', line.id || ''); tr.appendChild(hidden);
 
         var pick = document.createElement('select'); pick.className = 'form-control form-select input-sm form-control-sm'; pick.name = base + '[item]';
-        pick.appendChild(option('', data.words.choose, !line.item));
+        pick.appendChild(option('', (line.masked || {}).item || data.words.choose, !line.item));
         data.items.forEach(function (it) { pick.appendChild(option(it.id, (it.code ? it.code + ' ' : '') + it.name, String(line.item || '') === String(it.id))); });
         var td = cell('sales-more'); td.appendChild(pick); tr.appendChild(td);
         td = cell('sales-more'); td.appendChild(input(base + '[item_code]', 'text', line.item_code, { maxlength: 256, placeholder: (line.masked || {}).item_code || '' })); tr.appendChild(td);
