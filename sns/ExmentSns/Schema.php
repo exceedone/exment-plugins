@@ -236,7 +236,7 @@ class Schema
             if ($keys > 0) {
                 $steps[] = Lang::t('setup.step_keys', ['count' => $keys]);
             }
-            Menu::ensure();
+            Menu::ensure(true);
 
             Sns::patchState(['installed' => true, 'schema_version' => static::VERSION, 'installed_at' => date('Y-m-d H:i:s')]);
 
