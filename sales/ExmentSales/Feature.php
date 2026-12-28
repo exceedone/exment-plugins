@@ -18,7 +18,10 @@ class Feature
 
     const CORE = '\\Exceedone\\Exment\\Services\\Features';
 
-    /** Before this day the plugin had no row in Feature management: its screens were always there. */
+    /**
+     * Before this day the plugin had no row in Feature management: its screens were always there.
+     * Set it to the day of the first release with the row.
+     */
     const ROW_SINCE = '2026-12-30';
 
     public static function available(): bool
@@ -64,7 +67,9 @@ class Feature
         if (!static::available()) {
             return;
         }
-        $created = substr(strval($plugin->created_at ?? ''), 0, 10);
+        // a date as a text has the form the site chose for its dates (2026年12月10日)
+        $created = $plugin->created_at instanceof \DateTimeInterface
+            ? $plugin->created_at->format('Y-m-d') : substr(strval($plugin->created_at ?? ''), 0, 10);
         $core = static::CORE;
         if ($created === '' || $created >= static::ROW_SINCE || array_key_exists(static::APP, $core::settings())) {
             return;

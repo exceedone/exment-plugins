@@ -49,6 +49,8 @@ parameters:
             - ../../freee/tools/test-item-by-name.php
             # ExmentSns's tests: a store in memory, a fake LINE and a stand-in of Features
             - ../../sns/tools
+            # Sales' test of its row in Feature management (a stand-in of Features)
+            - ../../sales/tools/test-feature.php
     bootstrapFiles:
         - bootstrap.php
     # The baseline may list files that a branch does not have yet.

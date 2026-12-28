@@ -60,6 +60,15 @@ namespace {
         }
     }
 
+    /** A date whose text has the form the site chose, as Exment sets it. */
+    class FakeDate extends DateTimeImmutable
+    {
+        public function __toString()
+        {
+            return $this->format('Y年n月j日');
+        }
+    }
+
     $fail = 0;
     $ok = function (bool $cond, string $label) use (&$fail) {
         echo ($cond ? 'ok   ' : 'FAIL ') . $label . "\n";
@@ -90,6 +99,11 @@ namespace {
     $kept = Features::$rows;
     $site($kept);
     $ok(!$request($before) && Features::$saves === 0, 'the version before and back again: what was chosen stays');
+
+    $site();
+    $ok($request(new FakePlugin(new FakeDate('2026-12-10 09:00:00'))), 'a site with its own form of dates: on after the update');
+    $site();
+    $ok(!$request(new FakePlugin(new FakeDate(Feature::ROW_SINCE . ' 09:00:00'))), 'and a new installation there: off');
 
     $site();
     $ok(!$request(new FakePlugin(Feature::ROW_SINCE . ' 00:00:00')) && Features::$saves === 0, 'a new installation: off at first');
