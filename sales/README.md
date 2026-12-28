@@ -42,6 +42,9 @@
 4. **発行元の設定** で、会社の名前・住所・登録番号・振込先・印影を入れます。
 5. このプラグインを入れて、**機能の管理** で「販売管理」を「使う」にします（はじめはオフで、オフの間は画面もメニューも出ません）。左のメニューに「販売管理」が出ます。URL は `/admin/plugins/exment_sales` です。
 
+- 前からこのプラグインを使っているサイトも、更新のあとは「使わない」から始まります。**機能の管理** で「販売管理」を「使う」にしてください。帳票のデータは変わりません。
+- 左のメニューに出したくないときは、メニューの管理で消さずに、**機能の管理** で「使わない」にしてください（画面も使えなくなります）。消しただけでは、しばらくすると、また出ます。
+
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・品名・件名・帳票の番号は、見分けられなくなるので暗号化しないでください。
 
 ## テスト
@@ -65,6 +68,8 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 
 - Exment 7.3.1 or later (the tables of the documents of the sales pack, and the document layouts)
 - Off at first: turn on "Sales management" in **Feature management**. While it is off there is no page and no menu; then "Sales management" is in the left menu.
+- A site that already uses the plugin also starts with it off after the update: turn "Sales management" on in **Feature management**. The documents do not change.
+- To take the entry out of the left menu, turn the feature off (its pages go too). An entry only deleted in the menu settings comes back after a while.
 - In development: the screen to write and change a document, and a list of the recent ones.
 
 ## The screen
