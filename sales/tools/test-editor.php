@@ -57,6 +57,11 @@ $check('a delivery note without an order: the note only', Sales::references(Sale
 $check('from an order: the order, its quote and its deal', Sales::references(Sales::KINDS['order'], ['quote_ref' => '3', 'deal' => '5'], 7) === ['order_ref' => 7, 'quote_ref' => '3', 'deal' => '5']);
 $check('from a quote: the quote and its deal', Sales::references(Sales::KINDS['quote'], ['deal' => '5'], 3) === ['quote_ref' => 3, 'deal' => '5']);
 
+$targets = ['order_ref' => 'sales_order', 'delivery_ref' => 'sales_delivery', 'quote_ref' => 'sales_customer', 'customer' => 'sales_customer'];
+$check('only into a column that selects the same table (not a text, a number, another table, a column that is not there)',
+    Sales::fitting(['order_ref' => 7, 'delivery_ref' => 12, 'quote_ref' => 3, 'deal' => 5], $targets) === ['order_ref' => 7, 'delivery_ref' => 12]
+    && Sales::fitting(['order_ref' => 7], []) === []);
+
 // the words: the same keys in ja and en
 $ja = require $dir . '/resources/lang/ja/sales.php';
 $en = require $dir . '/resources/lang/en/sales.php';

@@ -278,7 +278,7 @@ class Actions
         ];
         // delivery notes of one order: the order, as an invoice made from one of them has it
         if (($order = Merge::order($data)) !== null) {
-            $header['order_ref'] = $order;
+            $header += Editor::fitting(['order_ref' => $order], $kind['table']);
         }
 
         return Editor::save(Sales::KINDS['invoice'], null, ['header' => $header, 'lines' => Merge::lines($data, Sales::trans('merge.heading', [], $locale))]);

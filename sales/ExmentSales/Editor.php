@@ -330,6 +330,40 @@ class Editor
     }
 
     /**
+     * The references an invoice can keep: those whose column of the invoices selects a record of
+     * the table meant. A site may have a column of its own of the same name (a text, a number).
+     *
+     * @param array<string, mixed> $references column => id
+     * @param string $from the table of the document they were read from: its own columns must select the same tables (its own id is not read from one)
+     * @return array<string, mixed>
+     */
+    public static function fitting(array $references, string $from): array
+    {
+        $own = array_intersect_key($references, array_flip(array_keys(Sales::REFERENCES, $from, true)));
+        $read = Sales::fitting(array_diff_key($references, $own), static::targets($from));
+
+        return Sales::fitting($own + $read, static::targets(Sales::KINDS['invoice']['table']));
+    }
+
+    /**
+     * The columns of a table that select a record: column => the name of the table selected.
+     *
+     * @return array<string, string>
+     */
+    protected static function targets(string $tableName): array
+    {
+        $targets = [];
+        foreach (static::table($tableName)->custom_columns ?? [] as $column) {
+            if (strval($column->column_type) === 'select_table') {
+                $target = \Exceedone\Exment\Model\CustomTable::getEloquent($column->getOption('select_target_table'));
+                $targets[strval($column->column_name)] = strval($target->table_name ?? '');
+            }
+        }
+
+        return $targets;
+    }
+
+    /**
      * A new invoice from a document (a quote, an order, a delivery note): its customer, subject,
      * note and lines; the invoice date today. Saved as a draft for the user to check.
      *
@@ -345,7 +379,7 @@ class Editor
             'note' => $values['header']['note'] ?? null,
             'invoice_date' => date('Y-m-d'),
             'status' => 'draft',
-        ] + Sales::references($kind, $values['header'], $source->id);
+        ] + static::fitting(Sales::references($kind, $values['header'], $source->id), $kind['table']);
         $lines = array_map(function ($line) {
             unset($line['id'], $line['sort_no']);
             return $line;

@@ -44,6 +44,9 @@ class Sales
     /** the columns of a line shown with "more" (くわしく) */
     const LINE_MORE = ['item_code', 'line_type', 'note'];
 
+    /** the columns of where a document comes from, and the tables they select */
+    const REFERENCES = ['quote_ref' => 'sales_quote', 'order_ref' => 'sales_order', 'delivery_ref' => 'sales_delivery', 'deal' => 'sales_deal'];
+
     /** the columns a copy to an invoice takes from the document (besides the customer and the lines) */
     const COPIED = ['subject', 'note'];
 
@@ -102,8 +105,8 @@ class Sales
      */
     public static function references(array $kind, array $header, $id): array
     {
-        $self = ['sales_quote' => 'quote_ref', 'sales_order' => 'order_ref', 'sales_delivery' => 'delivery_ref'];
-        $references = isset($self[$kind['table']]) ? [$self[$kind['table']] => $id] : [];
+        $self = array_search($kind['table'], self::REFERENCES, true);
+        $references = is_string($self) ? [$self => $id] : [];
         foreach (['quote_ref', 'order_ref', 'deal'] as $column) {
             if (!isset($references[$column]) && !in_array($header[$column] ?? null, [null, ''], true)) {
                 $references[$column] = $header[$column];
@@ -111,6 +114,18 @@ class Sales
         }
 
         return $references;
+    }
+
+    /**
+     * The references whose column selects a record of the table meant.
+     *
+     * @param array<string, mixed> $references column => id
+     * @param array<string, string> $targets the columns that select a record: column => its table
+     * @return array<string, mixed>
+     */
+    public static function fitting(array $references, array $targets): array
+    {
+        return array_filter($references, fn ($column) => isset(self::REFERENCES[$column]) && ($targets[$column] ?? null) === self::REFERENCES[$column], ARRAY_FILTER_USE_KEY);
     }
 
     /**
