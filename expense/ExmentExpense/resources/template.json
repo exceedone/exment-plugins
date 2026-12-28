@@ -1,0 +1,32 @@
+{
+    "_": "Where the values of a claim go in template.xlsx, the Excel form. Another form takes its place without a change of the code: put the file there, write its cells here (leave out the name of a value it has no cell for; without account_name or items, the 科目 the form cannot look up are written as text), then open an exported claim in Excel to look at it. Take real names and amounts out of a form first: this file is given to everybody.",
+    "cells": {
+        "company": "D3",
+        "user": "D5",
+        "apply_date": "J5",
+        "approver": "D7",
+        "note": "A128"
+    },
+    "first_row": 10,
+    "lines": 118,
+    "lines_of_a_page": 18,
+    "columns": {
+        "use_date": "B",
+        "account_no": "C",
+        "account_name": "D",
+        "project": "E",
+        "content": "I",
+        "amount": "L",
+        "invoice_no": "M",
+        "receipt": "N",
+        "invoice": "U",
+        "tax_rate": "V"
+    },
+    "items": {
+        "sheet": "経費項目",
+        "first_row": 2,
+        "last_row": 60,
+        "no": "A",
+        "name": "B"
+    }
+}
