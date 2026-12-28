@@ -9,3 +9,5 @@ parameters:
         analyseAndScan:
             # the plugin type "column" (PluginColumnBase)
             - ../../column-color
+            # needs Exment 8.0 (the AI-OCR, the board queries)
+            - ../../expense

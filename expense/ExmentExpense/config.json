@@ -1,0 +1,60 @@
+{
+    "plugin_name": "ExmentExpense",
+    "uuid": "519e838d-f28d-4757-81b0-b87b6afa8a52",
+    "plugin_view_name": "Exment Plugin Expense（経費精算）",
+    "plugin_view_name_en": "Exment Plugin Expense (Expense claims)",
+    "description": "経費精算の画面。Exment の申請パックの経費精算の上で、明細の入力、領収書の読み取り（AI-OCR）、カメラでの撮影、前月から複写、月の明細をまとめて編集、領収書の参照、集計、Excel の出力を使えるようにします。申請と承認は Exment のワークフローのままです。",
+    "description_en": "Screens for expense claims, on the request pack of Exment: entering the lines, reading receipts (AI-OCR), taking a photo, copying the month before, editing a month at once, looking through the receipts, the summary and the Excel file. Submitting and approving stay the workflow of Exment.",
+    "author": "株式会社エクシード・ワン",
+    "version": "1.0.0",
+    "plugin_type": "page,event",
+    "event_triggers": [
+        "workflow_action_executing",
+        "saving"
+    ],
+    "target_tables": "request_expense,request_expense_detail",
+    "uri": "exment_expense",
+    "icon": "fa-jpy",
+    "exment_requires": ">=8.0.0",
+    "requirement": [
+        {
+            "class": "Exceedone\\Exment\\Services\\BoardQuery",
+            "composer": "exceedone/exment:>=8.0.0"
+        }
+    ],
+    "storage_column_ready": true,
+    "storage_physical_only_ready": true,
+    "route": [
+        { "uri": "", "method": "get", "function": "index" },
+        { "uri": "new", "method": "get", "function": "create" },
+        { "uri": "summary", "method": "get", "function": "summary" },
+        { "uri": "setup", "method": "get", "function": "setup" },
+        { "uri": "setup", "method": "post", "function": "runSetup" },
+        { "uri": "setup/label", "method": "post", "function": "saveProjectLabel" },
+        { "uri": "list", "method": "get", "function": "claims" },
+        { "uri": "sums", "method": "get", "function": "sums" },
+        { "uri": "sources", "method": "get", "function": "sources" },
+        { "uri": "sources/{id}", "method": "get", "function": "sourceRows" },
+        { "uri": "ocr", "method": "post", "function": "ocr" },
+        { "uri": "ocr/{id}", "method": "get", "function": "ocrAnswer" },
+        { "uri": "claim", "method": "post", "function": "store" },
+        { "uri": "claim/{id}", "method": "get", "function": "edit" },
+        { "uri": "claim/{id}", "method": "post", "function": "update" },
+        { "uri": "claim/{id}/data", "method": "get", "function": "data" },
+        { "uri": "claim/{id}/approvers", "method": "get", "function": "approvers" },
+        { "uri": "claim/{id}/bulk", "method": "get", "function": "bulk" },
+        { "uri": "month", "method": "post", "function": "saveMonth" },
+        { "uri": "claim/{id}/photo", "method": "post", "function": "addPhoto" },
+        { "uri": "claim/{id}/action", "method": "post", "function": "action" },
+        { "uri": "claim/{id}/excel", "method": "get", "function": "excel" },
+        { "uri": "claim/{id}/receipts", "method": "get", "function": "receipts" },
+        { "uri": "claim/{id}/receipts/{detail}", "method": "get", "function": "receipts" },
+        { "uri": "claim/{id}/detail/{detail}", "method": "post", "function": "updateDetail" },
+        { "uri": "claim/{id}/file/{detail}", "method": "get", "function": "receiptFile" },
+        { "uri": "claim/{id}/file/{detail}", "method": "post", "function": "uploadReceipt" },
+        { "uri": "claim/{id}/file/{detail}", "method": "delete", "function": "deleteReceipt" },
+        { "uri": "claim/{id}/evidence/{detail}", "method": "get", "function": "evidenceFile" },
+        { "uri": "claim/{id}/evidence/{detail}", "method": "post", "function": "uploadEvidence" },
+        { "uri": "claim/{id}/evidence/{detail}", "method": "delete", "function": "deleteEvidence" }
+    ]
+}
