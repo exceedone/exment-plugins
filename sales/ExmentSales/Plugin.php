@@ -34,6 +34,7 @@ class Plugin extends PluginPageBase
         static::$registered = true;
         try {
             Feature::register($plugin);
+            Feature::keepOn($plugin);
         } catch (\Throwable $e) {
             \Log::error('ExmentSales could not register its feature: ' . $e->getMessage());
         }

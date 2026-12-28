@@ -23,7 +23,7 @@ namespace {
     {
         public static function table($name)
         {
-            return new FakeQuery();
+            return new FakeQuery($name);
         }
 
         public static function connection()
@@ -39,6 +39,13 @@ namespace {
     class FakeQuery
     {
         protected $where = [];
+
+        protected $table;
+
+        public function __construct($table = '')
+        {
+            $this->table = $table;
+        }
 
         public function where($k, $v)
         {
@@ -70,6 +77,12 @@ namespace {
 
         public function update(array $values)
         {
+            if ($this->table === 'plugins') {
+                // what the app keeps in its own row
+                $GLOBALS['t']['kept'][] = $values;
+
+                return 1;
+            }
             $GLOBALS['t']['queries']++;
             $GLOBALS['t']['updates'][] = $values;
 
@@ -136,6 +149,7 @@ namespace {
         public $version = '1.0.0';
         public $updated_at = '2026-01-01 00:00:00';
         public $active_flg = 1;
+        public $custom_options = null;
 
         public function getFullPath($path = null)
         {
@@ -224,6 +238,7 @@ namespace {
         // the entry was taken away and the plugin installed again: made again
         $t['rows'] = [];
         $plugin->id = 8;
+        $plugin->custom_options = null;
         $menu::ensureOnce($plugin);
         $ok($t['inserted'] === 2, "$name: installed again: the entry is made again");
 
@@ -231,6 +246,7 @@ namespace {
         $t['hasTable'] = false;
         $t['rows'] = [];
         $plugin->id = 9;
+        $plugin->custom_options = null;
         $kept = count($t['cache']);
         $menu::ensureOnce($plugin);
         $ok(count($t['cache']) === $kept && $menu::ensure() === false, "$name: no menu table yet: not kept, the next request looks again");
@@ -249,6 +265,7 @@ namespace {
         // ("done") must not hide the new ensure() - the revision of the menu code is in the key
         $t = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0, 'updates' => []];
         $plugin->id = 20;
+        $plugin->custom_options = null;
         $menu::ensureOnce($plugin);
         $olds = defined($menu . '::OLD_NAMES') ? $menu::OLD_NAMES : [];
         $oldLang = array_key_first($olds);
@@ -282,6 +299,7 @@ namespace {
 
         // the names in each language: the entry made here has them (name_locale_<locale>)
         $t = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0, 'updates' => []];
+        $plugin->custom_options = null;
         $menu::ensure();
         $options = json_decode(strval($t['rows'][0]->options ?? ''), true);
         $ok(is_array($options) && ($options['name_locale_ja'] ?? '') !== '' && ($options['name_locale_en'] ?? '') !== '' && ($options['name_locale_vi'] ?? '') !== ''
@@ -327,10 +345,29 @@ namespace {
         $t['ensured'] = [];
         $t['rows'] = [];
         $t['inserted'] = 0;
+        $plugin->custom_options = null;
         $ok($menu::ensure() === true && $t['inserted'] === 0 && count($t['ensured']) === 1, "$name: on Exment 8.0 the entry is made by Exment");
         $e = $t['ensured'][0] ?? [];
         $ok(($e['menu_name'] ?? null) === $menu::MENU_NAME && ($e['names'] ?? null) == $names && ($e['plugin'] ?? null) === $plugin
             && ($e['menu'] ?? null) === ['group' => $menu::GROUP, 'icon' => $menu::ICON], "$name: with its menu_name, the names of each language, its group and icon");
+        // an entry an administrator deleted: not made again, by the plugin or by Exment (the apps that keep it)
+        if (defined($menu . '::ADDED')) {
+            foreach ([true, false] as $byExment) {
+                $t = ['queries' => 0, 'rows' => [], 'inserted' => 0, 'cache' => [], 'cacheFails' => false, 'hasTable' => true, 'cleared' => 0, 'updates' => [], 'kept' => [], 'ensure' => $byExment, 'ensured' => []];
+                $where = $byExment ? 'on Exment 8.0' : 'before Exment 8.0';
+                $plugin->custom_options = ['other' => 'x'];
+                $menu::ensure();
+                $kept = json_decode(strval($t['kept'][0]['custom_options'] ?? ''), true);
+                $ok(count($t['kept']) === 1 && ($kept[$menu::ADDED] ?? null) === 1 && ($kept['other'] ?? null) === 'x', "$name: $where, that the entry was made is kept beside the other options");
+                $made = $t['inserted'] + count($t['ensured']);
+                $t['rows'] = [];
+                $t['cache'] = [];
+                $menu::ensureOnce($plugin);
+                $plugin->version .= '.1';
+                $menu::ensureOnce($plugin);
+                $ok($made === 1 && $t['inserted'] + count($t['ensured']) === 1 && count($t['kept']) === 1, "$name: $where, an entry deleted does not come back, after an update either");
+            }
+        }
         $t['ensure'] = false;
     }
 
