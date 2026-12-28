@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '%1$s open / %2$s overdue',
     'hc_no_issue' => 'This issue cannot be displayed',
     'ms_left' => '%s days left',
+    'ms_over' => '%s days overdue',
     'unit_cnt' => ' items',
     'unit_day' => 'days',
     'sep_dot' => ', ',

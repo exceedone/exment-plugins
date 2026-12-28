@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '%1$s offen / %2$s überfällig',
     'hc_no_issue' => 'Dieses Ticket kann nicht angezeigt werden',
     'ms_left' => 'Noch %s Tage',
+    'ms_over' => '%s Tage überfällig',
     'unit_cnt' => ' Einträge',
     'unit_day' => 'Tage',
     'sep_dot' => ', ',

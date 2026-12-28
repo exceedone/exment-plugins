@@ -6,7 +6,7 @@
         'period', 'pm', 'add_issue',
         'stat_all', 'stat_open', 'stat_overdue', 'stat_soon',
         'status_box', 'ms_box', 'members_box', 'feed_box',
-        'role_pm', 'role_member', 'role_viewer', 'ms_left', 'unit_cnt', 'unit_day', 'sep_dot',
+        'role_pm', 'role_member', 'role_viewer', 'ms_left', 'ms_over', 'unit_cnt', 'unit_day', 'sep_dot',
         'hc_loading', 'hc_fail', 'hc_norole', 'hc_code', 'hc_orgs', 'hc_assigned',
         'hc_open_overdue', 'hc_no_issue',
         'feed_add', 'feed_chg', 'feed_cmt', 'feed_file', 'feed_wiki', 'feed_wiki_add', 'feed_project',

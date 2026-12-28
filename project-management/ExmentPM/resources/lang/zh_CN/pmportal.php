@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '未完成 %1$s 个 / 已逾期 %2$s 个',
     'hc_no_issue' => '无法显示此任务',
     'ms_left' => '剩余 %s 天',
+    'ms_over' => '已超期 %s 天',
     'unit_cnt' => ' 个',
     'unit_day' => '天',
     'sep_dot' => '、',

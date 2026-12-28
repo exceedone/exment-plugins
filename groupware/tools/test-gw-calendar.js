@@ -374,6 +374,12 @@ test('wide screens do not change: the buttons and the layer select stay 32px', (
     assert.ok(!topLevel['.gwcal .gwcal-rnav'] && !topLevel['.gwcal-rnav'], 'the rooms arrows have a rule outside the phone block');
 });
 
+test('an all-day event with no answer yet has its title in the ink, not white on the light box', () => {
+    const rule = (/\.gwcal-ev\.tentative\{([^}]*)\}/.exec(blade) || [])[1] || '';
+    assert.ok(/background:var\(--box\)/.test(rule) && /(^|;)color:var\(--ink\)/.test(rule), rule);
+    assert.ok(blade.indexOf('.gwcal-ev.tentative{') > blade.indexOf('.gwcal-ev.allday{'), 'after the rule of the all-day events');
+});
+
 if (failed) {
     console.log(failed + ' failed');
     process.exit(1);

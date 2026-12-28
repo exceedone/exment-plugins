@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '未完了 %1$s 件 / 期限超過 %2$s 件',
     'hc_no_issue' => 'この課題は表示できません',
     'ms_left' => '残%s日',
+    'ms_over' => '%s日超過',
     'unit_cnt' => '件',
     'unit_day' => '日',
     'sep_dot' => '・',

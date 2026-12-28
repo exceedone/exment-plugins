@@ -628,6 +628,10 @@ jobs:
       - name: Groupware chat (ExmentGroupware)
         run: php groupware/tools/test-chat-text.php
 
+      # the names lit in a message, one with a space whole
+      - name: Groupware chat names (ExmentGroupware)
+        run: node groupware/tools/test-gw-chat-names.js
+
       # the words of the groupware's screens in the user's language, and $t defined before its use
       - name: Groupware words (ExmentGroupware)
         run: php groupware/tools/test-gw-text.php

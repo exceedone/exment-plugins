@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '미완료 %1$s건 / 기한 초과 %2$s건',
     'hc_no_issue' => '이 이슈는 표시할 수 없습니다',
     'ms_left' => '%s일 남음',
+    'ms_over' => '%s일 초과',
     'unit_cnt' => ' 건',
     'unit_day' => '일',
     'sep_dot' => ', ',

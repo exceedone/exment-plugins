@@ -139,12 +139,24 @@ function name(id) { return (B.users || {})[id] || ''; }
 function fit() { var a = $('gwc-app'); var top = a.getBoundingClientRect().top; a.style.setProperty('--gwc-h', Math.max(420, window.innerHeight - top - 18) + 'px'); }
 window.addEventListener('resize', fit); fit();
 
+// "@名前" of the users, escaped as in the text: the longest name first (「山田 太郎」 before 「山田」), a name with a space whole
+var AT = null;
+function atNames() {
+    if (AT === null) {
+        var names = Object.keys(B.users || {}).map(function (id) { return String(B.users[id] || '').trim(); }).filter(Boolean)
+            .sort(function (a, b) { return b.length - a.length; })
+            .map(function (n) { return esc(n).replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&'); });
+        AT = names.length ? new RegExp('(^|\\s)@(' + names.join('|') + ')(?=$|[\\s、。,.:：!?！？])', 'g') : false;
+    }
+    return AT;
+}
 // the text of a message: escaped, then links, `code`, **bold**, and @names lit
 function textHtml(s) {
     var h = esc(s);
     h = h.replace(/`([^`\n]{1,200})`/g, '<code>$1</code>');
     h = h.replace(/\*\*([^*\n]{1,200})\*\*/g, '<b>$1</b>');
     h = h.replace(/(https?:\/\/[^\s<>"']{2,500})/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    if (h.indexOf('@') >= 0 && atNames()) { h = h.replace(atNames(), '$1<span class="at">@$2</span>'); }
     h = h.replace(/(^|\s)@(全員|all|[^\s@<>&]{1,40})/g, '$1<span class="at">@$2</span>');
     return h;
 }
