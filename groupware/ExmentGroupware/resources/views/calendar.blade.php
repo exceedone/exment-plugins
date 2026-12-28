@@ -35,7 +35,8 @@ var GWCAL_CFG = @json($cfg);
 .gwcal-ev .fa{flex:0 0 auto;font-size:10px;color:var(--faint)}
 .gwcal-ev.allday{background:var(--acc);color:#fff;border-left-color:var(--acc)}
 .gwcal-ev.allday .fa,.gwcal-ev.allday .tm{color:rgba(255,255,255,.8)}
-.gwcal-ev.tentative{background:var(--box);border:1px dashed var(--acc);border-left:3px solid var(--acc)}
+.gwcal-ev.tentative{background:var(--box);color:var(--ink);border:1px dashed var(--acc);border-left:3px solid var(--acc)}
+.gwcal-ev.tentative .fa,.gwcal-ev.tentative .tm{color:var(--sub)}
 .gwcal-ev.declined .ti{text-decoration:line-through;color:var(--faint)}
 .gwcal-ev.busy{background:var(--busy);border-left-color:#9aa1aa;color:#3d434b;cursor:default}
 .gwcal-ev.busy:hover{filter:none}

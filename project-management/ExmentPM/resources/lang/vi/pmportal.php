@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '%1$s đang mở / %2$s quá hạn',
     'hc_no_issue' => 'Không thể hiển thị vấn đề này',
     'ms_left' => 'Còn %s ngày',
+    'ms_over' => 'Quá hạn %s ngày',
     'unit_cnt' => ' mục',
     'unit_day' => 'ngày',
     'sep_dot' => ', ',

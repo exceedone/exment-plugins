@@ -273,6 +273,7 @@ return [
     'hc_open_overdue' => '%1$s abiertas / %2$s vencidas',
     'hc_no_issue' => 'Esta incidencia no se puede mostrar',
     'ms_left' => 'Quedan %s días',
+    'ms_over' => '%s días de retraso',
     'unit_cnt' => ' elementos',
     'unit_day' => 'días',
     'sep_dot' => ', ',

@@ -1737,11 +1737,11 @@ if (!all.length && !arN) { return; }
 done = { length: done.length + arN };
 all = { length: all.length + arN };
 var pct = Math.round(done.length * 100 / all.length);
-var left = m.due ? daysTo(m.due) : null;
+var left = m.due && done.length < all.length ? daysTo(m.due) : null;
 ms += '<div class="row"><span class="nm"><i class="fa fa-flag-checkered" style="color:#8e44ad;margin-right:6px;"></i>' + esc(m.l) + '</span>' +
 '<span class="bl-pbar"><i style="width:' + pct + '%"></i></span>' +
 '<span class="cnt">' + done.length + '/' + all.length + esc(L.unit_cnt) +
-(left !== null ? esc(L.sep_dot + fmt(L.ms_left, left)) : '') + '</span></div>';
+(left !== null ? esc(L.sep_dot + (left < 0 ? fmt(L.ms_over, -left) : fmt(L.ms_left, left))) : '') + '</span></div>';
 });
 document.getElementById('pp-ms').innerHTML = ms || ('<div style="color:var(--bl-faint);">' + esc(L.empty) + '</div>');
 var p = D.project;
