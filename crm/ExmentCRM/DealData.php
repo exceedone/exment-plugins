@@ -74,8 +74,8 @@ class DealData
             'deal' => $row + [
                 'customer_name' => $customers[strval($row['customer'] ?? '')] ?? '',
                 'owner_name' => $users[strval($row['owner'] ?? '')] ?? '',
-                'lost_reason' => strval(array_get((array) $deal->value, 'lost_reason') ?? ''),
-                'detail' => strval(array_get((array) $deal->value, 'detail') ?? ''),
+                'lost_reason' => strval(array_get(EncryptedText::of($deal), 'lost_reason') ?? ''),
+                'detail' => strval(array_get(EncryptedText::of($deal), 'detail') ?? ''),
             ],
             'timeline' => Deal::timeline($activities, $comments, $quotes, $contracts, array_values(array_unique($templates))),
             'quotes' => $quotes,
@@ -142,7 +142,7 @@ class DealData
         }
 
         return array_map(function ($row) use ($map) {
-            return ['id' => $row->id] + $map((array) $row->value);
+            return ['id' => $row->id] + $map(EncryptedText::of($row));
         }, $table->getValueModel()->query()->where($model->getQueryKey(), $dealId)->limit(static::LIMIT)->get()->all());
     }
 
@@ -155,7 +155,7 @@ class DealData
         }
 
         return array_map(function ($row) {
-            return ['id' => $row->id, 'text' => strval(array_get((array) $row->value, 'comment_detail') ?? ''), 'at' => strval($row->created_at), 'user' => $row->created_user_id];
+            return ['id' => $row->id, 'text' => strval(array_get(EncryptedText::of($row), 'comment_detail') ?? ''), 'at' => strval($row->created_at), 'user' => $row->created_user_id];
         }, $table->getValueModel()->query()->where('parent_type', Crm::T_DEAL)->where('parent_id', $dealId)->limit(static::LIMIT)->get()->all());
     }
 

@@ -32,6 +32,9 @@ kintone のアプリのレコードを、Exment のテーブルに決まった�
 An API token needs "View records" of its app (and the app is given in the app ids). The server must reach the kintone subdomain over https.
 API トークンには、そのアプリの「レコード閲覧」の権限が要ります（アプリの ID も入れてください）。サーバーから kintone のサブドメインに https でつながる必要があります。
 
+When records are sent to kintone, the values of encrypted columns that are mapped go to kintone in plain, not masked (their names are shown when a record is tried or sent).
+kintone へ送るとき、割り付けた「暗号化して保存」の列の値は、伏せ字ではなく、そのままの値で kintone に送ります（送るときと試すときに、その列の名前を出します）。
+
 ## Development / 開発
 
 `php kintone/tools/test-kintone-api.php` checks the calls of the kintone REST API with a fake kintone (CI runs it). There is no kintone tenant in the tests: try a kintone developer environment before a release.

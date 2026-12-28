@@ -84,7 +84,7 @@ class Pages
         }
         $out = [];
         foreach ($t->getValueModel()->query()->orderBy('id')->limit($limit)->get() as $m) {
-            $v = (array) $m->value;
+            $v = EncryptedText::of($m);
             $out[intval($m->id)] = strval($v['name'] ?? $v['subject'] ?? ('#' . $m->id));
         }
 
@@ -311,7 +311,7 @@ class Pages
                 $more = true;
                 break;
             }
-            $rows[] = $friend;
+            $rows[] = EncryptedText::masked($table, $friend);
         }
 
         return $this->page('friends', [
@@ -340,7 +340,7 @@ class Pages
         $scenarios = $this->names(Sns::T_SCENARIO);
 
         return $this->page('friend', [
-            'friend' => $friend,
+            'friend' => EncryptedText::masked(Sns::table(Sns::T_FRIEND), $friend),
             'account' => $store->account(intval($friend['account_id'])),
             'tags' => $this->names(Sns::T_TAG),
             'templates' => $this->names(Sns::T_TEMPLATE),
@@ -413,7 +413,7 @@ class Pages
         $store = $this->ctx()->store;
         $rows = [];
         foreach ($table->getValueModel()->query()->orderByDesc('id')->limit(100)->get() as $m) {
-            $rows[] = $store instanceof DbStore ? $store->toBroadcast($m) : [];
+            $rows[] = EncryptedText::masked($table, $store instanceof DbStore ? $store->toBroadcast($m) : []);
         }
 
         return $this->page('broadcasts', [
@@ -441,7 +441,7 @@ class Pages
             : null;
 
         return $this->page('broadcast', [
-            'b' => $b,
+            'b' => EncryptedText::masked(Sns::table(Sns::T_BROADCAST), $b),
             'account' => $account,
             'count' => count($who['friends']),
             'optedOut' => $who['opted_out'],

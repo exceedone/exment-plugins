@@ -1,6 +1,8 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
-@php($v = (array) $problem->value)
+@php($v = \App\Plugins\ExmentSupportDesk\EncryptedText::of($problem))
+{{-- the encrypted fields open empty, the masked value behind them; left empty, they stay as they are --}}
+@php($secret = array_filter(array_intersect_key($v, array_flip(\App\Plugins\ExmentSupportDesk\EncryptedText::names($problem->custom_table))), 'strlen'))
 @php($open = $tickets->filter(function ($t) use ($Its) { return in_array((string) array_get($t->value, 'status'), $Its::ACTIVE_STATUSES, true); })->count())
 <div class="sd sd-page">
 @include($Its::view('_nav'), ['tab' => 'problems'])
@@ -16,12 +18,12 @@
     <div class="sd-card">
         <h2><i class="fa fa-bug" aria-hidden="true"></i>{{ $T('v_problem.problems') }}</h2>
         <div class="sd-form-grid">
-            <label for="p-title">{{ $T('v_problem.subject') }}</label><input type="text" id="p-title" name="title" value="{{ $v['title'] ?? '' }}" maxlength="250" required>
+            <label for="p-title">{{ $T('v_problem.subject') }}</label><input type="text" id="p-title" name="title" value="{{ isset($secret['title']) ? '' : ($v['title'] ?? '') }}" maxlength="250" @if(isset($secret['title'])) placeholder="{{ $secret['title'] }}" @else required @endif>
             <label for="p-status">{{ $T('v_problem.status') }}</label><select id="p-status" name="status">@foreach($statuses as $k => $l)<option value="{{ $k }}" @selected(($v['status'] ?? '') === $k)>{{ $l }}</option>@endforeach</select>
-            <label for="p-desc" class="top">{{ $T('v_problem.what_happens') }}</label><textarea id="p-desc" name="description" style="min-height:70px">{{ $v['description'] ?? '' }}</textarea>
-            <label for="p-cause" class="top">{{ $T('v_problem.cause') }}</label><textarea id="p-cause" name="root_cause" style="min-height:70px">{{ $v['root_cause'] ?? '' }}</textarea>
-            <label for="p-work" class="top">{{ $T('v_problem.workaround') }}</label><textarea id="p-work" name="workaround" style="min-height:70px" placeholder="{{ $T('v_problem.a_temporary_way_until_it') }}">{{ $v['workaround'] ?? '' }}</textarea>
-            <label for="p-res" class="top">{{ $T('v_problem.resolution') }}</label><textarea id="p-res" name="resolution" style="min-height:70px">{{ $v['resolution'] ?? '' }}</textarea>
+            <label for="p-desc" class="top">{{ $T('v_problem.what_happens') }}</label><textarea id="p-desc" name="description" style="min-height:70px" placeholder="{{ $secret['description'] ?? '' }}">{{ isset($secret['description']) ? '' : ($v['description'] ?? '') }}</textarea>
+            <label for="p-cause" class="top">{{ $T('v_problem.cause') }}</label><textarea id="p-cause" name="root_cause" style="min-height:70px" placeholder="{{ $secret['root_cause'] ?? '' }}">{{ isset($secret['root_cause']) ? '' : ($v['root_cause'] ?? '') }}</textarea>
+            <label for="p-work" class="top">{{ $T('v_problem.workaround') }}</label><textarea id="p-work" name="workaround" style="min-height:70px" placeholder="{{ $secret['workaround'] ?? $T('v_problem.a_temporary_way_until_it') }}">{{ isset($secret['workaround']) ? '' : ($v['workaround'] ?? '') }}</textarea>
+            <label for="p-res" class="top">{{ $T('v_problem.resolution') }}</label><textarea id="p-res" name="resolution" style="min-height:70px" placeholder="{{ $secret['resolution'] ?? '' }}">{{ isset($secret['resolution']) ? '' : ($v['resolution'] ?? '') }}</textarea>
         </div>
         <div class="sd-row" style="margin-top:10px">
             <button class="sd-btn primary" type="submit"><i class="fa fa-save" aria-hidden="true"></i>{{ $T('v_problem.save') }}</button>
@@ -40,7 +42,7 @@
         <ul class="sd-list">
             @foreach($tickets as $t)
             <li class="sd-row" style="justify-content:space-between">
-                <span><a href="{{ $Its::url('ticket', (string) $t->id) }}">{{ array_get($t->value, 'ticket_no') }}</a> {{ array_get($t->value, 'subject') }} <span class="sd-pill">{{ $ticketStatuses[(string) array_get($t->value, 'status')] ?? '' }}</span></span>
+                <span><a href="{{ $Its::url('ticket', (string) $t->id) }}">{{ array_get($t->value, 'ticket_no') }}</a> {{ array_get(\App\Plugins\ExmentSupportDesk\EncryptedText::of($t), 'subject') }} <span class="sd-pill">{{ $ticketStatuses[(string) array_get($t->value, 'status')] ?? '' }}</span></span>
                 <form method="post" action="{{ $Its::url('problem', (string) $problem->id) }}">@csrf<input type="hidden" name="action" value="unlink"><input type="hidden" name="ticket" value="{{ $t->id }}"><button class="sd-btn small ghost" type="submit">{{ $T('v_problem.unlink') }}</button></form>
             </li>
             @endforeach

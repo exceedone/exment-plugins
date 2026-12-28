@@ -55,6 +55,7 @@ Misoca の取引先・品目・見積書・請求書・納品書を、Exment の
 - コールバックは、ログインしているシステムの管理者だけが使えます。Misoca に送った state と、戻ってきた state が同じかを確かめます（10 分まで）。
 - アプリケーション ID・シークレット・トークンは、データ同期が暗号にして保存します。例外の文やログには出しません。
 - Misoca には、読むだけ（scope `read`）の許可を求めます。Misoca に送る（Exment 7.3.1 以降）ときは、接続の画面で `read write` にします。
+- Misoca に送るとき、「暗号化して保存」の列の値は、伏せ字ではなく、そのままの値で Misoca に送ります（送るときと試すときに、その列の名前を出します）。
 - Misoca が 429（呼びすぎ）を返したら、Misoca の言う秒数だけ待ちます（1 回 60 秒まで、3 回まで）。1 分に 30 回までにしています。画面から動かしたときは、あわせて 10 秒までしか待たず、「混んでいます。少し待ってから」と出します（画面が何分も止まらないように）。予定（コマンド・キュー）では待ちます。
 - **つなぐ流れは 2 つあります。** Exment 7.3.1 以降は、データ同期の接続の画面の「つなぐ」（POST・state を確かめる）を使い、プラグインの画面のボタンもそこへ行きます。プラグイン自身の流れ（GET `oauth/start`・PKCE なし）は、データ同期に OAuth のない古い Exment のためだけのものです。こちらも、システムの管理者だけが使え、ランダムな state を 1 回だけ・10 分まで確かめます。7.3.1 以降に上げたら、Exment の流れでつなぎなおしてください（どちらの流れでも、Misoca のコネクタは PKCE を使いません）。
 
@@ -85,6 +86,7 @@ It imports Misoca's contacts, dealing items, estimates, invoices and delivery sl
 - Contacts are matched by their link to Misoca only. A contact with a customer of the same name or registration number already there waits for an administrator on the page of the plugin. Nothing is merged by the name alone.
 - Misoca's numbers and dates are kept. The PDF of Misoca is kept as an attachment. A total of Misoca that differs from Exment's computation is reported, and the import goes on.
 - The callback is `{site}/plugins/exment_misoca/oauth/callback`. It is for logged-in system administrators only, and the state is checked. The secrets and tokens are kept encrypted and never written to a message or a log.
+- Values of encrypted columns that are sent go to Misoca in plain, not masked (their names are shown when a record is tried or sent).
 - After 429, it waits as Misoca says (60 s at most, 3 times). From a page it waits 10 s at most in all and then says "busy, try again later", so a request does not hang for minutes; the schedule (console, queue) waits.
 - Two ways to connect: with Exment 7.3.1 or later, the "Connect" of the data sync connection (POST, the state checked), where the button of the plugin page also goes. The plugin's own flow (GET `oauth/start`, no PKCE) is only for older Exment without OAuth in the data sync; it is for system administrators only, with a random state used once within 10 minutes. After upgrading to 7.3.1, connect again through Exment's flow (the Misoca connector does not use PKCE in either flow).
 - No test reaches the real Misoca: they use a fake at `https://misoca.invalid`.

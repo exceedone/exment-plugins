@@ -24,6 +24,8 @@ use Exceedone\Exment\Services\Sync\SyncExportResult;
  */
 class KintoneExportConnector extends KintoneConnector implements SyncExporter
 {
+    use EncryptedSent;
+
     public function capabilities(string $object): array
     {
         return ['import' => true, 'export' => true];
@@ -54,6 +56,12 @@ class KintoneExportConnector extends KintoneConnector implements SyncExporter
     }
 
     public function export(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
+    {
+        return $this->tellEncrypted($record, $values, $this->send($mapping, $record, $values, $link, $dry));
+    }
+
+    /** @param array<string, mixed> $values */
+    protected function send(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
     {
         $connection = $mapping->connection;
         if (!isset($connection)) {

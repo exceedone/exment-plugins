@@ -62,6 +62,7 @@ class Plugin extends PluginPageBase
             require_once __DIR__ . '/MisocaOAuthConnector.php';
             // and sends records to Misoca when the data sync has the export (SyncExporter)
             if (interface_exists('\\Exceedone\\Exment\\Services\\Sync\\SyncExporter')) {
+                require_once __DIR__ . '/EncryptedSent.php';
                 require_once __DIR__ . '/MisocaExportConnector.php';
                 \Exceedone\Exment\Services\Sync\SyncConnectors::register(new MisocaExportConnector());
                 return;

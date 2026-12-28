@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\EncryptedText;
 use App\Plugins\ExmentGroupware\ValueKeys;
 use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
@@ -360,7 +361,7 @@ class PmLayer
         $out = [];
         try {
             foreach ($t->getValueModel()->query()->orderBy('id')->limit(static::MAX_PROJECTS)->get() as $p) {
-                $v = (array) $p->value;
+                $v = EncryptedText::of($p);
                 if ($archived !== '' && !empty($v[$archived])) {
                     continue;
                 }
@@ -484,7 +485,7 @@ class PmLayer
             static::whereDates($q, $t, $start, $due, $from, $to);
             $doneIds = static::doneIds();
             foreach ($q->orderBy('id')->limit(static::MAX_ISSUES)->get() as $row) {
-                $v = (array) $row->value;
+                $v = EncryptedText::of($row);
                 if ($mineOnly && !static::names($v[$c['assignees'] ?? ''] ?? null, $me)) {
                     continue;
                 }
@@ -533,7 +534,7 @@ class PmLayer
             // a milestone is a day: its due date (or its start when it has none)
             static::whereDates($q, $t, '', $due !== '' ? $due : $start, $from, $to);
             foreach ($q->orderBy('id')->limit(static::MAX_MILESTONES)->get() as $row) {
-                $v = (array) $row->value;
+                $v = EncryptedText::of($row);
                 $pid = $v[$c['project'] ?? ''] ?? null;
                 $pid = is_array($pid) ? reset($pid) : $pid;
                 $p = $projects[intval($pid ?: $row->parent_id)] ?? null;

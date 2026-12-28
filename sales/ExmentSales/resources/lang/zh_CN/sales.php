@@ -53,6 +53,7 @@ return [
         'preview_error' => '无法生成预览：',
         'preview_wait' => '正在生成…',
         'saved' => '已保存。',
+        'enter_whole' => '未保存：:names。含有被遮盖的值（****）的内容无法保存。请重新输入全文。',
         'not_saved' => '未能保存。请检查输入内容。',
         'invoice_made' => '已生成请款单。请确认内容后保存。',
     ],

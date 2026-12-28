@@ -39,6 +39,8 @@ Exment 7.3 の人事パック（社員名簿・入退社の手続き・やるこ
 3. 管理者がアプリのホームを開くと、まだ権限のないパックの役割グループと「これらの役割グループに権限を付ける」ボタンが出ます（管理者だけ）。押して確かめると、権限が付き、操作ログに残ります。
 4. 上長に部下の個人の項目を見せるときは、管理者がホームの「『上長』の列を足す」を押し、人事が社員ごとに上長を入れます。上長の列は人事だけが変えられます（社員は社員名簿を編集できません）。
 
+「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。手続きの件名・氏名は、見分けられなくなるので暗号化しないでください。
+
 ## 言葉
 
 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
@@ -91,6 +93,8 @@ The HR app on the HR pack of Exment 7.3 (staff list, joining and leaving procedu
 2. Install this plugin and turn on "HR app" in Admin setting → Feature management (off at first).
 3. On the app's home, administrators see the role groups of the pack without the permission yet, with a button "Give these role groups the permission". After a confirmation it gives them the permission, written in the operation log.
 4. To let managers see their reports' personal fields, an administrator presses "Add the column 'Manager'" on the home, and HR fills in each employee's manager. Only HR can change it (the staff cannot edit the staff list).
+
+Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the titles of procedures and the names of persons: nobody could tell them apart.
 
 ## Languages
 

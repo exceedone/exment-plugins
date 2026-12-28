@@ -75,6 +75,7 @@ return [
         'borrower' => 'Choose the borrower.',
         'due_date' => 'The due date must be within a year from today.',
         'returned' => 'It was returned already.',
+        'enter_whole' => 'Not saved. A text with a masked value (****) cannot be saved. Enter the whole text again.',
         'asset_unknown' => 'That asset was not found (check the asset number or the QR code).',
         'result' => 'Choose a result.',
         'stocktake_name' => 'Type the name of the stocktake.',

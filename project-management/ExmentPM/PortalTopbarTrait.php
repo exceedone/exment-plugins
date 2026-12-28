@@ -436,7 +436,7 @@ trait PortalTopbarTrait
             $ik = is_scalar($ik) ? strval($ik) : '';
             $item = [
                 'k' => $key,
-                's' => strval(array_get($issue->value, array_get($is, 'subject'), '')),
+                's' => strval(array_get(EncryptedText::of($issue), array_get($is, 'subject'), '')),
                 'p' => strval($card['name']),
                 'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
                 // the parent issue (pa), read below for all the items at once

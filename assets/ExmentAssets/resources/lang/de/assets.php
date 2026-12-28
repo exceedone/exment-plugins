@@ -75,6 +75,7 @@ return [
         'borrower' => 'Wählen Sie den Ausleiher.',
         'due_date' => 'Das Fälligkeitsdatum muss innerhalb eines Jahres ab heute liegen.',
         'returned' => 'Sie wurde bereits zurückgegeben.',
+        'enter_whole' => 'Nicht gespeichert. Ein Text mit einem maskierten Wert (****) kann nicht gespeichert werden. Geben Sie den ganzen Text neu ein.',
         'asset_unknown' => 'Diese Anlage wurde nicht gefunden (Anlagennummer oder QR-Code prüfen).',
         'result' => 'Wählen Sie ein Ergebnis.',
         'stocktake_name' => 'Geben Sie den Namen der Inventur ein.',

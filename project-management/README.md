@@ -5,7 +5,7 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 
 | Folder | Plugin | Version | Type |
 |---|---|---|---|
-| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.3 | page, validator, event, batch |
+| [`ExmentPM/`](ExmentPM/) | Exment Plugin PM（プロジェクト管理） | 1.15.4 | page, validator, event, batch |
 
 | Name / 名前 | Value / 値 |
 |---|---|
@@ -14,6 +14,12 @@ Exment のプロジェクト管理・チケット管理のプラグインです�
 | PHP namespace | `App\Plugins\ExmentPM` |
 | Address / アドレス | `/admin/plugins/exment_pm`（1.3.0 までは `/admin/plugins/pm_portal`） |
 | Screen title and menu / 画面の見出しとメニュー | プロジェクト管理 |
+
+**Changed in 1.15.4 / 1.15.4 で変わったこと**
+
+- The values of encrypted columns (Exment 7.3.0 or later) are shown masked in the portal too, as in Exment. In a form such a field opens empty: left empty, the value stays.
+  暗号化して保存する列の値（Exment 7.3.0 以降）を、ポータルでも Exment と同じ伏せ字で表示します。フォームでは空で開き、空のまま保存すれば前の値が残ります。
+- Please update Exment too. / Exment 本体もあわせて更新してください。
 
 **Changed in 1.15.3 / 1.15.3 で変わったこと**
 

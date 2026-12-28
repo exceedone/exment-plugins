@@ -338,7 +338,7 @@ trait PortalAllIssuesTrait
             if ($row === null) {
                 continue;
             }
-            $v = $issue->value;
+            $v = EncryptedText::of($issue);
             $row['type'] = array_get($type_meta, strval(array_get($v, array_get($is, 'type'), '')));
             $row['as'] = array_values(array_filter(array_map(function ($id) use ($users) {
                 return $users[intval($id)] ?? null;

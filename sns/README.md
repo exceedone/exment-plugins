@@ -116,6 +116,8 @@ ExmentSns は新しいプラグインで、ExmentLine 0.1.x のデータは移�
 
 Exment 本体の `line_flex_template`・`line_send_log` は Exment のものです。消さないでください。
 
+「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。アカウントの名前・友だちの名前・Webhook のキーは、見分けられなくなるので暗号化しないでください。
+
 ## テスト
 
 SNS には送りません。偽の LINE（`sns/tools/sns-test-lib.php` の `FakeLine`）とメモリーの上のストアで確かめます。
@@ -199,6 +201,8 @@ The setup makes three role groups (an administrator adds the people).
 | SNS admins (`sns_admin_group`) | Accounts and their connection settings (secret, tokens), and everything else |
 | SNS staff (`sns_staff_group`) | Friends, tags, message templates, scenarios, broadcast drafts, test sends |
 | SNS senders (`sns_sender_group`) | Send, schedule and cancel broadcasts; send to one friend |
+
+Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the names of accounts and friends and the webhook key: nobody could tell them apart.
 
 ## How it sends
 

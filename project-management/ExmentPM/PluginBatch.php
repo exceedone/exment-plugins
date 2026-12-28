@@ -796,7 +796,7 @@ class PluginBatch extends PluginBatchBase
      */
     protected function line(string $key, $issue, array $is, string $mark, string $detail): void
     {
-        $subject = mb_strimwidth(strval(array_get($issue->value, array_get($is, 'subject'), '')), 0, 40, '…');
+        $subject = mb_strimwidth(strval(array_get(EncryptedText::of($issue), array_get($is, 'subject'), '')), 0, 40, '…');
 
         echo static::pad($key . '-' . $issue->id, 12) . ' ' . static::pad($mark, 10) . ' '
             . static::pad($subject, 40) . ' | ' . $detail . "\n";

@@ -57,7 +57,7 @@ class Automation
             if (in_array($new, ['warning', 'breached'], true) && !Escalation::enabled()) {
                 $no = array_get($ticket->value, 'ticket_no');
                 $title = $new === 'breached' ? "【SLA 超過】{$no} " : "【SLA まもなく期限】{$no} ";
-                static::notifyAgents($ticket, $title . array_get($ticket->value, 'subject'),
+                static::notifyAgents($ticket, $title . array_get(EncryptedText::of($ticket), 'subject'),
                     '最初の返事の期限: ' . (array_get($ticket->value, 'first_response_due') ?: '—') . "\n解決の期限: " . (array_get($ticket->value, 'resolve_due') ?: '—'));
             }
         }
@@ -150,8 +150,8 @@ class Automation
                     continue;
                 }
                 Tickets::create([
-                    'subject' => "{$label}の期限が近づいています: " . array_get($asset->value, 'name') . "（{$date}）",
-                    'description' => "IT 資産「" . array_get($asset->value, 'name') . "」の{$label}の期限は {$date} です。更新・買い替えの確認をしてください。",
+                    'subject' => "{$label}の期限が近づいています: " . array_get(EncryptedText::of($asset), 'name') . "（{$date}）",
+                    'description' => "IT 資産「" . array_get(EncryptedText::of($asset), 'name') . "」の{$label}の期限は {$date} です。更新・買い替えの確認をしてください。",
                     'channel' => 'asset',
                     'priority' => 'normal',
                     'customer' => array_get($asset->value, 'customer'),

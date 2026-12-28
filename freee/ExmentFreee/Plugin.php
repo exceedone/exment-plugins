@@ -38,6 +38,7 @@ class Plugin extends PluginPageBase
         require_once __DIR__ . '/FreeeException.php';
         require_once __DIR__ . '/FreeeApi.php';
         require_once __DIR__ . '/Mapper.php';
+        require_once __DIR__ . '/EncryptedSent.php';
         require_once __DIR__ . '/FreeeConnector.php';
         \Exceedone\Exment\Services\Sync\SyncConnectors::register(new FreeeConnector());
     }

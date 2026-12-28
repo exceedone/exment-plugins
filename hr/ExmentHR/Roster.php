@@ -163,7 +163,7 @@ class Roster
      */
     protected static function row($row): array
     {
-        $v = (array) $row->value;
+        $v = EncryptedText::of($row);
         $out = ['id' => intval($row->id), 'user' => intval($v['user'] ?? 0), 'manager' => intval($v['manager'] ?? 0)];
         foreach (array_merge(Privacy::DIRECTORY_FIELDS, Privacy::PERSONAL_FIELDS) as $field) {
             if (in_array($field, ['name', 'department_name', 'manager_name', 'manager'], true)) {
@@ -189,7 +189,7 @@ class Roster
         $ids = array_column($rows, 'id');
         $raw = [];
         foreach (static::query()->whereIn('id', $ids)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $raw[intval($row->id)] = ['user' => intval($v['user'] ?? 0), 'department' => intval($v['department'] ?? 0), 'manager' => intval($v['manager'] ?? 0)];
         }
         $users = static::names(SystemTableName::USER, array_merge(array_column($raw, 'user'), array_column($raw, 'manager')), 'user_name');
@@ -223,7 +223,7 @@ class Roster
         }
         $out = [];
         foreach ($model->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $ids)->get() as $row) {
-            $out[intval($row->id)] = strval(array_get((array) $row->value, $column, ''));
+            $out[intval($row->id)] = strval(array_get(EncryptedText::of($row), $column, ''));
         }
 
         return $out;

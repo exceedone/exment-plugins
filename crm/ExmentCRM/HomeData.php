@@ -102,7 +102,7 @@ class HomeData
         }
 
         return array_map(function ($row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
 
             return [
                 'id' => $row->id,
@@ -129,7 +129,7 @@ class HomeData
         $rows = $table->getValueModel()->query()->where($at, '>=', $today . ' 00:00:00')->where($at, '<=', $today . ' 23:59:59')->limit(static::LIMIT)->get()->all();
 
         return array_map(function ($row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
 
             return [
                 'id' => $row->id,
@@ -166,7 +166,7 @@ class HomeData
         $to = (new \DateTimeImmutable($today))->modify("+$days days")->format('Y-m-d');
 
         return array_map(function ($row) use ($column) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
 
             return ['id' => $row->id, $column => $v[$column] ?? null, 'deal' => $v['deal'] ?? null, 'customer' => $v['customer'] ?? null];
         }, $table->getValueModel()->query()->where($key, '>=', $today)->where($key, '<=', $to)->limit(static::LIMIT)->get()->all());
@@ -212,7 +212,7 @@ class HomeData
         }
 
         return array_map(function ($row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
 
             return ['month' => $v['target_month'] ?? null, 'owner' => $v['owner'] ?? null, 'organization' => $v['organization'] ?? null, 'amount' => $v['amount'] ?? null];
         }, $table->getValueModel()->query()->where($key, '>=', $period['from'])->where($key, '<=', $period['to'])->limit(static::LIMIT)->get()->all());

@@ -412,7 +412,7 @@ trait PortalDashboardTrait
         return [
             'id' => $issue->id,
             'key' => $key,
-            'subject' => strval(array_get($v, array_get($is, 'subject'), '')),
+            'subject' => strval(array_get(EncryptedText::of($issue), array_get($is, 'subject'), '')),
             'url' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($issue)),
             'project_id' => $project_id,
             'project' => $card['name'],
@@ -476,7 +476,7 @@ trait PortalDashboardTrait
                 $parents[intval($parent->id)] = [
                     'id' => intval($parent->id),
                     'k' => ($card['key'] !== '' ? $card['key'] : '#') . '-' . $parent->id,
-                    's' => PortalIssueParents::short(strval(array_get($parent->value, array_get($is, 'subject'), ''))),
+                    's' => PortalIssueParents::short(strval(array_get(EncryptedText::of($parent), array_get($is, 'subject'), ''))),
                     'u' => $card['url'] . '#issue-' . rawurlencode(PortalDefinition::issueAnchor($parent)),
                 ];
             }
@@ -514,7 +514,7 @@ trait PortalDashboardTrait
                 continue;
             }
             $key = ($card['key'] !== '' ? $card['key'] : '#') . '-' . $issue->id;
-            $keys[intval($issue->id)] = ['key' => $key, 'anchor' => PortalDefinition::issueAnchor($issue), 'card' => $card, 'subject' => strval(array_get($issue->value, array_get($is, 'subject'), ''))];
+            $keys[intval($issue->id)] = ['key' => $key, 'anchor' => PortalDefinition::issueAnchor($issue), 'card' => $card, 'subject' => strval(array_get(EncryptedText::of($issue), array_get($is, 'subject'), ''))];
             $created = strval($issue->created_at);
             $updated = strval($issue->updated_at ?: $issue->created_at);
             $feed[] = [
@@ -551,7 +551,7 @@ trait PortalDashboardTrait
                     'label' => $target['subject'],
                     'project' => $target['card']['name'],
                     'url' => $target['card']['url'] . '#issue-' . rawurlencode($target['anchor']),
-                    'extra' => mb_strimwidth(strval(array_get($comment->value, 'comment_detail', '')), 0, 70, '…'),
+                    'extra' => mb_strimwidth(strval(array_get(EncryptedText::of($comment), 'comment_detail', '')), 0, 70, '…'),
                 ];
             }
         }

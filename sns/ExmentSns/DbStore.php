@@ -191,11 +191,14 @@ class DbStore implements Store
     {
         $v = $this->values($model);
 
+        // only shown (the screens, the dashboard): masked when encrypted
+        $shown = EncryptedText::masked($this->table(Sns::T_ACCOUNT), $v);
+
         return [
             'id' => intval($model->id),
             'provider' => static::providerKey($v['provider'] ?? ''),
-            'name' => strval($v['name'] ?? ''),
-            'basic_id' => strval($v['basic_id'] ?? ''),
+            'name' => strval($shown['name'] ?? ''),
+            'basic_id' => strval($shown['basic_id'] ?? ''),
             'status' => strval($v['status'] ?? 'active') ?: 'active',
             'timezone' => strval($v['timezone'] ?? '') ?: 'Asia/Tokyo',
             'quiet_from' => strval($v['quiet_from'] ?? ''),

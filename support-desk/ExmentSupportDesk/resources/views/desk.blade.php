@@ -337,6 +337,8 @@ function pill(text, color) { return '<span class="sd-badge" style="--c:' + color
 function soft(text, color, icon, title) { return '<span class="sd-badge" style="--c:' + color + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + (icon ? '<i class="fa ' + icon + '" aria-hidden="true"></i>' : '') + esc(text) + '</span>'; }
 var PRIO_ICON = { urgent: 'fa-exclamation-circle', high: 'fa-arrow-up', normal: 'fa-minus', low: 'fa-arrow-down' };
 function prio(p, withWord) { return soft((withWord ? SDL['priority_3'] : '') + (B.priorities[p] || p), B.priorityColors[p] || '#888', PRIO_ICON[p] || 'fa-minus', SDL['priority_2'] + (B.priorities[p] || p)); }
+// the end of an encrypted field: empty, the masked value behind it
+function masked(s) { return '" placeholder="' + esc(s) + '"'; }
 function toast(msg, err) { var t = document.createElement('div'); if (err) { t.className = 'err'; } t.textContent = msg; $('d-toast').appendChild(t); setTimeout(function () { t.remove(); }, err ? 6000 : 3200); }
 function opts(map, sel, blank) { var h = blank != null ? '<option value="">' + esc(blank) + '</option>' : ''; Object.keys(map).forEach(function (k) { h += '<option value="' + esc(k) + '"' + (String(sel) === String(k) ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }); return h; }
 
@@ -527,7 +529,7 @@ function renderTicket(draft) {
 
     h += SDL['reply_to_customer_internal_note'] +
         SDL['x_5'] + tpl + '</select></div>' +
-        '<div class="d-to" id="d-to">' + (t.requester_email ? SDL['to'] + esc(t.requester_email) + '</b><label for="d-cc">CC</label><input type="text" id="d-cc" value="' + esc(t.cc) + SDL['placeholder_none'] : SDL['the_customer_has_no_mail_2']) + '</div>' +
+        '<div class="d-to" id="d-to">' + (t.requester_email ? SDL['to'] + esc(t.requester_email) + '</b><label for="d-cc">CC</label><input type="text" id="d-cc" value="' + (t.masked.cc ? masked(t.masked.cc) + '>' : esc(t.cc) + SDL['placeholder_none']) : SDL['the_customer_has_no_mail_2']) + '</div>' +
         SDL['x_4'] +
         SDL['x_3'] +
         SDL['ctrl_enter_to_send'] +
@@ -546,7 +548,7 @@ function renderTicket(draft) {
         SDL['assignee'] + agents + '</select></div>' +
         SDL['category'] + opts(B.categories, t.category, SDL['none']) + '</select></div>' +
         SDL['customers_3'] + opts(B.customers, t.customer, SDL['none']) + '</select></div>' + assets +
-        SDL['tags_input_type_text_id'] + esc(t.tags) + SDL['placeholder_comma_separated'] +
+        SDL['tags_input_type_text_id'] + (t.masked.tags ? masked(t.masked.tags) + '></div>' : esc(t.tags) + SDL['placeholder_comma_separated']) +
         SDL['show_to_the_customer_input'] + (t.customer_visible ? ' checked' : '') + '><span></span></span></label>' +
         SDL['verification_code_to_open_input'] + (t.require_otp ? ' checked' : '') + '><span></span></span></label>' +
         SDL['total_work_time'] + t.time_spent + SDL['min_2'];
@@ -564,7 +566,7 @@ function renderTicket(draft) {
     }
     if (t.sales_on && t.box_kind === 'trial') {
         h += SDL['trial_key'] +
-            SDL['key_input_type_text_id'] + esc(t.trial_key) + '" autocomplete="off"></div>' +
+            SDL['key_input_type_text_id'] + (t.masked.trial_key ? masked(t.masked.trial_key) : esc(t.trial_key) + '"') + ' autocomplete="off"></div>' +
             SDL['due_input_type_date_id'] + esc(t.trial_until) + '"></div>' +
             SDL['used_for_and_in_replies'];
     }

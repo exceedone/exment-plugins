@@ -47,7 +47,7 @@ class HRData
         }
         $out = [];
         foreach ($table->getValueModel()->query()->withoutGlobalScopes()->whereNull('deleted_at')->orderBy('id')->limit(300)->get() as $row) {
-            $out[intval($row->id)] = strval(array_get((array) $row->value, 'organization_name', ''));
+            $out[intval($row->id)] = strval(array_get(EncryptedText::of($row), 'organization_name', ''));
         }
 
         return $out;
@@ -67,7 +67,7 @@ class HRData
         }
         $rows = [];
         foreach ($table->getValueModel()->query()->where(HR::key(HR::T_TASK, 'assignee'), $me)->orderBy('id')->limit(static::LIMIT)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $rows[] = [
                 'id' => intval($row->id),
                 'task' => strval($v['task'] ?? ''),
@@ -105,7 +105,7 @@ class HRData
         $tasks = HR::table(HR::T_TASK);
         if (isset($table)) {
             foreach ($table->getValueModel()->query()->orderBy('id')->limit(static::LIMIT)->get() as $row) {
-                $v = (array) $row->value;
+                $v = EncryptedText::of($row);
                 $date = substr(strval($v['scheduled_date'] ?? ''), 0, 10);
                 $type = strval($v['procedure_type'] ?? '');
                 if ($date >= $from && $date <= $to) {
@@ -179,7 +179,7 @@ class HRData
         }
         $out = [];
         foreach ($table->getValueModel()->query()->where(HR::key(HR::T_PROCEDURE, 'employee'), $employeeId)->orderByDesc('id')->limit(50)->get() as $row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
             $out[] = ['title' => strval($v['title'] ?? ''), 'type' => strval($v['procedure_type'] ?? ''), 'date' => $v['scheduled_date'] ?? null, 'status' => strval($v['status'] ?? ''), 'url' => strval($row->getUrl())];
         }
 

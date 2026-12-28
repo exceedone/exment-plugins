@@ -78,6 +78,8 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 - 足した列は、その表のフォームの最後に入ります（見積明細は、見積のフォームの明細の欄）。
 - 役割グループ「営業」に、このアプリと目標の表（見るだけ）を使える権限を付けます。
 
+「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・案件名・活動の件名は、見分けられなくなるので暗号化しないでください。
+
 ## テスト
 
 ```
@@ -155,6 +157,8 @@ Who may use it is decided by the permissions of the sales tables (the role group
 - The names of the columns and their choices are those of Exment's sales pack in its 7 languages: the default language of the site (en when the pack does not have it), with the names in the other languages.
 - The added columns go at the end of the form of their table (the quote lines: the lines block of the quote form).
 - The role group "Sales" may use the app and read the targets.
+
+Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the names of customers and deals and the subjects of activities: nobody could tell them apart.
 
 ## Tests
 

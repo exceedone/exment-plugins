@@ -79,6 +79,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.3.5 から / Since 1.3.5**: 8.0 でも動くよう、対応する版の範囲を広げました（7.2 以上・9.0 未満）。返信の下書きを AI が書けるようにしました（Exment の BYO AI）。AI のワーカーが、チケットの返信の下書きと AI のメモを書きます。下書きは受付箱の返信の欄に入り、AI が書いたものは社内メモに写します。設定で、AI のワーカーと、お客様からの新しいチケットで自動で頼むかを選びます。グループ「サポートデスク」の中のメニューの項目を「チケット」にしました（7 つの言語。サポートデスクのままの項目は、テーブルの更新で新しい名前になります）。PHP 8.5 で、受付箱を queue・group なしで開いたときに、非推奨の警告が記録されなくなりました。設定の保存のバーに印を付け、右下に浮かぶボタン（サイトのヘルプのチャットなど）がその上に動くようにしました。 Works with Exment 8.0 too: the range of supported Exment versions is widened (7.2 or later, before 9.0). The draft of the reply by the AI (Exment's BYO AI): an AI worker writes the reply draft and an AI memo of a ticket; the draft is put in the reply on the desk, and what the AI wrote is copied to an internal note. The settings choose the AI worker and whether new tickets from customers are asked automatically. The desk's entry in the menu group 「サポートデスク」 is 「チケット」 (Tickets) in every language; an entry still named サポートデスク gets the new name on the update of the tables. On PHP 8.5, opening the desk without `queue` or `group` no longer logs a deprecation. The Save bar of the settings is marked so a floating button at the bottom right (such as a site's help chat) moves above it.
 
+**1.3.7 から / Since 1.3.7**: 暗号化して保存する列の値（Exment 7.3.0 以降）を、担当者の画面・知らせでも伏せ字で表示します。フォームでは空で開き、空のまま保存すれば前の値が残ります。お客様本人のページでは、その方の問い合わせの件名・内容・やりとりの本文・名前を、今までどおりそのまま表示します。Exment 本体もあわせて更新してください。The values of encrypted columns (Exment 7.3.0 or later) are shown masked on the agents' screens and in the notices too. In a form such a field opens empty: left empty, the value stays. On the customer's own pages, the subject and the text of their inquiry, the messages and the names are shown as they are, as before. Please update Exment too.
+
 **1.3.6 から / Since 1.3.6**: 機能がオフのあいだはメニューに出さず、開いたら理由を出します（管理者には機能の管理へのリンク）。While the feature is off, the menu item is hidden, and opening the page shows why (with a link to the feature management for admins).
 
 **1.3.1 から / Since 1.3.1**: まだセットアップしていないサイトでも、左のメニューの「サポートデスク」をユーザーごとの言語で出します（1.3.0 ではセットアップのあとだけでした）。On a site not set up yet, the menu entry "サポートデスク" also follows each user's language (in 1.3.0 only after the setup).
@@ -227,6 +229,7 @@ Postfix のパイプなど、元のメールをそのまま送れる仕組みか
 - 件名にチケット番号を書いても、**依頼した人・CC・同じ会社の人**でなければ、そのチケットには入りません（新しいチケットになります）。SPF・DKIM・DMARC が失敗したメールは「なりすましの疑い」で、お客様に見せない状態で受け付けます。
 - 自動返信・バウンス・自分のアドレスからのメールは取り込みません（メールのループを防ぐ）。
 - 満足度のリンクは、開いただけでは保存しません（メールのリンクを自動で開くセキュリティ製品が勝手に評価しないように）。
+- チケットの「件名」「内容」と、やりとりの「本文」は、暗号化して保存しないでください。担当者の画面・知らせで伏せ字になり、対応できなくなります。お客様本人のページとメールには、そのままの値が出ます。
 - パスワードらしき文字がチケットにあると、担当者の画面に注意を出します。
 
 ### ログインなしのページについて
@@ -262,6 +265,8 @@ Exment Support Desk: one Exment plugin for IT support and the inquiry desk. Rena
 **Feature management** (Exment versions that have it): Support Desk adds two features, *desk* and *customer portal* (the portal needs the desk). Every feature starts off. Turning the desk off stops the desk, the portal and the batch, and its menu entry, but the tables (tickets and so on) stay as data and can still be opened as ordinary Exment tables (by URL such as `/admin/data/sd_ticket`, from the custom table list, or from a menu an administrator adds); to hide them, remove the table permissions in the role groups.
 
 **Monitoring tools** (since 1.1.0): `/support/intake/alert` reads what Zabbix (the media type in `support-desk/tools/zabbix/`), Mackerel, Prometheus Alertmanager and Azure Monitor (common alert schema) send, as well as the generic JSON. Each sender has its own key (shown once, kept as a hash, turned off or deleted alone), sent as `X-SD-Key`, a bearer token, the password of basic auth or `?key=`, and may be limited to its addresses and, for the generic JSON and Zabbix, an HMAC-SHA256 signature (`X-SD-Timestamp`, `X-SD-Signature: sha256=hex(hmac(secret, timestamp + "." + body))`). A new sender is off until an administrator turns it on. A recovery writes "recovered" on the ticket of the same problem and, if the sender is set so, resolves or closes it; a problem back within the sender's minutes after its ticket ended opens the same ticket again (flapping); the IT asset is found by host name or IP address. The old shared key keeps working for `/support/intake/mail` and, on sites that had it, for alerts as before. `php support-desk/tools/test-alert-intake.php` checks the tools' sample bodies.
+
+**Encrypted columns** (Exment 7.3.0 or later): do not encrypt the subject and the description of the tickets, nor the body of the messages. The agents would see them masked and could not answer. The customer's own page and mails show the real values.
 
 **No-login pages**: Exment does not let a plugin's `config.json` open a route without login, on purpose. A help desk needs a door for people without an account, so this plugin registers `/support/...` itself while Exment boots (`PublicRoutes.php`), the same idea as Exment's public form: the secret in the URL opens one thing and nothing else.
 

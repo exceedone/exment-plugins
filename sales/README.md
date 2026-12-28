@@ -42,6 +42,8 @@
 4. **発行元の設定** で、会社の名前・住所・登録番号・振込先・印影を入れます。
 5. このプラグインを入れて、`/admin/plugins/exment_sales` を開きます。
 
+「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・品名・件名・帳票の番号は、見分けられなくなるので暗号化しないでください。
+
 ## テスト
 
 ```
@@ -74,6 +76,8 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 - **What your company lacks.** A ▲ shows when the issuer lacks something this kind of document needs. Administrators also get a link to the issuer settings.
 - **Save and make the invoice.** From a quote, an order confirmation or a delivery note, this makes an invoice with the same customer, subject, note and lines, and opens it.
 - **PDF.** Once saved, "PDF" opens the PDF. Issuing it and keeping it as an attachment is done from the Documents button of the data page.
+
+Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the names of customers and items, the subjects and the numbers of the documents: nobody could tell them apart.
 
 ## Tests
 

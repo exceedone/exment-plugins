@@ -51,4 +51,5 @@ return [
     'sum_email' => 'E-Mail-Adresse',
     'sum_registration_number' => 'Registrierungsnummer',
     'sum_address' => 'Adresse',
+    'export_encrypted' => 'Die Werte der verschlüsselten Spalten :names werden im Klartext an freee gesendet.',
 ];
