@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'menu_title' => 'Báo giá và hóa đơn',
+    'feature' => [
+        'app' => 'Màn hình chứng từ',
+        'app_help' => 'Màn hình lập báo giá, xác nhận đơn hàng, phiếu giao hàng, hóa đơn và biên lai, có trang A4 ở bên cạnh. Dữ liệu được lưu trong các bảng của gói bán hàng; quyền của các bảng đó quyết định ai được dùng.',
+    ],
+
     'title' => 'Chứng từ',
     'plugin_name' => 'Exment Plugin Sales (chứng từ)',
 

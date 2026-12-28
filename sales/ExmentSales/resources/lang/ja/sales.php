@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'menu_title' => '帳票',
+    'feature' => [
+        'app' => '帳票の画面',
+        'app_help' => '見積・注文請書・納品書・請求書・領収書を、右に A4 を見ながら作る画面です。データは営業パックの表に保存します。だれが使えるかは、その表の権限で決まります。',
+    ],
+
     'title' => '帳票',
     'plugin_name' => 'Exment Plugin Sales（帳票）',
 

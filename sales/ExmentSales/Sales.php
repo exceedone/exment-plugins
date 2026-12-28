@@ -47,6 +47,11 @@ class Sales
     /** the columns a copy to an invoice takes from the document (besides the customer and the lines) */
     const COPIED = ['subject', 'note'];
 
+    public static function plugin(): ?\Exceedone\Exment\Model\Plugin
+    {
+        return \Exceedone\Exment\Model\Plugin::where('plugin_name', self::PLUGIN_NAME)->first();
+    }
+
     public static function kind(string $kind): ?array
     {
         return self::KINDS[$kind] ?? null;
@@ -68,7 +73,7 @@ class Sales
 
     public static function url(string ...$parts): string
     {
-        $plugin = \Exceedone\Exment\Model\Plugin::where('plugin_name', self::PLUGIN_NAME)->first();
+        $plugin = static::plugin();
         if (!isset($plugin)) {
             return admin_url(implode('/', array_merge(['plugins', 'exment_sales'], $parts)));
         }

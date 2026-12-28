@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'menu_title' => 'Presupuestos y facturas',
+    'feature' => [
+        'app' => 'Pantallas de documentos',
+        'app_help' => 'Pantallas para redactar presupuestos, confirmaciones de pedido, albaranes, facturas y recibos con la página A4 al lado. Los datos se guardan en las tablas del paquete de ventas y los permisos de esas tablas deciden quién puede usarlas.',
+    ],
+
     'title' => 'Documentos',
     'plugin_name' => 'Exment Plugin Sales (documentos)',
 

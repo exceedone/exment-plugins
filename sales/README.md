@@ -40,7 +40,7 @@
 2. **管理者設定 → 機能の管理** で、「営業（CRM/SFA）」と「帳票のレイアウト」を「使う」にします。
 3. **帳票のレイアウト** の画面で「営業のパックの帳票を作る」を押し、中身を確かめてから「有効にする」を押します（プレビューに要ります）。
 4. **発行元の設定** で、会社の名前・住所・登録番号・振込先・印影を入れます。
-5. このプラグインを入れて、`/admin/plugins/exment_sales` を開きます。
+5. このプラグインを入れて、**機能の管理** で「帳票の画面」を「使う」にします（はじめはオフで、オフの間は画面もメニューも出ません）。左のメニューに「帳票」が出ます。URL は `/admin/plugins/exment_sales` です。
 
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・品名・件名・帳票の番号は、見分けられなくなるので暗号化しないでください。
 
@@ -64,6 +64,7 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 | [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales — internal name `ExmentSales`, URL `/admin/plugins/exment_sales` |
 
 - Exment 7.3.1 or later (the tables of the documents of the sales pack, and the document layouts)
+- Off at first: turn on "Document screens" in **Feature management**. While it is off there is no page and no menu; then "Quotes and invoices" is in the left menu.
 - In development: the screen to write and change a document, and a list of the recent ones.
 
 ## The screen

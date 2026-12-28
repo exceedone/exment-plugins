@@ -1,6 +1,6 @@
 <?php
 
-// The entry in the left menu of the apps (Assets, CRM, GA, HR, Requests): looked at once for an
+// The entry in the left menu of the apps (Assets, CRM, GA, HR, Requests, Sales): looked at once for an
 // installation of the plugin, not on every request.
 //
 //   php .github/ci/test-menu-once.php
@@ -125,7 +125,7 @@ namespace {
 
             public function namespaces()
             {
-                return ['exment_exment_assets' => 1, 'exment_exment_c_r_m' => 1, 'exment_exment_g_a' => 1, 'exment_exment_h_r' => 1, 'exment_exment_requests' => 1];
+                return ['exment_exment_assets' => 1, 'exment_exment_c_r_m' => 1, 'exment_exment_g_a' => 1, 'exment_exment_h_r' => 1, 'exment_exment_requests' => 1, 'exment_exment_sales' => 1];
             }
         };
     }
@@ -177,6 +177,7 @@ namespace {
         ['crm/ExmentCRM', 'ExmentCRM', 'Crm'],
         ['ga/ExmentGA', 'ExmentGA', 'GA'],
         ['hr/ExmentHR', 'ExmentHR', 'HR'],
+        ['sales/ExmentSales', 'ExmentSales', 'Sales'],
         ['requests/ExmentRequests', 'ExmentRequests', 'Requests'],
     ];
     $root = dirname(__DIR__, 2);

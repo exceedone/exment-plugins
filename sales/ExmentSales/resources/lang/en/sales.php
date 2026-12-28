@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'menu_title' => 'Quotes and invoices',
+    'feature' => [
+        'app' => 'Document screens',
+        'app_help' => 'Screens to write quotes, order confirmations, delivery notes, invoices and receipts with the A4 page beside them. The data is kept in the tables of the sales pack, and the permissions of those tables decide who may use them.',
+    ],
+
     'title' => 'Documents',
     'plugin_name' => 'Exment Plugin Sales (documents)',
 

@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'menu_title' => '单据',
+    'feature' => [
+        'app' => '单据画面',
+        'app_help' => '一边查看右侧的 A4 一边制作报价单、订单确认书、送货单、请求书、收据的画面。数据保存在营业包的表中，谁可以使用由这些表的权限决定。',
+    ],
+
     'title' => '单据',
     'plugin_name' => 'Exment Plugin Sales（单据）',
 
