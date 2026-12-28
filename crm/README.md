@@ -15,6 +15,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 | [`ExmentCRM/`](ExmentCRM/) | Exment Plugin CRM（営業） — 内部名 `ExmentCRM`・URL `/admin/plugins/exment_crm` |
 
 - 動く Exment: 7.3.0 以上（PHP 8.2）
+- 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
 - 開発中です。いまあるのは、骨組み（機能の管理の行・メニュー・セットアップ・目標の表・営業パックの列）と、ホーム・パイプライン・案件のページです。今日の訪問とフォロー・予実は、次の版から入ります。
 
 ## ホーム
@@ -154,6 +155,7 @@ Who may use it is decided by the permissions of the sales tables (the role group
 
 - It makes the table "Sales targets" (`crm_target`: month, owner, organization, target amount).
 - It adds the columns in the table above to the tables of the sales pack **only when a table has no column of that name** (the same names and types as the sales pack of Exment 7.3.1). A column of the same name is not changed. Running it again changes nothing.
+- The screens are in Japanese, English, German, Spanish, Korean, Vietnamese and Simplified Chinese.
 - The names of the columns and their choices are those of Exment's sales pack in its 7 languages: the default language of the site (en when the pack does not have it), with the names in the other languages.
 - The added columns go at the end of the form of their table (the quote lines: the lines block of the quote form).
 - The role group "Sales" may use the app and read the targets.

@@ -27,6 +27,13 @@ $check('a change of stage (en)', Deal::stageChange('Stage: Proposal → Won', $t
 $check('a change of stage in a paragraph of the editor', Deal::stageChange('<p>段階: — → 問い合わせ</p>', $templates) === ['from' => '—', 'to' => '問い合わせ']);
 $check('another comment is a comment', Deal::stageChange('段階: 来週また相談', $templates) === null && Deal::stageChange('Called them back', $templates) === null);
 
+$every = array_map(function ($file) { return (require $file)['pipeline']['changed']; }, glob($dir . '/resources/lang/*/crm.php'));
+$check('seven languages', count($every) === 7, $every);
+foreach ($every as $template) {
+    $text = str_replace([':from', ':to'], ['A', 'B'], $template);
+    $check('a change of stage: ' . $text, Deal::stageChange($text, $every) === ['from' => 'A', 'to' => 'B']);
+}
+
 // moments
 $check('moments', Deal::moment('2026-11-29') === '2026-11-29 00:00:00' && Deal::moment('2026-11-29 10:15:30') === '2026-11-29 10:15:30'
     && Deal::moment('2026-11-29T10:15') === '2026-11-29 10:15:00' && Deal::moment('') === null);
