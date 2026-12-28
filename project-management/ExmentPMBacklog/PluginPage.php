@@ -271,7 +271,7 @@ class PluginPage extends PluginPageBase
         $r = GitRepos::merge(GitRepos::moves($conn), (array) request()->get('moves', []));
         GitRepos::saveMoves(intval($conn->id), $r['moves']);
         if (!empty($r['bad'])) {
-            return redirect($this->url($id, 'git'))->with('pmbl_error', Lang::t('git_bad_url', ['names' => implode('、', $r['bad'])]));
+            return redirect($this->url($id, 'git'))->with('pmbl_error', Lang::t('git_bad_url', ['names' => implode(Lang::t('list_sep'), $r['bad'])]));
         }
 
         return redirect($this->url($id, 'git'))->with('pmbl_ok', Lang::t('saved'));
@@ -356,7 +356,7 @@ class PluginPage extends PluginPageBase
     protected function base(array $data): array
     {
         return array_merge([
-            'L' => Lang::JA,
+            'L' => Lang::all(),
             'url' => function (...$p) {
                 return $this->url(...$p);
             },

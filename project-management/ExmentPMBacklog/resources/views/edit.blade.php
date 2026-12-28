@@ -1,6 +1,6 @@
 <div class="box box-default" style="padding:16px;">
     <p><a href="{{ $url() }}"><i class="fa fa-angle-left"></i> {{ $L['back'] }}</a></p>
-    <h3 style="margin-top:0;">{{ $L['title'] }}{{ $conn ? '：' . $conn->name : '' }}</h3>
+    <h3 style="margin-top:0;">{{ $L['title'] }}{{ $conn ? $L['colon'] . $conn->name : '' }}</h3>
     @if ($ok)<div class="alert alert-success">{{ $ok }}</div>@endif
     @if ($error)<div class="alert alert-danger">{{ $error }}</div>@endif
 
@@ -65,14 +65,14 @@
     @if (empty($mapping))
         <p style="margin-top:10px;">{{ $L['mapping_none'] }}</p>
     @else
-        <p style="margin-top:10px;color:#888;">Backlog: {{ $mapping['backlog_project_name'] ?? '' }}（{{ $mapping['refreshed_at'] ?? '' }}）</p>
+        <p style="margin-top:10px;color:#888;">{{ strtr($L['mapping_from'], [':name' => $mapping['backlog_project_name'] ?? '', ':at' => $mapping['refreshed_at'] ?? '']) }}</p>
         @if (empty($missing))
             <p>{{ $L['mapping_ok'] }}</p>
         @else
             <p><strong>{{ $L['mapping_missing'] }}</strong></p>
             <ul>
             @foreach ($missing as $kind => $names)
-                <li>{{ $L['kind_' . $kind] ?? $kind }}: {{ implode('、', $names) }}</li>
+                <li>{{ $L['kind_' . $kind] ?? $kind }}: {{ implode($L['list_sep'], $names) }}</li>
             @endforeach
             </ul>
         @endif
