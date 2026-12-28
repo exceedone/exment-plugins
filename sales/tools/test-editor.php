@@ -50,6 +50,13 @@ $check('the columns of a line', array_keys($c['lines'][1]) === array_merge(Sales
 $r = Sales::clean(Sales::KINDS['receipt'], ['customer' => '3', 'receipt_date' => '2027-01-15', 'amount' => '71699', 'receipt_for' => '保守代として'], [['item_name' => 'x']]);
 $check('a receipt: its amount and "for", no lines', $r['header']['amount'] === '71699' && $r['header']['receipt_for'] === '保守代として' && $r['lines'] !== []);
 
+// an invoice made from a document: where it comes from
+$check('from a delivery note: the note, and its order', Sales::references(Sales::KINDS['delivery'], ['order_ref' => '7', 'status' => 'issued'], 12) === ['delivery_ref' => 12, 'order_ref' => '7']);
+$check('a delivery note without an order: the note only', Sales::references(Sales::KINDS['delivery'], ['order_ref' => null], 12) === ['delivery_ref' => 12]
+    && Sales::references(Sales::KINDS['delivery'], ['order_ref' => ''], 12) === ['delivery_ref' => 12]);
+$check('from an order: the order, its quote and its deal', Sales::references(Sales::KINDS['order'], ['quote_ref' => '3', 'deal' => '5'], 7) === ['order_ref' => 7, 'quote_ref' => '3', 'deal' => '5']);
+$check('from a quote: the quote and its deal', Sales::references(Sales::KINDS['quote'], ['deal' => '5'], 3) === ['quote_ref' => 3, 'deal' => '5']);
+
 // the words: the same keys in ja and en
 $ja = require $dir . '/resources/lang/ja/sales.php';
 $en = require $dir . '/resources/lang/en/sales.php';

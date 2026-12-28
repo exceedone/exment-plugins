@@ -61,6 +61,9 @@ $check('the text lines', $lines[0]['line_type'] === 'text' && $lines[0]['quantit
 $check('the ids of the lines not copied', !array_key_exists('id', $lines[1]) && !array_key_exists('id', $lines[3]) && !array_key_exists('sort_no', $lines[3]));
 
 $check('a text line has no tax rate', array_key_exists('tax_rate', $lines[0]) && $lines[0]['tax_rate'] === null);
+$check('delivery notes of one order: the order', Merge::order([['order' => '7'] + $d1, ['order' => 7] + $d2]) === '7');
+$check('of two orders, or one without an order: none', Merge::order([['order' => '7'] + $d1, ['order' => '8'] + $d2]) === null
+    && Merge::order([['order' => '7'] + $d1, $d2]) === null && Merge::order([$d1, $d2]) === null);
 $ordered = Merge::ordered([$d1, $d2]);
 $check('the notes in the order of the lines', array_column($ordered, 'number') === ['D-202612-0001', 'D-202612-0002']);
 

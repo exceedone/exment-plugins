@@ -90,6 +90,30 @@ class Sales
     }
 
     /**
+     * Where an invoice made from a document comes from, as the copies of the sales pack write it:
+     * the document itself, and what the document names (the order of a delivery note, the quote of
+     * an order, the deal). A column the table of the invoices does not have (quote_ref and deal,
+     * before Exment 8.0.1) is left out when the invoice is saved. Plain data (tools/test-editor.php).
+     *
+     * @param array<string, mixed> $kind a row of KINDS
+     * @param array<string, mixed> $header the values of the document
+     * @param mixed $id the id of the document
+     * @return array<string, mixed>
+     */
+    public static function references(array $kind, array $header, $id): array
+    {
+        $self = ['sales_quote' => 'quote_ref', 'sales_order' => 'order_ref', 'sales_delivery' => 'delivery_ref'];
+        $references = isset($self[$kind['table']]) ? [$self[$kind['table']] => $id] : [];
+        foreach (['quote_ref', 'order_ref', 'deal'] as $column) {
+            if (!isset($references[$column]) && !in_array($header[$column] ?? null, [null, ''], true)) {
+                $references[$column] = $header[$column];
+            }
+        }
+
+        return $references;
+    }
+
+    /**
      * The values of a document sent by the form, cleaned: only the columns of its kind, the lines
      * with an item name or an amount, in their order. Plain data (tools/test-editor.php).
      *

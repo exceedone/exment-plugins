@@ -345,12 +345,7 @@ class Editor
             'note' => $values['header']['note'] ?? null,
             'invoice_date' => date('Y-m-d'),
             'status' => 'draft',
-        ];
-        if ($kind['table'] === 'sales_order') {
-            $header['order_ref'] = $source->id;
-        } elseif ($kind['table'] === 'sales_delivery') {
-            $header['delivery_ref'] = $source->id;
-        }
+        ] + Sales::references($kind, $values['header'], $source->id);
         $lines = array_map(function ($line) {
             unset($line['id'], $line['sort_no']);
             return $line;
