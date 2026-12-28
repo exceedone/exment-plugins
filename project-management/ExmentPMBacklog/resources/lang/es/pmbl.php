@@ -65,7 +65,7 @@ return [
     'run_failed' => 'La sincronización ha fallado: :message',
     'runs' => 'Sincronizaciones recientes',
     'r_started' => 'Inicio',
-    'r_trigger' => 'Origen',
+    'r_trigger' => 'Modo',
     'r_status' => 'Resultado',
     'r_counts' => 'Cantidades',
     'r_problems' => 'Observaciones',

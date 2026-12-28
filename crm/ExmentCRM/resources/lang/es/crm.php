@@ -129,7 +129,7 @@ return [
     'pipeline' => [
         'title' => 'Embudo de ventas',
         'home' => 'Inicio',
-        'lead' => 'Arrastre una tarjeta a otra etapa para cambiar la etapa de la oportunidad (o use «Cambiar de etapa» en la tarjeta). Las columnas de ganadas y perdidas muestran solo el periodo.',
+        'lead' => 'Arrastre una tarjeta a otra etapa para cambiar la etapa de la oportunidad (o use «Cambiar de etapa» en la tarjeta). Las columnas de ganadas y perdidas muestran solo las del periodo elegido.',
         'workflow_note' => 'Las oportunidades tienen un flujo de trabajo: las que bloquea no se pueden mover.',
         'read_only' => 'No tiene permiso para cambiar oportunidades: solo lectura.',
         'period' => 'Periodo de ganadas y perdidas',

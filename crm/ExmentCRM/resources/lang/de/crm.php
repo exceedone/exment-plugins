@@ -83,7 +83,7 @@ return [
         'months' => 'Ziel und Ergebnis pro Monat',
         'members' => ':count Personen',
         'none' => 'Für diesen Zeitraum gibt es keine Zahlen.',
-        'note' => 'Das Ergebnis ist der Betrag der Verkaufschancen in der Phase „Gewonnen“, deren Gewinndatum im Zeitraum liegt. Die Prognose umfasst die offenen Verkaufschancen mit erwartetem Abschluss im Zeitraum, nach Wahrscheinlichkeit gewichtet (A 80%, B 50%, C 20%). Die Differenz ist das Ziel minus das Ergebnis (negativ: über dem Ziel). Das Ziel einer Organisation ist ihre eigene Zielzeile, sonst die Summe der Ziele ihrer Personen. Gezählt werden nur die Einträge, die Sie sehen dürfen. Die CSV-Datei enthält dieselben Einträge; das Herunterladen wird im Betriebsprotokoll festgehalten.',
+        'note' => 'Das Ergebnis ist der Betrag der Verkaufschancen in der Phase „Gewonnen“, deren Gewinndatum im Zeitraum liegt. Die Prognose umfasst die offenen Verkaufschancen mit erwartetem Abschluss im Zeitraum, nach Wahrscheinlichkeit gewichtet (A 80%, B 50%, C 20%). Die Differenz ist das Ziel minus das Ergebnis (negativ: über dem Ziel). Das Ziel einer Organisation ist ihre eigene Zielzeile, sonst die Summe der Ziele ihrer Personen. Gezählt werden nur die Einträge, die Sie sehen dürfen. Die CSV-Datei enthält dieselben Einträge; das Herunterladen wird im Vorgangsprotokoll festgehalten.',
         'col_kind' => 'Art',
         'col_name' => 'Name',
         'col_person' => 'Person',
@@ -129,7 +129,7 @@ return [
     'pipeline' => [
         'title' => 'Pipeline',
         'home' => 'Startseite',
-        'lead' => 'Ziehen Sie eine Karte in eine andere Phase, um die Phase der Verkaufschance zu ändern (oder nutzen Sie „Phase ändern“ auf der Karte). Die Spalten für gewonnene und verlorene zeigen nur den Zeitraum.',
+        'lead' => 'Ziehen Sie eine Karte in eine andere Phase, um die Phase der Verkaufschance zu ändern (oder nutzen Sie „Phase ändern“ auf der Karte). Die Spalten für gewonnene und verlorene Verkaufschancen zeigen nur die des gewählten Zeitraums.',
         'workflow_note' => 'Für die Verkaufschancen läuft ein Workflow: Was er sperrt, kann nicht verschoben werden.',
         'read_only' => 'Sie dürfen Verkaufschancen nicht ändern, daher nur Ansicht.',
         'period' => 'Zeitraum für gewonnen und verloren',

@@ -12,11 +12,11 @@ return [
 
     'index' => [
         'title' => 'Quản lý bán hàng',
-        'help' => 'Lập báo giá, xác nhận đơn hàng, phiếu giao hàng, hóa đơn và biên nhận ở bên trái trong khi trang A4 hiện ở bên phải. Dữ liệu được lưu trong các bảng của gói bán hàng.',
+        'help' => 'Lập báo giá, xác nhận đơn hàng, phiếu giao hàng, hóa đơn và biên lai ở bên trái trong khi trang A4 hiện ở bên phải. Dữ liệu được lưu trong các bảng của gói bán hàng.',
         'new' => 'Tạo mới',
         'recent' => 'Gần đây',
         'none' => 'Chưa có.',
-        'no_pack' => 'Không có các bảng chứng từ của gói bán hàng. Với Exment 7.3.1 trở lên, hãy bật "Bán hàng (CRM/SFA)" trong Quản lý tính năng.',
+        'no_pack' => 'Không có các bảng chứng từ của gói bán hàng. Với Exment 7.3.1 trở lên, hãy bật "Bán hàng (CRM / SFA)" trong Quản lý tính năng.',
         'layouts' => 'Bố cục chứng từ',
         'number_none' => '(chưa có số)',
     ],
@@ -50,7 +50,7 @@ return [
         'issuer_items' => [
             'name' => 'Tên',
             'address' => 'Địa chỉ',
-            'registration_number' => 'Mã số đăng ký',
+            'registration_number' => 'Số đăng ký',
             'bank_account' => 'Tài khoản ngân hàng',
         ],
         'preview' => 'Xem trước',
@@ -116,10 +116,10 @@ return [
         'done' => 'Đã sao chép. Hãy kiểm tra rồi lưu.',
         'failed' => 'Không sao chép được (không có quyền, hoặc chưa có thiết lập sao chép).',
         'to' => [
-            'order' => 'Tạo đơn đặt hàng',
+            'order' => 'Tạo đơn hàng',
             'delivery' => 'Tạo phiếu giao hàng',
             'invoice' => 'Tạo hóa đơn',
-            'receipt' => 'Tạo biên nhận',
+            'receipt' => 'Tạo biên lai',
         ],
     ],
 

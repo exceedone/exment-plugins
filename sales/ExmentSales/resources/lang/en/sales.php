@@ -16,7 +16,7 @@ return [
         'new' => 'New',
         'recent' => 'Recent',
         'none' => 'None yet.',
-        'no_pack' => 'The tables of the documents of the sales pack are not there. With Exment 7.3.1 or later, turn on "Sales (CRM/SFA)" in Feature management.',
+        'no_pack' => 'The tables of the documents of the sales pack are not there. With Exment 7.3.1 or later, turn on "Sales (CRM / SFA)" in Feature management.',
         'layouts' => 'Document layouts',
         'number_none' => '(no number)',
     ],
@@ -69,7 +69,7 @@ return [
         'title' => 'Not available',
         'no_pack' => 'The tables of the documents of the sales pack are not there.',
         'create' => 'You may not make this document.',
-        'edit' => 'This document is not there, or you may not change it.',
+        'edit' => 'This document does not exist, or you do not have permission to change it.',
     ],
 
     'list' => [
