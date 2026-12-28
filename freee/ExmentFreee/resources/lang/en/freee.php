@@ -51,4 +51,5 @@ return [
     'sum_email' => 'Mail address',
     'sum_registration_number' => 'Registration number',
     'sum_address' => 'Address',
+    'export_encrypted' => 'The values of the encrypted columns :names are sent to freee in plain.',
 ];

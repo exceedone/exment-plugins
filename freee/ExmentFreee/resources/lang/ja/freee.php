@@ -51,4 +51,5 @@ return [
     'sum_email' => 'メールアドレス',
     'sum_registration_number' => '登録番号',
     'sum_address' => '住所',
+    'export_encrypted' => '暗号化して保存する列「:names」の値は、そのまま freee へ送ります。',
 ];

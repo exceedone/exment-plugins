@@ -128,7 +128,7 @@ class ActualsData
         $out = [];
         try {
             foreach ($table->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $ids)->get() as $row) {
-                $out[strval($row->id)] = strval($row->getValue($column) ?? ('#' . $row->id));
+                $out[strval($row->id)] = strval(array_get(EncryptedText::of($row), $column) ?? ('#' . $row->id));
             }
         } catch (\Throwable $e) {
         }

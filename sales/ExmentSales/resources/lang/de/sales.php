@@ -53,6 +53,7 @@ return [
         'preview_error' => 'Die Vorschau konnte nicht erstellt werden: ',
         'preview_wait' => 'Wird gezeichnet…',
         'saved' => 'Gespeichert.',
+        'enter_whole' => 'Nicht gespeichert: :names. Ein Text mit einem maskierten Wert (****) kann nicht gespeichert werden. Geben Sie den ganzen Text neu ein.',
         'not_saved' => 'Nicht gespeichert. Prüfen Sie Ihre Eingaben.',
         'invoice_made' => 'Die Rechnung wurde erstellt. Prüfen und speichern Sie sie.',
     ],

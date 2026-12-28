@@ -53,6 +53,7 @@ return [
         'preview_error' => 'The preview could not be made: ',
         'preview_wait' => 'Drawing…',
         'saved' => 'Saved.',
+        'enter_whole' => 'Not saved: :names. A text with a masked value (****) cannot be saved. Enter the whole text again.',
         'not_saved' => 'It was not saved. Check what you entered.',
         'invoice_made' => 'The invoice was made. Check it and save it.',
     ],

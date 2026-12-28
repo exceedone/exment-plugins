@@ -62,7 +62,7 @@ class TodayData
             ->limit(static::LIMIT)->get()->all();
 
         return array_map(function ($row) {
-            $v = (array) $row->value;
+            $v = EncryptedText::of($row);
 
             return [
                 'id' => $row->id,

@@ -53,6 +53,7 @@ return [
         'preview_error' => 'Không tạo được bản xem trước: ',
         'preview_wait' => 'Đang tạo…',
         'saved' => 'Đã lưu.',
+        'enter_whole' => 'Chưa lưu: :names. Không thể lưu nội dung có giá trị bị che (****). Hãy nhập lại toàn bộ nội dung.',
         'not_saved' => 'Không lưu được. Hãy kiểm tra nội dung đã nhập.',
         'invoice_made' => 'Đã tạo hóa đơn. Hãy kiểm tra rồi lưu.',
     ],

@@ -65,7 +65,7 @@ class PmLink
                 continue;
             }
             $code = strval(array_get($p->value, 'project_code'));
-            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval(array_get($p->value, 'name')));
+            $out[strval($p->id)] = trim(($code !== '' ? $code . ' ' : '') . strval(array_get(EncryptedText::of($p), 'name')));
         }
 
         return $out;
@@ -98,7 +98,7 @@ class PmLink
 
         return [
             'url' => static::url($ids[0], $ids[1]),
-            'subject' => strval(array_get($issue->value, 'subject')),
+            'subject' => strval(array_get(EncryptedText::of($issue), 'subject')),
             'status' => $readable ? strval($issue->getValue('status', true) ?? '') : '',
         ];
     }
@@ -128,8 +128,9 @@ class PmLink
         }
         $no = strval(array_get($ticket->value, 'ticket_no'));
         $values = [
-            'subject' => mb_substr('[' . $no . '] ' . strval(array_get($ticket->value, 'subject')), 0, 250),
-            'description' => trim(strval(array_get($ticket->value, 'description'))) . "\n\n---\nサポートデスクのチケット " . $no . '：' . Its::url('ticket', strval($ticket->id)),
+            // an encrypted text goes masked into another table
+            'subject' => mb_substr('[' . $no . '] ' . strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
+            'description' => trim(strval(array_get(EncryptedText::of($ticket), 'description'))) . "\n\n---\nサポートデスクのチケット " . $no . '：' . Its::url('ticket', strval($ticket->id)),
         ];
         foreach (static::SCOPED as $col) {
             $first = static::firstOfProject($issues, $col, $projectId);

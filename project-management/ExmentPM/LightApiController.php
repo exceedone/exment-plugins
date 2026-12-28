@@ -443,7 +443,17 @@ class LightApiController
             if (str_ends_with($k, '_label')) { $labels[substr($k, 0, -6)] = $v; }
         }
 
-        $value = is_array($row->value) ? $row->value : [];
+        $value = EncryptedText::of($row);
+        // an encrypted column opens empty with the masked value as its placeholder; left empty, it
+        // stays as it is (EncryptedText::changed), so it is not "required" then
+        foreach ($columns as $i => $c) {
+            $name = $c['name'];
+            if (EncryptedText::is($allCols[$name] ?? null) && !is_nullorempty($value[$name] ?? null)) {
+                $columns[$i]['placeholder'] = $value[$name];
+                $columns[$i]['required'] = false;
+                $value[$name] = '';
+            }
+        }
         foreach ($allCols as $name => $column) {
             if ($column->column_type === ColumnType::EDITOR && isset($value[$name])) {
                 $value[$name] = Editor::replaceImgUrl($value[$name]);
@@ -1263,9 +1273,10 @@ class LightApiController
         if ($access !== true) { return $this->err(403, 'forbidden', $access); }
 
         $is = (array) array_get($def, 'issue', []);
-        $get = function ($key) use ($row, $is) {
+        $value = EncryptedText::of($row);
+        $get = function ($key) use ($value, $is) {
             $column = array_get($is, $key);
-            return is_nullorempty($column) ? null : array_get($row->value, $column);
+            return is_nullorempty($column) ? null : array_get($value, $column);
         };
         // Not map('intval'): map() passes the key as intval's base, which
         // turned every assignee after the first into 0.
@@ -2112,7 +2123,7 @@ class LightApiController
             'created_at' => $row->created_at ? (string) $row->created_at : null,
             'updated_at' => $row->updated_at ? (string) $row->updated_at : null,
         ];
-        $value = is_array($row->value) ? $row->value : [];
+        $value = EncryptedText::of($row);
         foreach ($columns as $name => $c) {
             $v = $value[$name] ?? null;
             $out[$name] = $c && $c->column_type === ColumnType::EDITOR && isset($v) ? Editor::replaceImgUrl($v) : $v;

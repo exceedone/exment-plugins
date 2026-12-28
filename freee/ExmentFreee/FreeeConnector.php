@@ -35,6 +35,8 @@ use Illuminate\Support\Facades\Http;
  */
 class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExporter
 {
+    use EncryptedSent;
+
     const KEY = 'freee';
 
     /** freee counts the calls a day (3,000 to 10,000 by the plan): slow and steady */
@@ -274,6 +276,12 @@ class FreeeConnector implements SyncConnector, SyncWriter, SyncOAuth, SyncExport
     }
 
     public function export(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
+    {
+        return $this->tellEncrypted($record, $values, $this->send($mapping, $record, $values, $link, $dry));
+    }
+
+    /** @param array<string, mixed> $values */
+    protected function send(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
     {
         $connection = $mapping->connection;
         $object = $mapping->remote_object;

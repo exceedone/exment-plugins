@@ -75,6 +75,7 @@ return [
         'borrower' => 'Hãy chọn người mượn.',
         'due_date' => 'Hạn trả phải trong vòng một năm kể từ hôm nay.',
         'returned' => 'Đã được trả rồi.',
+        'enter_whole' => 'Chưa lưu. Không thể lưu nội dung có giá trị bị che (****). Hãy nhập lại toàn bộ nội dung.',
         'asset_unknown' => 'Không tìm thấy tài sản đó (hãy kiểm tra mã tài sản hoặc mã QR).',
         'result' => 'Hãy chọn kết quả.',
         'stocktake_name' => 'Hãy nhập tên đợt kiểm kê.',

@@ -385,7 +385,7 @@ class PortalDigest
                 }
                 $pkey = isset($projects[$pid]) ? strtoupper(strval(array_get($projects[$pid]->value, array_get($def, 'project.key'), ''))) : '';
                 $mine[$section][$k]['key'] = ($pkey !== '' ? $pkey : '#') . '-' . $issue->id;
-                $mine[$section][$k]['subject'] = strval(array_get($issue->value, array_get($is, 'subject'), ''));
+                $mine[$section][$k]['subject'] = strval(array_get(EncryptedText::of($issue), array_get($is, 'subject'), ''));
                 if ($section === 'status' && isset($e['to'])) {
                     $mine[$section][$k]['to'] = static::statusLabel($issue, strval(array_get($is, 'status', 'status')), strval($e['to']));
                 }

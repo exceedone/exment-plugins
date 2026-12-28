@@ -88,4 +88,5 @@ return [
         'note' => '비고',
         'total' => '합계(세금 포함)',
     ],
+    'export_encrypted' => '암호화하여 저장하는 열 ":names"의 값은 그대로 Misoca(으)로 보냅니다.',
 ];

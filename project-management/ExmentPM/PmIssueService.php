@@ -318,6 +318,13 @@ class PmIssueService
             $row->parent_id = $parent['id'];
             $row->parent_type = $parent['type'];
         }
+        $filtered = EncryptedText::changed($row, $filtered);
+        // a text with a masked value in it is not saved: the person enters it whole
+        if (count($refused = EncryptedText::refused()) > 0) {
+            $message = strval(PortalDefinition::trans('message.enter_whole', ['names' => implode(', ', $refused)]));
+
+            return response()->json(['ok' => false, 'error' => 'validation', 'message' => $message, 'fields' => array_fill_keys(array_keys($refused), [$message])], 422);
+        }
         $filtered = static::acceptLegacyValues($table, $filtered, $row->parent_id);
         if ($deny = static::guardIssueLink($table, $filtered, $row)) { return $deny; }
         try {
@@ -461,6 +468,8 @@ class PmIssueService
             // What Exment's own comment form does next (DefaultShow::addComment):
             // the issue table's notifications for a comment - its assignees,
             // notified users and creator - which a portal comment never rang.
+            // (as Exment shows it, from here on: masked where the site keeps the comments encrypted)
+            $comment = strval(array_get(EncryptedText::of($model), 'comment_detail', ''));
             static::runTableNotifies($issue, NotifySavedType::COMMENT, ['comment' => $comment]);
             // the project's chat channels that take comments, after the answer
             PortalChannels::commented($issue, $comment);
@@ -512,7 +521,7 @@ class PmIssueService
             \Exment::getUserId(),
             'updated',
             $portal->issueKey($project, $issue->id),
-            strval(array_get($issue->value, array_get($def['issue'], 'subject'), '')),
+            strval(array_get(EncryptedText::of($issue), array_get($def['issue'], 'subject'), '')),
             $lines,
             $notice_url,
             static::wantsMail($request)
@@ -526,7 +535,7 @@ class PmIssueService
                 \Exment::getUserId(),
                 'updated',
                 $portal->issueKey($project, $issue->id),
-                strval(array_get($issue->value, array_get($def['issue'], 'subject'), '')),
+                strval(array_get(EncryptedText::of($issue), array_get($def['issue'], 'subject'), '')),
                 $lines,
                 $notice_url,
                 intval($project->id)
@@ -1020,8 +1029,8 @@ class PmIssueService
         try {
             $def = PortalDefinition::config();
             $key = static::issueCardKey($row);
-            $subject = strval(array_get($row->value, array_get($def['issue'], 'subject'), ''));
-            $description = strval(array_get($row->value, array_get($def['issue'], 'description'), ''));
+            $subject = strval(array_get(EncryptedText::of($row), array_get($def['issue'], 'subject'), ''));
+            $description = strval(array_get(EncryptedText::of($row), array_get($def['issue'], 'description'), ''));
             // The description is editor HTML; the mail carries its text.
             $description = trim(html_entity_decode(strip_tags(preg_replace('/<br\s*\/?>|<\/p>/i', "\n", $description) ?? ''), ENT_QUOTES, 'UTF-8'));
             $body = strval(PortalDefinition::trans('mail_new_issue')) . ($description !== '' ? "\n\n" . $description : '');
@@ -1171,7 +1180,7 @@ class PmIssueService
         }
 
         $subject = PortalDefinition::notifySubject('[' . $portal->issueKey($project, $issue->id) . '] '
-            . strval(array_get($issue->value, array_get(PortalDefinition::config()['issue'], 'subject'), '')));
+            . strval(array_get(EncryptedText::of($issue), array_get(PortalDefinition::config()['issue'], 'subject'), '')));
         // the issue's address under the text: on the notification's own page
         // it is the way to the issue
         $body = PortalDefinition::notifyBodyWithLink($body, $url ?? $portal->issueUrl($project, $issue));

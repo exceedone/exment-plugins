@@ -21,6 +21,8 @@ use Exceedone\Exment\Services\Sync\SyncExportResult;
  */
 class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
 {
+    use EncryptedSent;
+
     public function capabilities(string $object): array
     {
         $known = array_key_exists($object, Mapper::OBJECTS);
@@ -70,6 +72,12 @@ class MisocaExportConnector extends MisocaOAuthConnector implements SyncExporter
     }
 
     public function export(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
+    {
+        return $this->tellEncrypted($record, $values, $this->send($mapping, $record, $values, $link, $dry));
+    }
+
+    /** @param array<string, mixed> $values */
+    protected function send(SyncMapping $mapping, CustomValue $record, array $values, ?SyncLink $link, bool $dry): SyncExportResult
     {
         $object = $mapping->remote_object;
         $want = $values[self::STATE_KEY] ?? null;

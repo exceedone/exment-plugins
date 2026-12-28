@@ -75,6 +75,7 @@ return [
         'borrower' => 'Elija el prestatario.',
         'due_date' => 'La fecha de vencimiento debe estar dentro de un año desde hoy.',
         'returned' => 'Ya fue devuelto.',
+        'enter_whole' => 'No se guardó. Un texto con un valor oculto (****) no se puede guardar. Escriba de nuevo el texto completo.',
         'asset_unknown' => 'No se encontró ese activo (revise el número o el código QR).',
         'result' => 'Elija un resultado.',
         'stocktake_name' => 'Escriba el nombre del inventario.',

@@ -51,4 +51,5 @@ return [
     'sum_email' => 'Địa chỉ email',
     'sum_registration_number' => 'Số đăng ký',
     'sum_address' => 'Địa chỉ',
+    'export_encrypted' => 'Giá trị của các cột được mã hóa :names được gửi nguyên văn tới freee.',
 ];

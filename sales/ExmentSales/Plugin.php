@@ -41,8 +41,8 @@ class Plugin extends PluginPageBase
             foreach ($table->getValueModel()->query()->orderByDesc('id')->limit(5)->get() as $value) {
                 $recent[] = [
                     'id' => $value->id,
-                    'number' => strval($value->getValue($kind['number']) ?? ''),
-                    'subject' => $kind['subject'] !== null ? strval($value->getValue($kind['subject']) ?? '') : '',
+                    'number' => strval(array_get(EncryptedText::of($value), $kind['number']) ?? ''),
+                    'subject' => $kind['subject'] !== null ? strval(array_get(EncryptedText::of($value), $kind['subject']) ?? '') : '',
                     'customer' => $value->getValue('customer') instanceof CustomValue ? strval($value->getValue('customer')->getLabel()) : '',
                 ];
             }
@@ -130,6 +130,12 @@ class Plugin extends PluginPageBase
             admin_toastr(Sales::trans('editor.not_saved'), 'error');
 
             return back()->withInput();
+        }
+        // a text with a masked value in it is not saved: the person enters it whole
+        if (count($refused = EncryptedText::refused()) > 0) {
+            admin_toastr(Sales::trans('editor.enter_whole', ['names' => implode(', ', $refused)]), 'warning');
+
+            return redirect(Sales::url('edit', $kind, strval($saved->id)));
         }
 
         // 保存して請求書も作る
@@ -294,7 +300,7 @@ class Plugin extends PluginPageBase
             'definition' => $definition,
             'title' => strval($table->table_view_name),
             'value' => $value,
-            'values' => Editor::values($definition, $value),
+            'values' => Editor::formValues($definition, $value),
             'choices' => Editor::choices(),
             'columns' => Editor::columns($definition['table']),
             'lineColumns' => Editor::columns($definition['lines']),

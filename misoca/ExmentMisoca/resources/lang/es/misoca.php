@@ -88,4 +88,5 @@ return [
         'note' => 'Observaciones',
         'total' => 'Total (impuestos incl.)',
     ],
+    'export_encrypted' => 'Los valores de las columnas cifradas :names se envían a Misoca sin cifrar.',
 ];

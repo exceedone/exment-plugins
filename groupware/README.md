@@ -6,6 +6,10 @@
 
 <a id="english"></a>
 
+**Changed in 0.6.6**
+
+- The names of ExmentPM's projects, milestones and issues in the calendar and the chat are shown masked when their column is encrypted (Exment 7.3.0 or later). Please update Exment too.
+
 **Changed in 0.6.5**
 
 - Works with Exment 8.0 too: the range of supported Exment versions is widened (7.2 or later, before 9.0).
@@ -252,6 +256,10 @@ Coming: an export of one's own calendar with all its details, with a token of it
 ---
 
 <a id="japanese"></a>
+
+**0.6.6 で変わったこと**
+
+- カレンダーとチャットに出る ExmentPM のプロジェクト・マイルストーン・課題の名前を、その列を暗号化しているときは伏せ字で表示します（Exment 7.3.0 以降）。Exment 本体もあわせて更新してください。
 
 **0.6.5 で変わったこと**
 

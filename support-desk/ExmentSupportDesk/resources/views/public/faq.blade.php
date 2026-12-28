@@ -20,7 +20,7 @@
         @endforelse
     @else
         @forelse($popular as $k)
-        <a class="item" href="{{ $Its::publicUrl('faq', (string) $k->id) }}"><span class="q" aria-hidden="true">Q</span><span class="m"><b>{{ $k->value['title'] ?? '' }}</b></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
+        <a class="item" href="{{ $Its::publicUrl('faq', (string) $k->id) }}"><span class="q" aria-hidden="true">Q</span><span class="m"><b>{{ \App\Plugins\ExmentSupportDesk\EncryptedText::of($k)['title'] ?? '' }}</b></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
         @empty
         <div class="empty"><p class="sub">{{ $T('v_public_faq.nothing_yet') }}</p></div>
         @endforelse

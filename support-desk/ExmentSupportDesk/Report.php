@@ -84,7 +84,7 @@ class Report
                 $c = $customers->get(intval($cid));
                 $by[$key] = [
                     'id' => $key,
-                    'name' => isset($c) ? strval(array_get($c->value, 'name')) : '（お客様なし）',
+                    'name' => isset($c) ? strval(array_get(EncryptedText::of($c), 'name')) : '（お客様なし）',
                     'contract' => isset($c) && strval(array_get($c->value, 'contract_hours')) !== '' ? floatval(array_get($c->value, 'contract_hours')) : null,
                     'count' => 0, 'resolved' => 0, 'minutes' => 0, 'sla_n' => 0, 'sla_ok' => 0, 'csat_n' => 0, 'csat_sum' => 0,
                 ];

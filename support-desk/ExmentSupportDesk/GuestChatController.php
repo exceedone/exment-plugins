@@ -73,7 +73,7 @@ JS;
         $google = $robot !== null ? ' https://www.google.com https://www.gstatic.com https://www.recaptcha.net' : '';
         $html = view(Its::view('public.chat'), [
             'nonce' => $nonce,
-            'boxName' => strval(array_get($box->value, 'name')),
+            'boxName' => strval(array_get(EncryptedText::of($box), 'name')),
             'boot' => [
                 'key' => $key,
                 'start' => PublicRoutes::url('chat', 'api', 'start'),

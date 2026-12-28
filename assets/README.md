@@ -59,6 +59,8 @@ Exment 7.3 の資産パック（資産・資産の申請・棚卸・貸出）の
 
 - 資産の項目・保守の日・貸出の記録（新しい順）・申請。ここからも貸し出し・返却と、棚卸しの記録ができます。「データの画面で開く」で Exment のふつうの画面に行きます。
 
+「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。資産番号・資産名・棚卸名は、見分けられなくなるので暗号化しないでください。
+
 ## 言葉
 
 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
@@ -128,6 +130,8 @@ Who may use it and what they may do is decided by the permissions of the tables 
 
 - The asset pack has no maintenance column. An administrator presses "Add the column 'Next maintenance'" on the home: a date column `maintenance_date` is added to the assets, at the end of their form. A column of that name that is there already is used as it is (never changed).
 - The home shows the number and the list of the assets whose date is past or within 30 days; the asset's page shows it too.
+
+Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the numbers and names of assets and the names of stocktakes: nobody could tell them apart.
 
 ## The page of an asset
 

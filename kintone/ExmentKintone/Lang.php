@@ -38,6 +38,7 @@ class Lang
             'export_off' => 'このつながりは送り出しを許していません。つながりの設定の「kintone へ送る」に yes と書くと、送れるようになります（API トークンには「レコード追加」「レコード編集」の権限がいります）。',
             'export_left' => '送らない項目（kintone で決まる項目、ファイル、表、アプリにない項目）：:fields',
             'export_gone' => 'kintone のレコード :id がありません（消されたかもしれません）。送りませんでした。',
+            'export_encrypted' => '暗号化して保存する列「:names」の値は、そのまま kintone へ送ります。',
             'export_nothing' => '送る項目がありません。割り付けの項目の対応を確かめてください。',
         ],
         'en' => [
@@ -70,6 +71,7 @@ class Lang
             'export_off' => 'This connection does not allow the export. Write yes in "Send to kintone" of the connection to send (an API token needs the permissions to add and edit records).',
             'export_left' => 'Fields not sent (made by kintone, files, tables, or not in the app): :fields',
             'export_gone' => 'The record :id is not in kintone (it may have been deleted). Nothing was sent.',
+            'export_encrypted' => 'The values of the encrypted columns :names are sent to kintone in plain.',
             'export_nothing' => 'There is no field to send. Check the fields of the mapping.',
         ],
     ];

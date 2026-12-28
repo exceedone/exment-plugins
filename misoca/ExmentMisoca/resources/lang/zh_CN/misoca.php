@@ -88,4 +88,5 @@ return [
         'note' => '备注',
         'total' => '合计（含税）',
     ],
+    'export_encrypted' => '加密保存的列“:names”的值会以明文发送到 Misoca。',
 ];

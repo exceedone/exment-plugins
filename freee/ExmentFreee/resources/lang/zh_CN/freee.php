@@ -51,4 +51,5 @@ return [
     'sum_email' => '邮箱地址',
     'sum_registration_number' => '登记号',
     'sum_address' => '地址',
+    'export_encrypted' => '加密保存的列“:names”的值会以明文发送到 freee。',
 ];

@@ -317,6 +317,14 @@ class IssueAutofill
      */
     public function prepare($project, array $input, string $kind = AiLog::KIND_SUGGEST): array
     {
+        // what the site keeps encrypted is not given to the AI, typed or saved
+        foreach (EncryptedText::names(\Exceedone\Exment\Model\CustomTable::getEloquent(strval(array_get($this->def, 'issue_table')))) as $name) {
+            foreach (['subject', 'description'] as $key) {
+                if (strval(array_get($this->def['issue'], $key)) === $name) {
+                    $input[$key] = '';
+                }
+            }
+        }
         $state = $this->buildState($input);
         $hasDescription = $this->hasDescription($state);
         $masters = $this->masters($project);
@@ -917,14 +925,16 @@ class IssueAutofill
 
         $out = [];
         foreach ($this->scopedRows($table, $project, array_get($map, 'order')) as $row) {
-            $label = trim(strval(array_get($row->value, array_get($map, 'name', 'name'), '')));
+            $label = trim(strval(array_get(EncryptedText::of($row), array_get($map, 'name', 'name'), '')));
             if ($label === '') {
                 $label = trim(strval($row->getLabel()));
             }
             if ($label === '') {
                 continue;
             }
-            $hint = trim(strval(array_get($row->value, array_get($map, 'ai_hint', 'ai_hint'), '')));
+            // an encrypted hint is not sent to the AI
+            $hint = in_array(array_get($map, 'ai_hint', 'ai_hint'), EncryptedText::names($table), true) ? ''
+                : trim(strval(array_get($row->value, array_get($map, 'ai_hint', 'ai_hint'), '')));
             if ($hint === '') {
                 $hint = array_get(self::DEFAULT_TYPE_HINTS, $label, $label);
             }
@@ -964,11 +974,11 @@ class IssueAutofill
 
         $out = [];
         foreach ($rows as $row) {
-            $label = trim(strval(array_get($row->value, array_get($cat, 'name', 'name'), '')));
+            $label = trim(strval(array_get(EncryptedText::of($row), array_get($cat, 'name', 'name'), '')));
             if ($label === '') {
                 continue;
             }
-            $hint = trim(strval(array_get($row->value, $hintColumn, '')));
+            $hint = in_array($hintColumn, EncryptedText::names($table), true) ? '' : trim(strval(array_get($row->value, $hintColumn, '')));
             $assignee = array_get($row->value, $assigneeColumn);
             $assignee = is_array($assignee) ? reset($assignee) : $assignee;
             $out[strval($row->id)] = [
@@ -1000,7 +1010,7 @@ class IssueAutofill
 
         $out = [];
         foreach ($this->scopedRows($table, null, array_get($map, 'order')) as $row) {
-            $label = trim(strval(array_get($row->value, array_get($map, 'name', 'name'), '')));
+            $label = trim(strval(array_get(EncryptedText::of($row), array_get($map, 'name', 'name'), '')));
             if ($label === '') {
                 $label = trim(strval($row->getLabel()));
             }

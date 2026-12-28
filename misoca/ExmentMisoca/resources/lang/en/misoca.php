@@ -88,4 +88,5 @@ return [
         'note' => 'Note',
         'total' => 'Total (tax incl.)',
     ],
+    'export_encrypted' => 'The values of the encrypted columns :names are sent to Misoca in plain.',
 ];
