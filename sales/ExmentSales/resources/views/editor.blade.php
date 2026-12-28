@@ -81,7 +81,7 @@
                 <div class="form-group mb-2">
                     <label for="sales-customer">{{ $label('customer') }} *</label>
                     @include($Sales::view('customer'), ['id' => 'sales-customer', 'name' => 'header[customer]', 'customers' => $customers,
-                        'chosen' => $h['customer'] ?? '', 'empty' => $Sales::trans('editor.choose'), 'required' => true, 'small' => false])
+                        'chosen' => $h['customer'] ?? '', 'empty' => $values['masked']['customer'] ?? $Sales::trans('editor.choose'), 'required' => !isset($values['masked']['customer']), 'small' => false])
                 </div>
 
                 <div class="row">
@@ -126,7 +126,7 @@
                                 @endforeach
                             </select>
                         @else
-                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" data-sales-value="{{ $column }}">
+                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" placeholder="{{ $values['masked'][$column] ?? '' }}" data-sales-value="{{ $column }}">
                         @endif
                     </div>
                     @endforeach
@@ -275,9 +275,9 @@
         var hidden = input(base + '[id]', 'hidden', line.id || ''); tr.appendChild(hidden);
 
         // the item: its id, and a button that opens the one box of the items here (item.blade.php)
-        var item = input(base + '[item]', 'hidden', line.item || ''), pick = document.createElement('button');
+        var item = input(base + '[item]', 'hidden', line.item || ''), pick = document.createElement('button'), empty = (line.masked || {}).item || data.words.choose;
         pick.type = 'button'; pick.className = 'btn btn-sm btn-default btn-secondary sales-item-open'; pick.setAttribute('aria-expanded', 'false');
-        pick.textContent = !line.item ? data.words.choose : (itemNames[line.item] || data.words.itemOther);
+        pick.textContent = !line.item ? empty : (itemNames[line.item] || data.words.itemOther);
         var td = cell('sales-more'); td.appendChild(item); td.appendChild(pick); tr.appendChild(td);
         td = cell('sales-more'); td.appendChild(input(base + '[item_code]', 'text', line.item_code, { maxlength: 256, placeholder: (line.masked || {}).item_code || '' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[item_name]', 'text', line.item_name, { maxlength: 256, 'aria-label': 'item_name' })); tr.appendChild(td);
@@ -302,7 +302,7 @@
         // an item chosen: its code, name, unit, price and rate (the fields stay editable)
         pick.addEventListener('click', function () { pickItem(pick, function (it) {
             item.value = it ? it.id : '';
-            pick.textContent = it ? it.label : data.words.choose;
+            pick.textContent = it ? it.label : empty;
             if (!it) { return; }
             tr.querySelector('[name$="[item_code]"]').value = it.line_code;
             tr.querySelector('[name$="[item_name]"]').value = it.line_name;

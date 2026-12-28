@@ -36,7 +36,7 @@ window.exmentSalesItemPicker = function (items, url, words) {
         list.appendChild(b);
     }
     function show(rows, text) { list.textContent = ''; row(null); rows.forEach(row); list.scrollTop = 0; state.textContent = text; }
-    function told(count, more) { return count === 0 ? words.none : (more ? words.many : words.found).replace('__COUNT__', String(count)); }
+    function told(count, more) { return (more ? words.many : (count === 0 ? words.none : words.found)).replace('__COUNT__', String(count)); }
     function search() {
         clearTimeout(timer);
         var q = box.value.trim();

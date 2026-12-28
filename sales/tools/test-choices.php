@@ -173,9 +173,14 @@ namespace {
     $check('one not in use is not found', $ids(Editor::findItems('C500')) === []);
     $fill('sales_item', 700, fn ($i) => ['item_code' => 'X' . $i, 'item_name' => 'Same', 'active' => $i > 650 ? 1 : 0]);
     $check('the ones in use after many that are not', $ids(Editor::findItems('Same')) === range(651, 650 + $few));
+    $fill('sales_item', 2500, fn ($i) => ['item_name' => 'Same', 'active' => $i > 950 && $i <= 970 ? 1 : 0]);
+    $found = Editor::findItems('Same');
+    $check('fewer than a page in use among those read: there may be more', $ids($found) === range(951, 970) && $found['more'] === true, count($found['rows']));
+    $fill('sales_item', 1000, fn ($i) => ['item_name' => 'Same', 'active' => $i <= 20 ? 1 : 0]);
+    $check('the newest ones in use, though the last many are not', $ids(Editor::items()) === range(20, 1), $ids(Editor::items()));
     $fill('sales_item', 5000, fn ($i) => ['item_name' => 'Same', 'active' => 0]);
     CustomTable::$gets = 0;
-    $check('a search ends', Editor::findItems('Same') === ['rows' => [], 'more' => false] && CustomTable::$gets === Editor::MAX_SEARCHED / 100);
+    $check('a search ends, and says that not all were read', Editor::findItems('Same') === ['rows' => [], 'more' => true] && CustomTable::$gets === Editor::MAX_SEARCHED / 100);
     EncryptedColumns::$names = ['item_name'];
     $fill('sales_item', 3, $item);
     $found = Editor::items(['1']);
