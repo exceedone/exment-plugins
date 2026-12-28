@@ -72,6 +72,16 @@ $ja = $flat(require "$dir/resources/lang/ja/crm.php");
 $en = $flat(require "$dir/resources/lang/en/crm.php");
 $check('every ja word is in en', count(array_diff_key($ja, $en)) === 0);
 $check('every en word is in ja', count(array_diff_key($en, $ja)) === 0);
+foreach (['de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+    $words = $flat(require "$dir/resources/lang/$locale/crm.php");
+    $holes = function (string $text): array {
+        preg_match_all('/:[a-z]+/', $text, $m);
+        sort($m[0]);
+        return $m[0];
+    };
+    $check("$locale: the words of en, with the same holes", array_keys($words) === array_keys($en)
+        && array_map($holes, $words) === array_map($holes, $en) && !in_array('', array_map('trim', $words), true));
+}
 $check('the words of the feature row', isset($ja['feature.app'], $ja['feature.app_help'], $en['feature.app'], $en['feature.app_help']));
 $used = [];
 foreach (['PluginPage.php', 'PluginDashboard.php', 'PluginEvent.php', 'PipelineData.php', 'DealData.php', 'CopiesData.php', 'Schema.php', 'Menu.php', 'Feature.php'] as $file) {

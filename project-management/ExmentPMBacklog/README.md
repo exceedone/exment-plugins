@@ -26,6 +26,8 @@ php artisan exment:batch --name=ExmentPMBacklog --param1=<id> --param2=<件数> 
 
 ## 動き / How it works
 
+- The screens are in Japanese, English, Vietnamese, Simplified Chinese, Korean, German and Spanish. What is written into Exment (the pages of the pull requests, the comments on an issue) and the notices are in the language of the site (`APP_LOCALE`)
+  画面は、日本語・英語・ベトナム語・中国語（簡体字）・韓国語・ドイツ語・スペイン語です。Exment に書きこむ文（プルリクエストのページ・課題へのコメント）とお知らせは、サイトの言語（`APP_LOCALE`）です
 - 前回から変わった課題だけを取ります（Backlog は日付でしか絞れないので、同じ日のものは更新日時で見分けます）。1 回 300 件まで、残りは次の回に続きます
 - 課題・コメントを Exment の中から直接書きます。**通知は出しません**（コメントの @ も知らせません）
 - 作成日時・更新日時・登録者は Backlog のものにします
