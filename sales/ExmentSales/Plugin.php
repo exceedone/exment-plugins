@@ -178,13 +178,21 @@ class Plugin extends PluginPageBase
             'title' => strval(Editor::table($definition['table'])->table_view_name),
             'filters' => $filters,
             'result' => $result,
-            'customers' => Editor::choices()['customers'],
+            'customers' => Editor::customers($filters['customer']),
             'mayCreate' => Editor::mayCreate($definition),
             'canSend' => Actions::deliveriesUsable(),
             'canPdf' => Editor::layout($definition) !== null,
             'canMerge' => $kind === 'delivery' && Editor::mayCreate(Sales::KINDS['invoice']),
             'hasStatus' => in_array($kind, ['order', 'delivery', 'invoice'], true),
         ]);
+    }
+
+    /** The customers of a name (JSON), for the select of the customer when there are many. */
+    public function customers()
+    {
+        $words = request()->query('q', '');
+
+        return response()->json(Editor::findCustomers(is_string($words) ? $words : ''));
     }
 
     /**
@@ -294,14 +302,15 @@ class Plugin extends PluginPageBase
     {
         $table = Editor::table($definition['table']);
         $layout = Editor::layout($definition);
+        $values = Editor::formValues($definition, $value);
 
         return view(Sales::view('editor'), [
             'kind' => $kind,
             'definition' => $definition,
             'title' => strval($table->table_view_name),
             'value' => $value,
-            'values' => Editor::formValues($definition, $value),
-            'choices' => Editor::choices(),
+            'values' => $values,
+            'choices' => Editor::choices($values['header']['customer'] ?? null),
             'columns' => Editor::columns($definition['table']),
             'lineColumns' => Editor::columns($definition['lines']),
             'issuerMissing' => Editor::issuerMissing($kind),

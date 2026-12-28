@@ -120,4 +120,13 @@ return [
     'schedule' => [
         'made' => 'A monthly schedule was made from this invoice (stopped for now). Check it and turn it on.',
     ],
+    // the select of the customer, when there are many
+    'customer' => [
+        'search' => 'Search by company name',
+        'recent' => 'The newest customers are shown. Search for the others in the box above.',
+        'found' => ':count found. Choose from the list.',
+        'many' => 'The first :count are shown. Type more of the name.',
+        'none' => 'No customer was found.',
+        'error' => 'The search failed. Please try again.',
+    ],
 ];

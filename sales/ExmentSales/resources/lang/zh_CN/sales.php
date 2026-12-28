@@ -120,4 +120,13 @@ return [
     'schedule' => [
         'made' => '已根据此请款单创建每月自动生成计划（目前为停止状态）。请确认后启用。',
     ],
+    // the select of the customer, when there are many
+    'customer' => [
+        'search' => '按公司名称查找',
+        'recent' => '显示的是最新的客户。其他客户请在上方的框中查找。',
+        'found' => '找到 :count 个。请从列表中选择。',
+        'many' => '显示前 :count 个。请再多输入一些名称。',
+        'none' => '没有找到客户。',
+        'error' => '查找失败。请重试。',
+    ],
 ];

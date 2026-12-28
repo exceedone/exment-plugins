@@ -19,8 +19,14 @@ use Exceedone\Exment\Services\Document\DocumentLayouts;
  */
 class Editor
 {
-    /** the most choices of customers and items in the form */
+    /** the most choices of items in the form (and of customers whose names cannot be searched) */
     const MAX_CHOICES = 2000;
+
+    /** up to so many customers are all in the select; with more, they are searched by name */
+    const ALL_CUSTOMERS = 200;
+
+    /** with a search: the newest customers shown before it, and the most a search gives */
+    const FEW_CUSTOMERS = 30;
 
     public static function table(string $name): ?CustomTable
     {
@@ -204,24 +210,86 @@ class Editor
     }
 
     /**
+     * The customers to choose from: all the user may see, or, when they are many, the one chosen and
+     * the newest ones, with a search by name (findCustomers).
+     *
+     * @param mixed $chosen the id of the customer of the document
+     * @return array{rows: array<int, array<string, string>>, search: bool}
+     */
+    public static function customers($chosen = null): array
+    {
+        $table = static::table(Sales::T_CUSTOMER);
+        if (!isset($table)) {
+            return ['rows' => [], 'search' => false];
+        }
+        $query = fn () => $table->getValueModel()->query();
+        // an encrypted name cannot be searched by a part of it
+        $searchable = !in_array('customer_name', EncryptedText::names($table), true);
+        $rows = $query()->orderBy('id')->limit($searchable ? self::ALL_CUSTOMERS + 1 : self::MAX_CHOICES)->get();
+        $search = $searchable && count($rows) > self::ALL_CUSTOMERS;
+        if ($search) {
+            $rows = $query()->orderByDesc('id')->limit(self::FEW_CUSTOMERS)->get();
+        }
+        $customers = [];
+        // the one chosen, also when it is not among them
+        $first = is_numeric($chosen) ? $query()->find((int) $chosen) : null;
+        if ($first instanceof CustomValue) {
+            $customers[$first->id] = $first;
+        }
+        foreach ($rows as $row) {
+            $customers[$row->id] = $row;
+        }
+        if (!$search) {
+            ksort($customers);
+        }
+
+        return ['rows' => array_values(array_map([static::class, 'customerRow'], $customers)), 'search' => $search];
+    }
+
+    /**
+     * The customers of a name, as Exment searches the table by words (its columns, and the setting
+     * of the site: from the beginning of the text, or any part of it), the ones the user may see.
+     *
+     * @return array{rows: array<int, array<string, string>>, more: bool} more: there are others
+     */
+    public static function findCustomers(string $words): array
+    {
+        $words = trim(mb_substr($words, 0, 100));
+        $table = static::table(Sales::T_CUSTOMER);
+        if ($words === '' || !isset($table)) {
+            return ['rows' => [], 'more' => false];
+        }
+        $found = [];
+        foreach ($table->searchValue($words, ['maxCount' => self::FEW_CUSTOMERS + 1]) ?? [] as $customer) {
+            $found[] = static::customerRow($customer);
+        }
+
+        return ['rows' => array_slice($found, 0, self::FEW_CUSTOMERS), 'more' => count($found) > self::FEW_CUSTOMERS];
+    }
+
+    /**
+     * A customer in the select: its name as Exment shows it, and its billing terms (the due date).
+     *
+     * @return array{id: string, name: string, closing_day: string, payment_term: string}
+     */
+    protected static function customerRow(CustomValue $customer): array
+    {
+        return [
+            'id' => strval($customer->id),
+            'name' => strval(array_get(EncryptedText::of($customer), 'customer_name')),
+            'closing_day' => strval($customer->getValue('closing_day') ?? ''),
+            'payment_term' => strval($customer->getValue('payment_term') ?? ''),
+        ];
+    }
+
+    /**
      * The customers the user may see (with their billing terms) and the items in use.
      *
-     * @return array{customers: array<int, array<string, mixed>>, items: array<int, array<string, mixed>>}
+     * @param mixed $customer the id of the customer of the document
+     * @return array{customers: array{rows: array<int, array<string, string>>, search: bool}, items: array<int, array<string, mixed>>}
      */
-    public static function choices(): array
+    public static function choices($customer = null): array
     {
-        $customers = [];
-        $table = static::table(Sales::T_CUSTOMER);
-        if (isset($table)) {
-            foreach ($table->getValueModel()->query()->orderBy('id')->limit(self::MAX_CHOICES)->get() as $customer) {
-                $customers[] = [
-                    'id' => $customer->id,
-                    'name' => strval(array_get(EncryptedText::of($customer), 'customer_name')),
-                    'closing_day' => strval($customer->getValue('closing_day') ?? ''),
-                    'payment_term' => strval($customer->getValue('payment_term') ?? ''),
-                ];
-            }
-        }
         $items = [];
         $table = static::table(Sales::T_ITEM);
         if (isset($table)) {
@@ -245,7 +313,7 @@ class Editor
             }
         }
 
-        return ['customers' => $customers, 'items' => $items];
+        return ['customers' => static::customers($customer), 'items' => $items];
     }
 
     /**

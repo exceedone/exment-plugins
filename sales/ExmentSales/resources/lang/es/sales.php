@@ -120,4 +120,13 @@ return [
     'schedule' => [
         'made' => 'Se creó un programa mensual a partir de esta factura (detenido por ahora). Revíselo y actívelo.',
     ],
+    // the select of the customer, when there are many
+    'customer' => [
+        'search' => 'Buscar por nombre de empresa',
+        'recent' => 'Se muestran los clientes más recientes. Busque los demás en el cuadro de arriba.',
+        'found' => 'Se encontraron :count. Elija en la lista.',
+        'many' => 'Se muestran los primeros :count. Escriba más del nombre.',
+        'none' => 'No se encontró ningún cliente.',
+        'error' => 'La búsqueda falló. Inténtelo de nuevo.',
+    ],
 ];

@@ -120,4 +120,13 @@ return [
     'schedule' => [
         'made' => 'Aus dieser Rechnung wurde ein monatlicher Plan erstellt (vorerst angehalten). Prüfen und aktivieren Sie ihn.',
     ],
+    // the select of the customer, when there are many
+    'customer' => [
+        'search' => 'Nach Firmennamen suchen',
+        'recent' => 'Die neuesten Kunden werden angezeigt. Andere Kunden suchen Sie im Feld oben.',
+        'found' => ':count gefunden. Wählen Sie aus der Liste.',
+        'many' => 'Die ersten :count werden angezeigt. Geben Sie mehr vom Namen ein.',
+        'none' => 'Kein Kunde gefunden.',
+        'error' => 'Die Suche ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
+    ],
 ];

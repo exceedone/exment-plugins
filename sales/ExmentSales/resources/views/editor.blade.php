@@ -80,12 +80,8 @@
 
                 <div class="form-group mb-2">
                     <label for="sales-customer">{{ $label('customer') }} *</label>
-                    <select class="form-control form-select" id="sales-customer" name="header[customer]" required data-sales-value="customer">
-                        <option value="">{{ $Sales::trans('editor.choose') }}</option>
-                        @foreach($choices['customers'] as $customer)
-                            <option value="{{ $customer['id'] }}" {{ (string) ($h['customer'] ?? '') === (string) $customer['id'] ? 'selected' : '' }}>{{ $customer['name'] }}</option>
-                        @endforeach
-                    </select>
+                    @include($Sales::view('customer'), ['id' => 'sales-customer', 'name' => 'header[customer]', 'customers' => $choices['customers'],
+                        'chosen' => $h['customer'] ?? '', 'empty' => $Sales::trans('editor.choose'), 'required' => true, 'small' => false])
                 </div>
 
                 <div class="row">
@@ -198,7 +194,6 @@
     'linesTable' => $definition['lines'],
     'lines' => $values['lines'],
     'items' => $choices['items'],
-    'customers' => $choices['customers'],
     'rates' => $rates,
     'lineTypes' => $lineTypes,
     'previewUrl' => $previewUrl,
@@ -347,8 +342,8 @@
         }
         var suggest = document.getElementById('sales-due-suggest');
         if (suggest) {
-            var c = data.customers.filter(function (x) { return String(x.id) === String(h.customer || ''); })[0];
-            var date = h.invoice_date ? dueDate(h.invoice_date, c ? c.payment_term : '', c ? c.closing_day : '') : null;
+            var select = document.getElementById('sales-customer'), c = select.value !== '' ? select.options[select.selectedIndex] : null;
+            var date = h.invoice_date ? dueDate(h.invoice_date, c ? c.getAttribute('data-term') : '', c ? c.getAttribute('data-closing') : '') : null;
             suggest.textContent = date ? data.words.dueSuggest.replace('__DATE__', date) : '';
             var due = document.getElementById('sales-due_date');
             if (due) { due.placeholder = date || ''; }
