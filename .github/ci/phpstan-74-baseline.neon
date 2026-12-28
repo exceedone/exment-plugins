@@ -1,3 +1,31 @@
-# Errors that only Exment 8.0 gives (none yet).
+# Errors that only Exment 8.0 gives.
 parameters:
-    ignoreErrors: []
+    ignoreErrors:
+        # Laravel 13.49 took hit() out of the method list of the RateLimiter facade; Cache\RateLimiter::hit() is still
+        # there (deprecated in favour of increment(), which Laravel 11 to 13 have) and these calls run. Exactly these
+        # calls, by file and count; to go when the plugins call increment().
+        -
+            rawMessage: 'Call to an undefined static method Illuminate\Support\Facades\RateLimiter::hit().'
+            identifier: staticMethod.notFound
+            count: 1
+            path: ../../project-management/ExmentPM/PluginPage.php
+        -
+            rawMessage: 'Call to an undefined static method Illuminate\Support\Facades\RateLimiter::hit().'
+            identifier: staticMethod.notFound
+            count: 1
+            path: ../../project-management/ExmentPM/PmPortalController.php
+        -
+            rawMessage: 'Call to an undefined static method Illuminate\Support\Facades\RateLimiter::hit().'
+            identifier: staticMethod.notFound
+            count: 1
+            path: ../../sns/ExmentSns/WebhookController.php
+        -
+            rawMessage: 'Call to an undefined static method Illuminate\Support\Facades\RateLimiter::hit().'
+            identifier: staticMethod.notFound
+            count: 2
+            path: ../../support-desk/ExmentSupportDesk/GuestChat.php
+        -
+            rawMessage: 'Call to an undefined static method Illuminate\Support\Facades\RateLimiter::hit().'
+            identifier: staticMethod.notFound
+            count: 1
+            path: ../../support-desk/ExmentSupportDesk/Tokens.php

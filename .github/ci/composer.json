@@ -15,7 +15,12 @@
             "php-http/discovery": false,
             "kylekatarnls/update-helper": false
         },
-        "platform-check": false
+        "platform-check": false,
+        "audit": {
+            "ignore": {
+                "PKSA-2q83-1815-s24b": "tecnickcom/tcpdf 6.x: ignored by number as the skeleton of Exment does (Exment does not use the affected part)"
+            }
+        }
     },
     "prefer-stable": true,
     "minimum-stability": "dev"
