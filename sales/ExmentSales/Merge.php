@@ -55,6 +55,18 @@ class Merge
     }
 
     /**
+     * The order of the delivery notes, when all of them are of the same one; else null.
+     *
+     * @param array<int, array<string, mixed>> $deliveries
+     */
+    public static function order(array $deliveries): ?string
+    {
+        $orders = array_unique(array_map(fn ($delivery) => strval($delivery['order'] ?? ''), $deliveries));
+
+        return count($orders) === 1 && reset($orders) !== '' ? strval(reset($orders)) : null;
+    }
+
+    /**
      * The delivery notes in the order of the invoice: by their date, then their number.
      *
      * @param array<int, array<string, mixed>> $deliveries

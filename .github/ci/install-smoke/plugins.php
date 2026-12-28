@@ -58,6 +58,10 @@ return [
                 '' => ['q' => 'a', 'department' => '1'],
             ],
         ],
+        'ExmentExpense' => [
+            // PluginPage::runSetup: Setup::run (it turns the request pack on)
+            'setup' => [['setup', []]],
+        ],
         'ExmentMisoca' => [
             'skip' => [
                 'oauth/callback' => 'the return address of the sign-in at Misoca',

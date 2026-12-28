@@ -45,8 +45,16 @@ parameters:
             # the test of the Plugin class of multi-type plugins declares stand-ins of Exment's
             # PluginPageBase and PluginBase (used without --exment)
             - ../../groupware/tools/test-plugin-class.php
+            # the expense plugin's test of its rules (stand-ins of Exment, and of its own Claims and Items)
+            - ../../expense/tools/test-guards.php
+            - ../../expense/tools/test-ocr.php
+            # Sales' tests of the searches and of a selected record that is not shown (stand-ins of Exment's tables)
+            - ../../sales/tools/test-choices.php
+            - ../../sales/tools/test-selected.php
             # freee's test of an item found by its name (stand-ins of Exment's tables and of the data sync)
             - ../../freee/tools/test-item-by-name.php
+            # and Misoca's test of the lines of a document read again (the same stand-ins)
+            - ../../misoca/tools/test-lines.php
             # ExmentSns's tests: a store in memory, a fake LINE and a stand-in of Features
             - ../../sns/tools
             # Sales' test of its row in Feature management (a stand-in of Features)

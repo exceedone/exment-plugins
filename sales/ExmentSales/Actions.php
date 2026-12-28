@@ -251,6 +251,7 @@ class Actions
                 'date' => $values['header'][$kind['date']] ?? null,
                 'number' => $values['number'],
                 'subject' => $values['header']['subject'] ?? null,
+                'order' => $values['header']['order_ref'] ?? null,
                 'lines' => $values['lines'],
             ];
         }
@@ -275,6 +276,10 @@ class Actions
             'status' => 'draft',
             'note' => Sales::trans('merge.note', ['numbers' => implode($locale === 'ja' ? '、' : ', ', $numbers)], $locale),
         ];
+        // delivery notes of one order: the order, as an invoice made from one of them has it
+        if (($order = Merge::order($data)) !== null) {
+            $header += Editor::fitting(['order_ref' => $order], $kind['table']);
+        }
 
         return Editor::save(Sales::KINDS['invoice'], null, ['header' => $header, 'lines' => Merge::lines($data, Sales::trans('merge.heading', [], $locale))]);
     }

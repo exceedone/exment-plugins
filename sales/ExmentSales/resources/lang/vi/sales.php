@@ -126,4 +126,21 @@ return [
     'schedule' => [
         'made' => 'Đã tạo lịch tạo hóa đơn hằng tháng từ hóa đơn này (hiện đang dừng). Hãy kiểm tra rồi bật lên.',
     ],
+    // the select of the customer, when there are many
+    'customer' => [
+        'search' => 'Tìm theo tên công ty',
+        'recent' => 'Đang hiển thị các khách hàng mới nhất. Hãy tìm khách hàng khác ở ô phía trên.',
+        'found' => 'Tìm thấy :count. Hãy chọn trong danh sách.',
+        'many' => 'Đang hiển thị :count kết quả đầu tiên. Hãy nhập thêm tên.',
+        'none' => 'Không tìm thấy khách hàng nào.',
+        'error' => 'Không tìm được. Vui lòng thử lại.',
+    ],
+    // the item of a line
+    'item' => [
+        'search' => 'Tìm theo mã hoặc tên',
+        'recent' => 'Đang hiển thị các mặt hàng mới nhất. Hãy tìm mặt hàng khác ở ô phía trên.',
+        'none_chosen' => '(không chọn mặt hàng)',
+        'none' => 'Không tìm thấy mặt hàng nào.',
+        'other' => '(mặt hàng không hiển thị được)',
+    ],
 ];

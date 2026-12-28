@@ -193,6 +193,12 @@ jobs:
         working-directory: .github/ci
         run: php ../../column-color/tools/test-column-color.php
 
+      # A receipt read by each AI that can be chosen (Claude, a local LLM, Gemini), with made-up answers, through
+      # the providers of this Exment 8.0 (ExmentExpense)
+      - name: Reading receipts (ExmentExpense, with Exment 8.0)
+        if: matrix.exment == '8.0'
+        run: php expense/tools/test-ocr.php .github/ci/vendor/exceedone/exment
+
       - name: ExmentPM limit and offset taken off a query (with Exment)
         working-directory: .github/ci
         run: php ../../project-management/tools/test-pm-query-limit.php
@@ -521,6 +527,10 @@ jobs:
         run: php sales/tools/test-editor.php
       - name: Document list and merge (Sales)
         run: php sales/tools/test-list.php
+      - name: Customers and items to choose from (Sales)
+        run: php sales/tools/test-choices.php
+      - name: Records selected in a document (Sales)
+        run: php sales/tools/test-selected.php
       # its row in Feature management: on where the plugin was before the row, off in a new installation
       - name: The row in Feature management (Sales)
         run: php sales/tools/test-feature.php
@@ -530,6 +540,8 @@ jobs:
         run: php misoca/tools/test-misoca-api.php
       - name: Misoca data (Misoca)
         run: php misoca/tools/test-mapper.php
+      - name: Misoca lines written again (Misoca)
+        run: php misoca/tools/test-lines.php
 
       # Every locale has the keys and placeholders of ja (ExmentPM) or en (the others).
       # A warning only: a new ja key waits for its translations in a later PR.
@@ -601,6 +613,13 @@ jobs:
       # with a fake Backlog)
       - name: Pull requests into the Wiki (ExmentPMBacklog)
         run: php project-management/tools/test-pmbl-prs.php
+
+      # The rules of the expense claims while a part of the setup is missing, and the lines that come back
+      # from the trash with their claim (ExmentExpense, plain PHP)
+      - name: Rules (ExmentExpense)
+        run: php expense/tools/test-guards.php
+      - name: Trash (ExmentExpense)
+        run: php expense/tools/test-trash.php
 
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).

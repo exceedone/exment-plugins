@@ -44,6 +44,9 @@ class Sales
     /** the columns of a line shown with "more" (くわしく) */
     const LINE_MORE = ['item_code', 'line_type', 'note'];
 
+    /** the columns of where a document comes from, and the tables they select */
+    const REFERENCES = ['quote_ref' => 'sales_quote', 'order_ref' => 'sales_order', 'delivery_ref' => 'sales_delivery', 'deal' => 'sales_deal'];
+
     /** the columns a copy to an invoice takes from the document (besides the customer and the lines) */
     const COPIED = ['subject', 'note'];
 
@@ -92,6 +95,42 @@ class Sales
     public static function trans(string $key, array $replace = [], ?string $locale = null): string
     {
         return strval(trans(self::LANG . $key, $replace, $locale));
+    }
+
+    /**
+     * Where an invoice made from a document comes from, as the copies of the sales pack write it:
+     * the document itself, and what the document names (the order of a delivery note, the quote of
+     * an order, the deal). A column the table of the invoices does not have (quote_ref and deal,
+     * before Exment 8.0.1) is left out when the invoice is saved. Plain data (tools/test-editor.php).
+     *
+     * @param array<string, mixed> $kind a row of KINDS
+     * @param array<string, mixed> $header the values of the document
+     * @param mixed $id the id of the document
+     * @return array<string, mixed>
+     */
+    public static function references(array $kind, array $header, $id): array
+    {
+        $self = array_search($kind['table'], self::REFERENCES, true);
+        $references = is_string($self) ? [$self => $id] : [];
+        foreach (['quote_ref', 'order_ref', 'deal'] as $column) {
+            if (!isset($references[$column]) && !in_array($header[$column] ?? null, [null, ''], true)) {
+                $references[$column] = $header[$column];
+            }
+        }
+
+        return $references;
+    }
+
+    /**
+     * The references whose column selects a record of the table meant.
+     *
+     * @param array<string, mixed> $references column => id
+     * @param array<string, string> $targets the columns that select a record: column => its table
+     * @return array<string, mixed>
+     */
+    public static function fitting(array $references, array $targets): array
+    {
+        return array_filter($references, fn ($column) => isset(self::REFERENCES[$column]) && ($targets[$column] ?? null) === self::REFERENCES[$column], ARRAY_FILTER_USE_KEY);
     }
 
     /**

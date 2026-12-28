@@ -3,185 +3,66 @@
 namespace App\Plugins\ExmentPMBacklog;
 
 /**
- * The screen's and the log's words. Japanese only for now; the keys are
- * there for a second language.
+ * The words of the screen, the log, and what is written into the issues and the wiki:
+ * resources/lang/<language>/pmbl.php (ja, en, de, es, ko, vi, zh_CN), English for every other language.
  */
 class Lang
 {
-    const JA = [
-        'title' => 'Backlog 連携',
-        'intro' => 'Backlog のプロジェクトの課題とコメントを、Exment PM のプロジェクトへ決まった間隔で取り込みます。Exment のプロジェクトで Wiki を使っているときは、Backlog の Wiki のページも取り込みます（Wiki も Backlog が正です。Exment で直したページは、Backlog でそのページが更新されると上書きされます）。Git のリポジトリのプルリクエストも、コメントごと Wiki に読める形で残します。ファイルを使っていて、ファイル共有のワークスペースがあるときは、Backlog の共有ファイルも、ワークスペースの「Backlog」フォルダーに取り込みます（Backlog で変わると、新しい版になります）。Backlog が正です（Exment で直した内容は、Backlog の内容で上書きされます）。取り込みでは通知を出しません。',
-        'connections' => 'つながり',
-        'add' => 'つながりを追加',
-        'none' => 'まだつながりがありません。',
-        'col_name' => '名前',
-        'col_backlog' => 'Backlog',
-        'col_exment' => 'Exment のプロジェクト',
-        'col_interval' => '間隔',
-        'col_enabled' => '自動',
-        'col_last' => '前回',
-        'col_next' => '次回',
-        'col_issues' => '取り込んだ課題',
-        'minutes' => ':n 分',
-        'on' => 'オン',
-        'off' => 'オフ',
-        'edit' => '設定',
-        'back' => '一覧へ',
-        'save' => '保存',
-        'saved' => '保存しました。',
-        'f_name' => '名前',
-        'f_space_url' => 'Backlog のスペースの URL',
-        'f_space_url_help' => '例: https://example.backlog.com（.jp のスペースもあります）',
-        'f_api_key' => 'Backlog の API キー',
-        'f_api_key_help_set' => '保存されています。変えるときだけ入れてください（画面には出しません）。',
-        'f_api_key_help_unset' => 'Backlog の「個人設定 → API」で作ったキー。暗号化して保存し、あとから画面には出しません。キーの持ち主が見られる課題だけを取り込みます。',
-        'f_project_key' => 'Backlog のプロジェクトキー',
-        'f_exment_project' => '取り込み先の Exment のプロジェクト',
-        'f_interval' => '間隔（分）',
-        'f_interval_help' => '5 分以上。決まった時間に動かすには、サーバーで Exment のスケジュール（cron）が動いている必要があります。',
-        'f_enabled' => '決まった間隔で自動に取り込む',
-        'mapping' => '割り付け',
-        'mapping_help' => 'Backlog の状態・種別・ユーザーなどを、Exment のものに合わせます。自動の取り込みは、割り付けのあとに始まります。',
-        'mapping_refresh' => 'Backlog から読み直す',
-        'mapping_create' => '読み直して、足りない状態・種別・カテゴリー・マイルストーンを作る',
-        'mapping_done' => '割り付けを読み直しました。',
-        'mapping_none' => 'まだ割り付けていません。',
-        'mapping_missing' => '割り付けのないもの',
-        'mapping_ok' => '状態・種別などは、すべて割り付けられています。',
-        'users' => 'ユーザー',
-        'users_help' => 'メールアドレスで自動に合わせています。合わない人は選んでください。いない人は担当者が空になり、名前は「移行元の担当者」に残ります。',
-        'user_none' => '（いない）',
-        'users_save' => 'ユーザーの割り付けを保存',
-        'run' => '今すぐ同期',
-        'run_help' => '1 回に :n 件まで取り込みます。残りは次の回に続きます。',
-        'run_done' => '同期しました: 追加 :add・更新 :update・コメント :comment・Wiki :wiki・プルリクエスト :prs・ファイル :files・エラー :error',
-        'run_locked' => 'ほかの同期が動いているので、今回は動かしませんでした。',
-        'sync_label' => 'Backlog（Exment PM）',
-        'sync_space_url' => 'スペースの URL（https://xxxx.backlog.com）',
-        'sync_api_key' => 'API キー',
-        'sync_pmbl' => 'このプラグインのつながり',
-        'sync_pmbl_help' => '状態・種別・ユーザーなどの割り付けは、このプラグインの画面（Backlog 連携）のつながりで行います。そのつながりを選びます。',
-        'sync_no_pmbl' => 'このプラグインのつながりを選んでください（割り付けを済ませたもの）。',
-        'sync_other_space' => 'つながりの Backlog のスペースが、データ同期のつながりとちがいます。',
-        'sync_header' => 'データ同期（Exment 7.3）',
-        'sync_help' => 'この Exment には「データ同期」があります。このプラグインのつながりを、データ同期に移せます（決まった時間・試し実行・記録は、管理画面の「データ同期」で行います）。移したつながりは、このプラグインの決まった時間の処理では動かしません。移しても、取り込んだ課題の対応はそのまま使うので、二重には取り込みません。',
-        'sync_move' => 'データ同期に移す',
-        'sync_moved' => 'データ同期に移しました：:moved 件（もう移してあるもの :kept 件）。',
-        'sync_moved_one' => 'データ同期へ：:name',
-        'sync_is_moved' => 'データ同期で動いています',
-        'run_failed' => '同期に失敗しました: :message',
-        'runs' => '最近の同期',
-        'r_started' => '開始',
-        'r_trigger' => 'きっかけ',
-        'r_status' => '結果',
-        'r_counts' => '件数',
-        'r_problems' => '気づいたこと',
-        'trigger_schedule' => '自動',
-        'trigger_manual' => '手動',
-        'status_ok' => '成功',
-        'status_partial' => '一部エラー',
-        'status_failed' => '失敗',
-        'status_running' => '実行中',
-        'status_skipped' => '見送り',
-        'delete' => 'つながりを削除',
-        'delete_confirm' => 'このつながりを削除しますか？ Exment に取り込んだ課題は消えません（対応の記録だけが消えます）。',
-        'deleted' => '削除しました。',
-        'denied' => 'システム管理者だけが使えます。',
-        'need_key' => 'API キーを入れてください。',
-        'need_fields' => '名前・スペースの URL・プロジェクトキー・Exment のプロジェクトを入れてください。',
-        'bad_url' => 'スペースの URL は https:// で始めてください。',
-        'error_no_project' => 'Exment のプロジェクト :id が見つかりません。',
-        'error_no_mapping' => 'まだ割り付けていません。設定画面の「Backlog から読み直す」を押してください。',
-        'error_no_pm' => 'Exment PM の課題のテーブルが見つかりません。',
-        'created_status' => '状態を作りました: :name',
-        'created_type' => '種別を作りました: :name',
-        'created_category' => 'カテゴリーを作りました: :name',
-        'created_milestone' => 'マイルストーンを作りました: :name',
-        'kind_status' => '状態',
-        'kind_issue_type' => '種別',
-        'kind_priority' => '優先度',
-        'kind_category' => 'カテゴリー',
-        'kind_milestone' => 'マイルストーン',
-        'kind_resolution' => '完了理由',
-        'problem_no_map' => ':key: :kind「:name」の割り付けがない',
-        'problem_no_user' => ':key: 担当者「:name」が Exment のユーザーに割り付けられていない（名前は移行元の担当者に残した）',
-        'problem_assignee_not_member_new' => ':key: 担当者がプロジェクトのメンバーでないので、担当者なしで取り込んだ',
-        'problem_assignee_not_member_keep' => ':key: 担当者がプロジェクトのメンバーでないので、担当者は変えなかった',
-        'problem_no_parent' => ':key: 親課題がまだ取り込まれていない',
-        'problem_parent_refused' => ':key: 親課題をつなげなかった（:reason）',
-        'problem_attr_fields' => 'Backlog のカスタム属性を読めなかったので、Exment のカスタム属性には入れていない（:reason）',
-        'problem_attr_too_many' => 'Backlog のカスタム属性「:name」は、Exment のカスタム属性が :max 個までなので入れていない',
-        'problem_attr_refused' => ':key: カスタム属性を入れられなかった（:reason）。ほかの項目は入れた',
-        'problem_error' => 'エラー',
-        'problem_full_check' => '消えた課題の確認ができなかった: :message',
-        'problem_moved_in' => ':key: Backlog でこのプロジェクトに移されたので、Exment の課題（id :id）もこのプロジェクトへ移した',
-        'url_map' => '旧 URL と新 URL の対応表（CSV）',
-        'url_map_help' => '取り込んだ課題・Wiki・共有ファイル・プルリクエストの、Backlog のアドレスと Exment のアドレスの一覧です。Git のリポジトリは、移した先のアドレスと、コミットとファイルの置きかえの規則（* はそのまま）も出します。移行のあと、古いリンクを直すのに使います。',
-        'git' => 'Git のリポジトリを移す',
-        'git_link_help' => 'Backlog の Git のリポジトリの一覧と、ほかの Git のサービス（GitHub・GitLab・Gitea など）へ移す手順です。',
-        'git_intro' => 'Exment はコードを持ちません。リポジトリは、履歴・ブランチ・タグごと、ほかの Git のサービスへ git で移します。移す先に空のリポジトリを作ってから、下のコマンドを、Backlog と移す先の両方に入れる人のパソコンで動かしてください。移したあとは、移す先の Webhook を Exment PM のプロジェクトにつなぐと、コミットとプルリクエストが課題の履歴に出ます。',
-        'git_none' => 'このプロジェクトには Git のリポジトリがありません。',
-        'git_no_key' => 'API キーを保存すると、リポジトリの一覧が出ます。',
-        'git_read_failed' => 'Backlog からリポジトリの一覧を読めませんでした: :message',
-        'git_col_repo' => 'リポジトリ',
-        'git_col_clone' => 'Backlog の clone の URL',
-        'git_col_pushed' => '最後の push',
-        'git_target' => '移した先の URL',
-        'git_target_help' => 'https://… か git@…:… の形。パスワードやトークンは入れないでください。空にすると消えます。対応表（CSV）にも出ます。',
-        'git_suggestion' => 'このプロジェクトの Git（Exment PM）: :url',
-        'git_use_suggestion' => 'これを使う',
-        'git_commands' => '移すコマンド',
-        'git_remote' => '手元に clone がある人は、移したあと次のコマンドで向きを変えます。',
-        'git_lfs' => 'Git LFS を使っているリポジトリのコマンドも出す',
-        'git_lfs_off' => 'Git LFS のコマンドを出さない',
-        'git_save' => '移した先を保存',
-        'git_gone' => 'Backlog の一覧にないリポジトリの、移した先（残しています）',
-        'git_bad_url' => '移した先の URL の形が違うので、保存しませんでした: :names',
-        'pr_repo_intro' => 'Backlog の Git のリポジトリ「:name」のプルリクエストです（Backlog 連携で取り込み）。コードは移した先のリポジトリで見てください。',
-        'pr_description' => '説明',
-        'pr_clone' => 'Backlog の clone の URL',
-        'pr_moved_to' => '移した先',
-        'pr_not_moved' => '（まだ入っていません）',
-        'pr_status' => '状態',
-        'pr_branches' => 'ブランチ（元 → 先）',
-        'pr_author' => '作った人',
-        'pr_assignee' => '担当者',
-        'pr_created' => '作った日時',
-        'pr_merged' => 'マージした日時',
-        'pr_closed' => '閉じた日時',
-        'pr_issue' => '課題',
-        'pr_comments' => 'コメント',
-        'pr_no_comments' => '（コメントはありません）',
-        'problem_no_workspace' => 'ファイル: Exment のプロジェクトにファイル共有のワークスペースがないので、共有ファイルは取り込まなかった',
-        'problem_file_too_big' => ':key: 添付「:name」が 20MB より大きいので、取り込まなかった',
-        'comment_deleted' => '【Backlog 連携】Backlog で :key が見つかりません（:date の確認、削除されたようです）。Exment の課題は消さずに残しています。',
-        'comment_moved' => '【Backlog 連携】Backlog で :key が別のプロジェクト（:project）に移されました。そのプロジェクトにはつながりがないので、この課題はここに残し、これからは同期しません。',
-        'notice_failed_subject' => 'Backlog 連携「:name」の同期に失敗しました',
-        'notice_failed_body' => "Backlog 連携「:name」の同期に失敗しました。\n\n:message\n\n失敗が続くあいだは間隔を広げて試し続けます。直ったときにもう一度お知らせします。\n:url",
-        'notice_recovered_subject' => 'Backlog 連携「:name」の同期が直りました',
-        'notice_recovered_body' => "Backlog 連携「:name」の同期が、:count 回の失敗のあとに成功しました。\n:url",
-        'import' => '以前の同期ツール（backlog_sync）からの引き継ぎ',
-        'import_help' => 'backlog_sync で取り込んだプロジェクトを、作り直さずに続きから同期します。state.json（必須）と mapping.json（ユーザーの割り付け、任意）を選んでください。先に「割り付け」を済ませてください。',
-        'import_state' => 'state.json',
-        'import_mapping' => 'mapping.json',
-        'import_run' => '引き継ぐ',
-        'import_done' => '引き継ぎました: 課題 :issues 件・添付 :files 件・ユーザー :users 人（プロジェクトの違う課題・見つからない課題 :skipped 件は飛ばしました）。続きの日時: :cursor',
-        'import_bad' => 'state.json を読めませんでした。',
-        'import_need_mapping' => '先に「割り付け」を済ませてください。',
-        'batch_none' => '動かすつながりはありません。',
-        'batch_run' => ':name: :status（追加 :add・更新 :update・コメント :comment・エラー :error）',
-    ];
+    /**
+     * What is kept (the pages of the pull requests, the comments on an issue) or sent to all
+     * administrators is in the language of the site, whoever runs the sync: a page would otherwise
+     * be written again each time a user of another language presses "Sync now".
+     */
+    const OF_THE_SITE = '/\A(pr_|comment_|notice_)/';
+
+    /** @var array<string, array<string, string>> the words read, by language */
+    protected static $words = [];
 
     /**
      * @param array<string, mixed> $replace
      */
     public static function t(string $key, array $replace = []): string
     {
-        $s = static::JA[$key] ?? $key;
+        $locale = preg_match(static::OF_THE_SITE, $key) === 1 ? static::siteLocale() : strval(app()->getLocale());
+        $s = static::words($locale)[$key] ?? $key;
         foreach ($replace as $k => $v) {
             $s = str_replace(':' . $k, strval($v), $s);
         }
 
         return $s;
+    }
+
+    /**
+     * All the words, for the screen.
+     *
+     * @return array<string, string>
+     */
+    public static function all(): array
+    {
+        return static::words(strval(app()->getLocale()));
+    }
+
+    /** The language of the site (APP_LOCALE), not the one of the user. */
+    protected static function siteLocale(): string
+    {
+        $locale = config('exment.locale');
+
+        return is_string($locale) && $locale !== '' ? $locale : strval(app()->getLocale());
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected static function words(string $locale): array
+    {
+        if (!isset(static::$words[$locale])) {
+            $file = __DIR__ . '/resources/lang/' . $locale . '/pmbl.php';
+            if (preg_match('/\A[A-Za-z_]{2,10}\z/', $locale) !== 1 || !is_file($file)) {
+                $file = __DIR__ . '/resources/lang/en/pmbl.php';
+            }
+            static::$words[$locale] = require $file;
+        }
+
+        return static::$words[$locale];
     }
 }

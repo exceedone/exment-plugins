@@ -20,7 +20,7 @@
 #sales-editor .sales-lines [name$="[unit]"]{min-width:48px}
 #sales-editor .sales-lines [name$="[unit_price]"]{min-width:96px}
 #sales-editor .sales-lines [name$="[tax_rate]"]{min-width:76px}
-#sales-editor .sales-lines [name$="[item]"]{min-width:120px}
+#sales-editor .sales-lines .sales-item-open{min-width:120px}
 #sales-editor .sales-lines .sales-amount{white-space:nowrap}
 #sales-editor .sales-lines .sales-num{text-align:right}
 #sales-editor .sales-totals{width:auto;margin-left:auto;min-width:260px}
@@ -80,12 +80,8 @@
 
                 <div class="form-group mb-2">
                     <label for="sales-customer">{{ $label('customer') }} *</label>
-                    <select class="form-control form-select" id="sales-customer" name="header[customer]" required data-sales-value="customer">
-                        <option value="">{{ $Sales::trans('editor.choose') }}</option>
-                        @foreach($choices['customers'] as $customer)
-                            <option value="{{ $customer['id'] }}" {{ (string) ($h['customer'] ?? '') === (string) $customer['id'] ? 'selected' : '' }}>{{ $customer['name'] }}</option>
-                        @endforeach
-                    </select>
+                    @include($Sales::view('customer'), ['id' => 'sales-customer', 'name' => 'header[customer]', 'customers' => $customers,
+                        'chosen' => $h['customer'] ?? '', 'empty' => $values['masked']['customer'] ?? $Sales::trans('editor.choose'), 'required' => !isset($values['masked']['customer']), 'small' => false])
                 </div>
 
                 <div class="row">
@@ -130,7 +126,7 @@
                                 @endforeach
                             </select>
                         @else
-                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" data-sales-value="{{ $column }}">
+                            <input type="number" min="1" class="form-control" id="sales-{{ $column }}" name="header[{{ $column }}]" value="{{ $h[$column] ?? '' }}" placeholder="{{ $values['masked'][$column] ?? '' }}" data-sales-value="{{ $column }}">
                         @endif
                     </div>
                     @endforeach
@@ -193,18 +189,21 @@
         </div>
     </div>
 </div>
+@if($items !== null)@include($Sales::view('item'))@endif
 <script type="application/json" id="sales-data">{!! json_encode([
     'id' => isset($value) ? $value->id : null,
     'linesTable' => $definition['lines'],
     'lines' => $values['lines'],
-    'items' => $choices['items'],
-    'customers' => $choices['customers'],
+    'items' => $items,
+    'itemsUrl' => $Sales::url('items'),
     'rates' => $rates,
     'lineTypes' => $lineTypes,
     'previewUrl' => $previewUrl,
     'words' => ['remove' => $Sales::trans('editor.remove_line'), 'error' => $Sales::trans('editor.preview_error'), 'wait' => $Sales::trans('editor.preview_wait'),
         'taxOf' => $Sales::trans('editor.tax_of', ['rate' => '__RATE__']), 'dueSuggest' => $Sales::trans('editor.due_suggest', ['date' => '__DATE__']),
-        'more' => $Sales::trans('editor.more'), 'simple' => $Sales::trans('editor.simple'), 'choose' => $Sales::trans('editor.choose')],
+        'more' => $Sales::trans('editor.more'), 'simple' => $Sales::trans('editor.simple'), 'choose' => $Sales::trans('editor.choose'), 'itemOther' => $Sales::trans('item.other')],
+    'itemWords' => ['search' => $Sales::trans('item.search'), 'recent' => $Sales::trans('item.recent'), 'none_chosen' => $Sales::trans('item.none_chosen'), 'none' => $Sales::trans('item.none'),
+        'found' => $Sales::trans('customer.found', ['count' => '__COUNT__']), 'many' => $Sales::trans('customer.many', ['count' => '__COUNT__']), 'error' => $Sales::trans('customer.error')],
 ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
 <script>
 (function () {
@@ -216,6 +215,8 @@
     var form = document.getElementById('sales-form');
     var body = document.querySelector('#sales-lines tbody');
     var counter = 0;
+    var pickItem = data.items ? window.exmentSalesItemPicker(data.items, data.itemsUrl, data.itemWords) : null;
+    var itemNames = data.items ? data.items.chosen : {};
 
     // ---- the numbers, as Exment computes them when it is saved (Calc.php)
     function amount(quantity, price) {
@@ -273,10 +274,11 @@
         tr.setAttribute('data-sales-line', String(i));
         var hidden = input(base + '[id]', 'hidden', line.id || ''); tr.appendChild(hidden);
 
-        var pick = document.createElement('select'); pick.className = 'form-control form-select input-sm form-control-sm'; pick.name = base + '[item]';
-        pick.appendChild(option('', data.words.choose, !line.item));
-        data.items.forEach(function (it) { pick.appendChild(option(it.id, (it.code ? it.code + ' ' : '') + it.name, String(line.item || '') === String(it.id))); });
-        var td = cell('sales-more'); td.appendChild(pick); tr.appendChild(td);
+        // the item: its id, and a button that opens the one box of the items here (item.blade.php)
+        var item = input(base + '[item]', 'hidden', line.item || ''), pick = document.createElement('button'), empty = (line.masked || {}).item || data.words.choose;
+        pick.type = 'button'; pick.className = 'btn btn-sm btn-default btn-secondary sales-item-open'; pick.setAttribute('aria-expanded', 'false');
+        pick.textContent = !line.item ? empty : (itemNames[line.item] || data.words.itemOther);
+        var td = cell('sales-more'); td.appendChild(item); td.appendChild(pick); tr.appendChild(td);
         td = cell('sales-more'); td.appendChild(input(base + '[item_code]', 'text', line.item_code, { maxlength: 256, placeholder: (line.masked || {}).item_code || '' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[item_name]', 'text', line.item_name, { maxlength: 256, 'aria-label': 'item_name' })); tr.appendChild(td);
         td = cell(); td.appendChild(input(base + '[quantity]', 'number', line.quantity, { step: '0.01', 'class': 'form-control input-sm form-control-sm sales-num' })); tr.appendChild(td);
@@ -298,8 +300,9 @@
         td = cell(); td.appendChild(remove); tr.appendChild(td);
 
         // an item chosen: its code, name, unit, price and rate (the fields stay editable)
-        pick.addEventListener('change', function () {
-            var it = data.items.filter(function (x) { return String(x.id) === pick.value; })[0];
+        pick.addEventListener('click', function () { pickItem(pick, function (it) {
+            item.value = it ? it.id : '';
+            pick.textContent = it ? it.label : empty;
             if (!it) { return; }
             tr.querySelector('[name$="[item_code]"]').value = it.line_code;
             tr.querySelector('[name$="[item_name]"]').value = it.line_name;
@@ -307,7 +310,7 @@
             tr.querySelector('[name$="[unit_price]"]').value = it.price;
             if (data.rates[it.rate] !== undefined) { rate.value = it.rate; }
             changed();
-        });
+        }); });
         body.appendChild(tr);
     }
     function lines() {
@@ -347,8 +350,8 @@
         }
         var suggest = document.getElementById('sales-due-suggest');
         if (suggest) {
-            var c = data.customers.filter(function (x) { return String(x.id) === String(h.customer || ''); })[0];
-            var date = h.invoice_date ? dueDate(h.invoice_date, c ? c.payment_term : '', c ? c.closing_day : '') : null;
+            var select = document.getElementById('sales-customer'), c = select.value !== '' ? select.options[select.selectedIndex] : null;
+            var date = h.invoice_date ? dueDate(h.invoice_date, c ? c.getAttribute('data-term') : '', c ? c.getAttribute('data-closing') : '') : null;
             suggest.textContent = date ? data.words.dueSuggest.replace('__DATE__', date) : '';
             var due = document.getElementById('sales-due_date');
             if (due) { due.placeholder = date || ''; }

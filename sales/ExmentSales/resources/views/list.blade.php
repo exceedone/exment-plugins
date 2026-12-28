@@ -28,9 +28,8 @@
             <div><label>{{ $Sales::trans('list.from') }}</label><input type="date" class="form-control input-sm" name="from" value="{{ $filters['from'] }}"></div>
             <div><label>{{ $Sales::trans('list.to') }}</label><input type="date" class="form-control input-sm" name="to" value="{{ $filters['to'] }}"></div>
             <div><label>{{ $Sales::trans('list.customer') }}</label>
-                <select class="form-control input-sm" name="customer"><option value="">{{ $Sales::trans('list.all') }}</option>
-                    @foreach($customers as $customer)<option value="{{ $customer['id'] }}" @if((string) $filters['customer'] === (string) $customer['id']) selected @endif>{{ $customer['name'] }}</option>@endforeach
-                </select></div>
+                @include($Sales::view('customer'), ['id' => 'sales-list-customer', 'name' => 'customer', 'customers' => $customers,
+                    'chosen' => $filters['customer'] ?? '', 'empty' => $Sales::trans('list.all'), 'required' => false, 'small' => true])</div>
             <div><button type="submit" class="btn btn-sm btn-default btn-secondary">{{ $Sales::trans('list.narrow') }}</button></div>
         </form>
 
