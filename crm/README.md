@@ -71,7 +71,7 @@ Exment 7.3 の営業パック（顧客・担当者・案件・見積・契約・
 - 上に案件の要点を出します（段階・金額・確度・受注予定日か受注日・次のアクション日・顧客・担当者）。そこから段階も変えられます（パイプラインと同じ窓）。
 - **タイムライン**: 活動・コメント・段階の変更（event のプラグインが残したコメント）・見積・契約を、新しい順に 1 本にならべます。
 - **活動を足す**: 種類・日時・状態・件名・メモを入れます。状態をえらばないと、日時が先なら「予定」、すぎていれば「済み」になります。顧客と担当者（自分）は自動で入ります。
-- 右に、その案件の見積（有効期限・合計）と契約（期間・自動更新・金額）の一覧を出します。「見積を作る」「契約を作る」は、案件・顧客・件名（契約は金額も）が入った Exment の作る画面を開きます。保存するまで何もできません。
+- 右に、その案件の見積（有効期限・合計）と契約（期間・自動更新・金額）の一覧を出します。「見積を作る」「契約を作る」は、案件・顧客・件名（契約は金額も）が入った Exment の作る画面を開きます。保存するまで、データは作られません。
   - これは Exment 7.3 のコピーの設定（作る画面でのコピー）を使います。セットアップが「案件 → 見積」「案件 → 契約」の 2 つを 1 回だけ作ります。案件の画面と、見積・契約の作る画面にも、そのボタンが出ます。管理者は、ほかのコピーの設定と同じように、変えたり消したりできます（消すと、何も入っていない作る画面が開きます）。
 - 出すのは、その人が見られる行だけです。活動を足せるのは、活動の表に書く権限がある人だけです。
 
@@ -209,7 +209,7 @@ Who may use it is decided by the permissions of the sales tables (the role group
 
 ## Today's visits and follow-ups
 
-- The activities of today (still to do, and done) and those of the next 7 days. "Mark as done" makes an activity done.
+- The activities of today (still to do, and done) and those of the next 7 days. "Done" marks an activity as done.
 - "Deals to follow up": the deals whose next action date is today or past. Move the date to tomorrow, a week later or next Monday.
 - Open deals without a next action are listed too, the nearest expected close date first (up to 20).
 - Only a person who may edit the row can mark it done or move its date.
