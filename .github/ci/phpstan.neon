@@ -53,6 +53,8 @@ parameters:
             - ../../sales/tools/test-selected.php
             # freee's test of an item found by its name (stand-ins of Exment's tables and of the data sync)
             - ../../freee/tools/test-item-by-name.php
+            # and Misoca's test of the lines of a document read again (the same stand-ins)
+            - ../../misoca/tools/test-lines.php
             # ExmentSns's tests: a store in memory, a fake LINE and a stand-in of Features
             - ../../sns/tools
     bootstrapFiles:
