@@ -1,17 +1,17 @@
 <?php
 
 return [
-    'menu_title' => '장표',
+    'menu_title' => '판매 관리',
     'feature' => [
-        'app' => '장표 화면',
+        'app' => '판매 관리',
         'app_help' => '견적서·주문 확인서·납품서·청구서·영수증을 오른쪽의 A4 를 보면서 만드는 화면입니다. 데이터는 영업 팩의 표에 저장되며, 누가 쓸 수 있는지는 그 표의 권한으로 정해집니다.',
     ],
 
-    'title' => '장표',
-    'plugin_name' => 'Exment Plugin Sales（장표）',
+    'title' => '판매 관리',
+    'plugin_name' => 'Exment Plugin Sales (판매 관리)',
 
     'index' => [
-        'title' => '장표',
+        'title' => '판매 관리',
         'help' => '견적서·주문 확인서·납품서·청구서·영수증을 왼쪽에서 입력하고 오른쪽에서 A4를 보며 작성합니다. 데이터는 영업 팩의 테이블에 저장됩니다.',
         'new' => '새로 만들기',
         'recent' => '최근',

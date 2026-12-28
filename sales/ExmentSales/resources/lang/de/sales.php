@@ -1,17 +1,17 @@
 <?php
 
 return [
-    'menu_title' => 'Angebote und Rechnungen',
+    'menu_title' => 'Verkaufsverwaltung',
     'feature' => [
-        'app' => 'Belegbildschirme',
+        'app' => 'Verkaufsverwaltung',
         'app_help' => 'Bildschirme für Angebote, Auftragsbestätigungen, Lieferscheine, Rechnungen und Quittungen mit der A4-Seite daneben. Die Daten liegen in den Tabellen des Vertriebspakets; deren Berechtigungen bestimmen, wer sie nutzen darf.',
     ],
 
-    'title' => 'Dokumente',
-    'plugin_name' => 'Exment Plugin Sales (Dokumente)',
+    'title' => 'Verkaufsverwaltung',
+    'plugin_name' => 'Exment Plugin Sales (Verkaufsverwaltung)',
 
     'index' => [
-        'title' => 'Dokumente',
+        'title' => 'Verkaufsverwaltung',
         'help' => 'Angebote, Auftragsbestätigungen, Lieferscheine, Rechnungen und Quittungen links schreiben, während rechts die A4-Seite gezeichnet wird. Die Daten liegen in den Tabellen des Vertriebspakets.',
         'new' => 'Neu',
         'recent' => 'Zuletzt',

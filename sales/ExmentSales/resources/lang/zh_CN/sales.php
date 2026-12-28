@@ -1,17 +1,17 @@
 <?php
 
 return [
-    'menu_title' => '单据',
+    'menu_title' => '销售管理',
     'feature' => [
-        'app' => '单据画面',
+        'app' => '销售管理',
         'app_help' => '一边查看右侧的 A4 一边制作报价单、订单确认书、送货单、请求书、收据的画面。数据保存在营业包的表中，谁可以使用由这些表的权限决定。',
     ],
 
-    'title' => '单据',
-    'plugin_name' => 'Exment Plugin Sales（单据）',
+    'title' => '销售管理',
+    'plugin_name' => 'Exment Plugin Sales（销售管理）',
 
     'index' => [
-        'title' => '单据',
+        'title' => '销售管理',
         'help' => '在左侧填写报价单、订单确认书、送货单、请款单和收据，右侧同时显示 A4 页面。数据保存在销售包的表中。',
         'new' => '新建',
         'recent' => '最近',

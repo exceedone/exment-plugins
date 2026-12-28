@@ -1,17 +1,17 @@
 <?php
 
 return [
-    'menu_title' => 'Presupuestos y facturas',
+    'menu_title' => 'Gestión de ventas',
     'feature' => [
-        'app' => 'Pantallas de documentos',
+        'app' => 'Gestión de ventas',
         'app_help' => 'Pantallas para redactar presupuestos, confirmaciones de pedido, albaranes, facturas y recibos con la página A4 al lado. Los datos se guardan en las tablas del paquete de ventas y los permisos de esas tablas deciden quién puede usarlas.',
     ],
 
-    'title' => 'Documentos',
-    'plugin_name' => 'Exment Plugin Sales (documentos)',
+    'title' => 'Gestión de ventas',
+    'plugin_name' => 'Exment Plugin Sales (Gestión de ventas)',
 
     'index' => [
-        'title' => 'Documentos',
+        'title' => 'Gestión de ventas',
         'help' => 'Escriba presupuestos, confirmaciones de pedido, albaranes, facturas y recibos a la izquierda mientras la página A4 se dibuja a la derecha. Los datos se guardan en las tablas del paquete de ventas.',
         'new' => 'Nuevo',
         'recent' => 'Recientes',

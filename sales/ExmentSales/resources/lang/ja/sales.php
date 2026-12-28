@@ -1,17 +1,17 @@
 <?php
 
 return [
-    'menu_title' => '帳票',
+    'menu_title' => '販売管理',
     'feature' => [
-        'app' => '帳票の画面',
+        'app' => '販売管理',
         'app_help' => '見積・注文請書・納品書・請求書・領収書を、右に A4 を見ながら作る画面です。データは営業パックの表に保存します。だれが使えるかは、その表の権限で決まります。',
     ],
 
-    'title' => '帳票',
-    'plugin_name' => 'Exment Plugin Sales（帳票）',
+    'title' => '販売管理',
+    'plugin_name' => 'Exment Plugin Sales（販売管理）',
 
     'index' => [
-        'title' => '帳票',
+        'title' => '販売管理',
         'help' => '見積・注文請書・納品書・請求書・領収書を、左に入力・右に A4 を見ながら作ります。データは営業パックの表に保存されます。',
         'new' => '新しく作る',
         'recent' => '最近のもの',
