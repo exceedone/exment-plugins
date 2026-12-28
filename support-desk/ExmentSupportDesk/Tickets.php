@@ -57,6 +57,24 @@ class Tickets
     // ---- create ----------------------------------------------------------
 
     /**
+     * A ticket of what the public pages answered by themselves: kept for the record, already
+     * resolved, and no survey is mailed for it. The customer's reply opens it as any other.
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, mixed> $first
+     */
+    public static function createDone(array $values, array $first, bool $makeContact = true): CustomValue
+    {
+        $quiet = Automation::$quiet;
+        Automation::$quiet = true;
+        try {
+            return static::create(['status' => 'resolved', 'stage' => Queue::AUTO_DONE] + $values, $first, [], $makeContact);
+        } finally {
+            Automation::$quiet = $quiet;
+        }
+    }
+
+    /**
      * @param array<string, mixed> $values ticket columns
      * @param array<string, mixed> $first first message: body, kind, author_name, author_email, via, message_id
      * @param array<int, array{name: string, content: string}> $files
@@ -228,6 +246,8 @@ class Tickets
      */
     public static function addMessage(CustomValue $ticket, array $values, array $files = []): CustomValue
     {
+        // every way in ends here (the forms, the mail, the desk): nothing is kept unscanned
+        [$files, $refused] = VirusScan::filter($files);
         $names = [];
         $uuids = [];
         foreach ($files as $file) {
@@ -250,6 +270,11 @@ class Tickets
             return $v !== null;
         }), empty($names) ? [] : ['attachments' => implode(', ', $names), 'attachment_uuids' => implode(',', $uuids)]));
         $message->save();
+        if (!empty($refused)) {
+            static::addMessage($ticket, ['kind' => 'system', 'body' => "安全を確かめられなかった添付ファイルは、取り込んでいません。\n" . implode("\n", array_map(function ($name, $result) {
+                return '・' . $name . ($result === VirusScan::INFECTED ? '（ウイルスを検出）' : '（検査できませんでした）');
+            }, array_keys($refused), $refused)), 'via' => 'staff']);
+        }
 
         return $message;
     }
@@ -592,6 +617,10 @@ class Tickets
         $original = Its::loadedValue($ticket);
         $isNew = !$ticket->exists;
         $now = Carbon::now()->format('Y-m-d H:i:s');
+        // a website form of a box writes the ticket through Exment, so it cannot be refused before: it is put away
+        if ($isNew && strval($v['channel'] ?? '') === 'form' && \Exment::user() === null && SenderGuard::refuses(strval($v['requester_email'] ?? ''))) {
+            $ticket->setValue(['status' => 'closed', 'stage' => Queue::AUTO_DONE, 'customer_visible' => '0', 'tags' => '迷惑メール']);
+        }
         static::applyStage($ticket, $original, $isNew);
         $v = (array) $ticket->value;
         $status = strval($v['status'] ?? 'new') ?: 'new';

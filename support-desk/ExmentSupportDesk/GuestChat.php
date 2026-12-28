@@ -319,6 +319,9 @@ class GuestChat
         if ($name === '' || !Its::isEmail($email) || $body === '') {
             throw new \InvalidArgumentException('名前・メールアドレス・お問い合わせを入れてください。');
         }
+        if (SenderGuard::refuses($email)) {
+            throw new \InvalidArgumentException(Lang::t('guard.company_mail_only'));
+        }
         $ticket = Tickets::create([
             'subject' => mb_substr(strval(array_get(EncryptedText::of($box), 'name')) . '：' . preg_replace('/\s+/u', ' ', $body), 0, 120),
             'description' => $body,

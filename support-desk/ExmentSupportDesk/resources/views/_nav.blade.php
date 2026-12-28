@@ -8,6 +8,9 @@
     <nav class="sd-tabs" aria-label="{{ $T('v_nav.support_desk_menu') }}">
         <a href="{{ $Its::url() }}" class="{{ ($tab ?? '') === 'inbox' ? 'on' : '' }}" @if(($tab ?? '') === 'inbox') aria-current="page" @endif><i class="fa fa-inbox" aria-hidden="true"></i>{{ $T('v_nav.boxes') }}</a>
         <a href="{{ $Its::url('dashboard') }}" class="{{ ($tab ?? '') === 'dashboard' ? 'on' : '' }}" @if(($tab ?? '') === 'dashboard') aria-current="page" @endif><i class="fa fa-bar-chart" aria-hidden="true"></i>{{ $T('v_nav.reports') }}</a>
+        @if(\App\Plugins\ExmentSupportDesk\Feature::on(\App\Plugins\ExmentSupportDesk\Feature::SALES_PORTAL))
+        <a href="{{ $Its::url('manage') }}" class="{{ ($tab ?? '') === 'manage' ? 'on' : '' }}" @if(($tab ?? '') === 'manage') aria-current="page" @endif><i class="fa fa-list-alt" aria-hidden="true"></i>{{ $T('manage.title') }}</a>
+        @endif
         <span class="sep" aria-hidden="true"></span>
         <a href="{{ $Its::dataUrl($Its::T_TICKET) }}" title="{{ $T('v_nav.the_ticket_table_kanban_excel') }}"><i class="fa fa-table" aria-hidden="true"></i>{{ $T('v_nav.ticket_table') }}</a>
         @if(!empty($isAdmin))

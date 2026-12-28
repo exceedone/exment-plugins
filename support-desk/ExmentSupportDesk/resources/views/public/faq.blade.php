@@ -16,7 +16,7 @@
         @forelse($results as $r)
         <a class="item" href="{{ $Its::publicUrl('faq', (string) $r['id']) }}"><span class="q" aria-hidden="true">Q</span><span class="m"><b>{{ $r['title'] }}</b><span class="sub">{{ $r['snippet'] }}</span></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
         @empty
-        <div class="empty"><div class="i" aria-hidden="true"><svg class="ic l"><use href="#i-search"/></svg></div><p>{{ $T('v_public_faq.nothing_found') }}<a href="{{ $Its::publicUrl('request') }}">{{ $T('v_public_faq.send_us_a_request_here') }}</a>{{ $T('v_public_faq.x') }}</p></div>
+        <div class="empty"><div class="i" aria-hidden="true"><svg class="ic l"><use href="#i-search"/></svg></div><p>{{ $T('v_public_faq.nothing_found') }}<a href="{{ $Its::publicUrl(\App\Plugins\ExmentSupportDesk\Portal\PortalController::askPath()) }}">{{ $T('v_public_faq.send_us_a_request_here') }}</a>{{ $T('v_public_faq.x') }}</p></div>
         @endforelse
     @else
         @forelse($popular as $k)

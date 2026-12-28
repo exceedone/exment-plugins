@@ -27,7 +27,7 @@
         <div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="grid2">
             <div><label class="f" for="name">{{ $T('v_public_request.name') }}<span class="req">{{ $T('v_public_request.required') }}</span></label><input type="text" id="name" name="name" value="{{ old('name', $old['name']) }}" required maxlength="100" autocomplete="name"></div>
-            <div><label class="f" for="email">{{ $T('v_public_request.mail_address') }}<span class="req">{{ $T('v_public_request.required') }}</span></label><input type="email" id="email" name="email" value="{{ old('email', $old['email']) }}" required maxlength="200" autocomplete="email"></div>
+            <div><label class="f" for="email">{{ $T('v_public_request.mail_address') }}<span class="req">{{ $T('v_public_request.required') }}</span></label><input type="email" id="email" name="email" value="{{ old('email', $old['email']) }}" required maxlength="200" autocomplete="email">@if($Its::setting('company_mail_only', '0') === '1')<p class="sub" style="margin:6px 0 0">{{ $T('guard.company_mail_hint') }}</p>@endif</div>
         </div>
         <label class="f" for="company">{{ $T('v_public_request.company') }}</label><input type="text" id="company" name="company" value="{{ old('company', $old['company']) }}" maxlength="200" autocomplete="organization">
         @if(!empty($item))
@@ -58,10 +58,7 @@
         @endif
         <label class="f" for="subject">{{ $T('v_public_request.subject') }}<span class="req">{{ $T('v_public_request.required') }}</span></label>
         <input type="text" name="subject" id="subject" value="{{ old('subject') }}" required maxlength="200" placeholder="{{ $T('v_public_request.e_g_the_printer_does') }}">
-        <div id="faq" class="suggest" aria-live="polite">
-            <b><svg class="ic" aria-hidden="true"><use href="#i-bulb"/></svg>{{ $T('v_public_request.these_answers_may_solve_it') }}</b>
-            <div id="faqlist" class="list"></div>
-        </div>
+        @include($Its::view('public._suggest'))
         <label class="f" for="body">{{ $T('v_public_request.content') }}<span class="req">{{ $T('v_public_request.required') }}</span></label>
         <textarea id="body" name="body" required maxlength="20000" placeholder="{{ $T('v_public_request.write_since_when_on_which') }}">{{ old('body') }}</textarea>
         <div class="hint"><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>{{ $T('v_public_request.do_not_write_passwords_if') }}</span></div>
@@ -76,24 +73,6 @@
 (function () {
     var cat = document.getElementById('cat'), desc = document.getElementById('catdesc');
     if (cat) { var show = function () { var o = cat.options[cat.selectedIndex]; desc.textContent = o ? (o.getAttribute('data-desc') || '') : ''; }; cat.addEventListener('change', show); show(); }
-    var subject = document.getElementById('subject'), box = document.getElementById('faq'), list = document.getElementById('faqlist'), timer;
-    if (subject) subject.addEventListener('input', function () {
-        clearTimeout(timer);
-        var q = subject.value.trim();
-        if (q.length < 2) { box.style.display = 'none'; return; }
-        timer = setTimeout(function () {
-            fetch(@json($Its::publicUrl('faq', 'search')) + '?q=' + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (d) {
-                list.innerHTML = '';
-                (d.items || []).forEach(function (k) {
-                    var a = document.createElement('a'); a.className = 'item'; a.href = k.url; a.target = '_blank'; a.rel = 'noopener';
-                    var b = document.createElement('b'); b.textContent = k.title; a.appendChild(b);
-                    var s = document.createElement('div'); s.className = 'sub'; s.textContent = k.snippet; a.appendChild(s);
-                    list.appendChild(a);
-                });
-                box.style.display = (d.items && d.items.length) ? 'block' : 'none';
-            }).catch(function () {});
-        }, 350);
-    });
     document.getElementById('req').addEventListener('submit', function () { this.querySelector('button[type=submit]').disabled = true; });
 })();
 </script>

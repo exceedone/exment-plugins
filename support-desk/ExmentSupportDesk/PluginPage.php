@@ -70,6 +70,8 @@ class PluginPage extends PluginPageBase
         'problems' => 'v_nav.problems',
         'problem' => 'v_nav.problems',
         'settings' => 'v_settings.settings',
+        'manage.lists' => 'manage.title',
+        'manage.quote' => 'manage.title',
     ];
 
     /**
@@ -366,6 +368,67 @@ class PluginPage extends PluginPageBase
     public function postMerge($id)
     {
         return $this->desk()->postMerge(request(), $id);
+    }
+
+    // the management pages (Portal\Manage)
+    protected function manager(): Portal\Manage
+    {
+        return app(Portal\Manage::class);
+    }
+
+    public function manage()
+    {
+        return $this->respond($this->manager()->lists(request()));
+    }
+
+    public function manageQuote($id)
+    {
+        return $this->respond($this->manager()->quote($id));
+    }
+
+    public function postManageQuote($id)
+    {
+        return $this->manager()->postQuoteSave(request(), $id);
+    }
+
+    public function postManageQuoteDoc($id)
+    {
+        return $this->manager()->postQuoteDoc(request(), $id);
+    }
+
+    public function postManageQuoteOrdered($id)
+    {
+        return $this->manager()->postQuoteOrdered(request(), $id);
+    }
+
+    public function manageQuotePdf($id, $doc)
+    {
+        return $this->manager()->pdf(Its::T_QUOTE, $id, strval($doc));
+    }
+
+    public function postManageQuoteSend($id, $doc)
+    {
+        return $this->manager()->postSend(Its::T_QUOTE, $id, strval($doc));
+    }
+
+    public function manageLicensePdf($id)
+    {
+        return $this->manager()->pdf(Its::T_LICENSE, $id, Portal\Documents::LICENSE);
+    }
+
+    public function postManageLicenseSend($id)
+    {
+        return $this->manager()->postSend(Its::T_LICENSE, $id, Portal\Documents::LICENSE);
+    }
+
+    public function postManageLicenseIssue($id)
+    {
+        return $this->manager()->postLicenseIssue($id);
+    }
+
+    public function postManageImport()
+    {
+        return $this->manager()->postImport(request());
     }
 
     public function postLock($id)

@@ -46,6 +46,7 @@ header nav a{display:inline-flex;align-items:center;gap:7px;height:36px;padding:
 header nav a:hover{background:var(--hover);color:var(--text)}
 header nav a.on{background:var(--soft);color:var(--accent-ink);font-weight:600}
 @media (max-width:640px){header{position:static}header .in{padding:10px 12px 8px}header nav{margin:0 -4px;flex:1 0 100%}header nav a{flex:1;justify-content:center;padding:0 6px;font-size:13px;gap:5px}header nav a .ic{width:16px;height:16px}}
+@media (max-width:430px){header nav a .ic{display:none}}
 
 main{flex:1;width:100%;max-width:880px;margin:0 auto;padding:24px 16px 40px}
 main.narrow{max-width:640px}
@@ -71,6 +72,8 @@ p{margin:0 0 12px}
 .btn.ok{color:var(--green);border-color:var(--ok-line)}
 .btn.ok:hover{background:var(--ok-bg)}
 .btn[disabled]{opacity:.55;cursor:default}
+.totop{margin:20px 0 0;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+@media print{.totop{display:none}}
 .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}
 
 label.f{display:block;font-weight:600;font-size:14px;margin:18px 0 6px}
@@ -221,13 +224,17 @@ footer{width:100%;max-width:880px;margin:0 auto;padding:0 16px 28px;color:var(--
 <header><div class="in">
     <a class="brand" href="{{ $Its::publicUrl() }}"><span class="logo" aria-hidden="true"><svg class="ic"><use href="#i-buoy"/></svg></span><span class="t">{{ $title }}</span></a>
     <nav aria-label="{{ $T('v_public_layout.menu') }}">
-        <a href="{{ $Its::publicUrl('request') }}" class="{{ $here('request') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>{{ $T('v_public_layout.request') }}</a>
+        <a href="{{ $Its::publicUrl(\App\Plugins\ExmentSupportDesk\Portal\PortalController::askPath()) }}" class="{{ $here('request') ?: $here('inquiry') ?: $here('quote') ?: $here('trial') ?: $here('apply') }}"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>{{ $T('v_public_layout.request') }}</a>
         <a href="{{ $Its::publicUrl('faq') }}" class="{{ $here('faq*') }}"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>{{ $T('v_public_layout.faq') }}</a>
         <a href="{{ $Its::publicUrl('mine') }}" class="{{ $here('mine*') }}"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>{{ $T('v_public_layout.my_requests') }}</a>
     </nav>
 </div></header>
 <main id="main" class="@yield('mainclass')">
+@if(!empty($mineUrl))<p style="margin:0 0 14px"><a class="btn" href="{{ $mineUrl }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ $T('v_public_mine_list.back_to_the_list') }}</a></p>@endif
 @yield('content')
+@if(!$__env->hasSection('top'))
+<p class="totop">@if(!empty($mineUrl))<a class="btn" href="{{ $mineUrl }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ $T('v_public_mine_list.back_to_the_list') }}</a> @endif<a class="btn" href="{{ $Its::publicUrl() }}"><svg class="ic" aria-hidden="true"><use href="#i-left"/></svg>{{ \App\Plugins\ExmentSupportDesk\Lang::t('v_public_message.back_to_the_portal_home') }}</a></p>
+@endif
 </main>
 <footer><svg class="ic s" aria-hidden="true"><use href="#i-lock"/></svg><span>{{ $T('v_public_layout.this_page_is_for_the') }}</span></footer>
 {{-- the language of the page: each name in its own language, kept in a cookie (PublicLocale) --}}

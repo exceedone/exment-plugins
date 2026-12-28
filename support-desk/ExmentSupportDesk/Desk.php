@@ -42,9 +42,22 @@ class Desk
         'pending' => 'お客様の返事待ち',
         'on_hold' => '保留',
         'alerts' => '監視・エラー',
+        'inquiries' => 'お問い合わせ',
+        'quotes' => '見積依頼',
+        'trials' => 'トライアルキー',
         'resolved' => '解決',
         'closed' => '完了',
         'all' => 'すべて',
+    ];
+
+    /**
+     * The lists by what was asked: the kinds of their boxes (Queue::KINDS), whatever the status. A quote and
+     * a trial key the public page answered by itself are resolved from the start, so 対応が必要 never has them.
+     */
+    const KIND_QUEUES = [
+        'inquiries' => ['product', 'general'],
+        'quotes' => ['quote'],
+        'trials' => ['trial'],
     ];
 
     // ---- who --------------------------------------------------------------
@@ -135,6 +148,7 @@ class Desk
                 'open' => $openId !== null ? intval($openId) : null,
                 'queue' => static::pick(static::QUEUES, $request->get('queue'), 'todo'),
                 'queues' => Lang::labels('words.queue', static::QUEUES),
+                'kindQueues' => array_keys(static::KIND_QUEUES),
                 // a link of the report (?category= / ?customer=): the list opens filtered
                 'filter' => [
                     'category' => ctype_digit(strval($request->get('category'))) ? strval($request->get('category')) : '',
@@ -331,7 +345,7 @@ class Desk
             'category' => strval($v['category'] ?? ''),
             'stage' => strval($v['stage'] ?? ''),
             'progress' => intval($v['progress'] ?? 0),
-            'stages' => array_column(Tickets::boxOf($v['category'] ?? null)['stages'], 'name'),
+            'stages' => array_merge(strval($v['stage'] ?? '') === Queue::AUTO_DONE ? [Queue::AUTO_DONE] : [], array_column(Tickets::boxOf($v['category'] ?? null)['stages'], 'name')),
             'customer' => strval($customerId ?? ''),
             'assignee' => strval($v['assignee'] ?? ''),
             'asset' => strval($assetId ?? ''),
@@ -475,7 +489,8 @@ class Desk
     public function queueQuery(string $queue)
     {
         $q = Tickets::query();
-        if ($this->group !== '') {
+        // a list by kind names its boxes itself: the group does not narrow it
+        if ($this->group !== '' && !isset(static::KIND_QUEUES[$queue])) {
             $ids = [];
             foreach (Tickets::boxes() as $id => $box) {
                 if ($box['group'] === $this->group) {
@@ -519,6 +534,20 @@ class Desk
             case 'resolved':
             case 'closed':
                 $q->where(Its::key(Its::T_TICKET, 'status'), $queue);
+                break;
+            case 'inquiries':
+            case 'quotes':
+            case 'trials':
+                $ids = [];
+                foreach (Tickets::boxes() as $id => $box) {
+                    if (in_array($box['kind'], static::KIND_QUEUES[$queue], true)) {
+                        $ids[] = strval($id);
+                    }
+                }
+                $q->whereIn(Its::key(Its::T_TICKET, 'category'), $ids ?: ['-1'])->where(function ($w) {
+                    // what was put away as spam is nobody's request
+                    $w->whereNull(Its::key(Its::T_TICKET, 'tags'))->orWhere(Its::key(Its::T_TICKET, 'tags'), '<>', '迷惑メール');
+                });
                 break;
             case 'alerts':
                 $q->whereIn(Its::key(Its::T_TICKET, 'status'), Its::ACTIVE_STATUSES)->where(Its::key(Its::T_TICKET, 'channel'), 'monitor');
@@ -669,11 +698,10 @@ class Desk
             return $this->back(Its::url(), Lang::t('p_desk.ticket_not_found'), true);
         }
         $body = trim(strval($request->get('body', '')));
-        $files = [];
-        foreach ((array) $request->file('files', []) as $file) {
-            if ($file && $file->isValid() && count($files) < 10) {
-                $files[] = ['name' => $file->getClientOriginalName(), 'content' => file_get_contents($file->getRealPath())];
-            }
+        [$files, $refused] = VirusScan::uploads($request->file('files', []), 10);
+        if (!empty($refused)) {
+            // nothing is sent without the files the agent meant to send
+            return $this->back(Its::url('ticket', strval($ticket->id)), implode(' ', VirusScan::words($refused)), true)->withInput($request->except('files'));
         }
         if ($body === '' && empty($files)) {
             return $this->back(Its::url('ticket', strval($ticket->id)), Lang::t('p_desk.please_write_the_body'), true);
@@ -1350,7 +1378,7 @@ class Desk
             'tickets' => $tickets,
             'links' => $links,
             'isCompanyAdmin' => !empty($adminOf),
-            'requestUrl' => Its::publicUrl('request') . '?' . http_build_query(['name' => strval($user->user_name), 'email' => $email]),
+            'requestUrl' => Its::publicUrl(Portal\PortalController::askPath()) . '?' . http_build_query(['name' => strval($user->user_name), 'email' => $email]),
             'isAgent' => static::isAgent(),
         ]);
     }
@@ -1441,7 +1469,7 @@ class Desk
             }
             if ($request->has($key)) {
                 $values[$key] = $request->get($key);
-            } elseif (in_array($key, ['imap_enabled', 'csat_enabled', 'public_enabled', 'esc_enabled', 'problems_enabled', 'catalog_enabled', 'chat_enabled'], true)) {
+            } elseif (in_array($key, ['imap_enabled', 'csat_enabled', 'public_enabled', 'esc_enabled', 'problems_enabled', 'catalog_enabled', 'chat_enabled', 'seal_auto', 'company_mail_only'], true)) {
                 $values[$key] = '0';
             } elseif (in_array($key, ['chat_events', 'chat_boxes'], true) && $request->has('chat_form')) {
                 $values[$key] = '';
@@ -1472,6 +1500,12 @@ class Desk
             if (isset($values[$key]) && is_array($request->get($key))) {
                 $values[$key] = implode(',', array_map('intval', array_filter((array) $request->get($key), 'is_numeric')));
             }
+        }
+        if (isset($values['av_engine']) && !in_array($values['av_engine'], VirusScan::ENGINES, true)) {
+            unset($values['av_engine']);
+        }
+        if (isset($values['av_clamd']) && !VirusScan::isAddress(strval($values['av_clamd']))) {
+            return $this->back(Its::url('settings'), Lang::t('guard.clamd_address_wrong'), true);
         }
         if (isset($values['esc_warn_percent'])) {
             $values['esc_warn_percent'] = strval(max(1, min(99, intval($values['esc_warn_percent']))));

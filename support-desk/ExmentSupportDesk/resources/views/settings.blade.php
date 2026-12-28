@@ -141,6 +141,36 @@
         <div class="sd-sub sd-foot">{{ $T('v_settings.a_link_is_a_long') }}</div>
     </div>
 
+    @php($Scan = \App\Plugins\ExmentSupportDesk\VirusScan::class)
+    <div class="sd-card">
+        <h2><i class="fa fa-shield" aria-hidden="true"></i>{{ $T('guard.title') }}</h2>
+        <div class="sd-form-grid">
+            <label for="s-company-mail">{{ $T('guard.senders') }}</label><label class="sd-check"><input type="checkbox" class="sd-sw" id="s-company-mail" name="company_mail_only" value="1" @checked($s['company_mail_only'] === '1')> {{ $T('guard.company_mail_on') }}</label>
+            <div></div><div class="sd-sub">{{ $T('guard.company_mail_help') }}</div>
+            <label for="s-av">{{ $T('guard.scan') }}</label><select id="s-av" name="av_engine">@foreach($Scan::ENGINES as $k)<option value="{{ $k }}" @selected($s['av_engine'] === $k)>{{ $T('guard.engine_' . ($k ?: 'off')) }}</option>@endforeach</select>
+            <label for="s-clamd">{{ $T('guard.clamd') }}</label><input type="text" id="s-clamd" name="av_clamd" value="{{ $s['av_clamd'] }}" maxlength="200">
+        </div>
+        @if($Scan::on())@php($ready = $Scan::ready())<div class="{{ $ready ? 'sd-sub' : 'sd-flash error' }}" role="status" style="margin-top:10px"><i class="fa {{ $ready ? 'fa-check' : 'fa-exclamation-circle' }}" aria-hidden="true"></i> {{ $T($ready ? 'guard.scan_ready' : 'guard.scan_not_ready') }}</div>@endif
+        <div class="sd-sub sd-foot">{{ $T('guard.scan_help') }}</div>
+    </div>
+
+    @if(\App\Plugins\ExmentSupportDesk\Feature::on(\App\Plugins\ExmentSupportDesk\Feature::SALES_PORTAL))
+    <div class="sd-card">
+        <h2><i class="fa fa-building-o" aria-hidden="true"></i>{{ $T('manage.issuer_title') }}</h2>
+        <div class="sd-form-grid">
+            <label for="s-iname">{{ $T('manage.issuer_name') }}</label><input type="text" id="s-iname" name="issuer_name" value="{{ $s['issuer_name'] }}" maxlength="200">
+            <label for="s-iaddr" class="top">{{ $T('manage.issuer_address') }}</label><textarea id="s-iaddr" name="issuer_address" style="min-height:60px">{{ $s['issuer_address'] }}</textarea>
+            <label for="s-itel">{{ $T('manage.issuer_tel') }}</label><input type="text" id="s-itel" name="issuer_tel" value="{{ $s['issuer_tel'] }}" maxlength="30">
+            <label for="s-iurl">{{ $T('manage.issuer_url') }}</label><input type="text" inputmode="url" id="s-iurl" name="issuer_url" value="{{ $s['issuer_url'] }}" maxlength="200" placeholder="https://">
+            <label for="s-ireg">{{ $T('manage.issuer_registration') }}</label><input type="text" id="s-ireg" name="issuer_registration" value="{{ $s['issuer_registration'] }}" maxlength="14" placeholder="T1234567890123">
+            <label for="s-ibank" class="top">{{ $T('manage.issuer_bank') }}</label><textarea id="s-ibank" name="issuer_bank" style="min-height:60px">{{ $s['issuer_bank'] }}</textarea>
+            <label for="s-seal">{{ $T('manage.seal_auto') }}</label><label class="sd-check"><input type="checkbox" class="sd-sw" id="s-seal" name="seal_auto" value="1" @checked($s['seal_auto'] === '1')> {{ $T('manage.seal_auto_on') }}</label>
+        </div>
+        <div class="sd-sub sd-foot">{{ $T('manage.issuer_help') }}</div>
+        @if(!\App\Plugins\ExmentSupportDesk\Portal\Documents::embedsFont())<div class="sd-warn" role="status" style="margin-top:10px"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><div>{{ $T('manage.no_font') }}</div></div>@endif
+    </div>
+    @endif
+
     <div class="sd-savebar" data-exment-fab-avoid>
         <button class="sd-btn primary big" type="submit"><i class="fa fa-save" aria-hidden="true"></i>{{ $T('v_settings.save_settings') }}</button>
         <span class="sd-sub">{{ $T('v_settings.saves_all_the_settings_of') }}</span>

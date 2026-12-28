@@ -37,6 +37,9 @@ class Feature
     /** The quote of the sales pack and the trial key of a ticket: new, off at first. */
     const SALES_LINK = 'exment_support_desk.sales_link';
 
+    /** The public pages of the products (question, quote, trial key) and the management pages: new, off at first. */
+    const SALES_PORTAL = 'exment_support_desk.sales_portal';
+
     const CORE = '\\Exceedone\\Exment\\Services\\Features';
 
     public static function available(): bool
@@ -72,6 +75,14 @@ class Feature
             'label' => $lang . 'sales_link',
             'description' => $lang . 'sales_link_help',
             'endpoints' => [],
+            'plugin' => $plugin->plugin_name,
+            'requires' => static::DESK,
+            'existing' => false,
+        ]);
+        $core::register(static::SALES_PORTAL, [
+            'label' => $lang . 'sales_portal',
+            'description' => $lang . 'sales_portal_help',
+            'endpoints' => [$base . '/manage', $base . '/manage/*'],
             'plugin' => $plugin->plugin_name,
             'requires' => static::DESK,
             'existing' => false,

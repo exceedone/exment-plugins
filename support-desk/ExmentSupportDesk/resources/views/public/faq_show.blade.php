@@ -18,6 +18,6 @@
             <button class="btn" name="helpful" value="0"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>{{ $T('v_public_faq_show.no') }}</button>
         </form>
     @endif
-    <p class="sub" style="margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line2)">{{ $T('v_public_faq_show.if_this_does_not_solve') }} <a href="{{ $Its::publicUrl('request') }}">{{ $T('v_public_faq_show.send_us_a_request_here') }}</a>{{ $T('v_public_faq_show.x') }}</p>
+    <p class="sub" style="margin:14px 0 0;padding-top:14px;border-top:1px solid var(--line2)">{{ $T('v_public_faq_show.if_this_does_not_solve') }} <a href="{{ $Its::publicUrl(\App\Plugins\ExmentSupportDesk\Portal\PortalController::askPath()) }}">{{ $T('v_public_faq_show.send_us_a_request_here') }}</a>{{ $T('v_public_faq_show.x') }}</p>
 </div>
 @endsection
