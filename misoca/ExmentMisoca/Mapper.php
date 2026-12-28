@@ -244,6 +244,23 @@ class Mapper
     }
 
     /**
+     * What is written into a line that is kept: the line of Misoca, and
+     *
+     * - no amount: Exment writes it when there is a quantity and a price, and leaves the one there when there is none (a line that is now a text)
+     * - no item, when the name is another one: the item there was chosen for the name before
+     *
+     * @param array<string, mixed> $old the values there
+     * @param array<string, mixed> $line the line of Misoca (document())
+     * @return array<string, mixed>
+     */
+    public static function keptLine(array $old, array $line): array
+    {
+        $name = fn (array $line): string => is_scalar($line['item_name'] ?? null) ? trim(strval($line['item_name'])) : '';
+
+        return $line + ['amount' => null] + ($name($old) !== $name($line) ? ['item' => null, 'item_code' => null] : []);
+    }
+
+    /**
      * The value of invoice_status / payment_status of Misoca that means submitted (請求済) / paid
      * (入金済). The API spec gives only "enum [0, 1]"; its filter of the list orders them
      * "unsubmitted, submitted" and "unpaid, paid", so 1 is taken as submitted / paid. To be checked

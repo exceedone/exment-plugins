@@ -321,8 +321,10 @@ class MisocaConnector implements SyncConnector, SyncWriter, SyncFinisher
                     $row->parent_id = $value->id;
                     $row->parent_type = $table->table_name;
                     $line = array_filter($line, fn ($v) => $v !== null);
+                } else {
+                    // a line kept: also what Misoca has no more (a unit taken out)
+                    $line = Mapper::keptLine(is_array($row->value) ? $row->value : [], $line);
                 }
-                // (a line kept: also what Misoca has no more, as a unit taken out)
                 $row->setValue($line);
                 $row->save();
             }

@@ -109,6 +109,10 @@ namespace Exceedone\Exment\Model {
         public function save(): bool
         {
             $this->told($this->id === null ? 'made' : 'saved');
+            // as Exment: the amount of a line with a quantity and a price; without them it stays as it is
+            if ($this->parent_id !== null && is_numeric($this->value['quantity'] ?? null) && is_numeric($this->value['unit_price'] ?? null)) {
+                $this->value['amount'] = intval($this->value['quantity'] * $this->value['unit_price']);
+            }
             $this->id ??= ++\Memory::$id;
             \Memory::$rows[$this->table][$this->id] = ['parent_id' => $this->parent_id, 'parent_type' => $this->parent_type, 'value' => $this->value];
 
@@ -309,6 +313,36 @@ namespace App\Plugins\ExmentMisoca {
     $misoca->sync($wanted, 'run again');
     $now = $lines();
     $check('the run after it: whole, once', array_values($now) === ['N', 'B'] && array_key_last($now) === $b && count($now) === 2 && !isset($first[array_key_first($now)]), $now);
+
+    // the amounts: the total of the lines there, as Exment adds them up (10%)
+    $total = function () use ($lines): int {
+        $sum = 0;
+        foreach (array_keys($lines()) as $id) {
+            $sum += intval(\Memory::$rows['sales_invoice_detail'][$id]['value']['amount'] ?? 0);
+        }
+
+        return $sum + intval(floor($sum * 10 / 100));
+    };
+    $text = ['name' => 'A', 'quantity' => null, 'unit_price' => null];
+    $misoca->sync([$item('A', 2, 100, ['unit_name' => '個']), $item('B', 1, 1000)]);
+    [$a, $b] = array_keys($lines());
+    \Memory::$rows['sales_invoice_detail'][$a]['value']['item'] = 77;
+    $check('two lines: 1,320', $total() === 1320, $total());
+    $misoca->sync([$text, $item('B', 1, 1000)]);
+    $row = \Memory::$rows['sales_invoice_detail'][$a]['value'] ?? [];
+    $check('a line that is now a text: the same record, without its amount: 1,100', array_keys($lines()) === [$a, $b] && $total() === 1100 && $row['line_type'] === 'text'
+        && $row['amount'] === null && $row['quantity'] === null && $row['unit_price'] === null && $row['tax_rate'] === null && $row['unit'] === null, [$total(), $row]);
+    $check('what the person chose stays with the same name', $row['item'] === 77, $row);
+    $misoca->sync([$item('A', 3, 100), $item('B', 1, 1000)]);
+    $check('a text that is a line with an amount again: 1,430', array_keys($lines()) === [$a, $b] && $total() === 1430 && \Memory::$rows['sales_invoice_detail'][$a]['value']['line_type'] === 'normal', $total());
+    $misoca->sync([$item('A', 3, 100)]);
+    $check('a line taken out: 330', array_keys($lines()) === [$a] && $total() === 330, $total());
+    \Memory::$rows['sales_invoice_detail'][$a]['value']['item_code'] = 'X1';
+    \Memory::$rows['sales_invoice_detail'][$a]['value']['memo'] = 'by hand';
+    $misoca->sync([$item('Another', 3, 100)]);
+    $row = \Memory::$rows['sales_invoice_detail'][$a]['value'] ?? [];
+    $check('another name with the same quantity and price: not the item of the name before', array_values($lines()) === ['Another'] && array_key_exists('item', $row) && $row['item'] === null
+        && $row['item_code'] === null && $row['memo'] === 'by hand' && $total() === 330, $row);
 
     $before = \Memory::$rows;
     $misoca->sync([$item('Z')], 'dry', true);
