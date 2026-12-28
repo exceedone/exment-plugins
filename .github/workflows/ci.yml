@@ -531,6 +531,9 @@ jobs:
         run: php sales/tools/test-choices.php
       - name: Records selected in a document (Sales)
         run: php sales/tools/test-selected.php
+      # its row in Feature management: on where the plugin was before the row, off in a new installation
+      - name: The row in Feature management (Sales)
+        run: php sales/tools/test-feature.php
       # ExmentMisoca: the API of Misoca against a fake one (https://misoca.invalid: no real call),
       # and Misoca's data as the values of the sales pack
       - name: Misoca API (Misoca)

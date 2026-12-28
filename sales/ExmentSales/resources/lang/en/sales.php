@@ -1,11 +1,17 @@
 <?php
 
 return [
-    'title' => 'Documents',
-    'plugin_name' => 'Exment Plugin Sales (documents)',
+    'menu_title' => 'Sales management',
+    'feature' => [
+        'app' => 'Sales management',
+        'app_help' => 'Screens to write quotes, order confirmations, delivery notes, invoices and receipts with the A4 page beside them. The data is kept in the tables of the sales pack, and the permissions of those tables decide who may use them.',
+    ],
+
+    'title' => 'Sales management',
+    'plugin_name' => 'Exment Plugin Sales (Sales management)',
 
     'index' => [
-        'title' => 'Documents',
+        'title' => 'Sales management',
         'help' => 'Write quotes, order confirmations, delivery notes, invoices and receipts on the left while the A4 page is drawn on the right. The data is kept in the tables of the sales pack.',
         'new' => 'New',
         'recent' => 'Recent',

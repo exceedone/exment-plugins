@@ -15,6 +15,39 @@ use Exceedone\Exment\Services\Plugin\PluginPageBase;
  */
 class Plugin extends PluginPageBase
 {
+    /** @var bool the feature and the menu were seen to in this request */
+    protected static $registered = false;
+
+    /**
+     * Exment builds this class on every request (to read its views), more than once on some
+     * versions: the place to register the feature and the menu entry, once.
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    public function __construct($plugin)
+    {
+        parent::__construct($plugin);
+
+        if (static::$registered) {
+            return;
+        }
+        static::$registered = true;
+        try {
+            Feature::register($plugin);
+            Feature::keepOn($plugin);
+        } catch (\Throwable $e) {
+            \Log::error('ExmentSales could not register its feature: ' . $e->getMessage());
+        }
+        try {
+            if (Feature::available() && Feature::on()) {
+                // kept between requests (Menu::ensureOnce): no query here
+                Menu::ensureOnce($plugin);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('ExmentSales could not add its menu: ' . $e->getMessage());
+        }
+    }
+
     /**
      * The title of the page in the language of the user (the name kept is in one language), set on
      * the plugin of this request and not saved. Called by the pages, once Exment has loaded the
