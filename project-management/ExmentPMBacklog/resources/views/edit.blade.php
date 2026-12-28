@@ -148,7 +148,7 @@
     </form>
 
     <hr>
-    <form method="post" action="{{ $url($conn->id, 'delete') }}" onsubmit="return confirm(@json($L['delete_confirm']));">
+    <form method="post" action="{{ $url($conn->id, 'delete') }}" onsubmit="return confirm({{ json_encode($L['delete_confirm']) }});">
         {{ csrf_field() }}
         <button class="btn btn-danger btn-sm"><i class="fa fa-trash"></i> {{ $L['delete'] }}</button>
     </form>
