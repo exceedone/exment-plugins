@@ -10,7 +10,7 @@ use Exceedone\Exment\Model\System;
  *
  * It is made once, before the setup too (the app shows the setup until it is done), so that the
  * administrators find where to start. Once it is there, a name or a place an administrator gave
- * it stays. Its title is stored in the language of the site; the names in the other languages are
+ * it stays, and so does its deletion (MADE). Its title is stored in the language of the site; the names in the other languages are
  * in its options (name_locale_<locale>), so each user reads it in their language (Exment 7.3 and
  * later). On Exment 8.0 and later Exment makes it (PluginMenuNames::ensure) with the same names.
  * Only those who may use the plugin see the entry of a plugin.
@@ -23,6 +23,9 @@ class Menu
 
     const GROUP = 'sales';
 
+    /** The option of the plugin that says so: the entry was made, or was there. */
+    const MADE = 'menu_made';
+
     /**
      * The revision of what ensure() does to an entry that is there (its names, the renaming of the
      * titles of earlier versions). It is in the key of ensureOnce(): an update of the plugin that
@@ -30,7 +33,7 @@ class Menu
      * would find the key the code before it kept, and its ensure() would not run until the key
      * runs out (a day). Raise it with every change of ensure() that an entry made before needs.
      */
-    const REVISION = 2;
+    const REVISION = 3;
 
     /**
      * ensure(), asked once for an installation of the plugin instead of on every request: Exment
@@ -76,6 +79,10 @@ class Menu
         static::loadTranslations($plugin);
         $names = static::names();
         $menu = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->first();
+        if (!isset($menu) && static::made($plugin)) {
+            // deleted by an administrator: not made again
+            return true;
+        }
         if (isset($menu)) {
             // a menu made before this was fixed has the key of the word as its title
             $title = Crm::trans('menu_title');
@@ -88,10 +95,12 @@ class Menu
         // Exment 8.0 and later: Exment makes the entry with the title in each language, or gives the one
         // that is there the names it lacks (and keeps the titles in the options of the plugin)
         if (count($names) > 0 && static::ensureByExment($plugin, $names)) {
+            static::keepMade($plugin);
             return true;
         }
         if (isset($menu)) {
             static::addNames($menu, $names);
+            static::keepMade($plugin);
             return true;
         }
         // the groups of the feature map (Exment 7.2.1 and later)
@@ -113,9 +122,35 @@ class Menu
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        static::keepMade($plugin);
         System::clearCache();
 
         return true;
+    }
+
+    /** @param \Exceedone\Exment\Model\Plugin $plugin */
+    protected static function made($plugin): bool
+    {
+        $options = $plugin->options;
+
+        return is_array($options) && !empty($options[static::MADE]);
+    }
+
+    /**
+     * Keep that the entry was made. Written without the model: the plugin was not changed, and the
+     * time it was last written is part of the key of ensureOnce().
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    protected static function keepMade($plugin): void
+    {
+        if (static::made($plugin)) {
+            return;
+        }
+        $options = $plugin->options;
+        $options = (is_array($options) ? $options : []) + [static::MADE => 1];
+        \DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode($options, JSON_UNESCAPED_UNICODE)]);
+        $plugin->options = $options;
     }
 
     /**

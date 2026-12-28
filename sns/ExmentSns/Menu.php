@@ -7,13 +7,17 @@ use Exceedone\Exment\Model\System;
 /**
  * The entry of the plugin in the left menu: one entry, SNS, in the group 「営業・顧客」 of Exment's
  * feature map (the group "sales"), made once (by the setup, or on the first request with the app
- * on). A name or a place an administrator gave it stays. Only those who may use the plugin see it.
+ * on). A name or a place an administrator gave it stays, and so does its deletion, until the setup is
+ * run again. Only those who may use the plugin see it.
  */
 class Menu
 {
     const MENU_NAME = 'exment_sns';
 
     const GROUP = 'sales';
+
+    /** The option of the plugin that says so: the entry was made, or was there. */
+    const MADE = 'menu_made';
 
     /**
      * The icon of the entry: one no other menu has (the menu folded shows only the icons).
@@ -28,7 +32,7 @@ class Menu
      * would find the key the code before it kept, and its ensure() would not run until the key
      * runs out (a day). Raise it with every change of ensure() that an entry made before needs.
      */
-    const REVISION = 2;
+    const REVISION = 3;
 
     /**
      * ensure(), asked once for an installation of the plugin instead of on every request (Exment
@@ -58,14 +62,22 @@ class Menu
         }
     }
 
-    /** @return bool whether the entry is there now */
-    public static function ensure(): bool
+    /**
+     * @param bool $again also when an administrator deleted it (the setup)
+     * @return bool whether nothing is left to do
+     */
+    public static function ensure(bool $again = false): bool
     {
         $plugin = Sns::plugin();
         if (!isset($plugin) || !hasTable('admin_menu')) {
             return false;
         }
         if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->exists()) {
+            static::keepMade($plugin);
+            return true;
+        }
+        if (!$again && static::made($plugin)) {
+            // deleted by an administrator: not made again
             return true;
         }
         // the groups of the feature map (Exment 7.2.1 and later)
@@ -92,8 +104,34 @@ class Menu
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        static::keepMade($plugin);
         System::clearCache();
 
         return true;
+    }
+
+    /** @param \Exceedone\Exment\Model\Plugin $plugin */
+    protected static function made($plugin): bool
+    {
+        $options = $plugin->options;
+
+        return is_array($options) && !empty($options[static::MADE]);
+    }
+
+    /**
+     * Keep that the entry was made. Written without the model: the plugin was not changed, and the
+     * time it was last written is part of the key of ensureOnce().
+     *
+     * @param \Exceedone\Exment\Model\Plugin $plugin
+     */
+    protected static function keepMade($plugin): void
+    {
+        if (static::made($plugin)) {
+            return;
+        }
+        $options = $plugin->options;
+        $options = (is_array($options) ? $options : []) + [static::MADE => 1];
+        \DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode($options, JSON_UNESCAPED_UNICODE)]);
+        $plugin->options = $options;
     }
 }
