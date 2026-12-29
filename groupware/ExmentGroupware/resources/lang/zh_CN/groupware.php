@@ -749,6 +749,8 @@ return [
         'not_office' => '不是 Word、Excel 或 PowerPoint 文件。',
         'locked' => '其他人正在保存。请稍候再保存。',
         'changed' => '您打开此文件后，其他人保存了它。请关闭后重新打开。',
+        'not_stored' => '未保存：存储位置没有接受该文件。文件保持原样。请稍候再保存；如果仍然出现，请告知管理员。',
+        'not_restored' => '未保存：存储位置没有接受该文件，并且无法确认文件是否保持原样。之前的内容已作为另一个文件保留。请告知管理员。',
         'installed' => '已安装 ibisOffice :version。',
         'install_failed' => '无法安装：:error',
         'install_running' => '其他管理员正在安装。请稍候再重新加载页面。',
