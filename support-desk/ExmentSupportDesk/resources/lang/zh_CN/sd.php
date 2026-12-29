@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => '已保存（客户没有邮件地址，未发送邮件）。',
         'saved_but_the_mail_could' => '已保存，但邮件发送失败（请检查邮件设置）。',
         'sent_to_the_customer_by' => '已通过邮件发送给客户。',
+        'files_not_in_mail' => '以下文件未附加到邮件：:files（文件过大，或该工单需要验证码）。请用其他方式交给客户。',
         'internal_note_added' => '已添加内部备注。',
         'please_write_the_body' => '请填写正文。',
         'reply' => '回复',

@@ -694,7 +694,11 @@ class Desk
         $message = $request->get('kind') === 'note' ? Lang::t('p_desk.internal_note_added')
             : ($result['mailed'] === true ? Lang::t('p_desk.sent_to_the_customer_by') : ($result['mailed'] === false ? Lang::t('p_desk.saved_but_the_mail_could') : Lang::t('p_desk.saved_the_customer_has_no')));
 
-        return $this->back(Its::url('ticket', strval($ticket->id)), $message, $result['mailed'] === false);
+        if ($result['mailed'] === true && $result['left'] !== []) {
+            $message .= ' ' . Lang::t('p_desk.files_not_in_mail', ['files' => implode(', ', $result['left'])]);
+        }
+
+        return $this->back(Its::url('ticket', strval($ticket->id)), $message, $result['mailed'] === false || $result['left'] !== []);
     }
 
     public function postPmIssue(Request $request, $id)

@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => '保存しました（お客様のメールアドレスがないので、メールは送っていません）。',
         'saved_but_the_mail_could' => '保存しましたが、メールを送れませんでした（メールの設定を確認してください）。',
         'sent_to_the_customer_by' => 'お客様にメールで送りました。',
+        'files_not_in_mail' => '次のファイルは、メールに付けていません：:files（大きすぎる、または確認コードのいるチケットのため）。別の方法で渡してください。',
         'internal_note_added' => '社内メモを残しました。',
         'please_write_the_body' => '本文を書いてください。',
         'reply' => '返事',

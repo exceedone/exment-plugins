@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => 'Guardado (el cliente no tiene dirección de correo, así que no se envió ningún correo).',
         'saved_but_the_mail_could' => 'Guardado, pero no se pudo enviar el correo (compruebe la configuración del correo).',
         'sent_to_the_customer_by' => 'Enviado al cliente por correo.',
+        'files_not_in_mail' => 'Estos archivos no van en el correo: :files (son demasiado grandes o la solicitud pide un código). Entréguelos al cliente por otro medio.',
         'internal_note_added' => 'Nota interna añadida.',
         'please_write_the_body' => 'Escriba el texto.',
         'reply' => 'Respuesta',

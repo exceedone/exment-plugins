@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => 'Đã lưu (khách hàng không có địa chỉ email nên không gửi email).',
         'saved_but_the_mail_could' => 'Đã lưu, nhưng không gửi được email (hãy kiểm tra cài đặt email).',
         'sent_to_the_customer_by' => 'Đã gửi cho khách hàng qua email.',
+        'files_not_in_mail' => 'Các tệp sau không được đính kèm vào email: :files (quá lớn, hoặc ticket yêu cầu mã xác nhận). Hãy gửi cho khách hàng bằng cách khác.',
         'internal_note_added' => 'Đã thêm ghi chú nội bộ.',
         'please_write_the_body' => 'Vui lòng nhập nội dung.',
         'reply' => 'Trả lời',

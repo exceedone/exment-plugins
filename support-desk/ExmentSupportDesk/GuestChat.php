@@ -244,11 +244,15 @@ class GuestChat
                 $message->save();
                 continue;
             }
-            $link = boolval(array_get($ticket->value, 'customer_visible', '1')) && Its::portalOn() ? Tokens::linkFor(intval($ticket->id), $to) : null;
             $cc = array_filter(array_map('trim', explode(',', strval(array_get($ticket->value, 'cc', '')))));
-            $id = Mailer::send($ticket, [$to], Mailer::subjectFor($ticket), Mailer::customerBody($ticket, strval(array_get($message->value, 'body')), $link), $cc);
+            [$id, $left] = Tickets::mailReply($ticket, $message, strval(array_get($message->value, 'body')), $to, $cc);
             $message->setValue(['mail_status' => $id !== null ? 'sent' : 'failed', 'message_id' => $id]);
             $message->save();
+            if ($id !== null && $left !== []) {
+                // nobody is at the screen to be told; the names not where the site does not keep them plain
+                $secret = in_array('attachments', EncryptedText::names($table), true) && !in_array('body', EncryptedText::names($table), true);
+                Tickets::addMessage($ticket, ['kind' => 'system', 'body' => 'お客様へのメールに付けられなかったファイルがあります: ' . ($secret ? count($left) . ' 個' : implode(', ', $left)) . "\n別の方法で渡してください。", 'via' => 'staff']);
+            }
             $n++;
         }
 
