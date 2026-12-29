@@ -14,7 +14,7 @@ Exment 7.3 の申請パック（稟議・経費精算と経費明細・出張申
 |---|---|
 | [`ExmentRequests/`](ExmentRequests/) | Exment Plugin Requests（申請・承認） — 内部名 `ExmentRequests`・URL `/admin/plugins/exment_requests` |
 
-- 動く Exment: 7.3.0 以上（PHP 8.2）。config.json の `exment_requires` にも書いてあります。
+- 動く Exment: 7.3.0 以上（PHP 8.2 以上）。config.json の `exment_requires` にも書いてあります。
 - 開発中です（まだ公開していません）。
 
 <!-- photo: requests-home-ja.png : ホーム（数字のタイル・承認の受け箱・自分の申請） -->
@@ -83,7 +83,7 @@ The request app on the request pack of Exment 7.3 (approvals 稟議, expense cla
 |---|---|
 | [`ExmentRequests/`](ExmentRequests/) | Exment Plugin Requests — plugin name `ExmentRequests`, URL `/admin/plugins/exment_requests` |
 
-- Needs Exment 7.3.0 or later (PHP 8.2); also in `exment_requires` of config.json.
+- Needs Exment 7.3.0 or later (PHP 8.2 or later); also in `exment_requires` of config.json.
 - In development (not released yet).
 
 <!-- photo: requests-home-en.png : the home (tiles, approval inbox, your requests) -->

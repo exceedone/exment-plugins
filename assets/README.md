@@ -14,7 +14,7 @@ Exment 7.3 の資産パック（資産・資産の申請・棚卸・貸出）の
 |---|---|
 | [`ExmentAssets/`](ExmentAssets/) | Exment Plugin Assets（資産の管理） — 内部名 `ExmentAssets`・URL `/admin/plugins/exment_assets` |
 
-- 動く Exment: 7.3.0 以上（PHP 8.2）。config.json の `exment_requires` にも書いてあります。
+- 動く Exment: 7.3.0 以上（PHP 8.2 以上）。config.json の `exment_requires` にも書いてあります。
 - 開発中です（まだ公開していません）。
 
 <!-- photo: assets-home-ja.png : ホーム（数字のタイル・貸出中・保守の期限） -->
@@ -116,7 +116,7 @@ The asset app on the asset pack of Exment 7.3 (assets, asset requests, stocktake
 |---|---|
 | [`ExmentAssets/`](ExmentAssets/) | Exment Plugin Assets — plugin name `ExmentAssets`, URL `/admin/plugins/exment_assets` |
 
-- Needs Exment 7.3.0 or later (PHP 8.2); also in `exment_requires` of config.json.
+- Needs Exment 7.3.0 or later (PHP 8.2 or later); also in `exment_requires` of config.json.
 - In development (not released yet).
 
 <!-- photo: assets-home-en.png : the home (tiles, open lendings, maintenance dates) -->

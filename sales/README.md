@@ -14,7 +14,7 @@
 |---|---|
 | [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales（販売管理） — 内部名 `ExmentSales`・URL `/admin/plugins/exment_sales` |
 
-- 動く Exment：7.3.1 以上（営業パックの帳票の表と、帳票のレイアウト）
+- 動く Exment：7.3.1 以上（PHP 8.2 以上。営業パックの帳票の表と、帳票のレイアウトを使います）
 - 開発中です。いまあるのは、作る・直す画面と、最近のものの一覧です。
 
 ## 作る画面
@@ -47,6 +47,10 @@
 
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・品名・件名・帳票の番号は、見分けられなくなるので暗号化しないでください。
 
+## 言葉
+
+画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
+
 ## テスト
 
 ```
@@ -67,7 +71,7 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 |---|---|
 | [`ExmentSales/`](ExmentSales/) | Exment Plugin Sales (Sales management) — internal name `ExmentSales`, URL `/admin/plugins/exment_sales` |
 
-- Exment 7.3.1 or later (the tables of the documents of the sales pack, and the document layouts)
+- Exment 7.3.1 or later, PHP 8.2 or later (the tables of the documents of the sales pack, and the document layouts)
 - Off at first: turn on "Sales management" in **Feature management**. While it is off there is no page and no menu; then "Sales management" is in the left menu.
 - A site that already uses the plugin keeps it on after the update.
 - The entry in the left menu is made once. Deleted in the menu settings, it does not come back; add it there to have it again.
@@ -86,9 +90,14 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 
 Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the names of customers and items, the subjects and the numbers of the documents: nobody could tell them apart.
 
+## Languages
+
+Japanese, English, German, Spanish, Korean, Vietnamese and Chinese (Simplified).
+
 ## Tests
 
 ```
 php sales/tools/test-calc.php
 php sales/tools/test-editor.php
+php sales/tools/test-feature.php
 ```

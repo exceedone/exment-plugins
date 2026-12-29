@@ -14,7 +14,7 @@
 |---|---|
 | [`ExmentAttendance/`](ExmentAttendance/) | Exment Plugin Attendance（勤怠） — 内部名 `ExmentAttendance`・URL `/admin/plugins/exment_attendance` |
 
-- 動く Exment：7.3.0 以上（PHP 8.2）。config.json の `exment_requires` にも書いてあります。
+- 動く Exment：7.3.0 以上（PHP 8.2 以上）。config.json の `exment_requires` にも書いてあります。
 - 左メニューの「人事・総務」のグループに「勤務表」を置きます（グループが無いか、一部の役割グループにだけ見えるグループなら、一番上）。管理者が消したメニューは、作り直しません。
 
 ## できること
@@ -125,7 +125,7 @@ php attendance/tools/test-names.php  # テーブル・列・選択肢の名前�
 
 ## What it is
 
-A timesheet app for staff, used with the HR pack: clocking in and out, a timesheet of a month, applying for and approving the closing periods, and the days off of the company. The data are ordinary Exment tables. Requires Exment 7.3.0 or later (PHP 8.2). Off at first: turn on "Timesheets" in **Feature management**, open "Timesheet" in the left menu and press the button that makes the tables.
+A timesheet app for staff, used with the HR pack: clocking in and out, a timesheet of a month, applying for and approving the closing periods, and the days off of the company. The data are ordinary Exment tables. Requires Exment 7.3.0 or later (PHP 8.2 or later). Off at first: turn on "Timesheets" in **Feature management**, open "Timesheet" in the left menu and press the button that makes the tables.
 
 - **Timesheet**: kinds (work, off, paid leave, absence, holiday work, substitute holiday, compensatory day off), start, end, break, night break, time away, its night part and a note. A shift past midnight is marked "ends the next day" (up to 48 hours). Choosing a kind of day off clears the times of the row; times can still be entered for a little work that day. Hours worked, overtime (over 8 hours), night (22:00–5:00) and holiday hours are worked out on saving. A break left empty is worked out too (shown in grey, and again when the times change). Hours over 40 a week, lateness and leaving early are not worked out: do not use the hours for pay as they are.
 - **Clocking**: a page for phones with two buttons. The time, IP and position are kept; the position is turned into an address and checked against the registered places. For the address, **the latitude and longitude are sent to a service of the Geospatial Information Authority of Japan** (its reverse geocoder, `mreversegeocoder.gsi.go.jp`), and nothing about the person. With no answer in 3 seconds, or on a server that cannot reach the internet, the punch is kept without an address; a punch without a position is "no location", not outside. Clocking out again moves the end, unless it was corrected by hand. Over 16 hours after its start (a setting) a shift without an end counts as forgotten, and the next day begins anew.

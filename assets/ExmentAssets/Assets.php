@@ -98,9 +98,9 @@ class Assets
      *
      * @param array<string, mixed> $replace
      */
-    public static function trans(string $key, array $replace = []): string
+    public static function trans(string $key, array $replace = [], ?string $locale = null): string
     {
-        return strval(trans(static::LANG . $key, $replace));
+        return strval(trans(static::LANG . $key, $replace, $locale));
     }
 
     public static function today(): string

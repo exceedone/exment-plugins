@@ -78,5 +78,22 @@ foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {
     $check($lang . ': no empty word', count($empty) === 0, $empty);
 }
 
+// the column of the maintenance date: named in the language of the site, whoever presses the button, with the names of
+// the other languages beside it (one of the site itself would hide what an administrator renames)
+function trans(string $key, array $replace = [], ?string $locale = null): string
+{
+    $words = require dirname(__DIR__) . '/ExmentAssets/resources/lang/' . ($locale ?? 'vi') . '/assets.php';
+
+    return array_reduce(explode('.', explode('assets.', $key, 2)[1]), fn ($at, $part) => $at[$part], $words);
+}
+require $dir . '/Assets.php';
+require $dir . '/Maintenance.php';
+$column = App\Plugins\ExmentAssets\Maintenance::definition('ja');
+$names = array_filter($column['options'], fn ($key) => str_starts_with($key, 'name_locale_'), ARRAY_FILTER_USE_KEY);
+$check('the maintenance date: the name of the site', $column['column_view_name'] === '次の保守の日' && mb_strpos($column['description'], '次の保守') === 0, $column);
+$check('the maintenance date: the six other languages, not the one of the site', count($names) === 6 && !isset($names['name_locale_ja'])
+    && $names['name_locale_en'] === 'Next maintenance' && $names['name_locale_zh_CN'] === '下次维护日', $names);
+$check('the maintenance date: a site in another language has English', App\Plugins\ExmentAssets\Maintenance::definition('fr')['column_view_name'] === 'Next maintenance');
+
 echo $bad === 0 ? "all passed\n" : "$bad failed\n";
 exit($bad === 0 ? 0 : 1);
