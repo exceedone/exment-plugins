@@ -620,6 +620,8 @@ jobs:
         run: php expense/tools/test-guards.php
       - name: Trash (ExmentExpense)
         run: php expense/tools/test-trash.php
+      - name: The request that deletes the plugin (ExmentExpense)
+        run: php expense/tools/test-removed.php
 
       # The hours of a day and the periods, and the rows of a person: clocking, saving, applying, approving
       # and who sees whom, on tables in memory (ExmentAttendance, plain PHP)

@@ -40,6 +40,9 @@ class PluginEvent extends PluginEventBase
     /** Called from the constructor of the page: what no event of the plugins tells. */
     public static function listen(): void
     {
+        // read now, not at the end of the request: the request that deletes the plugin has no files left by then
+        class_exists(Claims::class);
+
         // out of the trash: it is not saved
         Event::listen('eloquent.restoring: *', function (string $event, array $data): void {
             if (!(($data[0] ?? null) instanceof CustomValue)) {
