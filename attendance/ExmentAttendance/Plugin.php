@@ -12,14 +12,23 @@ class Plugin extends PluginPageBase
 {
     /**
      * Exment builds this class on every request: the place to register what guards the rows on the
-     * other screens.
+     * other screens, the row of the app in Feature management and its entry in the left menu.
      *
      * @param \Exceedone\Exment\Model\Plugin $plugin
      */
     public function __construct($plugin)
     {
         parent::__construct($plugin);
+        // also while the app is off: a period applied for stays locked
         Guard::listen();
+        try {
+            Feature::register($plugin);
+            if (Feature::available() && Feature::on() && !boolval($plugin->getOption(Menu::MADE))) {
+                Menu::ensure();
+            }
+        } catch (\Throwable $e) {
+            \Log::error('ExmentAttendance could not register its feature or its menu: ' . $e->getMessage());
+        }
     }
 
     /** The app draws its own title. */

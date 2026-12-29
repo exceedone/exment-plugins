@@ -7,7 +7,7 @@ use Exceedone\Exment\Model\System;
 
 /**
  * The entry 「勤務表」 in the left menu, in the group 「人事」 of Exment when there is one that
- * everyone sees. It is made once, when an administrator opens the app or makes the tables; a name
+ * everyone sees. It is made once, when the app is turned on in Feature management; a name
  * or a place an administrator gives it later stays, and so does its deletion. Exment shows the
  * entry of a plugin only to those who may use the plugin.
  */
@@ -46,16 +46,19 @@ class Menu
         }
         $group = static::group();
         $now = now();
+        $names = static::names();
         \DB::table('admin_menu')->insert([
             'parent_id' => $group ?? 0,
             'order' => isset($group) ? 2 : 30,
-            'title' => Att::trans('title'),
+            'title' => $names[app()->getLocale()] ?? $names['en'] ?? 'Timesheet',
             'icon' => static::ICON,
             'uri' => '',
             'menu_type' => 'plugin',
             'menu_name' => static::MENU_NAME,
             'menu_target' => $plugin->id,
-            'options' => json_encode(['name_locale_en' => 'Timesheet'], JSON_UNESCAPED_UNICODE),
+            'options' => json_encode(array_combine(array_map(function ($locale) {
+                return 'name_locale_' . $locale;
+            }, array_keys($names)), $names), JSON_UNESCAPED_UNICODE),
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -76,6 +79,25 @@ class Menu
         $options = json_decode(strval(\DB::table('admin_menu')->where('id', $id)->value('options')), true);
 
         return empty(is_array($options) ? ($options['visible_role_groups'] ?? null) : null) ? $id : null;
+    }
+
+    /**
+     * The name of the entry in each language of the plugin. Read from the files: Exment reads the
+     * words of a plugin after it builds the plugin, and the entry is made while it is built.
+     *
+     * @return array<string, string> locale => name
+     */
+    protected static function names(): array
+    {
+        $names = [];
+        foreach (glob(__DIR__ . '/resources/lang/*/att.php') ?: [] as $file) {
+            $words = require $file;
+            if (is_array($words) && is_string($words['title'] ?? null)) {
+                $names[basename(dirname($file))] = $words['title'];
+            }
+        }
+
+        return $names;
     }
 
     protected static function made(PluginModel $plugin): void

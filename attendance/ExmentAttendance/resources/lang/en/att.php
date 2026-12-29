@@ -193,4 +193,5 @@ return [
         'self_admin' => 'Only a system administrator can change this.',
         'not_worked_out' => 'The new way counts for the days saved after the change. The hours of the other months, and of the days applied for or approved, stay. In a month not applied for yet, saving the timesheet works out the days entered before in the new way too.',
     ],
+    'feature' => ['app' => 'Timesheets', 'app_help' => 'The screens for clocking in and out, the timesheet of a month, and applying for and approving a period. Turned off, the screens and the entry in the left menu are not there. The days of a period applied for or approved stay locked.'],
 ];

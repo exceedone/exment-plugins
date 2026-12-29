@@ -68,7 +68,7 @@
 - 締めの単位は「半月（1〜15 日・16 日〜末日）」か「1 か月」です。「設定」で、会社全体に 1 つ選びます（初めは半月）。変えると、まだだれも申請していない月から変わります。前の月の区切りと状態は変わりません。
 - 申請できるのは、来月の分までです。それより先の月は、入れて保存することだけできます。
 - 申請した期間は直せません。何も入っていない平日があるときは、申請の前に確かめます。
-- 申請中と承認ずみの日は、データの画面・取り込み・API・履歴・ごみ箱からも直せません（管理者も）。「勤怠（締め）」の状態は、このアプリの申請・承認・差し戻しだけで変わります。直すときは、差し戻す → 本人が直す → 申請 → 承認、の順です。プラグインをオフにしている間と、データベースに直接書く処理は、止められません。
+- 申請中と承認ずみの日は、データの画面・取り込み・API・履歴・ごみ箱からも直せません（管理者も）。「勤怠（締め）」の状態は、このアプリの申請・承認・差し戻しだけで変わります。直すときは、差し戻す → 本人が直す → 申請 → 承認、の順です。プラグインそのものを無効にしている間と、データベースに直接書く処理は、止められません。
 - 承認ずみも差し戻せます。差し戻された期間は本人がまた直せ、理由が勤務表の上に出ます。
 - 一覧の「開く」で、その人の勤務表を読むだけで開けます。
 
@@ -92,9 +92,10 @@
 
 ## 使いはじめる
 
-1. プラグインを入れ、管理者が勤務表のページを開いて「テーブルを作る」を押します。新しい版を入れたときも、同じボタンで足りない項目を足します。
-2. 社員にプラグインのページを使う権限を付けます。
-3. 「設定」で、承認する人を部署ごとか「全社」に入れます。承認する人にも、プラグインのページを使う権限が要ります。
+1. プラグインを入れ、管理者が **管理者設定 → 機能の管理** で「勤務表」を「使う」にします（はじめはオフで、オフの間は画面もメニューも出ません）。
+2. 左メニューの「勤務表」を開いて「テーブルを作る」を押します。新しい版を入れたときも、同じボタンで足りない項目を足します。
+3. 社員にプラグインのページを使う権限を付けます。
+4. 「設定」で、承認する人を部署ごとか「全社」に入れます。承認する人にも、プラグインのページを使う権限が要ります。
 
 前の試しの版から上げるとき：1 つの締めに行が 2 つある人は、「差し戻し」と出ても直せないことがあります。本人がもう一度申請し、承認する人が差し戻すと、直せるようになります。
 
@@ -115,11 +116,11 @@ php attendance/tools/test-rows.php   # 打刻・保存・申請・承認・だ�
 
 ## What it is
 
-A timesheet app for staff, used with the HR pack: clocking in and out, a timesheet of a month, applying for and approving the closing periods, and the days off of the company. The data are ordinary Exment tables. Requires Exment 7.3.0 or later (PHP 8.2).
+A timesheet app for staff, used with the HR pack: clocking in and out, a timesheet of a month, applying for and approving the closing periods, and the days off of the company. The data are ordinary Exment tables. Requires Exment 7.3.0 or later (PHP 8.2). Off at first: turn on "Timesheets" in **Feature management**, open "Timesheet" in the left menu and press the button that makes the tables.
 
 - **Timesheet**: kinds (work, off, paid leave, absence, holiday work, substitute holiday, compensatory day off), start, end, break, night break, time away, its night part and a note. A shift past midnight is marked "ends the next day" (up to 48 hours). Choosing a kind of day off clears the times of the row; times can still be entered for a little work that day. Hours worked, overtime (over 8 hours), night (22:00–5:00) and holiday hours are worked out on saving. A break left empty is worked out too (shown in grey, and again when the times change). Hours over 40 a week, lateness and leaving early are not worked out: do not use the hours for pay as they are.
 - **Clocking**: a page for phones with two buttons. The time, IP and position are kept; the position is turned into an address with the reverse geocoder of the Geospatial Information Authority of Japan and checked against the registered places; a punch without a position is "no location", not outside. Clocking out again moves the end, unless it was corrected by hand. Over 16 hours after its start (a setting) a shift without an end counts as forgotten, and the next day begins anew.
-- **Approval**: the closing unit is a half month or a month, one for the whole company; a change counts from the first month nobody has applied for. Up to the next month can be applied for. An approver approves the periods on a list (100 people a page, by department and state) and returns one with a reason. An approver of a department sees the people of it and of the departments below it; an approver of the whole company (a system administrator, one chosen in the settings, or one with "edit all" on the closing table) sees everyone. Nobody approves their own, unless a system administrator allows it in the settings. The timesheets of a person who changed departments are seen and approved by the approvers of the department of now, those of the months before too. The days of a period applied for can no longer be changed, on the data screens, by an import or by the API neither, administrators included: return the period first. This does not hold while the plugin is off, nor for a query of your own on the database.
+- **Approval**: the closing unit is a half month or a month, one for the whole company; a change counts from the first month nobody has applied for. Up to the next month can be applied for. An approver approves the periods on a list (100 people a page, by department and state) and returns one with a reason. An approver of a department sees the people of it and of the departments below it; an approver of the whole company (a system administrator, one chosen in the settings, or one with "edit all" on the closing table) sees everyone. Nobody approves their own, unless a system administrator allows it in the settings. The timesheets of a person who changed departments are seen and approved by the approvers of the department of now, those of the months before too. The days of a period applied for can no longer be changed, on the data screens, by an import or by the API neither, administrators included: return the period first. This holds while the app is off in Feature management too, but not while the plugin itself is disabled, nor for a query of your own on the database.
 - **Settings**: the approvers, the closing unit, and how the hours are counted: whether the statutory break is taken off when none is entered, which days off count as holiday hours, and whether a shift is split at 0:00. Which is right depends on your rules of employment. In a month not applied for yet, saving the timesheet works out the days entered before in the new way too.
 - **Days off**: the weekly days off of the company and of each department, the main department of a person in several, fixed days off for the company or a department (or work days for a department), and the national holidays of Japan.
 

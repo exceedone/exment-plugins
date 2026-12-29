@@ -627,6 +627,8 @@ jobs:
         run: php attendance/tools/test-calc.php
       - name: Timesheets and approval (ExmentAttendance)
         run: php attendance/tools/test-rows.php
+      - name: The row in Feature management (ExmentAttendance)
+        run: php attendance/tools/test-feature.php
 
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
