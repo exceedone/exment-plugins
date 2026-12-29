@@ -54,6 +54,20 @@ class PublicRoutes
             // the approval of a request (Catalog): an Exment login, the approver only
             Route::get('approval/{id}', $c . '@approvalPage')->where('id', '[0-9]+');
             Route::post('approval/{id}', $c . '@postApproval')->where('id', '[0-9]+');
+            // the products: a question, a quote, a trial key, and the short links to the PDFs
+            $p = Portal\PortalController::class;
+            Route::get('inquiry', $p . '@inquiry');
+            Route::get('quote', $p . '@quote');
+            Route::get('trial', $p . '@trial');
+            Route::get('apply', $p . '@apply');
+            Route::post('apply', $p . '@postApply');
+            Route::get('trial/verify/{token}', $p . '@verify');
+            Route::post('trial/verify/{token}', $p . '@postVerify');
+            Route::post('trial/verify/{token}/send', $p . '@postVerifySend');
+            Route::get('get/{token}', $p . '@download');
+            Route::get('get/{token}/file', $p . '@file');
+            Route::get('document/{token}', $p . '@claim');
+            Route::post('document/{token}', $p . '@postClaim');
             Route::get('t/{token}', $c . '@ticket');
             Route::post('t/{token}/reply', $c . '@postReply');
             Route::post('t/{token}/otp/send', $c . '@postOtpSend');

@@ -53,6 +53,8 @@ $check('on_hold has no stage: kept', Q::stageFor($q, 'on_hold', '見積を作る
 $check('closed in a flow without closed: the first end', Q::stageFor($it, 'closed', '確認') === '完了');
 $check('nothing yet: the first stage', Q::stageFor($it, 'on_hold', '') === '受付');
 $check('closing a won quote keeps 受注 (the automation closes resolved)', Q::stageFor($q, 'closed', '受注') === '受注');
+$check('answered by itself: stays so when resolved and closed', Q::stageFor($q, 'resolved', Q::AUTO_DONE) === Q::AUTO_DONE && Q::stageFor($q, 'closed', Q::AUTO_DONE) === Q::AUTO_DONE && Q::progress($q, Q::AUTO_DONE) === 100);
+$check('answered by itself: neither won nor lost, and a reply opens it', Q::outcome('quote', $q, Q::AUTO_DONE) === null && Q::stageFor($q, 'open', Q::AUTO_DONE) === '見積を作る');
 $check('resolving a lost quote keeps 失注', Q::stageFor($q, 'resolved', '失注') === '失注');
 $check('outcome: 受注 won, 失注 lost, 送る none', Q::outcome('quote', $q, '受注') === 'won' && Q::outcome('quote', $q, '失注') === 'lost' && Q::outcome('quote', $q, '送る') === null);
 $check('outcome: not for other kinds', Q::outcome('product', Q::stages('product', ''), '完了') === null);

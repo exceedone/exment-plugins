@@ -31,6 +31,35 @@ class PublicController extends Controller
         }
     }
 
+    /**
+     * What was typed wrong is told on the form itself. Exment shows every exception, this one too, as its
+     * error page to a browser that is logged in to the admin pages, so it is answered here.
+     * The form is named and not "back": the last page of the session may be one of another tab.
+     *
+     * @param string $method
+     * @param array<mixed> $parameters
+     * @return mixed
+     */
+    public function callAction($method, $parameters)
+    {
+        try {
+            return parent::callAction($method, $parameters);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $request = request();
+            if ($request->expectsJson()) {
+                throw $e;
+            }
+            $item = $request->input('item');
+            $forms = [
+                'postApply' => PublicRoutes::url('apply'),
+                'postRequest' => PublicRoutes::url('request') . (is_scalar($item) ? '?item=' . urlencode(strval($item)) : ''),
+                'postReply' => PublicRoutes::url('t', strval($request->route('token'))),
+            ];
+
+            return redirect($forms[$method] ?? url()->previous())->withErrors($e->errors())->withInput($request->except(['_token', 'files']));
+        }
+    }
+
     protected function page(string $view, array $data = [], int $status = 200)
     {
         return response()->view(Its::view('public.' . $view), array_merge([
@@ -67,9 +96,23 @@ class PublicController extends Controller
         ]);
     }
 
+    /** Whether the logged-in user asks from their own address. */
+    protected function isOwnAddress(string $email): bool
+    {
+        $user = \Exment::user();
+
+        return isset($user) && Its::normalizeEmail(strval(optional($user->base_user)->getValue('email'))) === Its::normalizeEmail($email);
+    }
+
     public function requestForm(Request $request)
     {
         $this->guard();
+        // questions have one page; only an item of the request catalog keeps its own form
+        if (!$request->has('item') && Portal\PortalController::open()) {
+            $query = http_build_query(array_filter($request->only(['name', 'email', 'company']), 'is_scalar'));
+
+            return redirect(PublicRoutes::url('inquiry') . ($query === '' ? '' : '?' . $query));
+        }
         // the request catalog (Catalog): the menu, or the form of one item; an item
         // not there (or the catalog not used) is not found, as the post says
         $item = $request->has('item') ? Catalog::item($request->get('item')) : null;
@@ -122,12 +165,11 @@ class PublicController extends Controller
             'name' => Lang::t('p_publiccontroller.name'), 'email' => Lang::t('p_publiccontroller.mail_address'), 'subject' => Lang::t('p_publiccontroller.subject'), 'body' => Lang::t('p_publiccontroller.content'), 'files.*' => Lang::t('p_publiccontroller.attachments'),
         ]);
 
-        $files = [];
-        foreach ((array) $request->file('files', []) as $file) {
-            if ($file && $file->isValid() && count($files) < 5) {
-                $files[] = ['name' => $file->getClientOriginalName(), 'content' => file_get_contents($file->getRealPath())];
-            }
+        $own = $this->isOwnAddress($data['email']);
+        if (!$own) {
+            SenderGuard::check($data['email']);
         }
+        $files = VirusScan::customerUploads($request->file('files', []), 5);
 
         $catalogValues = [];
         if (isset($item)) {
@@ -146,9 +188,7 @@ class PublicController extends Controller
         // Anyone can type any address here. Until its owner opens the link
         // mailed to it, the ticket says so, and no contact is made from it
         // (a contact of a customer may write into that customer's tickets).
-        // ...except a logged-in user of the portal asking from their own address
-        $user = \Exment::user();
-        $own = isset($user) && Its::normalizeEmail(strval(optional($user->base_user)->getValue('email'))) === Its::normalizeEmail($data['email']);
+        // ...except a logged-in user of the portal asking from their own address ($own)
         $values = [
             'tags' => $own ? null : Tickets::TAG_UNVERIFIED,
             'subject' => $data['subject'],
@@ -367,6 +407,8 @@ class PublicController extends Controller
             return $this->notFound();
         }
         Tokens::touch($row, 'mine_open');
+        // the way back from a ticket of the list, in this browser (mineUrl)
+        session()->put('sd_mine_link', encrypt(strval($token)));
         $tickets = Tickets::query()->where(Its::key(Its::T_TICKET, 'requester_email'), $row->email)->where(Its::key(Its::T_TICKET, 'customer_visible'), '1')
             ->orderByDesc('id')->limit(100)->get();
         $links = [];
@@ -375,6 +417,23 @@ class PublicController extends Controller
         }
 
         return $this->page('mine_list', ['email' => $row->email, 'tickets' => $tickets, 'links' => $links]);
+    }
+
+    /** The list this browser opened, for a ticket of the same address; null when there is none (or it is over). */
+    protected function mineUrl(object $row): ?string
+    {
+        $link = session()->get('sd_mine_link');
+        if (!is_string($link)) {
+            return null;
+        }
+        try {
+            $token = strval(decrypt($link));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $mine = Tokens::find($token, Tokens::KIND_MINE);
+
+        return isset($mine) && !empty($mine->email) && Its::normalizeEmail($mine->email) === Its::normalizeEmail($row->email ?? '') ? Its::publicUrl('mine', $token) : null;
     }
 
     // ---- one ticket ------------------------------------------------------
@@ -451,7 +510,7 @@ class PublicController extends Controller
             return $this->notFound();
         }
         if (!$this->otpPassed($row, $ticket)) {
-            return $this->page('otp', ['token' => $token, 'email' => $this->maskEmail(strval($row->email ?: array_get($ticket->value, 'requester_email'))), 'sent' => session()->get('sd_otp_sent_' . $row->id)]);
+            return $this->page('otp', ['mineUrl' => $this->mineUrl($row), 'token' => $token, 'email' => $this->maskEmail(strval($row->email ?: array_get($ticket->value, 'requester_email'))), 'sent' => session()->get('sd_otp_sent_' . $row->id)]);
         }
 
         // The rating links in the mail only pre-select the stars; saving is a
@@ -462,6 +521,7 @@ class PublicController extends Controller
         Tokens::touch($row, 'open');
 
         return $this->page('ticket', [
+            'mineUrl' => $this->mineUrl($row),
             'token' => $token,
             'ticket' => $ticket,
             'messages' => Tickets::messages($ticket, true),
@@ -510,12 +570,7 @@ class PublicController extends Controller
             return $this->notFound();
         }
         $data = $request->validate(['body' => 'required|string|max:20000', 'files.*' => 'file|max:10240'], [], ['body' => Lang::t('p_publiccontroller.content'), 'files.*' => Lang::t('p_publiccontroller.attachments')]);
-        $files = [];
-        foreach ((array) $request->file('files', []) as $file) {
-            if ($file && $file->isValid() && count($files) < 5) {
-                $files[] = ['name' => $file->getClientOriginalName(), 'content' => file_get_contents($file->getRealPath())];
-            }
-        }
+        $files = VirusScan::customerUploads($request->file('files', []), 5);
         $this->addressShown($row, $ticket);
         $email = strval($row->email ?: array_get($ticket->value, 'requester_email'));
         $after = Tickets::customerWrote($ticket, trim($data['body']), 'portal', $email, strval(array_get($ticket->value, 'requester_name')), null, $files);

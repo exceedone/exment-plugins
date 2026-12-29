@@ -1,6 +1,7 @@
 @php($T = [\App\Plugins\ExmentSupportDesk\Lang::class, 't'])
 @extends(\App\Plugins\ExmentSupportDesk\Its::view('public._layout'))
 @php($Its = \App\Plugins\ExmentSupportDesk\Its::class)
+@section('top', '1')
 @section('content')
 <section class="hero">
     <h1>{{ $title }}</h1>
@@ -12,7 +13,13 @@
     </form>
 </section>
 <div class="tiles">
+    @if(\App\Plugins\ExmentSupportDesk\Portal\PortalController::open())
+    @foreach([['inquiry', 'i-help'], ['quote', 'i-list'], ['trial', 'i-shield']] as [$path, $icon])
+    <a class="tile{{ $loop->first ? ' primary' : '' }}" href="{{ $Its::publicUrl($path) }}"><span class="i" aria-hidden="true"><svg class="ic l"><use href="#{{ $icon }}"/></svg></span><span><b>{{ $T('portal.' . $path . '_title') }}</b><small>{{ $T('portal.' . $path . '_short') }}</small></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
+    @endforeach
+    @else
     <a class="tile primary" href="{{ $Its::publicUrl('request') }}"><span class="i" aria-hidden="true"><svg class="ic l"><use href="#i-pencil"/></svg></span><span><b>{{ $T('v_public_home.send_a_request_or_question') }}</b><small>{{ $T('v_public_home.no_login_needed') }}</small></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
+    @endif
     <a class="tile" href="{{ $Its::publicUrl('mine') }}"><span class="i" aria-hidden="true"><svg class="ic l"><use href="#i-list"/></svg></span><span><b>{{ $T('v_public_home.see_the_progress_of_my') }}</b><small>{{ $T('v_public_home.only_your_mail_address_is') }}</small></span><svg class="ic" aria-hidden="true"><use href="#i-right"/></svg></a>
 </div>
 @if(!empty($popular))

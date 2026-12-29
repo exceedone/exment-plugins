@@ -39,6 +39,12 @@ class Queue
     /** The statuses that end a flow. */
     const END_STATUSES = ['resolved', 'closed'];
 
+    /**
+     * The end of a ticket the public pages answered by themselves (a quote, a trial key). In no flow:
+     * the end stages of a quote are 受注 and 失注, and it is neither.
+     */
+    const AUTO_DONE = '自動対応済み';
+
     public static function kindOf($kind): string
     {
         return isset(static::KINDS[strval($kind)]) ? strval($kind) : static::DEFAULT_KIND;
@@ -176,6 +182,9 @@ class Queue
         if ($current !== '' && static::statusOf($stages, $current) === $status) {
             return $current;
         }
+        if ($current === static::AUTO_DONE && in_array($status, static::END_STATUSES, true)) {
+            return $current;
+        }
         // from one end to the other (the automation closes what was resolved): the end stays,
         // a quote won (受注, resolved) does not become lost (失注, closed)
         if ($current !== '' && in_array($status, static::END_STATUSES, true)
@@ -218,6 +227,9 @@ class Queue
     /** How far along the flow a stage is, 0 to 100 (an end stage is 100). */
     public static function progress(array $stages, string $stage): int
     {
+        if ($stage === static::AUTO_DONE) {
+            return 100;
+        }
         $open = array_values(array_filter($stages, function ($s) {
             return !in_array($s['status'], static::END_STATUSES, true);
         }));

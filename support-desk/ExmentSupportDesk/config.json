@@ -69,6 +69,17 @@
         { "method": "get", "uri": "problems", "function": "problems" },
         { "method": "get", "uri": "problem/{id}", "function": "problem" },
         { "method": "post", "uri": "problem/{id}", "function": "postProblem" },
+        { "method": "get", "uri": "manage", "function": "manage" },
+        { "method": "get", "uri": "manage/quote/{id}", "function": "manageQuote" },
+        { "method": "post", "uri": "manage/quote/{id}", "function": "postManageQuote" },
+        { "method": "post", "uri": "manage/quote/{id}/doc", "function": "postManageQuoteDoc" },
+        { "method": "post", "uri": "manage/quote/{id}/ordered", "function": "postManageQuoteOrdered" },
+        { "method": "get", "uri": "manage/quote/{id}/pdf/{doc}", "function": "manageQuotePdf", "middleware_except": ["admin.bootstrap", "admin.pjax"] },
+        { "method": "post", "uri": "manage/quote/{id}/send/{doc}", "function": "postManageQuoteSend" },
+        { "method": "get", "uri": "manage/license/{id}/pdf", "function": "manageLicensePdf", "middleware_except": ["admin.bootstrap", "admin.pjax"] },
+        { "method": "post", "uri": "manage/license/{id}/send", "function": "postManageLicenseSend" },
+        { "method": "post", "uri": "manage/license/{id}/issue", "function": "postManageLicenseIssue" },
+        { "method": "post", "uri": "manage/maintenance/import", "function": "postManageImport" },
         { "method": "post", "uri": "ticket/{id}/lock", "function": "postLock", "middleware_except": ["admin.bootstrap", "admin.pjax"] }
     ]
 }

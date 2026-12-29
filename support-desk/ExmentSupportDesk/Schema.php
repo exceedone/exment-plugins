@@ -55,8 +55,11 @@ class Schema
      *    ticket, and the trigger "After the AI wrote" of the plugin row.
      * 17: the entry of the desk in the group 「サポートデスク」 is 「チケット」 (it had the name of the
      *    group); SdNames::menu().
+     * 18: the products, the quotes, the licence keys and the maintenance contracts (sd_product,
+     *    sd_quote, sd_license, sd_maintenance: Portal\PortalTables); the ticket's product; the
+     *    discount of a customer (quote_discount).
      */
-    const VERSION = 17;
+    const VERSION = 18;
 
     /**
      * The menu's name (the IT support became the help desk; then the support desk,
@@ -114,6 +117,7 @@ class Schema
                     ['email_domains', 'メールのドメイン', 'textarea', ['help' => '1 行に 1 つ（例: example.co.jp）。このドメインから来たメールは、このお客様のチケットになります。']],
                     ['sla', 'SLA', 'select_table', ['select_target_table_name' => Its::T_SLA]],
                     ['contract_hours', '月の契約時間（時間）', 'decimal', ['number_min' => '0', 'help' => '月ごとのレポートで、使った時間と比べます。空なら比べません。']],
+                    ['quote_discount', '見積の割引率（%）', 'integer', ['number_min' => '0', 'number_max' => '99', 'help' => '公開ページの自動の見積で、単価からこの割合を引きます（例: 10）。「メールのドメイン」で会社を見分けます。空なら割引なし。']],
                     ['phone', '電話番号', 'text', []],
                     ['address', '住所', 'text', []],
                     ['note', 'メモ（社内）', 'textarea', []],
@@ -264,6 +268,7 @@ class Schema
                     ['sales_quote', '見積', 'text', ['help' => 'このチケットからできた見積（営業のパックの「見積」の ID）。']],
                     ['trial_key', '試用キー', 'text', ['help' => 'お客様に出した試用キー。返事の {trial_key} に入ります。']],
                     ['trial_until', '試用の期限', 'date', ['help' => '返事の {trial_until} に入ります。']],
+                    ['product', '製品', 'text', ['index_enabled' => '1', 'help' => '公開ページの問い合わせで選ばれた製品。']],
                     ['ai_reply_draft', 'AI の返信案', 'textarea', ['help' => 'AI 作業者（BYO AI）が書いた返信の案。担当者の画面で返信に入ります。送るのは人です。']],
                     ['ai_memo', 'AI メモ', 'textarea', ['help' => 'AI 作業者（BYO AI）のメモ：要約・根拠・人が確かめること。']],
                 ],
@@ -312,7 +317,7 @@ class Schema
                     ['set_status', '送ったあとの状態', 'select_valtext', ['valtext' => $status]],
                 ],
             ],
-        ];
+        ] + Portal\PortalTables::tables();
     }
 
     /**
@@ -458,6 +463,7 @@ class Schema
                     Its::T_TICKET => $edit, Its::T_MESSAGE => $edit, Its::T_CUSTOMER => $edit,
                     Its::T_CONTACT => $edit, Its::T_ASSET => $edit, Its::T_KNOWLEDGE => $edit,
                     Its::T_TEMPLATE => $edit, Its::T_CATEGORY => $view, Its::T_SLA => $view, Its::T_PROBLEM => $edit, Its::T_CATALOG => $view,
+                    Its::T_PRODUCT => $view, Its::T_QUOTE => $edit, Its::T_LICENSE => $edit, Its::T_MAINTENANCE => $edit,
                 ],
             ],
             Its::ROLE_CUSTOMER => [
@@ -481,7 +487,7 @@ class Schema
 
             // The plugin's own tables. Exment runs database/migrations when
             // the zip is uploaded; this covers a copy put in place by hand.
-            if ((!hasTable('sd_tokens') || !hasTable('sd_intake_sources') || !hasTable('sd_calls')) && ($plugin = Its::plugin()) !== null) {
+            if ((!hasTable('sd_tokens') || !hasTable('sd_intake_sources') || !hasTable('sd_calls') || !hasTable('sd_portal_links')) && ($plugin = Its::plugin()) !== null) {
                 \Exceedone\Exment\Services\Plugin\PluginInstaller::migrationInstall($plugin);
                 $steps[] = 'プラグインのテーブルを作りました。';
             }

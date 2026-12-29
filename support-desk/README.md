@@ -94,6 +94,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 **1.1.0 から / Since 1.1.0**: 上のメニューの右に「マニュアル」を足しました。ユーザーの言語（日本語・ベトナム語、ほかは英語）で、exment.net のこのプラグインのマニュアルを新しいタブで開きます。Exment 7.2.4 以降では、画面の右上の「？」も、このプラグインの画面ではこのマニュアルを開きます。
 5 分ごとのバッチは、することがないとき（セットアップの前・受付箱を使わないとき）も成功（終了コード 0）で終わります。前は 1 で、そのたびにエラーのログが出ていました。エラーのときは今までどおり失敗です。
 
+**1.4.0 から / Since 1.4.0**: 設定に「迷惑な依頼とウイルスの対策」を足しました（初めは使わない）。**会社のメールアドレスからだけ受け付ける**: フリーメール・携帯電話・プロバイダー・使い捨てのアドレスからの新しい依頼を断ります（受付フォーム・製品の依頼・チャット・メール。一覧は `Portal/Company.php`）。「お客様の担当者」に登録したアドレスは受け付けます。箱のウェブフォームは Exment が書き込むので、断らずに「完了」・タグ「迷惑メール」でしまいます。**添付ファイルのウイルス検査**: Microsoft Defender（Windows）か ClamAV の clamd（`INSTREAM`）で、保存する前にサーバーの中で検査します。見つかったファイルと、検査できなかったファイルは保存しません（検査が止まると、添付はすべて断ります）。clamd の `StreamMaxLength` は 25 MB 以上にしてください。 / Settings to refuse free and disposable mail, and to scan the files on the server (Microsoft Defender or clamd) before they are kept; a file that cannot be scanned is refused. Both are off at first.
+
 **1.1.0 から / Since 1.1.0**: 「申請メニュー」を足しました（設定の「自動で進める」の「申請メニュー」、初めは使わない）。お客様の窓口の受付フォームに、アカウントの問題・パスワードの再設定・PC の貸し出し・ソフトのインストール・アクセスの申請などを並べ、それぞれの項目（「項目名|種類|必須|選択肢」を 1 行に 1 つ）で受け付けます。設定の「ひな形を入れる」で 5 つのひな形が入ります。「承認がいる」と「承認する人」を決めた申請は、保留のまま承認を待ち、承認する人にベルとメールで知らせます。承認の画面（`/support/approval/{番号}`、Exment へのログインが要ります）で承認すると対応を始め、却下すると完了にして依頼した人にメールで知らせます。承認する人は、サポートデスクの担当者でなくてかまいません（Exment のユーザーであれば）。`support-desk/tools/test-catalog.php` で試せます。
 
 **1.1.0 から / Since 1.1.0**: メールの送る元のアドレスは、窓口のアドレス → `MAIL_FROM_ADDRESS` → Exment の「システム設定 → メール」の送信元 → 最初のシステム管理者のメールアドレス、の順に決めます（担当者への知らせのメールにも付けます）。どれもないときは、設定の画面に出します。担当者の列を「複数」にしたサイトでは、知らせは担当者みんなに届きます。
@@ -122,6 +124,30 @@ Exment の **管理者設定 → 機能の管理** に、サポートデスク�
 機能は入口の門で、サポートデスクの **設定**（メールを受信する・お客様の窓口を使う など）はその中の細かい設定です。両方がオンのときに動きます。機能の管理のない Exment では、今までどおり全部使えます。機能の管理の入った Exment では、機能はどれも、はじめはオフです。
 
 受付箱を「使わない」にすると、メニューの「サポートデスク」も消えます。チケットなどのテーブルはデータとして残り、Exment のふつうのテーブルとして URL（`/admin/data/sd_ticket` など）や **管理者設定 → カスタムテーブル** から開けます。メニューに出したいときは、**管理者設定 → メニュー** でテーブルを足してください。見せたくないときは、役割グループでテーブルの権限を外してください。
+
+### 製品の公開ページとサポート管理（1.4.0 から）
+
+機能の管理で「サポートデスク：製品の公開ページと管理」をオンにし、セットアップの「テーブルを更新」を押すと使えます（初めはオフです）。
+
+| 公開ページ（ログインなし） | すること |
+| --- | --- |
+| `/support/inquiry` | 製品か「その他」を選んで問い合わせ。ファイルも付けられます（5 つまで）。チケットになります。この機能がオンの間、前の受付フォーム `/support/request` を開くとここに移ります（申請メニューの項目 `?item=…` だけは前のフォームで開きます） |
+| `/support/quote` | 数量を入れて見積を依頼。単価のない製品はチェックだけで選び、内容を「ご要望・構成など」に書いてもらいます。単価のある製品だけなら、メールで届く 6 桁のコードを確かめたあと、見積書の PDF をその場でダウンロードでき、ない製品を含むと担当者に回ります |
+| `/support/trial` | メールで届く 6 桁のコードを確かめてから、トライアルキーとライセンス証書を発行。1 つの製品につき 1 企業 1 回だけ（メールアドレスの @ より後ろで会社を見分け、Gmail などのフリーメールはアドレスごと）、期限は 1 か月 |
+| `/support/apply` | 上の 3 つは同じページのタブです。複数のタブに入力すると、お客様の情報の入力と送信は 1 回で、まとめて受け付けます |
+
+- 書類（見積書・証書・担当者が送る書類）は、どれもメールの確認コードを入れないとダウンロードできません。リンクは 5 分だけ、コードを入れたブラウザーでだけ使え、過ぎると消えます。PDF は保存せず、そのつど作ります。
+- 「サポート管理」には、問い合わせ・見積依頼・ライセンスキー・保守の一覧があります。見積から注文書・納品書・請求書を作り、メールで案内できます（24 時間有効なページを開き、確認コードを入れてもらいます）。
+- 保守は CSV（契約番号と顧客の列が必要）を取り込めます。期間の列がない CSV では、期間は手で入れます。
+- 製品・エディション・単価・証書の「製品個別条件」は「製品の設定」（表「製品・サービス」）で決めます。
+- 発行元は Exment の「発行元の設定」（ロゴも）を使い、なければこのプラグインの設定を使います。
+- 「製品の設定」で「年間保守の率（%）」を入れた製品は、見積で「製品のみ」「製品＋年間保守」「年間保守のみ」を選べます（1 年分＝単価 × 率）。すでに製品をお持ちのお客様は、保守だけの見積を依頼できます。
+- 公開ページの依頼は、すべてチケットになります。担当者の対応がいるもの（問い合わせ、担当者が作る見積、キーを自動で発行できなかった申請）は「対応が必要」に入ります。自動で終わったもの（自動の見積書、発行したトライアルキー、2 回目の申し込み）は、状態「解決」・段階「自動対応済み」で記録だけ残し、アンケートのメールは送りません。見積の受注・失注の集計にも入りません。お客様が返信すると、もう一度開きます。 受付箱の左の「依頼の種類」（お問い合わせ・見積依頼・トライアルキー）は、自動対応済みのものも状態に関係なく、新しい順に出します。
+- 会社ごとの割引は、表「お客様（会社）」の「メールのドメイン」と「見積の割引率（%）」で決めます。そのドメインのアドレスで頼まれた自動の見積は、製品も年間保守も割引後の単価になり、見積書には「標準単価」と「販売単価」の両方が載ります（1 円未満は切り捨て）。公開ページには割引を表示しません。
+- 見積書・注文書・納品書・請求書は 1 ページ 18 行の様式です。明細に「標準単価」と「備考」を書けます。
+- 角印は「発行元の設定」の画像を使います。押せるのは、そこで決めた役割グループの人とシステム管理者だけです。その人が見積書・納品書・請求書を作ると入り、見積の画面で付け外しできます。公開ページで自動で作る見積書には入りません。設定の「公開ページの見積書の角印」をオンにすると、その後に作られるものに入り、見積の画面で外せます。
+- **日本語フォントを設定してください。** `.env` の `EXMENT_DOCUMENT_FONT_FILE_JA` に .ttf の場所を書きます。ないと、表示ソフトによっては PDF の日本語が出ません。
+- キーの作り方はこのプラグインには入っていません。別のプラグインが `exment_support_desk.trial_key_issuer` という名前で `issue(string $productCode, string $edition, Carbon $expiresOn): string` を持つものを登録します。ないあいだ、申請は「担当者の対応待ち」になります。
 
 ### 監視の道具とつなぐ（監視・エラーログから起票する）
 
@@ -227,7 +253,7 @@ Postfix のパイプなど、元のメールをそのまま送れる仕組みか
 - **パスワードをメールで送らない**。お客様のリンクは推測できない長い番号で、**データベースにはハッシュだけ**を保存します（メールに同じリンクを入れるため、アプリの鍵で暗号化した写しも持ちます。データベースだけが漏れてもリンクは開けません）。
 - リンクで見えるのは**そのチケット 1 件だけ**。社内メモ・ほかのお客様・担当者のメールアドレスは出ません。期限切れ・取り消し・まちがいは同じ「見つかりません」になります。
 - 確認のコードは 10 分・5 回まで・1 回きり。リンク・フォームは IP ごとに回数を制限。CSRF・`noindex`・`X-Frame-Options: DENY`。
-- 「自分の依頼を見る」は、登録があってもなくても同じ表示（だれがお客様かを調べられないように）。
+- 「自分の依頼内容を確認する」は、登録があってもなくても同じ表示（だれがお客様かを調べられないように）。
 - 件名にチケット番号を書いても、**依頼した人・CC・同じ会社の人**でなければ、そのチケットには入りません（新しいチケットになります）。SPF・DKIM・DMARC が失敗したメールは「なりすましの疑い」で、お客様に見せない状態で受け付けます。
 - 自動返信・バウンス・自分のアドレスからのメールは取り込みません（メールのループを防ぐ）。
 - 満足度のリンクは、開いただけでは保存しません（メールのリンクを自動で開くセキュリティ製品が勝手に評価しないように）。
@@ -273,6 +299,10 @@ Exment Support Desk: one Exment plugin for IT support and the inquiry desk. Rena
 **No-login pages**: Exment does not let a plugin's `config.json` open a route without login, on purpose. A help desk needs a door for people without an account, so this plugin registers `/support/...` itself while Exment boots (`PublicRoutes.php`), the same idea as Exment's public form: the secret in the URL opens one thing and nothing else.
 
 **AI** (classification, reply drafts, similar tickets, phone agent) is planned as a separate paid service; everything here works without it.
+
+## Product pages and management (since 1.4.0)
+
+Off at first: turn on "Support Desk: product pages and management" and update the tables in the setup. Public pages take product questions, quote requests (a PDF right after a code by email when every product has a price) and trial keys (after a code by email, once for a company and a product, for one month). No document opens without a code sent to the address of the customer; a download link works for 5 minutes, only in the browser the code was entered in. Agents get lists of questions, quotes (order sheet, delivery note, invoice), license keys and maintenance contracts (with a CSV import). Set `EXMENT_DOCUMENT_FONT_FILE_JA` so that the PDFs carry a Japanese font. How a key is made is not part of this plugin: another plugin binds `exment_support_desk.trial_key_issuer`.
 
 ## Website chat behind a proxy
 

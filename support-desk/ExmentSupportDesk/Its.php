@@ -37,6 +37,11 @@ class Its
     const T_ASSET = 'sd_asset';
     const T_PROBLEM = 'sd_problem';
     const T_CATALOG = 'sd_catalog';
+    // the public quote and trial pages, and the management pages (Portal\PortalTables)
+    const T_PRODUCT = 'sd_product';
+    const T_QUOTE = 'sd_quote';
+    const T_LICENSE = 'sd_license';
+    const T_MAINTENANCE = 'sd_maintenance';
 
     /** The states of a problem (Problems). */
     const PROBLEM_STATUSES = [
@@ -202,6 +207,11 @@ class Its
         'public_enabled' => '1',
         'link_days_after_close' => '30',
         'unknown_sender' => 'accept',
+        // Requests only from the addresses of companies: free and disposable mail is refused (SenderGuard).
+        'company_mail_only' => '0',
+        // The virus scan of the files from outside (VirusScan): '' off, defender, clamd; and where clamd is.
+        'av_engine' => '',
+        'av_clamd' => 'tcp://127.0.0.1:3310',
         // Mail whose From is not shown to be the sender's (see Inbox::senderUnproven).
         'mail_auth' => 'require',
         'mail_authserv_id' => '',
@@ -210,9 +220,18 @@ class Its
         // Whether the shared key still takes alerts. Sites from before the
         // senders of alerts keep it; a new setup turns it off (Schema::install).
         'alert_shared_key' => '1',
+        // The issuer on the PDFs when Exment has no document settings (Portal\Documents).
+        'issuer_name' => '',
+        'issuer_address' => '',
+        'issuer_tel' => '',
+        'issuer_url' => '',
+        'issuer_registration' => '',
+        'issuer_bank' => '',
+        // Whether a quote made on the public page, which nobody has checked, has the seal of the issuer.
+        'seal_auto' => '0',
         // Text shown on the public pages.
         'portal_title' => 'サポートデスク',
-        'portal_message' => 'パソコン・Webサイト・システムのご依頼やお困りごとをお送りください。担当者から返事をお送りします。',
+        'portal_message' => '弊社製品およびサービスのお問い合わせ等はこちらから依頼できます。担当者が必要な依頼は、担当より返事させていただきます。',
     ];
 
     /** Settings stored encrypted. */

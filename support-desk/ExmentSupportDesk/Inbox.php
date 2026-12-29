@@ -186,6 +186,10 @@ class Inbox
             return intval($after->id) === intval($ticket->id) ? 'appended' : 'created';
         }
 
+        // no ticket and no answer (a reply in a ticket was taken above); the mail stays in the mailbox
+        if (SenderGuard::refuses($mail['from'])) {
+            return 'skipped';
+        }
         [$customer] = Tickets::identify($mail['from'], $mail['from_name'], null, !$suspicious);
         if (!isset($customer) && Its::setting('unknown_sender', 'accept') === 'ignore') {
             return 'skipped';

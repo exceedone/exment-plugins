@@ -312,7 +312,7 @@ try { S.side = localStorage.getItem('sd_side') !== '0'; } catch (e) {}
 
 var $ = function (id) { return document.getElementById(id); };
 var app = $('d-app');
-var QICON = { todo: 'fa-inbox', mine: 'fa-user', unassigned: 'fa-user-plus', replied: 'fa-reply', sla: 'fa-clock-o', pending: 'fa-hourglass-half', on_hold: 'fa-pause-circle', alerts: 'fa-bell', resolved: 'fa-check-circle', closed: 'fa-archive', all: 'fa-list' };
+var QICON = { todo: 'fa-inbox', mine: 'fa-user', unassigned: 'fa-user-plus', replied: 'fa-reply', sla: 'fa-clock-o', pending: 'fa-hourglass-half', on_hold: 'fa-pause-circle', alerts: 'fa-bell', inquiries: 'fa-question-circle', quotes: 'fa-file-text-o', trials: 'fa-key', resolved: 'fa-check-circle', closed: 'fa-archive', all: 'fa-list' };
 var KIND = { customer: SDL['from_customer'], reply: SDL['reply_to_customer'], note: SDL['internal_note'], system: SDL['system'] };
 var KICON = { reply: 'fa-reply', note: 'fa-lock' };
 var PALETTE = ['#4f6bed', '#7c5cf0', '#e5484d', '#30a46c', '#f08c2b', '#0ea5a4', '#d6409f', '#3e8bea', '#8e4ec6', '#c2701b'];
@@ -358,8 +358,9 @@ function renderQueues() {
     Object.keys(B.queues).forEach(function (q) {
         var n = S.counts[q];
         var hot = (q === 'sla' || q === 'replied' || q === 'unassigned') && n > 0;
+        if (q === 'inquiries') { h += '<div class="d-qhead">' + esc(SDL['request_kind']) + '</div>'; }
         h += '<div class="d-q' + (S.queue === q ? ' on' : '') + '" data-q="' + q + '" role="button" tabindex="0"' + (S.queue === q ? ' aria-current="true"' : '') + '><i class="fa ' + (QICON[q] || 'fa-circle-o') + '" aria-hidden="true"></i><span class="n">' + esc(B.queues[q]) + '</span>' + (n != null ? '<span class="c' + (hot ? ' hot' : (n ? '' : ' zero')) + '">' + n + '</span>' : '') + '</div>';
-        if (q === 'alerts') { h += SDL['status_2']; }
+        if (q === 'trials') { h += SDL['status_2']; }
         sel += '<option value="' + q + '"' + (S.queue === q ? ' selected' : '') + '>' + esc(B.queues[q]) + (n != null ? SDL['x_14'] + n + SDL['x_13'] : '') + '</option>';
     });
     var hadFocus = document.activeElement && document.activeElement.classList.contains('d-q') ? document.activeElement.dataset.q : null;
@@ -369,7 +370,10 @@ function renderQueues() {
     var st = B.state;
     $('d-qfoot').innerHTML = '<div><span class="sd-dot ' + (st.imap_error ? 'err' : (st.imap_on ? 'on' : '')) + SDL['aria_hidden_true_mail_intake'] + (st.imap_error ? SDL['error'] : (st.imap_on ? SDL['on'] : SDL['off'])) + SDL['automation'] + esc(st.batch_at ? rel(st.batch_at.replace(' ', 'T')) : SDL['not_yet']) + '</div>';
 }
-function pickQueue(q) { S.queue = q; S.page = 1; S.checked = {}; renderBulk(); load(); }
+// a list by kind has the answered ones too: the newest first, not the nearest limit
+function isKind(q) { return (B.kindQueues || []).indexOf(q) >= 0; }
+if (isKind(S.queue)) { S.f.sort = 'new'; }
+function pickQueue(q) { if (isKind(q) !== isKind(S.queue)) { S.f.sort = isKind(q) ? 'new' : 'due'; } S.queue = q; S.page = 1; S.checked = {}; renderBulk(); load(); }
 (function () {
     var g = $('d-group');
     if (!g) { return; }
