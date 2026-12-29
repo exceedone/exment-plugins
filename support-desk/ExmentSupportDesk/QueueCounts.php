@@ -68,7 +68,9 @@ class QueueCounts
         $boxes = Tickets::boxes();
         $inGroup = array_map('strval', array_keys(array_filter($boxes, fn ($box) => $box['group'] === $group)));
         $counts = array_fill_keys($queues, 0);
-        foreach (static::rows() as [$status, $assignee, $category, $late, $monitor, $replied, $n]) {
+        // most tickets are done, and most lists do not ask for them
+        $done = array_intersect($queues, ['resolved', 'closed', 'all']) !== [];
+        foreach (array_merge(static::rows(true), $done ? static::rows(false) : []) as [$status, $assignee, $category, $late, $monitor, $replied, $n]) {
             $in = $group === '' || in_array($category, $inGroup, true) || ($group === 'it' && $category === '');
             $active = in_array($status, Its::ACTIVE_STATUSES, true);
             $waiting = in_array($status, ['new', 'open'], true);
@@ -91,23 +93,23 @@ class QueueCounts
     }
 
     /** @return array<int, array{0: string, 1: string, 2: string, 3: bool, 4: bool, 5: bool, 6: int}> */
-    protected static function rows(): array
+    protected static function rows(bool $active): array
     {
         // rows brought in many at once tell no event: another number of tickets, or a newer one
         $now = Tickets::query()->toBase()->selectRaw('count(*) as n, max(id) as m')->first();
         $rows = null;
         try {
-            $key = implode(':', [static::name(), Cache::get(static::name() . ':v', '0'), intval($now->n ?? 0), intval($now->m ?? 0)]);
+            $key = implode(':', [static::name(), $active ? 'active' : 'done', Cache::get(static::name() . ':v', '0'), intval($now->n ?? 0), intval($now->m ?? 0)]);
             $rows = Cache::get($key);
             if (is_array($rows)) {
                 return $rows;
             }
 
             // several agents at the same moment: one reads, the others take what it found
-            return Cache::lock(static::name() . ':lock', 60)->block(15, function () use ($key, &$rows) {
+            return Cache::lock(static::name() . ($active ? ':lock' : ':lock-done'), 60)->block(15, function () use ($key, $active, &$rows) {
                 $rows = Cache::get($key);
                 if (!is_array($rows)) {
-                    $rows = static::read();
+                    $rows = static::read($active);
                     Cache::put($key, $rows, static::KEEP);
                 }
 
@@ -115,26 +117,28 @@ class QueueCounts
             });
         } catch (\Throwable $e) {
             // the other one takes too long, or the cache does not work: counted for this request alone
-            return is_array($rows) ? $rows : static::read();
+            return is_array($rows) ? $rows : static::read($active);
         }
     }
 
     /** @return array<int, array{0: string, 1: string, 2: string, 3: bool, 4: bool, 5: bool, 6: int}> */
-    protected static function read(): array
+    protected static function read(bool $active): array
     {
         $base = Tickets::query()->toBase();
-        // each value is taken out of the row once: on MariaDB and SQL Server that is most of the work
+        // each value is taken out of the row once, and of a ticket that is done only what is asked for: on MariaDB and
+        // SQL Server that is most of the work
         $text = fn (string $column) => $base->getGrammar()->wrap(Its::key(Its::T_TICKET, $column));
-        [$customer, $agent, $merged] = [$text('last_customer_at'), $text('last_agent_at'), $text('merged_into')];
-        // a null of JSON comes out as the word
-        $isJson = str_contains(Its::key(Its::T_TICKET, 'last_customer_at'), '->');
-        $columns = [];
-        foreach (['status', 'assignee', 'category', 'sla_state', 'channel'] as $column) {
-            $columns[] = $text($column) . ' as q_' . $column;
+        $columns = $active ? ['status', 'category', 'assignee', 'sla_state', 'channel'] : ['status', 'category'];
+        $base->selectRaw(implode(', ', array_map(fn ($column) => $text($column) . ' as q_' . $column, $columns)));
+        if ($active) {
+            [$customer, $agent] = [$text('last_customer_at'), $text('last_agent_at')];
+            // a null of JSON comes out as the word
+            $isJson = str_contains(Its::key(Its::T_TICKET, 'last_customer_at'), '->');
+            $base->selectRaw("case when $customer > $agent" . ($isJson ? " and $customer <> 'null'" : '') . ' then 1 else 0 end as q_replied');
         }
-        $base->selectRaw(implode(', ', $columns) . ', ' . "case when $customer > $agent" . ($isJson ? " and $customer <> 'null'" : '') . ' then 1 else 0 end as q_replied');
-        $base->whereRaw("coalesce($merged, '') in ('', 'null')");
-        $names = ['q_status', 'q_assignee', 'q_category', 'q_sla_state', 'q_channel', 'q_replied'];
+        $base->whereRaw(($active ? $text('status') : 'coalesce(' . $text('status') . ", '')") . ($active ? ' in (' : ' not in (') . implode(', ', array_fill(0, count(Its::ACTIVE_STATUSES), '?')) . ')', Its::ACTIVE_STATUSES);
+        $base->whereRaw('coalesce(' . $text('merged_into') . ", '') in ('', 'null')");
+        $names = array_merge(array_map(fn ($column) => 'q_' . $column, $columns), $active ? ['q_replied'] : []);
         // the names of a query around it: SQL Server does not group by an expression with a value in it
         $found = DB::query()->fromSub($base, 'sd_t')->select($names)->selectRaw('count(*) as q_n')->groupBy($names)->get();
 
@@ -143,7 +147,6 @@ class QueueCounts
         // only what the lists tell apart is kept: with many agents the rows would be thousands
         $rows = [];
         foreach ($found as $r) {
-            $active = in_array($r->q_status, Its::ACTIVE_STATUSES, true);
             $row = [
                 strval($r->q_status), $active && !$none($r->q_assignee) ? strval($r->q_assignee) : '', $none($r->q_category) ? '' : strval($r->q_category),
                 $active && in_array($r->q_sla_state, ['warning', 'breached'], true), $active && $r->q_channel === 'monitor', $active && boolval($r->q_replied),
