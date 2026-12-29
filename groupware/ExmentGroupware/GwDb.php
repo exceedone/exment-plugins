@@ -41,6 +41,18 @@ class GwDb
     }
 
     /**
+     * A list of ids in the parts one statement can take: SQL Server takes 2,100 values at most, and the others the
+     * whole list at once.
+     *
+     * @param array<int, mixed> $ids
+     * @return array<int, array<int, mixed>>
+     */
+    public static function parts(array $ids): array
+    {
+        return static::isSqlServer() ? array_chunk($ids, 1000) : [$ids];
+    }
+
+    /**
      * The order that puts the rows without a value first (0) and the ones with it after (1).
      */
     public static function withValueLast(string $column): string

@@ -63,13 +63,19 @@ class Events
         if (empty($people)) {
             return [];
         }
-        $attending = DB::table(static::ATTENDEES)->whereIn('user_id', $people)->pluck('event_id')->all();
-        $base = function () use ($to, $people, $attending) {
+        // SQL Server takes 2,100 values at most in a statement: there the database looks the events up by itself
+        $inside = GwDb::isSqlServer();
+        $attending = $inside ? [] : DB::table(static::ATTENDEES)->whereIn('user_id', $people)->pluck('event_id')->all();
+        $base = function () use ($to, $people, $attending, $inside) {
             return DB::table(static::EVENTS)->whereNull('deleted_at')
                 ->where('starts_at', '<', $to)
-                ->where(function ($q) use ($people, $attending) {
+                ->where(function ($q) use ($people, $attending, $inside) {
                     $q->whereIn('owner_user_id', $people);
-                    if (!empty($attending)) {
+                    if ($inside) {
+                        $q->orWhereIn('id', function ($s) use ($people) {
+                            $s->select('event_id')->from(static::ATTENDEES)->whereIn('user_id', $people);
+                        });
+                    } elseif (!empty($attending)) {
                         $q->orWhereIn('id', $attending);
                     }
                 });

@@ -339,6 +339,11 @@ namespace Illuminate\Support\Facades {
                 {
                     return 'fake';
                 }
+
+                public function getDriverName()
+                {
+                    return 'mysql';
+                }
             };
         }
     }
@@ -490,7 +495,7 @@ namespace {
     }
 
     $base = __DIR__ . '/../ExmentGroupware';
-    foreach (['Mail/MailException', 'Mail/HostGuard', 'FeatureGate', 'Calendar/Rrule', 'Calendar/Occurrences', 'Calendar/Visibility', 'Calendar/Resources', 'Calendar/Events', 'Calendar/Ics', 'Calendar/IcsFetchError', 'Calendar/IcsFetch', 'Calendar/Links', 'Calendar/Feeds'] as $f) {
+    foreach (['GwDb', 'Mail/MailException', 'Mail/HostGuard', 'FeatureGate', 'Calendar/Rrule', 'Calendar/Occurrences', 'Calendar/Visibility', 'Calendar/Resources', 'Calendar/Events', 'Calendar/Ics', 'Calendar/IcsFetchError', 'Calendar/IcsFetch', 'Calendar/Links', 'Calendar/Feeds'] as $f) {
         require $base . '/' . $f . '.php';
     }
 

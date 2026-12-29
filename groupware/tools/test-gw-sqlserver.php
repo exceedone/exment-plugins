@@ -107,6 +107,16 @@ namespace {
         same($code, $thrown, "sqlsrv: any other error ($code) is not passed over");
     }
 
+    // the ids of a statement: SQL Server takes 2,100 values at most
+    $ids = range(1, 5000);
+    foreach (['mysql', 'mariadb'] as $driver) {
+        DB::$driver = $driver;
+        same([$ids], GwDb::parts($ids), "$driver: the whole list at once, as before");
+    }
+    DB::$driver = 'sqlsrv';
+    $parts = GwDb::parts($ids);
+    same(true, max(array_map('count', $parts)) <= 2000 && array_merge(...$parts) === $ids, 'sqlsrv: in parts, each id once');
+
     // nothing of the plugin calls insertOrIgnore() by itself
     $direct = [];
     foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file) {

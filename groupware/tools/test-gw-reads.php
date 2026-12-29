@@ -261,7 +261,11 @@ namespace Illuminate\Support\Facades {
                 $this->cols = implode(', ', $cols);
             }
             [$sql, $bind] = $this->sql();
+            if (DB::$driver === 'sqlsrv' && count($bind) > 2100) {
+                throw new \RuntimeException('SQL Server supports a maximum of 2100 parameters.');
+            }
             DB::$count++;
+            DB::$sql[] = $sql;
             $s = DB::$pdo->prepare($sql);
             foreach ($bind as $i => $v) {
                 $s->bindValue($i + 1, $v, is_int($v) ? \PDO::PARAM_INT : \PDO::PARAM_STR);
@@ -292,6 +296,18 @@ namespace Illuminate\Support\Facades {
         /** @var \PDO */
         public static $pdo;
         public static $count = 0;
+        public static $driver = 'mysql';
+        public static $sql = [];
+
+        public static function connection(): self
+        {
+            return new self();
+        }
+
+        public function getDriverName(): string
+        {
+            return static::$driver;
+        }
 
         public static function table(string $t): GwQuery
         {
@@ -405,6 +421,8 @@ namespace {
         'gw_cal_resources (id integer primary key, name)',
         'gw_cal_event_resources (id integer primary key, event_id integer, resource_id integer)',
         'gw_cal_links (id integer primary key, user_id integer, name, color, show_as)',
+        'gw_cal_reminders (id integer primary key, event_id integer, minutes_before integer)',
+        'gw_cal_reminder_logs (id integer primary key, event_id integer, occurrence, user_id integer, minutes_before integer)',
     ] as $t) {
         DB::$pdo->exec('create table ' . $t);
     }
@@ -531,6 +549,31 @@ namespace {
     $check('with an occurrence moved to that time, of a repeat over since', $clash('2026-12-25 07:30:00', '2026-12-25 09:00:00', [1]) === ['1 Room 1 2026-12-25 07:30:00']);
     $check('not at the time it was moved from', $clash('2026-12-23 05:00:00', '2026-12-23 06:00:00', [1]) === []);
     $check('with a weekly one', $clash('2026-12-30 05:00:00', '2026-12-30 06:00:00', [1]) === ['1 Room 1 2026-12-30 05:00:00']);
+
+    // ---- a person who attends many events: SQL Server takes 2,100 values at most in a statement ----
+    for ($i = 0; $i < 2200; $i++) {
+        $day = (new DateTimeImmutable('2025-12-20'))->modify('-' . ($i % 700) . ' day')->format('Y-m-d');
+        $id = $event(['starts_at' => $day . ' 01:00:00', 'ends_at' => $day . ' 02:00:00', 'owner_user_id' => 301], [], [300]);
+        DB::put('gw_cal_reminders', ['event_id' => $id, 'minutes_before' => 10]);
+    }
+    $event(['starts_at' => '2025-12-22 01:00:00', 'ends_at' => '2025-12-22 02:00:00', 'owner_user_id' => 301, 'title' => 'theirs'], [], [300]);
+    $event(['starts_at' => '2025-12-22 03:00:00', 'ends_at' => '2025-12-22 04:00:00', 'owner_user_id' => 301, 'title' => 'not theirs'], []);
+    $week = [];
+    foreach (['mysql', 'sqlsrv'] as $driver) {
+        DB::$driver = $driver;
+        DB::$sql = [];
+        try {
+            $week[$driver] = Events::window('2025-12-21 00:00:00', '2025-12-28 00:00:00', [300], 300, 'busy');
+            $check($driver . ': the reminders of 2,200 events are looked at', \App\Plugins\ExmentGroupware\Calendar\Reminders::run('2027-06-01 00:00:00') === ['sent' => 0, 'people' => 0]);
+        } catch (\RuntimeException $e) {
+            $week[$driver] = $e->getMessage();
+            $check($driver . ': ' . $e->getMessage(), false);
+        }
+        $inside = count(preg_grep('/ in \(select event_id from gw_cal_attendees/', DB::$sql));
+        $check($driver . ($driver === 'mysql' ? ': the events are given as a list, as before' : ': the database looks the events up'), $inside === ($driver === 'mysql' ? 0 : 2));
+    }
+    DB::$driver = 'mysql';
+    $check('the week of a person who attends 2,200 events, the same on both', array_column((array) $week['mysql'], 'title') === ['theirs'] && $week['mysql'] === $week['sqlsrv']);
 
     echo $failed ? "\n$failed NG\n" : "\nall OK\n";
     exit($failed ? 1 : 0);
