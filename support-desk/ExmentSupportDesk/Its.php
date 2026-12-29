@@ -448,6 +448,28 @@ class Its
         return $shadowless::appliesTo($custom);
     }
 
+    /**
+     * A row that is written once: nothing when one with the same key is there already (two requests at the same
+     * moment). Not insertOrIgnore(): the one of SQL Server throws.
+     *
+     * @param array<string, mixed> $values
+     * @param string $unique the column with the unique index
+     */
+    public static function insertOnce(string $table, array $values, string $unique): void
+    {
+        $there = fn () => \DB::table($table)->where($unique, $values[$unique])->exists();
+        if ($there()) {
+            return;
+        }
+        try {
+            \DB::table($table)->insert($values);
+        } catch (\Illuminate\Database\QueryException $e) {
+            if (!$there()) {
+                throw $e;
+            }
+        }
+    }
+
     public static function isInstalled(): bool
     {
         return boolval(array_get(static::state(), 'installed')) && static::table(static::T_TICKET) !== null;
