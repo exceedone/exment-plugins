@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Exceedone\Exment\Enums\SystemTableName;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -468,7 +469,7 @@ class Events
             }
             DB::table(static::ATTENDEES)->where('event_id', $id)->whereNotIn('user_id', $users ?: [0])->delete();
             foreach ($users as $u) {
-                DB::table(static::ATTENDEES)->insertOrIgnore(['event_id' => $id, 'user_id' => $u, 'response' => $u === $viewer ? 'yes' : 'none', 'created_at' => now(), 'updated_at' => now()]);
+                GwDb::insertIgnore(static::ATTENDEES, ['event_id' => $id, 'user_id' => $u, 'response' => $u === $viewer ? 'yes' : 'none', 'created_at' => now(), 'updated_at' => now()]);
             }
             if ($reminders !== null && Reminders::ready()) {
                 DB::table(Reminders::TABLE)->where('event_id', $id)->delete();

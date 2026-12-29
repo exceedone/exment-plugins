@@ -439,6 +439,10 @@ jobs:
       - name: Chat indexes on SQL Server check (Groupware)
         run: php groupware/tools/test-gw-chat-indexes.php
 
+      # on SQL Server: a row that is there already, and the order of the tasks (plain PHP, a stand-in of DB)
+      - name: Groupware on SQL Server (ExmentGroupware)
+        run: php groupware/tools/test-gw-sqlserver.php
+
       # Times in the time zone of the user: ExmentPM's clock, Groupware's mail dates.
       - name: User time zone check (scripts)
         run: node project-management/tools/test-user-timezone.js

@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -125,7 +126,7 @@ class Resources
     {
         DB::table(static::LINKS)->where('event_id', $eventId)->whereNotIn('resource_id', $ids ?: [0])->delete();
         foreach ($ids as $r) {
-            DB::table(static::LINKS)->insertOrIgnore(['event_id' => $eventId, 'resource_id' => $r, 'created_at' => now(), 'updated_at' => now()]);
+            GwDb::insertIgnore(static::LINKS, ['event_id' => $eventId, 'resource_id' => $r, 'created_at' => now(), 'updated_at' => now()]);
         }
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Exceedone\Exment\Enums\MailBodyType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\NotifyNavbar;
@@ -100,7 +101,7 @@ class Reminders
             $eid = intval($d['event']['id']);
             $people = static::targets($eid, intval($d['event']['owner_user_id']));
             foreach ($people as $uid) {
-                $logged = DB::table(static::LOGS)->insertOrIgnore([
+                $logged = GwDb::insertIgnore(static::LOGS, [
                     'event_id' => $eid, 'occurrence' => $d['occ']['original'], 'user_id' => $uid, 'minutes_before' => $d['minutes'],
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
