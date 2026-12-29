@@ -87,6 +87,14 @@ Exment 7.3 の資産パック（資産・資産の申請・棚卸・貸出）の
 
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。資産番号・資産名・棚卸名は、見分けられなくなるので暗号化しないでください。
 
+## プラグインを消したあとに残る物
+
+- 資産・貸出・棚卸などのデータは、資産パックの表の物なので、そのまま残ります。
+- 資産に足した「次の保守の日」の列も残ります。いらなければ、管理者が Exment の画面で消してください。列を消すと、中の日付も消えます。
+- 左のメニューの「資産のアプリ」は、プラグインを消すと出なくなります。もう一度入れると、同じ場所に出ます。
+- 「機能の管理」のオン・オフは、前のまま残ります。
+- 入れ直したあとは、アプリを開いて「これらの役割グループに権限を付ける」をもう 1 回押してください。押すまで、管理者でない人はアプリを開けません。
+
 ## 言葉
 
 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
@@ -188,6 +196,14 @@ Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these s
 - "Read with the camera" works only in browsers that can read barcodes (BarcodeDetector). In others, read the QR label with the phone's camera and record it on the page of the asset.
 - Up to 200 QR labels at a time, and up to 5,000 assets in a stocktake; the first 200 of the assets left are listed. The search for assets to lend lists up to 50, so narrow it when there are more.
 - It makes no accounting calculations such as depreciation.
+
+## What stays when the plugin is deleted
+
+- The assets, the lendings and the stocktakes are data of the asset pack, and stay.
+- So does the column "Next maintenance" added to the assets. If you do not need it, an administrator can delete it in Exment. A column takes its dates with it.
+- "Asset app" in the left menu is not shown while the plugin is deleted. Installed again, it is back in its place.
+- On or off in Feature management stays as it was.
+- After installing it again, open the app and press "Give these role groups the permission" once more. Until then, only administrators can open the app.
 
 ## Languages
 

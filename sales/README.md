@@ -47,6 +47,14 @@
 
 「暗号化して保存」（Exment 7.3.0 以降）の列は、この画面でも伏せ字（****1234）で出ます。顧客名・品名・件名・帳票の番号は、見分けられなくなるので暗号化しないでください。
 
+## プラグインを消したあとに残る物
+
+- 見積・請求書などの帳票、顧客、品目、発行元の設定、帳票のレイアウトは、Exment の物なので、そのまま残ります。
+- 毎月の自動作成の予約も残り、**そのあとも Exment が請求書を作ります**。止めるときは、予約のデータの画面で止めてください。
+- 左のメニューの「販売管理」は、プラグインを消すと出なくなります。もう一度入れると、同じ場所に出ます。
+- 「機能の管理」のオン・オフは、前のまま残ります。
+- 役割グループに付けた、このプラグインを使う権限は、入れ直したあとにもう一度付けてください。
+
 ## 言葉
 
 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。
@@ -89,6 +97,14 @@ A screen to write quotes, order confirmations, delivery notes, invoices and rece
 - **PDF.** Once saved, "PDF" opens the PDF. Issuing it and keeping it as an attachment is done from the Documents button of the data page.
 
 Encrypted columns (Exment 7.3.0 or later) are shown masked (****1234) on these screens too. Do not encrypt the names of customers and items, the subjects and the numbers of the documents: nobody could tell them apart.
+
+## What stays when the plugin is deleted
+
+- The documents, the customers, the items, the issuer settings and the document layouts are Exment's, and stay.
+- So do the monthly schedules: **Exment goes on making their invoices.** To stop one, turn it off on its data page.
+- "Sales management" in the left menu is not shown while the plugin is deleted. Installed again, it is back in its place.
+- On or off in Feature management stays as it was.
+- Give the role groups the permission to use this plugin again after installing it again.
 
 ## Languages
 
