@@ -85,9 +85,7 @@ class ChatService
         }
         $rooms = DB::table('gw_chat_rooms')->whereIn('id', $mine->keys()->all())->whereNull('archived_at')
             ->orderByDesc('last_message_id')->orderByDesc('id')->get();
-        $unreads = static::unreadCounts($uid, $rooms->map(function ($r) use ($mine) {
-            return $mine[$r->id];
-        })->all());
+        $unreads = static::unreadCounts($uid);
         $lasts = static::messagesById($rooms->pluck('last_message_id')->filter()->all());
         $out = [];
         foreach ($rooms as $r) {
@@ -115,32 +113,28 @@ class ChatService
     }
 
     /**
-     * The messages of others a person has not read, by room: one query for up to 200 rooms. Each
-     * room has its own condition (after the last one read, from the day the person joined), so only
-     * the new messages of a room are read, as when the rooms were counted one by one.
+     * The messages of others a person has not read, by room, in one query: counted for each of the
+     * person's rooms from the last one read on (the index of room and id), from the day they joined.
+     * The size of the query does not grow with the rooms.
      *
-     * @param array<int, object> $members the person's rows of gw_chat_members
-     * @return array<int, int> room id => count (a room with none is not in it)
+     * @return array<int, int> room id => count
      */
-    protected static function unreadCounts(int $uid, array $members): array
+    protected static function unreadCounts(int $uid): array
     {
         $out = [];
-        foreach (array_chunk($members, 200) as $chunk) {
-            $rows = DB::table('gw_chat_messages')->whereNull('deleted_at')
-                ->where(function ($q) use ($uid) {
-                    $q->whereNull('user_id')->orWhere('user_id', '<>', $uid);
-                })
-                ->where(function ($q) use ($chunk) {
-                    foreach ($chunk as $m) {
-                        $q->orWhere(function ($one) use ($m) {
-                            $one->where('room_id', $m->room_id)->where('id', '>', intval($m->last_read_id))->where('created_at', '>=', $m->joined_at);
-                        });
-                    }
-                })
-                ->selectRaw('room_id, count(*) as cnt')->groupBy('room_id')->get();
-            foreach ($rows as $row) {
-                $out[intval($row->room_id)] = intval($row->cnt);
-            }
+        $rows = DB::table('gw_chat_members as m')->where('m.user_id', $uid)->select('m.room_id')
+            ->selectSub(function ($q) use ($uid) {
+                $q->from('gw_chat_messages as g')->selectRaw('count(*)')
+                    ->whereColumn('g.room_id', 'm.room_id')
+                    ->whereColumn('g.id', '>', 'm.last_read_id')
+                    ->whereColumn('g.created_at', '>=', 'm.joined_at')
+                    ->whereNull('g.deleted_at')
+                    ->where(function ($w) use ($uid) {
+                        $w->whereNull('g.user_id')->orWhere('g.user_id', '<>', $uid);
+                    });
+            }, 'cnt')->get();
+        foreach ($rows as $row) {
+            $out[intval($row->room_id)] = intval($row->cnt);
         }
 
         return $out;
