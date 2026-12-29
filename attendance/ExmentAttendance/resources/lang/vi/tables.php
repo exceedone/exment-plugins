@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => 'Chấm công (ngày)',
+        'description' => 'Mỗi người mỗi ngày một dòng: giờ vào, giờ ra, nghỉ giữa giờ, ra ngoài, và số phút làm việc, tăng ca, làm đêm, làm ngày nghỉ được tính từ đó. Nhập trong ứng dụng chấm công.',
+        'columns' => [
+            'user' => 'Nhân viên',
+            'work_date' => 'Ngày',
+            'kind' => 'Loại',
+            'start_time' => 'Giờ vào',
+            'end_time' => 'Giờ ra',
+            'end_next_day' => 'Ra vào ngày hôm sau',
+            'break_minutes' => 'Nghỉ giữa giờ (phút)',
+            'break_auto' => 'Nghỉ giữa giờ tự động',
+            'away_minutes' => 'Ra ngoài (phút)',
+            'night_break_minutes' => 'Nghỉ giữa giờ ban đêm (phút)',
+            'night_away_minutes' => 'Ra ngoài ban đêm (phút)',
+            'work_minutes' => 'Giờ làm (phút)',
+            'overtime_minutes' => 'Tăng ca (phút)',
+            'night_minutes' => 'Đêm (phút)',
+            'holiday_minutes' => 'Ngày nghỉ (phút)',
+            'punch_in' => 'Chấm công vào',
+            'punch_out' => 'Chấm công ra',
+            'punch_ip' => 'IP khi chấm công',
+            'punch_in_lat' => 'Vị trí vào (vĩ độ)',
+            'punch_in_lng' => 'Vị trí vào (kinh độ)',
+            'punch_in_accuracy' => 'Sai số vị trí vào (m)',
+            'punch_out_lat' => 'Vị trí ra (vĩ độ)',
+            'punch_out_lng' => 'Vị trí ra (kinh độ)',
+            'punch_out_accuracy' => 'Sai số vị trí ra (m)',
+            'punch_in_area' => 'Nơi chấm công vào',
+            'punch_out_area' => 'Nơi chấm công ra',
+            'punch_in_address' => 'Địa chỉ chấm công vào',
+            'punch_out_address' => 'Địa chỉ chấm công ra',
+            'note' => 'Ghi chú',
+        ],
+    ],
+    'att_period' => [
+        'label' => 'Chấm công (kỳ)',
+        'description' => 'Mỗi người mỗi kỳ một dòng: khoảng thời gian và trạng thái (đang nhập, đã gửi, đã duyệt, bị trả lại). Kỳ đã gửi hoặc đã duyệt thì không sửa được. Chỉ ứng dụng chấm công thay đổi trạng thái.',
+        'columns' => [
+            'user' => 'Nhân viên',
+            'period_from' => 'Ngày đầu kỳ',
+            'period_to' => 'Ngày cuối kỳ',
+            'status' => 'Trạng thái',
+            'applied_at' => 'Thời điểm gửi',
+            'checked_by' => 'Người duyệt hoặc trả lại',
+            'checked_at' => 'Thời điểm duyệt hoặc trả lại',
+            'return_reason' => 'Lý do trả lại',
+        ],
+    ],
+    'att_place' => [
+        'label' => 'Địa điểm chấm công',
+        'description' => 'Nơi được phép chấm công (công ty, công trường): vĩ độ, kinh độ của tâm và bán kính (m). Nếu chấm công bằng điện thoại ngoài phạm vi này, bảng chấm công và trang duyệt sẽ ghi là ngoài phạm vi; nếu không lấy được vị trí thì ghi là không có vị trí.',
+        'columns' => [
+            'place_name' => 'Tên địa điểm',
+            'latitude' => 'Vĩ độ',
+            'longitude' => 'Kinh độ',
+            'radius_m' => 'Bán kính (m)',
+            'note' => 'Ghi chú',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => 'Ngày nghỉ của công ty',
+        'description' => 'Ngày nghỉ riêng của công ty (cuối năm, nghỉ hè, ngày thành lập...). Mỗi ngày một dòng. Nếu chọn phòng ban thì chỉ áp dụng cho phòng ban đó và các phòng ban trực thuộc. Nếu chọn loại "Ngày làm việc" thì ngày nghỉ trở thành ngày làm việc của phòng ban đó. Trong bảng chấm công, những ngày này mặc định là "Nghỉ". Nhập trong ứng dụng chấm công.',
+        'columns' => [
+            'off_date' => 'Ngày',
+            'off_name' => 'Tên ngày nghỉ',
+            'off_org' => 'Phòng ban (để trống: toàn công ty)',
+            'off_kind' => 'Loại',
+        ],
+    ],
+    'att_setting' => [
+        'label' => 'Cài đặt chấm công',
+        'description' => 'Cài đặt của ứng dụng chấm công, mỗi cài đặt một dòng (ngày nghỉ hằng tuần, kỳ chấm công, người duyệt...). Thay đổi trên các trang của ứng dụng.',
+        'columns' => [
+            'setting_key' => 'Cài đặt',
+            'setting_value' => 'Giá trị',
+        ],
+    ],
+];

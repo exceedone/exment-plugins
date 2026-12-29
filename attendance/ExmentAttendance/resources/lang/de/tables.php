@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => 'Arbeitszeit (Tage)',
+        'description' => 'Eine Zeile je Person und Tag: Beginn, Ende, Pausen und Abwesenheit sowie die daraus berechneten Minuten für Arbeit, Überstunden, Nacht und freie Tage. Wird in der App für die Arbeitszeit eingegeben.',
+        'columns' => [
+            'user' => 'Person',
+            'work_date' => 'Datum',
+            'kind' => 'Art',
+            'start_time' => 'Beginn',
+            'end_time' => 'Ende',
+            'end_next_day' => 'Ende am nächsten Tag',
+            'break_minutes' => 'Pause (Min.)',
+            'break_auto' => 'Pause automatisch',
+            'away_minutes' => 'Abwesend (Min.)',
+            'night_break_minutes' => 'Pause nachts (Min.)',
+            'night_away_minutes' => 'Abwesend nachts (Min.)',
+            'work_minutes' => 'Arbeit (Min.)',
+            'overtime_minutes' => 'Überstunden (Min.)',
+            'night_minutes' => 'Nacht (Min.)',
+            'holiday_minutes' => 'Freier Tag (Min.)',
+            'punch_in' => 'Gestempelt (Beginn)',
+            'punch_out' => 'Gestempelt (Ende)',
+            'punch_ip' => 'IP-Adresse beim Stempeln',
+            'punch_in_lat' => 'Standort Beginn (Breitengrad)',
+            'punch_in_lng' => 'Standort Beginn (Längengrad)',
+            'punch_in_accuracy' => 'Genauigkeit Beginn (m)',
+            'punch_out_lat' => 'Standort Ende (Breitengrad)',
+            'punch_out_lng' => 'Standort Ende (Längengrad)',
+            'punch_out_accuracy' => 'Genauigkeit Ende (m)',
+            'punch_in_area' => 'Ort Beginn',
+            'punch_out_area' => 'Ort Ende',
+            'punch_in_address' => 'Adresse Beginn',
+            'punch_out_address' => 'Adresse Ende',
+            'note' => 'Notiz',
+        ],
+    ],
+    'att_period' => [
+        'label' => 'Arbeitszeit (Zeiträume)',
+        'description' => 'Eine Zeile je Person und Zeitraum: die Daten und der Status (in Eingabe, eingereicht, genehmigt, zurückgegeben). Eingereichte und genehmigte Zeiträume können nicht geändert werden. Den Status ändert nur die App.',
+        'columns' => [
+            'user' => 'Person',
+            'period_from' => 'Erster Tag',
+            'period_to' => 'Letzter Tag',
+            'status' => 'Status',
+            'applied_at' => 'Eingereicht am',
+            'checked_by' => 'Genehmigt oder zurückgegeben von',
+            'checked_at' => 'Genehmigt oder zurückgegeben am',
+            'return_reason' => 'Grund der Rückgabe',
+        ],
+    ],
+    'att_place' => [
+        'label' => 'Orte zum Stempeln',
+        'description' => 'Orte, an denen gestempelt werden darf (Büros, Baustellen): Mittelpunkt und Radius in Metern. Wird mit dem Smartphone außerhalb gestempelt, steht das im Arbeitszeitblatt und auf der Genehmigungsseite; ebenso, wenn der Standort fehlt.',
+        'columns' => [
+            'place_name' => 'Name des Ortes',
+            'latitude' => 'Breitengrad',
+            'longitude' => 'Längengrad',
+            'radius_m' => 'Radius (m)',
+            'note' => 'Notiz',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => 'Freie Tage der Firma',
+        'description' => 'Nur die freien Tage der Firma (Jahreswechsel, Sommer, Jubiläen), eine Zeile je Tag. Mit Abteilung gelten sie nur für diese und die untergeordneten Abteilungen. Mit dem Typ „Arbeitstag“ wird ein freier Tag für die Abteilung zum Arbeitstag. Im Arbeitszeitblatt steht an diesen Tagen zunächst „Frei“. Wird in der App unter den freien Tagen der Firma eingegeben.',
+        'columns' => [
+            'off_date' => 'Datum',
+            'off_name' => 'Name des freien Tages',
+            'off_org' => 'Abteilung (leer: ganze Firma)',
+            'off_kind' => 'Typ',
+        ],
+    ],
+    'att_setting' => [
+        'label' => 'Einstellungen der Arbeitszeit',
+        'description' => 'Die Einstellungen der App für die Arbeitszeit, eine Zeile je Einstellung (wöchentliche freie Tage, Zeitraum, Genehmiger usw.). Werden auf den Seiten der App geändert.',
+        'columns' => [
+            'setting_key' => 'Einstellung',
+            'setting_value' => 'Wert',
+        ],
+    ],
+];

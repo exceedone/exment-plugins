@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => 'Attendance (days)',
+        'description' => 'One row for a person and a day: start, end, breaks and time away, and the minutes worked, of overtime, at night and on holidays computed from them. Entered in the attendance app.',
+        'columns' => [
+            'user' => 'Person',
+            'work_date' => 'Date',
+            'kind' => 'Kind',
+            'start_time' => 'Start',
+            'end_time' => 'End',
+            'end_next_day' => 'Ends the next day',
+            'break_minutes' => 'Break (min)',
+            'break_auto' => 'Break is automatic',
+            'away_minutes' => 'Away (min)',
+            'night_break_minutes' => 'Break at night (min)',
+            'night_away_minutes' => 'Away at night (min)',
+            'work_minutes' => 'Worked (min)',
+            'overtime_minutes' => 'Overtime (min)',
+            'night_minutes' => 'Night (min)',
+            'holiday_minutes' => 'Holiday (min)',
+            'punch_in' => 'Clocked in',
+            'punch_out' => 'Clocked out',
+            'punch_ip' => 'IP address clocked from',
+            'punch_in_lat' => 'Clock-in location (latitude)',
+            'punch_in_lng' => 'Clock-in location (longitude)',
+            'punch_in_accuracy' => 'Clock-in accuracy (m)',
+            'punch_out_lat' => 'Clock-out location (latitude)',
+            'punch_out_lng' => 'Clock-out location (longitude)',
+            'punch_out_accuracy' => 'Clock-out accuracy (m)',
+            'punch_in_area' => 'Clock-in place',
+            'punch_out_area' => 'Clock-out place',
+            'punch_in_address' => 'Clock-in address',
+            'punch_out_address' => 'Clock-out address',
+            'note' => 'Note',
+        ],
+    ],
+    'att_period' => [
+        'label' => 'Attendance (periods)',
+        'description' => 'One row for a person and a period: the dates and the state (being entered, applied for, approved, returned). A period applied for or approved cannot be changed. Only the attendance app changes the state.',
+        'columns' => [
+            'user' => 'Person',
+            'period_from' => 'First day',
+            'period_to' => 'Last day',
+            'status' => 'State',
+            'applied_at' => 'Applied at',
+            'checked_by' => 'Approved or returned by',
+            'checked_at' => 'Approved or returned at',
+            'return_reason' => 'Reason returned',
+        ],
+    ],
+    'att_place' => [
+        'label' => 'Places to clock in',
+        'description' => 'Where people may clock in and out (offices, sites): the center and the radius in meters. Clocking with a phone outside of it is shown as outside on the timesheet and on the approval page; without a location, as having no location.',
+        'columns' => [
+            'place_name' => 'Name of the place',
+            'latitude' => 'Latitude',
+            'longitude' => 'Longitude',
+            'radius_m' => 'Radius (m)',
+            'note' => 'Note',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => 'Company holidays',
+        'description' => 'The holidays of the company only (year end, summer, anniversaries), one row a day. With a department, for it and the departments under it only. With the type "Working day", a holiday is a working day for that department. The timesheet starts with "Day off" on these days. Entered on "Company holidays" of the attendance app.',
+        'columns' => [
+            'off_date' => 'Date',
+            'off_name' => 'Name of the holiday',
+            'off_org' => 'Department (empty: whole company)',
+            'off_kind' => 'Type',
+        ],
+    ],
+    'att_setting' => [
+        'label' => 'Attendance settings',
+        'description' => 'The settings of the attendance app, one row for each (the weekly days off, the period, the approvers and so on). Changed on the pages of the attendance app.',
+        'columns' => [
+            'setting_key' => 'Setting',
+            'setting_value' => 'Value',
+        ],
+    ],
+];

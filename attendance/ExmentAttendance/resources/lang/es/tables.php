@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => 'Asistencia (días)',
+        'description' => 'Una fila por persona y día: entrada, salida, descansos y ausencias, y los minutos de trabajo, extra, de noche y en día libre calculados a partir de ellos. Se introduce en la aplicación de asistencia.',
+        'columns' => [
+            'user' => 'Persona',
+            'work_date' => 'Fecha',
+            'kind' => 'Tipo',
+            'start_time' => 'Entrada',
+            'end_time' => 'Salida',
+            'end_next_day' => 'Sale al día siguiente',
+            'break_minutes' => 'Descanso (min)',
+            'break_auto' => 'Descanso automático',
+            'away_minutes' => 'Ausente (min)',
+            'night_break_minutes' => 'Descanso de noche (min)',
+            'night_away_minutes' => 'Ausente de noche (min)',
+            'work_minutes' => 'Trabajo (min)',
+            'overtime_minutes' => 'Extra (min)',
+            'night_minutes' => 'Noche (min)',
+            'holiday_minutes' => 'Día libre (min)',
+            'punch_in' => 'Fichaje de entrada',
+            'punch_out' => 'Fichaje de salida',
+            'punch_ip' => 'Dirección IP del fichaje',
+            'punch_in_lat' => 'Ubicación de entrada (latitud)',
+            'punch_in_lng' => 'Ubicación de entrada (longitud)',
+            'punch_in_accuracy' => 'Precisión de entrada (m)',
+            'punch_out_lat' => 'Ubicación de salida (latitud)',
+            'punch_out_lng' => 'Ubicación de salida (longitud)',
+            'punch_out_accuracy' => 'Precisión de salida (m)',
+            'punch_in_area' => 'Lugar de entrada',
+            'punch_out_area' => 'Lugar de salida',
+            'punch_in_address' => 'Dirección de entrada',
+            'punch_out_address' => 'Dirección de salida',
+            'note' => 'Nota',
+        ],
+    ],
+    'att_period' => [
+        'label' => 'Asistencia (periodos)',
+        'description' => 'Una fila por persona y periodo: las fechas y el estado (en curso, enviado, aprobado, devuelto). Un periodo enviado o aprobado no se puede cambiar. Solo la aplicación cambia el estado.',
+        'columns' => [
+            'user' => 'Persona',
+            'period_from' => 'Primer día',
+            'period_to' => 'Último día',
+            'status' => 'Estado',
+            'applied_at' => 'Enviado el',
+            'checked_by' => 'Aprobado o devuelto por',
+            'checked_at' => 'Aprobado o devuelto el',
+            'return_reason' => 'Motivo de la devolución',
+        ],
+    ],
+    'att_place' => [
+        'label' => 'Lugares de fichaje',
+        'description' => 'Dónde se puede fichar (oficinas, obras): el centro y el radio en metros. Si se ficha con el móvil fuera de él, se indica en la hoja de horas y en la página de aprobación; también si falta la ubicación.',
+        'columns' => [
+            'place_name' => 'Nombre del lugar',
+            'latitude' => 'Latitud',
+            'longitude' => 'Longitud',
+            'radius_m' => 'Radio (m)',
+            'note' => 'Nota',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => 'Días libres de la empresa',
+        'description' => 'Solo los días libres de la empresa (fin de año, verano, aniversarios), una fila por día. Con un departamento, solo para él y los que dependen de él. Con el tipo «Día laborable», un día libre pasa a ser laborable para ese departamento. En la hoja de horas, estos días empiezan como «Libre». Se introducen en la aplicación de asistencia.',
+        'columns' => [
+            'off_date' => 'Fecha',
+            'off_name' => 'Nombre del día libre',
+            'off_org' => 'Departamento (vacío: toda la empresa)',
+            'off_kind' => 'Tipo',
+        ],
+    ],
+    'att_setting' => [
+        'label' => 'Ajustes de asistencia',
+        'description' => 'Los ajustes de la aplicación de asistencia, una fila por ajuste (días libres semanales, periodo, aprobadores, etc.). Se cambian en las páginas de la aplicación.',
+        'columns' => [
+            'setting_key' => 'Ajuste',
+            'setting_value' => 'Valor',
+        ],
+    ],
+];
