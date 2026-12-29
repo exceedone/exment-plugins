@@ -435,6 +435,10 @@ jobs:
       - name: Rooms and bookings read check (Groupware)
         run: php groupware/tools/test-gw-reads.php
 
+      # SQL Server takes one NULL in an ordinary unique index: the chat's leave out the empty ones.
+      - name: Chat indexes on SQL Server check (Groupware)
+        run: php groupware/tools/test-gw-chat-indexes.php
+
       # Times in the time zone of the user: ExmentPM's clock, Groupware's mail dates.
       - name: User time zone check (scripts)
         run: node project-management/tools/test-user-timezone.js
