@@ -111,7 +111,7 @@ class Approval
             $rows[] = [
                 'id' => $id,
                 'name' => $names[$id] ?? '',
-                'orgs' => implode('、', array_intersect_key(Orgs::names(), array_flip(Orgs::belong($id)))),
+                'orgs' => Att::join(array_intersect_key(Orgs::names(), array_flip(Orgs::belong($id)))),
                 'status' => $periods[$id]['status'],
                 'totals' => Timesheet::totals($days),
                 'missing' => count(array_filter($days, [Timesheet::class, 'lacksTime'])),

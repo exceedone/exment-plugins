@@ -534,7 +534,7 @@ class Timesheet
     public static function labels(array $days): array
     {
         return array_values(array_map(function ($d) {
-            return intval(substr($d['date'], 5, 2)) . '/' . $d['day'];
+            return Att::md($d['date']);
         }, $days));
     }
 

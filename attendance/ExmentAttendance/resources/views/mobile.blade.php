@@ -34,13 +34,13 @@ body{margin:0;font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",sans-seri
 <body>
 <div class="wrap">
     <div class="top"><span>{{ $A::trans('title') }}</span><span>{{ $name }}</span></div>
-    <div class="date">{{ intval(substr($today, 5, 2)) }}月{{ intval(substr($today, 8, 2)) }}日（{{ $wd[$row['weekday']] }}）@if($row['holiday']) {{ $row['holiday'] }}@endif</div>
+    <div class="date">{{ $A::trans('today', ['date' => $A::md($today, 'md_long'), 'w' => $wd[$row['weekday']]]) }}@if($row['holiday']) {{ $row['holiday'] }}@endif</div>
     <div class="clock" id="clock">{{ now()->format('H:i') }}</div>
 
     @if($flash)<div class="msg ok" role="status">{{ $flash }}</div>@endif
     @if($flashError)<div class="msg ng" role="alert">{{ $flashError }}</div>@endif
 
-    @if(!empty($forgotten))<div class="msg ng" role="alert">{{ $A::trans('forgotten', ['date' => intval(substr($forgotten, 5, 2)) . '/' . intval(substr($forgotten, 8, 2))]) }}</div>@endif
+    @if(!empty($forgotten))<div class="msg ng" role="alert">{{ $A::trans('forgotten', ['date' => $A::md($forgotten)]) }}</div>@endif
 
     <form method="post" action="{{ $A::url('punch') }}" id="punch">
         @csrf

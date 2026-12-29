@@ -420,7 +420,7 @@ class Plugin extends PluginPageBase
             Rules::addApprover($org, array_keys($found)[0]);
             session()->flash('att_flash', Att::trans('se.approver_added', ['name' => array_values($found)[0]]));
         } else {
-            session()->flash('att_flash_error', Att::trans(count($found) === 0 ? 'error.person_none' : 'error.person_many', ['names' => implode('、', array_slice($found, 0, 5))]));
+            session()->flash('att_flash_error', Att::trans(count($found) === 0 ? 'error.person_none' : 'error.person_many', ['names' => Att::join(array_slice($found, 0, 5))]));
             session()->flash('att_old', ['org' => $org, 'person' => Att::input('person')]);
         }
 
@@ -595,7 +595,7 @@ class Plugin extends PluginPageBase
         if ($result['ok']) {
             session()->flash('att_flash', Att::trans('applied'));
         } elseif ($result['error'] === 'missing') {
-            session()->flash('att_flash_error', Att::trans('error.missing', ['days' => implode('、', $result['days'])]));
+            session()->flash('att_flash_error', Att::trans('error.missing', ['days' => Att::join($result['days'])]));
         } else {
             session()->flash('att_flash_error', Att::trans('error.' . $result['error']));
         }

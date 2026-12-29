@@ -112,6 +112,22 @@ class Places
         return static::OUTSIDE . '（' . $best['name'] . ' まで ' . Calc::meters($best['d']) . '）';
     }
 
+    /**
+     * What is kept by judge(), in the language of the user: the row keeps it in Japanese. The name
+     * of a place stays as it is.
+     */
+    public static function label(string $area): string
+    {
+        if (preg_match('/^' . static::OUTSIDE . '（(.*) まで ([^）]+)）$/us', $area, $m)) {
+            return Att::trans('area_outside', ['name' => $m[1], 'far' => $m[2]]);
+        }
+        if (preg_match('/^位置 (-?[0-9.]+, -?[0-9.]+)（誤差 約 ([^）]+)）$/u', $area, $m)) {
+            return Att::trans('area_point', ['point' => $m[1], 'within' => $m[2]]);
+        }
+
+        return $area;
+    }
+
     public static function isOutside(string $area): bool
     {
         return str_starts_with($area, static::OUTSIDE) && $area !== static::NO_POINT_BEFORE;

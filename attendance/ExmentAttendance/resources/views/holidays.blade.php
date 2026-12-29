@@ -69,7 +69,7 @@ h4.att-ho-h{font-size:15px;font-weight:bold;margin:18px 0 8px}
                         <option value="0">{{ $A::trans('ho.main_auto', ['name' => reset($p['orgs'])]) }}</option>
                         @foreach($p['orgs'] as $oid => $oname)<option value="{{ $oid }}" @if(($mains[$uid] ?? 0) === $oid) selected @endif>{{ $oname }}</option>@endforeach
                     </select>
-                    <span class="text-muted" style="margin-left:8px">{{ $A::trans('ho.belongs') }}：{{ implode('、', $p['orgs']) }}</span></td>
+                    <span class="text-muted" style="margin-left:8px">{{ $A::trans('ho.belongs') }}{{ $A::trans('colon') }}{{ $A::join($p['orgs']) }}</span></td>
                     <td><form id="mo-{{ $uid }}" method="post" action="{{ $A::url('holidays/main') }}">@csrf<input type="hidden" name="user" value="{{ $uid }}"><input type="hidden" name="year" value="{{ $year }}"><button class="btn btn-primary btn-sm">{{ $A::trans('pl.update') }}</button></form></td>
                 </tr>
             @endforeach
@@ -89,10 +89,10 @@ h4.att-ho-h{font-size:15px;font-weight:bold;margin:18px 0 8px}
             <tbody>
             @forelse($days as $d)
                 @php($w = intval(date('w', strtotime($d['date']))))
-                @php($md = intval(substr($d['date'], 5, 2)) . '/' . intval(substr($d['date'], 8, 2)))
+                @php($md = $A::md($d['date']))
                 @php($msg = $A::trans('ho.delete_confirm', ['date' => $md]))
                 <tr>
-                    <td>{{ intval(substr($d['date'], 5, 2)) }}/{{ intval(substr($d['date'], 8, 2)) }}（{{ $wd[$w] }}）</td>
+                    <td>{{ $A::trans('today', ['date' => $md, 'w' => $wd[$w]]) }}</td>
                     <td>{{ $d['name'] }}</td>
                     <td>{{ $d['org'] > 0 ? ($orgs[$d['org']] ?? '?') : $A::trans('ho.all') }}</td>
                     <td @if($d['kind'] === 'work') style="color:#15803d;font-weight:bold" @endif>{{ $A::trans('ho.kind_' . $d['kind']) }}</td>
@@ -122,7 +122,7 @@ h4.att-ho-h{font-size:15px;font-weight:bold;margin:18px 0 8px}
 
         <h4 class="att-ho-h">{{ $A::trans('ho.national') }}</h4>
         <ul class="att-ho-nat">
-            @foreach($national as $date => $name)<li>{{ intval(substr($date, 5, 2)) }}/{{ intval(substr($date, 8, 2)) }}（{{ $wd[intval(date('w', strtotime($date)))] }}）{{ $name }}</li>@endforeach
+            @foreach($national as $date => $name)<li>{{ $A::trans('today', ['date' => $A::md($date), 'w' => $wd[intval(date('w', strtotime($date)))]]) }}{{ $name }}</li>@endforeach
         </ul>
         @endif
     </div>

@@ -149,6 +149,18 @@ class Att
         return is_scalar($value) ? strval($value) : '';
     }
 
+    /** A day as the language writes it, short: 12/1. $key: md_long on the page for phones. */
+    public static function md(string $date, string $key = 'md'): string
+    {
+        return static::trans($key, ['m' => strval(intval(substr($date, 5, 2))), 'd' => strval(intval(substr($date, 8, 2)))]);
+    }
+
+    /** @param string[] $words */
+    public static function join(array $words): string
+    {
+        return implode(static::trans('list_sep'), $words);
+    }
+
     /** A value of the request as a text. */
     public static function input(string $key, string $default = ''): string
     {

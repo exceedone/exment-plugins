@@ -40,7 +40,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:64px}.att-scroll{
 
         @if(!isset($staff))
         @foreach($periods as $p)@if($p['status'] === 'returned')<div class="alert alert-warning" role="alert">{{ $A::trans('returned_notice', ['half' => $A::trans('half' . $p['half']), 'reason' => $p['reason']]) }}</div>@endif @endforeach
-        @if(!empty($forgotten))<div class="alert alert-warning" role="alert">{{ $A::trans('forgotten', ['date' => intval(substr($forgotten, 5, 2)) . '/' . intval(substr($forgotten, 8, 2))]) }}</div>@endif
+        @if(!empty($forgotten))<div class="alert alert-warning" role="alert">{{ $A::trans('forgotten', ['date' => $A::md($forgotten)]) }}</div>@endif
         <div class="att-top">
             <form method="post" action="{{ $A::url('punch') }}" class="att-punch">
                 {{ csrf_field() }}
@@ -52,7 +52,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:64px}.att-scroll{
                 </button>
             </form>
             <div class="text-right">
-                <b style="font-size:16px">{{ $A::trans('today', ['date' => intval(substr($today, 5, 2)) . '/' . intval(substr($today, 8, 2)), 'w' => $wd[intval(date('w', strtotime($today)))]]) }}</b><br>
+                <b style="font-size:16px">{{ $A::trans('today', ['date' => $A::md($today), 'w' => $wd[intval(date('w', strtotime($today)))]]) }}</b><br>
                 <span class="text-muted">{{ $A::trans('punch_help') }}</span> <a href="{{ $A::url('mobile') }}" style="margin-left:8px"><i class="fa fa-mobile" aria-hidden="true"></i> {{ $A::trans('mobile_link') }}</a>
             </div>
         </div>
@@ -98,7 +98,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:64px}.att-scroll{
                     @php($span = $C::span($d['start'], $d['end'], $d['next_day']))
                     @php($manual = !$d['locked'] && $kind === 'work' && $pEnd !== '' && $d['end'] !== '' && abs(($C::minutes($pEnd) ?? 0) - ($C::minutes($d['end']) ?? 0)) > 15 && $d['note'] === '')
                     <tr class="{{ ($d['weekday'] === 0 || $d['holiday'] !== null) ? 'sun' : (($d['weekday'] === 6 || $C::defaultKind($date) === 'off') ? 'sat' : '') }} {{ $date === $today ? 'today' : '' }} {{ isset($errors[$date]) ? 'err' : '' }}">
-                        <td class="d">{{ intval(substr($date, 5, 2)) }}/{{ $d['day'] }}（{{ $wd[$d['weekday']] }}）@if($d['holiday'])<br><small>{{ $d['holiday'] }}</small>@endif</td>
+                        <td class="d">{{ $A::trans('today', ['date' => $A::md($date), 'w' => $wd[$d['weekday']]]) }}@if($d['holiday'])<br><small>{{ $d['holiday'] }}</small>@endif</td>
                         @if($d['locked'] || isset($staff))
                             <td>{{ isset($kinds[$kind]) ? $A::trans('kind.' . $kind) : '' }}</td>
                             @include($A::view('_punch'))
@@ -141,7 +141,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:64px}.att-scroll{
         <div class="text-right">
             @foreach($periods as $p)
                 @php($blank = $T::labels($T::blank($T::within($days, $p))))
-                @php($msg = $A::trans('apply_confirm', ['half' => $A::trans('half' . $p['half'])]) . (count($blank) > 0 ? "\n\n" . $A::trans('apply_blank', ['days' => implode('、', $blank)]) : ''))
+                @php($msg = $A::trans('apply_confirm', ['half' => $A::trans('half' . $p['half'])]) . (count($blank) > 0 ? "\n\n" . $A::trans('apply_blank', ['days' => $A::join($blank)]) : ''))
                 <form method="post" action="{{ $A::url('apply') }}" style="display:inline" data-confirm="{{ $msg }}" onsubmit="return confirm(this.dataset.confirm)">
                     {{ csrf_field() }}
                     <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="half" value="{{ $p['half'] }}">

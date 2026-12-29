@@ -101,7 +101,7 @@
 
 ## まだないもの
 
-承認・差し戻しの通知、所定時間の設定、週 40 時間をこえた分、休暇申請の反映、PDF、日本語・英語以外の言葉。
+承認・差し戻しの通知、所定時間の設定、週 40 時間をこえた分、休暇申請の反映、PDF、ドイツ語・スペイン語・韓国語・ベトナム語・中国語の言葉を母語の人に見てもらうこと。
 
 ## 試す
 
@@ -128,7 +128,7 @@ Each person sees only their own timesheet.
 
 Coming from an earlier trial version: when a period has two rows, it can say "returned" and still not be editable. Apply once more and have it returned; it can be edited then.
 
-Not yet: notifications of approval, settings of the working hours, leave, PDF, languages other than Japanese and English.
+Not yet: notifications of approval, settings of the working hours, leave, PDF, a check of the German, Spanish, Korean, Vietnamese and Chinese words by native speakers.
 
 ```
 php attendance/tools/test-calc.php
