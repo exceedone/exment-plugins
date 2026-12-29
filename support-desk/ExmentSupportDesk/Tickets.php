@@ -290,6 +290,59 @@ class Tickets
         return $q->get();
     }
 
+    /** Without a link the files of a reply go in its mail, up to this size together (a mail makes them a third larger: under 10 MB). */
+    const MAIL_FILES = 7 * 1024 * 1024;
+
+    /**
+     * Mail a reply to the customer. With a link they take its files from the page, and the mail says the names. Without
+     * one the files are in the mail, but not those of a ticket that asks for a code: a mail asks nobody.
+     *
+     * @param array<int, string> $cc
+     * @return array{0: string|null, 1: array<int, string>} the Message-ID (null: not sent), and the names of the files the customer does not get
+     */
+    public static function mailReply(CustomValue $ticket, CustomValue $message, string $body, string $to, array $cc): array
+    {
+        $link = boolval(array_get($ticket->value, 'customer_visible', '1')) && Its::portalOn() ? Tokens::linkFor(intval($ticket->id), $to) : null;
+        $subject = Mailer::subjectFor($ticket);
+        if ($link !== null) {
+            // the names as they are, also of an encrypted column: they go where the words of the reply go
+            return [Mailer::send($ticket, [$to], $subject, Mailer::customerBody($ticket, $body, $link, strval(array_get($message->value, 'attachments'))), $cc), []];
+        }
+        [$files, $left] = static::filesForMail($message, boolval(array_get($ticket->value, 'require_otp', '0')));
+        $names = array_column($files, 'name');
+        $id = Mailer::send($ticket, [$to], $subject, Mailer::customerBody($ticket, $body, null, implode(', ', $names)), $cc, $files);
+        if ($id === null && $files !== []) {
+            // a server may refuse the mail for its size: the words at least
+            $id = Mailer::send($ticket, [$to], $subject, Mailer::customerBody($ticket, $body, null), $cc);
+            $left = array_merge($names, $left);
+        }
+
+        return [$id, $left];
+    }
+
+    /**
+     * @return array{0: array<int, array{name: string, content: string}>, 1: array<int, string>} the files that go in the mail, and the names of the others
+     */
+    protected static function filesForMail(CustomValue $message, bool $none): array
+    {
+        $files = [];
+        $left = [];
+        $size = 0;
+        $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
+        foreach (array_filter(array_map('trim', explode(',', strval(array_get($message->value, 'attachment_uuids'))))) as $uuid) {
+            $file = ExmentFile::getData($uuid);
+            $bytes = isset($file) && $disk->exists($file->path) ? $disk->size($file->path) : null;
+            if ($none || $bytes === null || $size + $bytes > static::MAIL_FILES) {
+                $left[] = isset($file) ? strval($file->filename) : $uuid;
+                continue;
+            }
+            $size += $bytes;
+            $files[] = ['name' => strval($file->filename), 'content' => strval($disk->get($file->path))];
+        }
+
+        return [$files, $left];
+    }
+
     /**
      * The ticket's files. For the customer pages ($customerOnly) only those
      * that came with a message the customer can see - their own or our
@@ -360,6 +413,7 @@ class Tickets
         ], $files);
 
         $mailed = null;
+        $left = [];
         $values = [];
         if ($kind === 'reply') {
             $values['last_agent_at'] = $now;
@@ -380,9 +434,7 @@ class Tickets
             }
             if (Its::isEmail($to) && !$inWindow) {
                 $cc = array_filter(array_map('trim', explode(',', strval($input['cc'] ?? array_get($ticket->value, 'cc', '')))));
-                $link = boolval(array_get($ticket->value, 'customer_visible', '1')) && Its::portalOn()
-                    ? Tokens::linkFor(intval($ticket->id), $to) : null;
-                $id = Mailer::send($ticket, [$to], Mailer::subjectFor($ticket), Mailer::customerBody($ticket, $body, $link), $cc);
+                [$id, $left] = static::mailReply($ticket, $message, $body, $to, $cc);
                 $mailed = $id !== null;
                 $message->setValue(['mail_status' => $mailed ? 'sent' : 'failed', 'message_id' => $id]);
                 $message->save();
@@ -407,7 +459,7 @@ class Tickets
         }
         Locks::release(intval($ticket->id));
 
-        return ['message' => $message, 'mailed' => $mailed];
+        return ['message' => $message, 'mailed' => $mailed, 'left' => $left];
     }
 
     /**

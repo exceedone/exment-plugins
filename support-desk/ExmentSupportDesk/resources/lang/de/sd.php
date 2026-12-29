@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => 'Gespeichert (der Kunde hat keine E-Mail-Adresse, daher wurde keine E-Mail gesendet).',
         'saved_but_the_mail_could' => 'Gespeichert, aber die E-Mail konnte nicht gesendet werden (prüfen Sie die E-Mail-Einstellungen).',
         'sent_to_the_customer_by' => 'Per E-Mail an den Kunden gesendet.',
+        'files_not_in_mail' => 'Diese Dateien sind nicht in der E-Mail: :files (zu groß, oder das Ticket verlangt einen Code). Geben Sie sie dem Kunden auf anderem Weg.',
         'internal_note_added' => 'Interne Notiz hinzugefügt.',
         'please_write_the_body' => 'Bitte schreiben Sie den Text.',
         'reply' => 'Antwort',

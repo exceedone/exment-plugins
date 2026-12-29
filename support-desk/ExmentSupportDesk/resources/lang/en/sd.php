@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => 'Saved (the customer has no mail address, so no mail was sent).',
         'saved_but_the_mail_could' => 'Saved, but the mail could not be sent (check the mail settings).',
         'sent_to_the_customer_by' => 'Sent to the customer by mail.',
+        'files_not_in_mail' => 'These files are not in the mail: :files (too large, or the ticket asks for a code). Give them to the customer another way.',
         'internal_note_added' => 'Internal note added.',
         'please_write_the_body' => 'Please write the body.',
         'reply' => 'Reply',

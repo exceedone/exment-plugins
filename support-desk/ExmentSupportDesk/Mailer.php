@@ -95,9 +95,10 @@ class Mailer
      *
      * @param array<int, string> $to
      * @param array<int, string> $cc
+     * @param array<int, array{name: string, content: string}> $files
      * @return string|null the Message-ID sent, or null when sending failed
      */
-    public static function send(CustomValue $ticket, array $to, string $subject, string $body, array $cc = []): ?string
+    public static function send(CustomValue $ticket, array $to, string $subject, string $body, array $cc = [], array $files = []): ?string
     {
         $to = array_values(array_filter(array_map([Its::class, 'normalizeEmail'], $to), [Its::class, 'isEmail']));
         $cc = array_values(array_diff(array_filter(array_map([Its::class, 'normalizeEmail'], $cc), [Its::class, 'isEmail']), $to));
@@ -111,7 +112,7 @@ class Mailer
         $refs = static::threadIds(intval($ticket->id));
 
         try {
-            Mail::raw($body, function ($message) use ($to, $cc, $subject, $from, $messageId, $refs) {
+            Mail::raw($body, function ($message) use ($to, $cc, $subject, $from, $messageId, $refs, $files) {
                 $message->to($to);
                 if (!empty($cc)) {
                     $message->cc($cc);
@@ -121,6 +122,9 @@ class Mailer
                     $message->replyTo($from);
                 }
                 $message->subject($subject);
+                foreach ($files as $file) {
+                    $message->attachData($file['content'], $file['name'], ['mime' => \Symfony\Component\Mime\MimeTypes::getDefault()->getMimeTypes(strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)))[0] ?? 'application/octet-stream']);
+                }
                 $headers = $message->getSymfonyMessage()->getHeaders();
                 $headers->remove('Message-ID');
                 $headers->addIdHeader('Message-ID', $messageId);
@@ -185,13 +189,20 @@ class Mailer
 
     /**
      * The body of a mail to the customer: marker, text, link, signature.
+     *
+     * @param string $files the names of the files of the reply: on the page of the link, or without one in the mail itself
      */
-    public static function customerBody(CustomValue $ticket, string $text, ?string $link): string
+    public static function customerBody(CustomValue $ticket, string $text, ?string $link, string $files = ''): string
     {
         $lines = [static::REPLY_MARKER, '', rtrim($text), ''];
         if ($link) {
             $lines[] = '■ このチケットの進み具合（ログインは不要です）';
             $lines[] = $link;
+            $lines[] = '';
+        }
+        if ($files !== '') {
+            $lines[] = '■ 添付ファイル: ' . $files;
+            $lines[] = $link ? '上のページから受け取れます。' : 'このメールに付いています。';
             $lines[] = '';
         }
         $lines[] = 'チケット番号: ' . strval(array_get($ticket->value, 'ticket_no'));

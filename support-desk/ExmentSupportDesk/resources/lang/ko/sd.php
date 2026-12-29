@@ -1046,6 +1046,7 @@ return [
         'saved_the_customer_has_no' => '저장했습니다(고객의 메일 주소가 없어서 메일은 보내지 않았습니다).',
         'saved_but_the_mail_could' => '저장했지만 메일을 보내지 못했습니다(메일 설정을 확인하세요).',
         'sent_to_the_customer_by' => '고객에게 메일로 보냈습니다.',
+        'files_not_in_mail' => '다음 파일은 메일에 첨부하지 않았습니다: :files(너무 크거나 확인 코드가 필요한 티켓이기 때문입니다). 다른 방법으로 전달해 주세요.',
         'internal_note_added' => '내부 메모를 남겼습니다.',
         'please_write_the_body' => '본문을 입력하세요.',
         'reply' => '답장',
