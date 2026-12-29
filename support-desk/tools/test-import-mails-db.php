@@ -2,7 +2,9 @@
 // ExmentSupportDesk: tickets that are brought in mail nobody by themselves, and every other ticket mails as it did; in
 // an Exment with ExmentSupportDesk set up (install-smoke runs it after smoke.php), from the root of the Exment:
 //   php /path/to/support-desk/tools/test-import-mails-db.php
-// No mail is sent (each is stopped and read), the days are moved on by the clock of the test, and it is rolled back.
+// No mail is sent (each is stopped and read), the days are moved on by the clock of the test, and it is rolled back. On
+// SQL Server the tickets are deleted at the end instead: the batch saves while it reads, which SQL Server refuses in a
+// transaction around both (the batch itself runs in none).
 require getcwd() . '/vendor/autoload.php';
 $app = require getcwd() . '/bootstrap/app.php';
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
@@ -73,7 +75,17 @@ $make = fn (string $subject) => $T::create(['subject' => $subject, 'requester_na
 $before = Features::enabled('exment_support_desk.portal');
 $portal = fn (bool $on) => Features::save(['exment_support_desk.portal' => ['enabled' => $on, 'role_groups' => null]]);
 
-DB::beginTransaction();
+$around = DB::getDriverName() !== 'sqlsrv';
+$clean = function () use ($T, $I) {
+    foreach ($T::query()->withTrashed()->get()->filter(fn ($t) => str_ends_with(strval(array_get($t->value, 'requester_email')), '@import-test.example')) as $ticket) {
+        $I::table($I::T_MESSAGE)->getValueModel()->query()->withoutGlobalScopes()->where('parent_id', $ticket->id)->get()->each(fn ($m) => $m->forceDelete());
+        DB::table('sd_access_logs')->where('ticket_id', $ticket->id)->delete();
+        $ticket->forceDelete();
+    }
+};
+if ($around) {
+    DB::beginTransaction();
+}
 try {
     $portal(true);
     $start = Carbon::now();
@@ -114,7 +126,7 @@ try {
     $check('the mark is not in the log of who opened the ticket', count(($N . 'Tokens')::accessLog(intval($find('long')->id))) === 0);
 } finally {
     Carbon::setTestNow();
-    DB::rollBack();
+    $around ? DB::rollBack() : $clean();
     $portal($before);
     System::clearCache();
 }
