@@ -201,34 +201,30 @@ class Events
                 }
             }
         }
-        $owners = array_column($booked, 'owner_user_id');
+        $attendees = [];
+        foreach (static::ofEvents(static::ATTENDEES, $ids) as $eid => $list) {
+            foreach ($list as $a) {
+                $attendees[$eid][intval($a['user_id'])] = strval($a['response']);
+            }
+        }
+        $overrides = static::ofEvents(static::OVERRIDES, $ids);
+        $viewerOrgs = static::orgsOf($viewer);
+        // every booking of the rooms, whoever made it: not through window(), which takes MAX_PEOPLE
+        // people at most and left out the bookings of the others
         $out = [];
-        foreach (static::window($from, $to, array_map('intval', $owners), $viewer, $busyLabel) as $item) {
-            $eid = intval($item['id'] ?? 0);
-            if ($eid > 0 && isset($links[$eid])) {
+        foreach ($booked as $e) {
+            $eid = intval($e['id']);
+            if (!isset($links[$eid])) {
+                continue;
+            }
+            $items = [];
+            static::expand($items, $e, $from, $to, $viewer, $busyLabel, $attendees, $overrides, $links, $viewerOrgs, PHP_INT_MAX);
+            foreach ($items as $item) {
+                // (a busy one says the room too)
                 $item['resources'] = $links[$eid];
                 $out[] = $item;
             }
         }
-        // the busy ones (no id): matched by their time and owner among the events of the rooms
-        $busy = [];
-        $attendees = static::ofEvents(static::ATTENDEES, $ids);
-        $overrides = static::ofEvents(static::OVERRIDES, $ids);
-        $viewerOrgs = static::orgsOf($viewer);
-        foreach ($booked as $e) {
-            $eid = intval($e['id']);
-            $att = array_map('intval', array_column($attendees[$eid] ?? [], 'user_id'));
-            if (!isset($links[$eid]) || Visibility::of($e, $viewer, $att, $viewerOrgs) === Visibility::FULL) {
-                continue;
-            }
-            foreach (Occurrences::between($e, $from, $to, $overrides[$eid] ?? []) as $occ) {
-                $busy[] = Visibility::shown(['start' => $occ['start'], 'end' => $occ['end'], 'all_day' => boolval($e['all_day']), 'owner' => intval($e['owner_user_id'])], Visibility::BUSY, $busyLabel)
-                    + ['resources' => $links[$eid]];
-            }
-        }
-        $out = array_merge(array_values(array_filter($out, function ($i) {
-            return empty($i['busy']);
-        })), $busy);
         usort($out, function ($a, $b) {
             return strcmp($a['start'], $b['start']);
         });

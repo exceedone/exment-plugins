@@ -119,6 +119,22 @@ namespace Illuminate\Support\Facades {
             return $this;
         }
 
+        public function selectSub(\Closure $f, string $as): self
+        {
+            $sub = new self(null);
+            $f($sub);
+            [$sql, $bind] = $sub->sql();
+            $this->cols .= ", ($sql) as $as";
+            $this->bind = array_merge($bind, $this->bind);
+
+            return $this;
+        }
+
+        public function whereColumn(string $a, string $op, ?string $b = null): self
+        {
+            return $this->add('and', $b === null ? "$a = $op" : "$a $op $b");
+        }
+
         public function selectRaw(string $c): self
         {
             return $this->select($c);
@@ -486,6 +502,20 @@ namespace {
     }
     $check('1,200 past bookings: a few queries (' . $queries . ')', $queries <= 20);
     $check('nothing of a hidden event but its time', strpos(json_encode($seen), 'secret') === false);
+
+    // more people than window() takes at once: the booking of each is there
+    for ($i = 0; $i < 130; $i++) {
+        $event(['starts_at' => '2027-02-0' . (1 + $i % 7) . ' 01:00:00', 'ends_at' => '2027-02-0' . (1 + $i % 7) . ' 02:00:00', 'title' => 'by ' . (100 + $i), 'visibility' => $i % 10 === 9 ? 'busy' : 'all', 'owner_user_id' => 100 + $i], [1 + $i % 2]);
+    }
+    DB::$count = 0;
+    $many = Events::forResources('2027-01-31 00:00:00', '2027-02-08 00:00:00', [2], 1, 'busy');
+    $queries = DB::$count;
+    $owners = array_unique(array_column($many, 'owner'));
+    sort($owners);
+    $check('the bookings of 65 people in a room are all there', count($many) === 65 && $owners === range(101, 229, 2) && $queries <= 8);
+    $check('each as the person may see it', count(array_filter($many, function ($i) {
+        return !empty($i['busy']) === (($i['owner'] - 100) % 10 === 9) && $i['resources'] === [2] && $i['title'] === (empty($i['busy']) ? 'by ' . $i['owner'] : 'busy');
+    })) === 65);
 
     DB::$count = 0;
     $clash = function (string $from, string $to, array $rooms, ?int $id = null, array $more = []) {
