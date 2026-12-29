@@ -29,12 +29,38 @@ class Menu
         if (!isset($plugin) || !hasTable('admin_menu')) {
             return false;
         }
-        $entry = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->orderBy('id')->first();
+        if (boolval($plugin->getOption(static::MADE))) {
+            $entry = static::entry();
+            if (!isset($entry) || strval($entry->menu_target) === strval($plugin->id)) {
+                // it is there, or an administrator deleted it
+                return false;
+            }
+        }
+        // several requests at the same moment: they take turns at the row of the plugin, and each looks again
+        $made = \DB::transaction(function () use ($plugin) {
+            $row = PluginModel::query()->where('id', $plugin->id)->lockForUpdate()->first();
+
+            return isset($row) && static::make($row);
+        });
+        $plugin->setOption(static::MADE, '1');
+        System::clearCache();
+
+        return $made;
+    }
+
+    protected static function entry(): ?object
+    {
+        return \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->orderBy('id')->first();
+    }
+
+    /** With the row of the plugin locked. */
+    protected static function make(PluginModel $plugin): bool
+    {
+        $entry = static::entry();
         if (isset($entry)) {
             // the plugin was deleted and installed again: it has another id, and the entry leads nowhere
             if (strval($entry->menu_target) !== strval($plugin->id)) {
                 \DB::table('admin_menu')->where('id', $entry->id)->update(['menu_target' => strval($plugin->id), 'updated_at' => now()]);
-                System::clearCache();
             }
             static::made($plugin);
 
@@ -63,7 +89,6 @@ class Menu
             'updated_at' => $now,
         ]);
         static::made($plugin);
-        System::clearCache();
 
         return true;
     }
