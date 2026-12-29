@@ -48,6 +48,7 @@ parameters:
             # the expense plugin's test of its rules (stand-ins of Exment, and of its own Claims and Items)
             - ../../expense/tools/test-guards.php
             - ../../expense/tools/test-ocr.php
+            - ../../expense/tools/test-pack-switch.php
             - ../../expense/tools/test-removed.php
             # Sales' tests of the searches and of a selected record that is not shown (stand-ins of Exment's tables)
             - ../../sales/tools/test-choices.php

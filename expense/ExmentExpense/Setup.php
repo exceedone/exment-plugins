@@ -69,7 +69,7 @@ class Setup
     public const VIEWERS = 'expense_viewer_group';
 
     /** 申請パック as 機能の管理 calls it, and its columns the plugin works with. The pack of Exment 7.3 had no 部署. */
-    protected const PACK = 'request';
+    public const PACK = 'request';
     protected const PACK_COLUMNS = [
         Claims::CLAIM => ['title' => '件名', 'apply_date' => '申請日', 'total' => '合計', 'note' => '備考', 'department' => '部署'],
         Claims::DETAIL => ['use_date' => '日付', 'account' => '科目', 'payee' => '支払先', 'amount' => '金額', 'receipt' => '領収書'],
@@ -178,7 +178,7 @@ class Setup
         if (count($others) > 0) {
             Claims::fail(static::otherType($others));
         }
-        static::pack();
+        static::pack($plugin);
 
         // is_update: what is there already is left as it is
         (new TemplateImporter())->import(static::json(), false, true);
@@ -217,9 +217,9 @@ class Setup
     /**
      * Turned on by Exment itself, as on the page 機能の管理: that page then has it as installed, and what the tables lack is added
      * to them and to their forms. When only columns are missing of a pack that is installed, only they are added: another table or a
-     * menu the site has taken out stays out.
+     * menu the site has taken out stays out. What is turned on here goes off with the feature of the plugin (PackSwitch).
      */
-    protected static function pack(): void
+    protected static function pack(PluginModel $plugin): void
     {
         $state = static::packState();
         if ($state === 'ok') {
@@ -229,15 +229,18 @@ class Setup
             Claims::fail(Pack::trans('setup.pack_locked', ['name' => Features::label(static::PACK)]));
         }
         $was = Features::setting(static::PACK)['enabled'];
-        try {
-            $state === 'old' && static::packInstalled() ? FeaturePacks::addMissingColumns(static::PACK) : FeaturePacks::turnOn(static::PACK);
-        } catch (\Throwable $e) {
-            \Log::error($e);
-            // off again, as Exment does: turned on the next time, it is installed again
-            if (!$was) {
-                FeaturePacks::turnOff(static::PACK);
+        $turnOn = function () use ($state, $was) {
+            try {
+                $state === 'old' && static::packInstalled() ? FeaturePacks::addMissingColumns(static::PACK) : FeaturePacks::turnOn(static::PACK);
+            } catch (\Throwable $e) {
+                \Log::error($e);
+                // off again, as Exment does: turned on the next time, it is installed again
+                if (!$was) {
+                    FeaturePacks::turnOff(static::PACK);
+                }
             }
-        }
+        };
+        $was ? $turnOn() : PackSwitch::record($plugin, $turnOn);
         System::clearCache();
         if (static::packState() !== 'ok') {
             Claims::fail(Pack::trans('setup.pack_failed', ['name' => Features::label(static::PACK)]));
