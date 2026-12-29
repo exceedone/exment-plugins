@@ -72,7 +72,13 @@ class Menu
         if (!isset($plugin) || !hasTable('admin_menu')) {
             return false;
         }
-        if (\DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->exists()) {
+        $menu = \DB::table('admin_menu')->where('menu_type', 'plugin')->where('menu_name', static::MENU_NAME)->first();
+        if (isset($menu)) {
+            if (strval($menu->menu_target) !== strval($plugin->id)) {
+                // the plugin was deleted and installed again: it has another id, and the entry leads nowhere
+                \DB::table('admin_menu')->where('id', $menu->id)->update(['menu_target' => strval($plugin->id), 'updated_at' => now()]);
+                System::clearCache();
+            }
             static::keepMade($plugin);
             return true;
         }

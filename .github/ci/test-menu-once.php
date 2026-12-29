@@ -242,6 +242,20 @@ namespace {
         $menu::ensureOnce($plugin);
         $ok($t['inserted'] === 2, "$name: installed again: the entry is made again");
 
+        // deleted and installed again, with the entry left behind: it leads to the plugin of now, and is not made twice
+        foreach ([false, true] as $byExment) {
+            $kept = $t;
+            $t['ensure'] = $byExment;
+            $t['updates'] = $t['ensured'] = [];
+            $t['rows'] = [(object) ['id' => 5, 'menu_name' => $menu::MENU_NAME, 'title' => 'Our own title', 'options' => null, 'menu_target' => '7']];
+            $menu::ensureOnce($plugin);
+            $t['cache'] = [];
+            $menu::ensureOnce($plugin);
+            $targets = array_column($t['updates'], 'menu_target');
+            $ok($targets !== [] && array_unique($targets) === ['8'] && $t['inserted'] === 2, "$name: installed again" . ($byExment ? ' on Exment 8.0' : '') . ': the entry left behind leads to the plugin of now');
+            $t = $kept;
+        }
+
         // the menu cannot be looked at: nothing is kept
         $t['hasTable'] = false;
         $t['rows'] = [];

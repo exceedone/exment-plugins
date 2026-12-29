@@ -56,6 +56,13 @@ Exment 7.3 の申請パック（稟議・経費精算と経費明細・出張申
 - このアプリは、お知らせのメールを送りません。知らせは、Exment のワークフローの通知を使います。
 - 受け箱は 200 件まで、自分の申請は種類ごとに新しい 1,000 件までで表示し、数えます。経費精算の合計は、先月のはじめから先の申請日の 5,000 件までで計算します。
 
+## プラグインを消したあとに残る物
+
+- 申請のデータと、承認の流れ（Exment のワークフロー）は、申請パックの物なので、そのまま残って動きます。
+- 左のメニューの「申請のアプリ」は、プラグインを消すと出なくなります。もう一度入れると、同じ場所に出ます。
+- 「機能の管理」のオン・オフは、前のまま残ります。
+- 入れ直したあとは、アプリを開いて「これらの役割グループに権限を付ける」をもう 1 回押してください。押すまで、管理者でない人はアプリを開けません。
+
 ## 言葉
 
 画面の言葉は、日本語・英語・ドイツ語・スペイン語・韓国語・ベトナム語・中国語（簡体）です。状態の名前（申請中など）は、Exment のワークフローの名前をそのまま出します。
@@ -124,6 +131,13 @@ The request app on the request pack of Exment 7.3 (approvals 稟議, expense cla
 - The steps and the approvers are not changed in this app but in the settings of Exment's workflow.
 - The app sends no mail of its own. For notices, use the notifications of Exment's workflow.
 - The inbox shows up to 200 requests; your own requests are shown and counted up to the newest 1,000 of each kind. The totals of expense claims are made from up to 5,000 claims dated since the first day of last month.
+
+## What stays when the plugin is deleted
+
+- The requests and their approval (Exment's workflow) are of the request pack: they stay, and go on working.
+- "Requests app" in the left menu is not shown while the plugin is deleted. Installed again, it is back in its place.
+- On or off in Feature management stays as it was.
+- After installing it again, open the app and press "Give these role groups the permission" once more. Until then, only administrators can open the app.
 
 ## Languages
 
