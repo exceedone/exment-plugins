@@ -38,8 +38,10 @@ class Schema
                     ['end_time', '退勤', 'time', []],
                     ['end_next_day', '退勤は翌日', 'yesno', []],
                     ['break_minutes', '休憩（分）', 'integer', []],
+                    ['break_auto', '休憩は自動', 'yesno', []],
                     ['away_minutes', '中抜け（分）', 'integer', []],
                     ['night_break_minutes', '休憩のうち深夜（分）', 'integer', []],
+                    ['night_away_minutes', '中抜けのうち深夜（分）', 'integer', []],
                     ['work_minutes', '実働（分）', 'integer', []],
                     ['overtime_minutes', '時間外（分）', 'integer', []],
                     ['night_minutes', '深夜（分）', 'integer', []],
@@ -63,7 +65,7 @@ class Schema
             Att::T_PERIOD => [
                 'label' => '勤怠（締め）',
                 'icon' => 'fa-calendar-check-o',
-                'description' => '1 人 1 締めに 1 行。期間と状態（入力中・申請中・承認ずみ・差し戻し）。申請中と承認ずみの期間は、勤怠のアプリで直せません。',
+                'description' => '1 人 1 締めに 1 行。期間と状態（入力中・申請中・承認ずみ・差し戻し）。申請中と承認ずみの期間は直せません。状態は勤怠のアプリだけが変えます。',
                 'columns' => [
                     ['user', '社員', 'user', ['required' => '1', 'index_enabled' => '1']],
                     ['period_from', '期間の初め', 'date', ['required' => '1', 'index_enabled' => '1']],
@@ -78,7 +80,7 @@ class Schema
             Att::T_PLACE => [
                 'label' => '打刻の場所',
                 'icon' => 'fa-map-marker',
-                'description' => '打刻してよい場所（会社・現場）。中心の緯度・経度と半径（m）。スマホで打刻したとき、この範囲の外なら勤務表と承認の画面に「範囲外」と出ます。',
+                'description' => '打刻してよい場所（会社・現場）。中心の緯度・経度と半径（m）。スマホで打刻したとき、この範囲の外なら勤務表と承認の画面に「範囲外」と出ます（位置を取れなかった打刻は「位置なし」）。',
                 'columns' => [
                     ['place_name', '場所の名前', 'text', ['required' => '1']],
                     ['latitude', '緯度', 'decimal', ['required' => '1', 'decimal_digit' => '7']],
@@ -101,7 +103,7 @@ class Schema
             Att::T_SETTING => [
                 'label' => '勤怠の設定',
                 'icon' => 'fa-cog',
-                'description' => '勤怠のアプリの設定。1 つの設定に 1 行（毎週の休みの曜日など）。勤怠のアプリの「会社の休み」から変えます。',
+                'description' => '勤怠のアプリの設定。1 つの設定に 1 行（毎週の休みの曜日、締めの単位、承認する人など）。勤怠のアプリの「会社の休み」と「設定」から変えます。',
                 'columns' => [
                     ['setting_key', '設定', 'text', ['required' => '1', 'index_enabled' => '1']],
                     ['setting_value', '値', 'text', []],
@@ -208,6 +210,7 @@ class Schema
                 $col->save();
             }
             System::clearCache();
+            Att::forget();
 
             return ['ok' => Att::installed(), 'message' => Att::trans(Att::installed() ? 'setup.done' : 'setup.failed', ['ref' => '-'])];
         } catch (\Throwable $e) {

@@ -1,5 +1,7 @@
 @php($A = \App\Plugins\ExmentAttendance\Att::class)
 @php($C = \App\Plugins\ExmentAttendance\Calc::class)
+@php($T = \App\Plugins\ExmentAttendance\Timesheet::class)
+@php($R = \App\Plugins\ExmentAttendance\Rules::class)
 @php($kinds = \App\Plugins\ExmentAttendance\Schema::KINDS)
 @php($wd = explode(',', $A::trans('weekdays')))
 @php($base = isset($staff) ? $A::url('staff', strval($staff['id'])) : $A::url())
@@ -22,14 +24,14 @@ table.att tr.sat td.d{color:#1d4ed8;font-weight:600}table.att tr.sun td.d{color:
 table.att tr.today td{background:#fffbea}
 table.att tr.err td{background:#fdecea}
 table.att input,table.att select{border:1px solid #bbb;border-radius:3px;padding:1px 4px;height:26px}
-table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td.ed{white-space:nowrap}table.att label.nd{display:inline-flex;align-items:center;gap:3px;margin:0 0 0 6px;font-weight:normal;font-size:12px;vertical-align:middle;cursor:pointer}table.att label.nd input{margin:0}table.att input.note{width:100%;min-width:160px}
+table.att input[type=time]{width:96px}table.att input.br{width:64px}.att-scroll{overflow-x:auto}table.att td.ed{white-space:nowrap}table.att label.nd{display:inline-flex;align-items:center;gap:3px;margin:0 0 0 6px;font-weight:normal;font-size:12px;vertical-align:middle;cursor:pointer}table.att label.nd input{margin:0}table.att input.note{width:100%;min-width:160px}
 .att-warn{display:inline-block;color:#92400e;background:#fef3c7;border-radius:3px;padding:0 6px;font-size:12px;margin-top:2px}
 .att-err{color:#b91c1c;font-size:12px}
 </style>
 <div class="box box-default">
     <div class="box-header with-border">
         <h3 class="box-title"><i class="fa fa-clock-o" aria-hidden="true"></i> @if(isset($staff)){{ $A::trans('staff_title', ['name' => $staff['name']]) }}@else{{ $A::trans('title') }}@endif</h3>
-        <div class="box-tools">@if(isset($staff))<a class="btn btn-default btn-sm" href="{{ $A::url('approve') }}?month={{ $month }}&half={{ $staff['half'] }}">&lsaquo; {{ $A::trans('back_to_list') }}</a>@endif</div>
+        <div class="box-tools">@if(isset($staff))<a class="btn btn-default btn-sm" href="{{ $staff['back'] }}">&lsaquo; {{ $A::trans('back_to_list') }}</a>@endif</div>
     </div>
     <div class="box-body">
         @if(!isset($staff) && !empty($isApprover))@include($A::view('_tabs'), ['active' => 'sheet'])@endif
@@ -38,6 +40,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
 
         @if(!isset($staff))
         @foreach($periods as $p)@if($p['status'] === 'returned')<div class="alert alert-warning" role="alert">{{ $A::trans('returned_notice', ['half' => $A::trans('half' . $p['half']), 'reason' => $p['reason']]) }}</div>@endif @endforeach
+        @if(!empty($forgotten))<div class="alert alert-warning" role="alert">{{ $A::trans('forgotten', ['date' => intval(substr($forgotten, 5, 2)) . '/' . intval(substr($forgotten, 8, 2))]) }}</div>@endif
         <div class="att-top">
             <form method="post" action="{{ $A::url('punch') }}" class="att-punch">
                 {{ csrf_field() }}
@@ -57,9 +60,9 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
 
         <div class="att-bar">
             <div>
-                <a class="btn btn-default btn-sm" href="{{ $base }}?month={{ $prev }}">&lsaquo; {{ $A::trans('prev') }}</a>
+                <a class="btn btn-default btn-sm" href="{{ $base }}?{{ http_build_query(['month' => $prev] + ($staff['filter'] ?? [])) }}">&lsaquo; {{ $A::trans('prev') }}</a>
                 <b style="font-size:16px;margin:0 10px">{{ $A::trans('month', ['y' => substr($month, 0, 4), 'm' => intval(substr($month, 5, 2))]) }}</b>
-                <a class="btn btn-default btn-sm" href="{{ $base }}?month={{ $next }}">{{ $A::trans('next') }} &rsaquo;</a>
+                <a class="btn btn-default btn-sm" href="{{ $base }}?{{ http_build_query(['month' => $next] + ($staff['filter'] ?? [])) }}">{{ $A::trans('next') }} &rsaquo;</a>
             </div>
             <div>
                 @foreach($periods as $p)
@@ -82,14 +85,14 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
         <form method="post" action="{{ $A::url('save') }}" id="att-form">
             {{ csrf_field() }}
             <input type="hidden" name="month" value="{{ $month }}">
-            <table class="att">
+            <div class="att-scroll"><table class="att">
                 <tr>
                     <th>{{ $A::trans('c.date') }}</th><th>{{ $A::trans('c.kind') }}</th><th>{{ $A::trans('c.punch') }}</th>
-                    <th>{{ $A::trans('c.start') }}</th><th>{{ $A::trans('c.end') }}</th><th>{{ $A::trans('c.break') }}</th><th>{{ $A::trans('c.night_break') }}</th><th>{{ $A::trans('c.away') }}</th>
+                    <th>{{ $A::trans('c.start') }}</th><th>{{ $A::trans('c.end') }}</th><th>{{ $A::trans('c.break') }}</th><th>{{ $A::trans('c.night_break') }}</th><th>{{ $A::trans('c.away') }}</th><th>{{ $A::trans('c.night_away') }}</th>
                     <th>{{ $A::trans('c.work') }}</th><th>{{ $A::trans('c.overtime') }}</th><th>{{ $A::trans('c.night') }}</th><th style="width:30%">{{ $A::trans('c.note') }}</th>
                 </tr>
                 @foreach($days as $date => $d)
-                    @php($o = $old[$date] ?? null)
+                    @php($o = ($d['locked'] ? null : ($old[$date] ?? null)))
                     @php($kind = $o['kind'] ?? $d['kind'])
                     @php($pEnd = $d['punch_out'])
                     @php($span = $C::span($d['start'], $d['end'], $d['next_day']))
@@ -97,9 +100,9 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
                     <tr class="{{ ($d['weekday'] === 0 || $d['holiday'] !== null) ? 'sun' : (($d['weekday'] === 6 || $C::defaultKind($date) === 'off') ? 'sat' : '') }} {{ $date === $today ? 'today' : '' }} {{ isset($errors[$date]) ? 'err' : '' }}">
                         <td class="d">{{ intval(substr($date, 5, 2)) }}/{{ $d['day'] }}（{{ $wd[$d['weekday']] }}）@if($d['holiday'])<br><small>{{ $d['holiday'] }}</small>@endif</td>
                         @if($d['locked'] || isset($staff))
-                            <td>{{ $kinds[$kind] ?? '' }}</td>
+                            <td>{{ isset($kinds[$kind]) ? $A::trans('kind.' . $kind) : '' }}</td>
                             @include($A::view('_punch'))
-                            <td>{{ $C::hm($C::minutes($d['start'])) }}</td><td>@if($d['next_day'] && $d['end'] !== ''){{ $A::trans('next_day_short') }}@endif{{ $C::hm($C::minutes($d['end'])) }}</td><td>{{ $d['break'] }}</td><td>{{ $d['night_break'] }}</td><td>{{ $d['away'] }}</td>
+                            <td>{{ $C::hm($C::minutes($d['start'])) }}</td><td>@if($d['next_day'] && $d['end'] !== ''){{ $A::trans('next_day_short') }}@endif{{ $C::hm($C::minutes($d['end'])) }}</td><td>{{ $d['break_auto'] !== '' ? $d['break_auto'] : $d['break'] }}@if($d['break_auto'] !== '')<br><small class="text-muted">{{ $A::trans('auto') }}</small>@endif</td><td>{{ $d['night_break'] }}</td><td>{{ $d['away'] }}</td><td>{{ $d['night_away'] }}</td>
                         @else
                             <td><select name="days[{{ $date }}][kind]" aria-label="{{ $A::trans('c.kind') }} {{ $date }}">
                                 <option value=""></option>
@@ -108,9 +111,10 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
                             @include($A::view('_punch'))
                             <td><input type="time" name="days[{{ $date }}][start]" value="{{ $o['start'] ?? $d['start'] }}" aria-label="{{ $A::trans('c.start') }} {{ $date }}"></td>
                             <td class="ed"><input type="time" name="days[{{ $date }}][end]" value="{{ $o['end'] ?? $d['end'] }}" aria-label="{{ $A::trans('c.end') }} {{ $date }}"><label class="nd"><input type="checkbox" name="days[{{ $date }}][next_day]" value="1" @if(isset($o) ? !empty($o['next_day']) : $d['next_day']) checked @endif> {{ $A::trans('next_day') }}</label></td>
-                            <td><input type="text" class="br" name="days[{{ $date }}][break]" value="{{ $o['break'] ?? $d['break'] }}" placeholder="{{ $A::trans('auto') }}" aria-label="{{ $A::trans('c.break') }} {{ $date }}"></td>
+                            <td><input type="text" class="br" name="days[{{ $date }}][break]" value="{{ $o['break'] ?? $d['break'] }}" placeholder="{{ $R::autoBreak() ? trim($A::trans('auto') . ' ' . $d['break_auto']) : '' }}" aria-label="{{ $A::trans('c.break') }} {{ $date }}"></td>
                             <td><input type="text" class="br" name="days[{{ $date }}][night_break]" value="{{ $o['night_break'] ?? $d['night_break'] }}" placeholder="0:00" aria-label="{{ $A::trans('c.night_break') }} {{ $date }}"></td>
                             <td><input type="text" class="br" name="days[{{ $date }}][away]" value="{{ $o['away'] ?? $d['away'] }}" placeholder="0:00" aria-label="{{ $A::trans('c.away') }} {{ $date }}"></td>
+                            <td><input type="text" class="br" name="days[{{ $date }}][night_away]" value="{{ $o['night_away'] ?? $d['night_away'] }}" placeholder="0:00" aria-label="{{ $A::trans('c.night_away') }} {{ $date }}"></td>
                         @endif
                         <td class="n">{{ $C::hm($d['work']) }}</td>
                         <td class="n">{{ $C::hm($d['overtime']) }}</td>
@@ -119,27 +123,32 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
                             @if($d['locked'] || isset($staff)){{ $d['note'] }}@else<input type="text" class="note" name="days[{{ $date }}][note]" value="{{ $o['note'] ?? $d['note'] }}" maxlength="200" aria-label="{{ $A::trans('c.note') }} {{ $date }}">@endif
                             @if($manual)<span class="att-warn">{{ $A::trans('warn_manual') }}</span>@endif
                             @if(in_array($kind, $C::WITH_TIMES, true) && isset($span) && $span > 16 * 60)<span class="att-warn">{{ $A::trans('warn_long', ['h' => $C::hm($span)]) }}</span>@endif
+                            @if($d['away'] !== '' && $d['night_away'] === '' && $C::hasNight($d['start'], $d['end'], $d['next_day']))<span class="att-warn">{{ $A::trans('warn_night_away') }}</span>@endif
+                            @if(!$R::autoBreak() && $d['work'] > 360 && $d['break'] === '')<span class="att-warn">{{ $A::trans('warn_break') }}</span>@endif
                             @if(isset($errors[$date]))<div class="att-err">{{ $errors[$date] }}</div>@endif
                         </td>
                     </tr>
                 @endforeach
-            </table>
+            </table></div>
             <div class="att-bar" style="margin-top:10px">
                 <span class="text-muted">{{ $A::trans('help') }}</span>
                 <span>
-                    @if(!isset($staff) && (!$periods[0]['locked'] || !($periods[1]['locked'] ?? true)))<button type="submit" class="btn btn-primary">{{ $A::trans('save') }}</button>@endif
+                    @if(!isset($staff) && count(array_filter($days, function ($d) { return !$d['locked']; })) > 0)<button type="submit" class="btn btn-primary">{{ $A::trans('save') }}</button>@endif
                 </span>
             </div>
         </form>
         @if(!isset($staff))
         <div class="text-right">
             @foreach($periods as $p)
-                <form method="post" action="{{ $A::url('apply') }}" style="display:inline" onsubmit="return confirm(@json($A::trans('apply_confirm', ['half' => $A::trans('half' . $p['half'])])))">
+                @php($blank = $T::labels($T::blank($T::within($days, $p))))
+                @php($msg = $A::trans('apply_confirm', ['half' => $A::trans('half' . $p['half'])]) . (count($blank) > 0 ? "\n\n" . $A::trans('apply_blank', ['days' => implode('、', $blank)]) : ''))
+                <form method="post" action="{{ $A::url('apply') }}" style="display:inline" data-confirm="{{ $msg }}" onsubmit="return confirm(this.dataset.confirm)">
                     {{ csrf_field() }}
                     <input type="hidden" name="month" value="{{ $month }}"><input type="hidden" name="half" value="{{ $p['half'] }}">
-                    <button type="submit" class="btn btn-default" @if($p['locked']) disabled @endif>{{ $A::trans('apply', ['half' => $A::trans('half' . $p['half'])]) }}</button>
+                    <button type="submit" class="btn btn-default" @if($p['locked'] || $month > $T::lastMonth()) disabled @endif>{{ $A::trans('apply', ['half' => $A::trans('half' . $p['half'])]) }}</button>
                 </form>
             @endforeach
+            @if($month > $T::lastMonth())<p class="text-muted">{{ $A::trans('error.far') }}</p>@endif
         </div>
         @endif
     </div>
@@ -151,7 +160,7 @@ table.att input[type=time]{width:96px}table.att input.br{width:56px}table.att td
     var form = document.getElementById('att-form');
     if (!form || form.dataset.attBound) { return; }
     form.dataset.attBound = '1';
-    function fields(row) { return row.querySelectorAll('input[name$="[start]"],input[name$="[end]"],input[name$="[break]"],input[name$="[night_break]"],input[name$="[away]"],input[name$="[next_day]"]'); }
+    function fields(row) { return row.querySelectorAll('input[name$="[start]"],input[name$="[end]"],input[name$="[break]"],input[name$="[night_break]"],input[name$="[away]"],input[name$="[night_away]"],input[name$="[next_day]"]'); }
     function apply(select, clear) {
         var row = select.closest('tr'), on = timed.indexOf(select.value) >= 0 || select.value === '';
         fields(row).forEach(function (el) {

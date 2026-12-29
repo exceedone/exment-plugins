@@ -14,8 +14,11 @@ class Places
 
     const OUTSIDE = '範囲外';
 
-    /** kept for a punch from the phone page that came without a place (refused, no GPS) */
-    const NO_POINT = '範囲外（位置を取れず）';
+    /** kept for a punch from the phone page that came without a place (refused, no GPS): not outside, nobody knows */
+    const NO_POINT = '位置なし';
+
+    /** what an earlier version kept for it */
+    const NO_POINT_BEFORE = '範囲外（位置を取れず）';
 
     /** @return array<int, array{id: int, name: string, lat: float, lng: float, radius: int, note: string}> */
     public static function all(): array
@@ -47,7 +50,7 @@ class Places
      */
     public static function save(?int $id, array $in): array
     {
-        $name = trim(strval($in['name'] ?? ''));
+        $name = trim(Att::text($in['name'] ?? ''));
         $p = Calc::place($in['lat'] ?? null, $in['lng'] ?? null, 0);
         $radius = is_numeric($in['radius'] ?? null) ? intval($in['radius']) : 0;
         if ($name === '' || mb_strlen($name) > 50) {
@@ -64,7 +67,7 @@ class Places
         if (!isset($row)) {
             return ['ok' => false, 'error' => 'not_found'];
         }
-        $row->setValue(['place_name' => $name, 'latitude' => $p['lat'], 'longitude' => $p['lng'], 'radius_m' => $radius, 'note' => mb_substr(trim(strval($in['note'] ?? '')), 0, 200)]);
+        $row->setValue(['place_name' => $name, 'latitude' => $p['lat'], 'longitude' => $p['lng'], 'radius_m' => $radius, 'note' => mb_substr(trim(Att::text($in['note'] ?? '')), 0, 200)]);
         $row->save();
 
         return ['ok' => true];
@@ -111,6 +114,11 @@ class Places
 
     public static function isOutside(string $area): bool
     {
-        return str_starts_with($area, static::OUTSIDE);
+        return str_starts_with($area, static::OUTSIDE) && $area !== static::NO_POINT_BEFORE;
+    }
+
+    public static function hasNoPoint(string $area): bool
+    {
+        return in_array($area, [static::NO_POINT, static::NO_POINT_BEFORE], true);
     }
 }

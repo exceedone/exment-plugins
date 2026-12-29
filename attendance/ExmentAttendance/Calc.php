@@ -9,8 +9,9 @@ namespace App\Plugins\ExmentAttendance;
  * - no break entered: the least the law asks (Labour Standards Act art. 34): none up to 6 hours
  *   at work, 45 minutes up to 8 hours, an hour over that
  * - overtime = what is over 8 hours on a working day
- * - night = the part between 22:00 and 5:00, less the part of the break taken then (「うち深夜」)
+ * - night = the part between 22:00 and 5:00, less the part of the break and of the time away taken then (「うち深夜」)
  * - holiday = the hours worked on a holiday, split at 0:00 (no overtime on top)
+ * - what a company decides otherwise is in Rules: no break by itself, the statutory days off only, no split at 0:00
  * - the periods of a month: the 1st to the 15th, and the 16th to the end of the month
  */
 class Calc
@@ -30,7 +31,7 @@ class Calc
     /** "9:00", "09:00" or "09:00:00" → 540; null for an empty or wrong value. */
     public static function minutes($value): ?int
     {
-        $value = trim(strval($value ?? ''));
+        $value = is_scalar($value) ? trim(strval($value)) : '';
         if ($value === '' || !preg_match('/^(\d{1,2}):(\d{2})(?::\d{2})?$/', $value, $m)) {
             return null;
         }
@@ -68,13 +69,15 @@ class Calc
      * the night hours. $date is the day of the start: with it, a shift past midnight is split at
      * 0:00 and each part counts as holiday only when its own day is a holiday (the start day of a
      * holiday_work, and the next day when it is a day off). The break and the time away are taken
-     * off the two parts in proportion to their length.
+     * off the two parts in proportion to their length. $nightAway is the part of the time away
+     * between 22:00 and 5:00.
      *
      * @return array{ok: bool, error?: string, work?: int, overtime?: int, night?: int, holiday?: int, break?: int, away?: int}
      *         error: 'times' (a timed day without a start or an end), 'break' (a break as long as the day or wrong),
-     *         'away' (time away too long or wrong), 'night_break' (more than the break or the night)
+     *         'away' (time away too long or wrong), 'night_break' (more than the break or the night),
+     *         'night_away' (more than the time away or what is left of the night)
      */
-    public static function day(string $kind, $start, $end, $break, $away = '', $nightBreak = '', ?string $date = null, bool $nextDay = false): array
+    public static function day(string $kind, $start, $end, $break, $away = '', $nightBreak = '', ?string $date = null, bool $nextDay = false, $nightAway = ''): array
     {
         // a day off of these kinds has times only when some work was done that day (both empty: none)
         $noTimes = trim(strval($start ?? '')) === '' && trim(strval($end ?? '')) === '';
@@ -98,30 +101,62 @@ class Calc
             return ['ok' => false, 'error' => 'away'];
         }
         $span = $e - $s - $a;
-        $b = trim(strval($break ?? '')) === '' ? static::autoBreak($span) : static::breakMinutes($break);
+        $b = trim(strval($break ?? '')) === '' ? (Rules::autoBreak() ? static::autoBreak($span) : 0) : static::breakMinutes($break);
         if (!isset($b) || $b >= $span) {
             return ['ok' => false, 'error' => trim(strval($break ?? '')) === '' ? 'away' : 'break'];
         }
         $work = $span - $b;
-        $nightSpan = 0;
-        foreach ([-1, 0, 1] as $k) {
-            $nightSpan += static::overlap($s, $e, static::NIGHT_FROM + $k * 24 * 60, static::NIGHT_TO + $k * 24 * 60);
-        }
+        $nightSpan = static::nightSpan($s, $e);
         $nb = static::breakMinutes($nightBreak);
         if (!isset($nb) || $nb > $b || $nb > $nightSpan) {
             return ['ok' => false, 'error' => 'night_break'];
         }
-        $night = max(0, min($nightSpan - $nb, $work));
+        $na = static::breakMinutes($nightAway);
+        if (!isset($na) || $na > $a || $na > $nightSpan - $nb) {
+            return ['ok' => false, 'error' => 'night_away'];
+        }
+        $night = max(0, min($nightSpan - $nb - $na, $work));
 
         // the part on the start day and the part after 0:00
         $first = min($e, 24 * 60) - $s;
         $work1 = $e > 24 * 60 ? intval(round($work * $first / ($e - $s))) : $work;
         $work2 = $work - $work1;
-        $holiday1 = $kind === 'holiday_work';
-        $holiday2 = isset($date) ? static::defaultKind(date('Y-m-d', strtotime($date . ' +1 day'))) === 'off' : $holiday1;
+        $legal = Rules::legalOff();
+        $holiday1 = $kind === 'holiday_work' && (!isset($legal, $date) || static::isLegalOff($date, $legal));
+        $holiday2 = $holiday1;
+        if (isset($date) && Rules::splitsAtMidnight()) {
+            $next = date('Y-m-d', strtotime($date . ' +1 day'));
+            $holiday2 = isset($legal) ? static::isLegalOff($next, $legal) : static::defaultKind($next) === 'off';
+        }
         $holiday = ($holiday1 ? $work1 : 0) + ($holiday2 ? $work2 : 0);
 
         return ['ok' => true, 'work' => $work, 'overtime' => max(0, $work - $holiday - static::DAY_MINUTES), 'night' => $night, 'holiday' => $holiday, 'break' => $b, 'away' => $a];
+    }
+
+    /** @param int[] $legal the weekdays of the statutory days off */
+    protected static function isLegalOff(string $date, array $legal): bool
+    {
+        return in_array(intval(date('w', strtotime($date))), $legal, true) && !CompanyHolidays::isWorkDay($date);
+    }
+
+    /** The minutes between 22:00 and 5:00 in a span from $s to $e (minutes from 0:00 of the first day, up to 48 hours). */
+    protected static function nightSpan(int $s, int $e): int
+    {
+        $minutes = 0;
+        foreach ([-1, 0, 1] as $k) {
+            $minutes += static::overlap($s, $e, static::NIGHT_FROM + $k * 24 * 60, static::NIGHT_TO + $k * 24 * 60);
+        }
+
+        return $minutes;
+    }
+
+    /** Whether a shift touches the night (22:00 to 5:00). */
+    public static function hasNight($start, $end, bool $nextDay = false): bool
+    {
+        $s = static::minutes($start);
+        $span = static::span($start, $end, $nextDay);
+
+        return isset($s, $span) && static::nightSpan($s, $s + $span) > 0;
     }
 
     /** The minutes from the start to the end (null when a time is missing); for the warning of a long day. */
@@ -169,11 +204,6 @@ class Calc
         return max(0, min($a2, $b2) - max($a1, $b1));
     }
 
-    /**
-     * The two periods of a month ("2026-12" → 1st–15th and 16th–31st).
-     *
-     * @return array<int, array{from: string, to: string, half: int}>
-     */
     /** The period with that half (0: the whole month, 1, 2); the first one when there is none. */
     public static function pick(array $periods, int $half): ?array
     {
@@ -186,6 +216,11 @@ class Calc
         return $periods[0] ?? null;
     }
 
+    /**
+     * The periods of a month: the 1st–15th and the 16th–end, or the whole month (Rules::closeUnit).
+     *
+     * @return array<int, array{from: string, to: string, half: int}>
+     */
     public static function periods(string $month): array
     {
         $first = \DateTimeImmutable::createFromFormat('!Y-m', $month);
@@ -193,7 +228,7 @@ class Calc
             return [];
         }
         $last = $first->modify('last day of this month');
-        if (CompanyHolidays::closeUnit() === 'month') {
+        if (Rules::closeUnit($month) === 'month') {
             return [['from' => $first->format('Y-m-01'), 'to' => $last->format('Y-m-d'), 'half' => 0]];
         }
 

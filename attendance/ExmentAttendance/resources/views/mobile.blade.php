@@ -40,6 +40,8 @@ body{margin:0;font-family:-apple-system,"Hiragino Sans","Yu Gothic UI",sans-seri
     @if($flash)<div class="msg ok" role="status">{{ $flash }}</div>@endif
     @if($flashError)<div class="msg ng" role="alert">{{ $flashError }}</div>@endif
 
+    @if(!empty($forgotten))<div class="msg ng" role="alert">{{ $A::trans('forgotten', ['date' => intval(substr($forgotten, 5, 2)) . '/' . intval(substr($forgotten, 8, 2))]) }}</div>@endif
+
     <form method="post" action="{{ $A::url('punch') }}" id="punch">
         @csrf
         <input type="hidden" name="from" value="mobile">

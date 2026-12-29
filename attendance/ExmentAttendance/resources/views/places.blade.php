@@ -30,7 +30,7 @@ table.att-pl input.num{text-align:right}
                     <td><input form="pl-{{ $p['id'] }}" name="note" value="{{ $p['note'] }}" maxlength="200" aria-label="{{ $A::trans('pl.note') }}"></td>
                     <td style="white-space:nowrap">
                         <form id="pl-{{ $p['id'] }}" method="post" action="{{ $A::url('places') }}" style="display:inline">@csrf<input type="hidden" name="id" value="{{ $p['id'] }}"><button class="btn btn-primary btn-sm">{{ $A::trans('pl.update') }}</button></form>
-                        <form method="post" action="{{ $A::url('places/delete') }}" style="display:inline" onsubmit="return confirm(@json($A::trans('pl.delete_confirm', ['name' => $p['name']])))">@csrf<input type="hidden" name="id" value="{{ $p['id'] }}"><button class="btn btn-danger btn-sm">{{ $A::trans('pl.delete') }}</button></form>
+                        <form method="post" action="{{ $A::url('places/delete') }}" style="display:inline" data-confirm="{{ $A::trans('pl.delete_confirm', ['name' => $p['name']]) }}" onsubmit="return confirm(this.dataset.confirm)">@csrf<input type="hidden" name="id" value="{{ $p['id'] }}"><button class="btn btn-danger btn-sm">{{ $A::trans('pl.delete') }}</button></form>
                     </td>
                 </tr>
             @endforeach

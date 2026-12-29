@@ -621,6 +621,13 @@ jobs:
       - name: Trash (ExmentExpense)
         run: php expense/tools/test-trash.php
 
+      # The hours of a day and the periods, and the rows of a person: clocking, saving, applying, approving
+      # and who sees whom, on tables in memory (ExmentAttendance, plain PHP)
+      - name: Hours and periods (ExmentAttendance)
+        run: php attendance/tools/test-calc.php
+      - name: Timesheets and approval (ExmentAttendance)
+        run: php attendance/tools/test-rows.php
+
       # The alerts of Zabbix, Mackerel, Alertmanager and Azure Monitor, and
       # what they do to the tickets (ExmentSupportDesk, plain PHP).
       - name: Alert intake check (ExmentSupportDesk)

@@ -7,6 +7,7 @@
     "description_en": "The attendance app. A timesheet of a month: clock in and out with a button or enter the times by hand. The hours worked, overtime, night and holiday hours are worked out on saving; a period (the 15th and the end of the month) applied for can no longer be changed. An approver approves the periods on a list and returns one with a reason. The data are ordinary Exment tables.",
     "author": "Exceedone",
     "version": "0.2.0",
+    "storage_column_ready": true,
     "plugin_type": "page",
     "uri": "exment_attendance",
     "exment_requires": ">=7.3.0",
@@ -30,6 +31,9 @@
         { "method": "post", "uri": "holidays/weekly", "function": "postWeekly" },
         { "method": "post", "uri": "holidays/org", "function": "postOrgWeekly" },
         { "method": "post", "uri": "holidays/main", "function": "postMainOrg" },
-        { "method": "post", "uri": "approve/unit", "function": "postCloseUnit" }
+        { "method": "post", "uri": "approve/unit", "function": "postCloseUnit" },
+        { "method": "get", "uri": "settings", "function": "settings" },
+        { "method": "post", "uri": "settings", "function": "postRules" },
+        { "method": "post", "uri": "settings/approver", "function": "postApprover" }
     ]
 }

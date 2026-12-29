@@ -96,7 +96,7 @@ h4.att-ho-h{font-size:15px;font-weight:bold;margin:18px 0 8px}
                     <td>{{ $d['name'] }}</td>
                     <td>{{ $d['org'] > 0 ? ($orgs[$d['org']] ?? '?') : $A::trans('ho.all') }}</td>
                     <td @if($d['kind'] === 'work') style="color:#15803d;font-weight:bold" @endif>{{ $A::trans('ho.kind_' . $d['kind']) }}</td>
-                    <td><form method="post" action="{{ $A::url('holidays/delete') }}" onsubmit="return confirm(@json($msg))">@csrf<input type="hidden" name="id" value="{{ $d['id'] }}"><input type="hidden" name="year" value="{{ $year }}"><button class="btn btn-danger btn-sm">{{ $A::trans('pl.delete') }}</button></form></td>
+                    <td><form method="post" action="{{ $A::url('holidays/delete') }}" data-confirm="{{ $msg }}" onsubmit="return confirm(this.dataset.confirm)">@csrf<input type="hidden" name="id" value="{{ $d['id'] }}"><input type="hidden" name="year" value="{{ $year }}"><button class="btn btn-danger btn-sm">{{ $A::trans('pl.delete') }}</button></form></td>
                 </tr>
             @empty
                 <tr><td colspan="5" class="text-muted">{{ $A::trans('ho.none') }}</td></tr>
