@@ -208,7 +208,13 @@ class Desk
         $f = $this->filters($request);
         $query = $this->queueQuery($queue);
         $this->applyFilters($query, $f);
-        $total = (clone $query)->count();
+        // the numbers beside the lists; "all", "closed" and "resolved" have none
+        $shown = array_values(array_diff(array_keys(static::QUEUES), ['all', 'closed', 'resolved']));
+        $counts = QueueCounts::of(array_values(array_unique(array_merge($shown, [$queue]))), $this->group, strval(optional(\Exment::user())->getUserId()));
+        // a list as it is has been counted already
+        $filtered = array_filter(array_diff_key($f, ['sort' => 0, 'tag_mode' => 0]), fn ($v) => $v !== '' && $v !== []) !== [];
+        $total = $filtered ? (clone $query)->count() : $counts[$queue];
+        $counts = array_intersect_key($counts, array_flip($shown));
         $page = max(1, intval($request->get('page', 1)));
         $sort = in_array($f['sort'], ['due', 'new', 'old', 'updated', 'priority'], true) ? $f['sort'] : 'due';
         $this->applySort($query, $sort);
@@ -224,13 +230,6 @@ class Desk
                 if (!isset($last[$m->parent_id])) {
                     $last[$m->parent_id] = $m;
                 }
-            }
-        }
-
-        $counts = [];
-        foreach (array_keys(static::QUEUES) as $q) {
-            if (!in_array($q, ['all', 'closed', 'resolved'], true)) {
-                $counts[$q] = $this->queueQuery($q)->count();
             }
         }
 

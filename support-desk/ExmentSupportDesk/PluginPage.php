@@ -24,6 +24,7 @@ class PluginPage extends PluginPageBase
     {
         parent::__construct($plugin);
 
+        QueueCounts::listen();
         // Exment's "?" of the header opens the manual of the plugin
         ManualLink::register($plugin);
         try {
