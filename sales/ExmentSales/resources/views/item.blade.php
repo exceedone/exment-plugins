@@ -8,7 +8,7 @@
 </style>
 <script>
 /**
- * @param {{rows: Object[], search: boolean}} items all the items, or with many the newest ones and a search
+ * @param {Object} items {rows: Object[], search: boolean}: all the items, or with many the newest ones and a search
  * @param {string} url the search (JSON)
  * @param {Object} words
  * @returns {function(HTMLElement, function(Object|null))} opens the box after a button; what was chosen (null: no item)

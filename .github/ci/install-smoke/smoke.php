@@ -9,7 +9,9 @@
  *
  * For each plugin, in the order of the names:
  *   1. install:  the zip goes through Exment's plugin installer (PluginInstaller::uploadPlugin, what the
- *                upload form calls); the plugin must be there with the version of its config.json, and on
+ *                upload form calls); the plugin must be there with the version of its config.json, and on.
+ *                Every Blade file of the zip must compile to PHP that is right: a page that takes a parameter
+ *                (the editor of a document) is not opened below
  *   2. features: the rows the plugin adds to Feature management are turned on (they start off)
  *   3. setup:    the setup of the plugin, when it has one (plugins.php: a POST to its own setup route, as
  *                the button of its setup page does)
@@ -205,6 +207,12 @@ function smoke_plugin(array &$state, string $name, array $plugin, array $setting
     $row['installed'] = true;
     $row['id'] = $install['id'];
     echo '  installed (id ' . $install['id'] . ', ' . ($install['active'] ? 'on' : 'off') . ')' . "\n";
+
+    $views = smoke_child($state, ['step' => 'views', 'zip' => $plugin['zip']]);
+    smoke_note($row, 'views', $views, $state, $name);
+    if (!($views['ok'] ?? false)) {
+        $row['problems'][] = 'views: ' . strval($views['error'] ?? smoke_died($views));
+    }
 
     // 2. the features of the plugin
     $features = smoke_child($state, ['step' => 'features', 'plugin' => $name, 'uri' => strval($install['uri'] ?? '')]);
@@ -893,6 +901,39 @@ function smoke_step_features(array $input): array
     }
 
     return ['ok' => true, 'turned_on' => array_keys($values)];
+}
+
+/**
+ * Every Blade file of the zip, compiled and read by "php -l".
+ *
+ * @param array<string, mixed> $input
+ * @return array<string, mixed>
+ */
+function smoke_step_views(array $input): array
+{
+    $zip = new ZipArchive();
+    if ($zip->open(strval($input['zip'])) !== true) {
+        return ['ok' => false, 'error' => 'the zip does not open'];
+    }
+    $bad = [];
+    $file = strval(tempnam(sys_get_temp_dir(), 'smoke-view'));
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $name = strval($zip->getNameIndex($i));
+        if (substr($name, -10) !== '.blade.php') {
+            continue;
+        }
+        $out = [];
+        $code = 0;
+        file_put_contents($file, \Illuminate\Support\Facades\Blade::compileString(strval($zip->getFromIndex($i))));
+        exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d log_errors=0 -l ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+        if ($code !== 0) {
+            $bad[] = $name . ': ' . str_replace($file, 'the compiled file', trim(implode(' ', $out)));
+        }
+    }
+    unlink($file);
+    $zip->close();
+
+    return ['ok' => count($bad) === 0, 'error' => implode(' / ', $bad)];
 }
 
 /**
