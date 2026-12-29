@@ -66,6 +66,8 @@ AI に閉じている表は、AI に渡しません。「経費明細」と「�
 
 「機能の管理」でオフにすると、このプラグインの画面は閉じます。「準備」を一度でも終えていれば、上の決まりはそのまま働きます。申請の前の確かめはしません。
 
+「準備」が Exment の申請パックもオンにしたときは、オフにすると申請パックもオフになり、「未処理の申請」と申請パックのテーブルがメニューから消えます。もう一度オンにすると、元のメニューに戻ります。テーブル・データ・役割グループは残ります。前から申請パックを使っていたサイトと、稟議・出張申請・支払い申請・休暇申請のどれかにデータがあるサイトでは、申請パックは変わりません。経費精算を Exment の標準の画面だけで続けるときは、「機能の管理」で申請パックをオンにしてください。
+
 決まりも止めて Exment の標準の動きにもどすときは、プラグインの管理の画面で、このプラグインを無効にします。「準備」の前で、機能もオフのあいだは、何も働きません。
 
 ## Exment の「経費」の画面との使い分け
@@ -179,6 +181,8 @@ When a standard page is stopped by one of them, it also says that a part of the 
 Claims can still be submitted. Only the number of lines, the dates and the amounts are checked before that.
 
 Turned off in Feature management, the screens of the plugin are closed. Once the setup has been done, the rules above stay on; nothing is checked before a claim is submitted.
+
+When it was the setup that turned on the request pack of Exment, the pack goes off with the plugin's feature, and the pending requests and the tables of the pack leave the menu. Turned on again, they are back in the menu as they were. The tables, the data and the role groups stay. Nothing of the pack changes on a site that used it before, or that has data in its approval requests, trips, payments or leave. To go on with the claims on the standard pages of Exment alone, turn on the request pack in Feature management.
 
 To stop the rules too and have Exment as it is without the plugin, make the plugin itself inactive on the plugin page. Before the setup, while the feature is off, nothing of the plugin is at work.
 

@@ -57,6 +57,13 @@ class PluginPage extends PluginPageBase
         } catch (\Throwable $e) {
             \Log::error('ExmentExpense could not add its menu: ' . $e->getMessage());
         }
+        try {
+            if (Feature::available()) {
+                PackSwitch::follow($plugin, Feature::on());
+            }
+        } catch (\Throwable $e) {
+            \Log::error('ExmentExpense could not turn the request pack with its feature: ' . $e->getMessage());
+        }
     }
 
     /** The screens draw their own title: no header of Exment with the name of the plugin above it. */
