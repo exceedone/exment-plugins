@@ -718,6 +718,26 @@ class PmPortalController extends AdminControllerBase
     }
 
     /**
+     * The address of Exment's entry for the addresses of many pictures at once (route exment.files_urls), or
+     * null: this Exment has none (7.3, an 8.0 before it), the site has not switched it on
+     * (exment.file_urls_batch, off when not set) or exment.pmportal.signed_files is false. Then the page asks
+     * nothing of it, not even once.
+     */
+    public static function filesUrlsEntry(): ?string
+    {
+        try {
+            if (!config('exment.pmportal.signed_files', true) || !config('exment.file_urls_batch', false)
+                || !\Illuminate\Support\Facades\Route::has('exment.files_urls')) {
+                return null;
+            }
+
+            return strval(route('exment.files_urls'));
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * Whether the settings tab's pane is read when the tab is first shown, not with the page
      * (exment.pmportal.lazy_settings, on by default). The pane (its markup, its words and its script, about
      * 200 KB) and the reads behind it (the master lists, the columns of every table) were part of every page

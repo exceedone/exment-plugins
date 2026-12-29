@@ -65,19 +65,23 @@ const settle = () => new Promise((r) => setImmediate(r));
 (async function () {
     await test('the issue\'s files: a thumbnail is read when it comes into view, in its box (72 x 54)', () => {
         const fn = functionSource(DETAIL, 'renderIssueFiles');
-        assert.ok(/<img src="' \+ esc\(f\.url\) \+ '" alt="' \+ esc\(f\.name\) \+ '" width="72" height="54" loading="lazy" decoding="async">/.test(fn), fn);
+        assert.ok(fn.indexOf('\'<img\' + sfImgAttrs(f.url) + \' alt="\' + esc(f.name) + \'" width="72" height="54">\'') > 0, fn);
+        // the attributes: lazily by its own address without Exment's entry (signed-files.js)
+        const attrs = new Function('esc', fs.readFileSync(path.join(SRC, 'signed-files.js'), 'utf8').match(/    function sfImgAttrs\(url\) \{[\s\S]*?\n    \}/)[0]
+            + '\nfunction sfEntry() { return null; } function sfId() { return null; } function sfKept() { return null; }\nreturn sfImgAttrs;')((s) => String(s));
+        assert.strictEqual(attrs('/files/u1'), ' src="/files/u1" loading="lazy" decoding="async"');
     });
 
     await test('a picture in a comment (markdown): loading="lazy" decoding="async", its address as written (one address)', () => {
         const fn = functionSource(DETAIL, 'renderCommentText');
-        assert.ok(fn.indexOf('\'<img src="\' + href + \'" alt="\' + attrWords(alt) + \'" loading="lazy" decoding="async"></a>\'') > 0);
+        assert.ok(fn.indexOf('\'<img\' + sfImgAttrs(unesc(href)) + \' alt="\' + attrWords(alt) + \'"></a>\'') > 0);
     });
 
     await test('a picture in text written as HTML (description, wiki): lazy when shown, the stored text as it was', () => {
         const fn = functionSource(DETAIL, 'mdSanitizeNode');
         assert.ok(/if \(tag === 'img'\) \{\s*child\.setAttribute\('loading', 'lazy'\);\s*child\.setAttribute\('decoding', 'async'\);/.test(fn));
         // kept by the cleaning that runs until the text stops changing
-        assert.ok(/var MD_ALLOW_ATTR = \{[^}]*loading: 1, decoding: 1 \}/.test(DETAIL));
+        assert.ok(/var MD_ALLOW_ATTR = \{[^}]*loading: 1, decoding: 1[,} ]/.test(DETAIL));
         // the text that is saved is not touched: only what is shown (renderRichText) goes through it
         assert.ok(/function renderRichText\(text\) \{[\s\S]*?mdSanitizeHtml\(s\)/.test(DETAIL));
     });

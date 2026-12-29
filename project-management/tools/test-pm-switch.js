@@ -100,6 +100,11 @@ test('avatars: held until the page is drawn, at once when this window has shown 
     Object.assign(p.ctx, {
         own: (m, k) => Object.prototype.hasOwnProperty.call(m, k),
         esc: (s) => String(s),
+        // no entry of Exment for short-lived addresses: the avatar by its own address (signed-files.js)
+        sfEntry: () => null,
+        sfId: () => null,
+        sfWatch: () => {},
+        sfImgAttrs: (url) => ' src="' + url + '" loading="lazy" decoding="async"',
         document: { querySelectorAll: () => imgs },
     });
     const avBlock = errors.slice(errors.indexOf('var AV_SEEN'), errors.indexOf('ppAfterPaint(avRelease);') + 'ppAfterPaint(avRelease);'.length);

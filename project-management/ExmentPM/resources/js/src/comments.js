@@ -198,7 +198,7 @@
         cancel.addEventListener('click', close);
         save.addEventListener('click', function () {
             if (!detailCurrent(issueId) || !wrap.isConnected) { return; }
-            var next = area.value.trim();
+            var next = sfUnsign(area.value).trim();
             if (!next || save.disabled) { return; }
             if (next.length > maxBody()) { toast(tooLongText(maxBody()), true); return; }
             save.disabled = true;

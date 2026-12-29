@@ -454,6 +454,15 @@ try {
         ok(strlen($html) <= $maxBytes, 'the page is at most ' . $maxBytes . ' bytes: ' . strlen($html), strval(strlen($html)));
     }
 
+    // ---- Exment's entry for the short-lived addresses of pictures: drawn with the page only when the route is there
+    // and switched on (exment.file_urls_batch); else empty, and the page asks nothing of it
+    if (method_exists(\App\Plugins\ExmentPM\PmPortalController::class, 'filesUrlsEntry')) {
+        $want = (config('exment.file_urls_batch', false) && \Illuminate\Support\Facades\Route::has('exment.files_urls')) ? route('exment.files_urls') : '';
+        ok(strpos($html, 'data-pp-files-urls="' . e($want) . '"') !== false, 'the entry of short-lived addresses drawn with the page: "' . $want . '" (route '
+            . (\Illuminate\Support\Facades\Route::has('exment.files_urls') ? 'there' : 'not there') . ', switch ' . var_export((bool) config('exment.file_urls_batch', false), true) . ')');
+        ok(strpos($html, 'files_urls') === false || $want !== '', 'and not in the project\'s kept data when there is none');
+    }
+
     // ---- the settings tab: read when it is shown, its manager's only
     $lazy = method_exists(\App\Plugins\ExmentPM\PmPortalController::class, 'settingsLazy') && \App\Plugins\ExmentPM\PmPortalController::settingsLazy();
     if ($lazy) {

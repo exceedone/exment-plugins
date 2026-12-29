@@ -314,7 +314,14 @@
             if (lazy) { el.loading = 'lazy'; }
             el.decoding = 'async';
             el.alt = name;
-            el.onerror = function () { pvMsg(bd, P().L.pv_fail); };
+            el.onerror = function () { if (!el.getAttribute('data-pp-fback')) { pvMsg(bd, P().L.pv_fail); } else { el.removeAttribute('data-pp-fback'); } };
+            // by the short-lived address the other pictures of the page use, when Exment gives one (signed-files.js)
+            if (sfEntry() && sfId(href)) {
+                el.setAttribute('data-pp-fsrc', href);
+                bd.appendChild(el);
+                sfWatch(el);
+                return;
+            }
             el.src = href;
             bd.appendChild(el);
         }
