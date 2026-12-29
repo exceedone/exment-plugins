@@ -20,6 +20,7 @@ Official plugins for [Exment](https://github.com/exceedone/exment), made, tested
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export | The attachments of the records of a list (attachments and file/image columns) in one zip, a folder a record | In development (0.1.0, not released yet) |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | The kintone connector of the data sync of Exment 7.3.0: the records of kintone apps imported into Exment tables, and a table made from the definition of an app | In development (0.1.0, not released yet) |
 | [`crm/`](crm/) | Exment Plugin CRM | The sales app on the sales pack of Exment 7.3 (customers, deals, quotes, contracts, activities): home, pipeline, deal details, today's visits and follow-ups, plan and results | In development (0.1.0, not released yet; needs Exment 7.3.0) |
+| [`sales/`](sales/) | Exment Plugin Sales | Quotes, order confirmations, delivery notes, invoices and receipts on the sales pack of Exment 7.3: the input on the left and the A4 page on the right, tax by rate, a list with PDFs and sending in bulk, documents made every month | In development (0.1.0, not released yet; needs Exment 7.3.1) |
 | [`assets/`](assets/) | Exment Plugin Assets | The asset app on the asset pack of Exment 7.3 (assets, requests, stocktakes, lendings): home, lending and returning, stocktakes (QR), maintenance dates, the page of an asset | In development (0.1.0, not released yet; needs Exment 7.3.0) |
 | [`requests/`](requests/) | Exment Plugin Requests | The request app on the request pack of Exment 7.3 (approvals, expense claims, trips, payments, leave): home, approval inbox (Exment's workflow), expense totals | In development (0.1.0, not released yet; needs Exment 7.3.0) |
 | [`expense/`](expense/) | Exment Plugin Expense | Expense claims on the request pack of Exment: lines and receipts (AI-OCR, camera), a month edited at once, submitting and approving (Exment's workflow), totals, an Excel file | In development (1.0.0, not released yet; needs Exment 8.0.0) |
@@ -142,6 +143,7 @@ Folders in this repository and the rule:
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | Yes (since 1.4.0) |
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | Yes |
+| `sales/ExmentSales/` | `ExmentSales` | `exment_sales` | Exment Plugin Sales（販売管理） | Yes |
 | `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | Yes |
 | `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請・承認） | Yes |
 | `expense/ExmentExpense/` | `ExmentExpense` | `exment_expense` | Exment Plugin Expense（経費精算） | Yes |
@@ -191,6 +193,7 @@ cd .github/ci && composer update --ignore-platform-req='ext-*' && vendor/bin/php
 | [`attachment-export/`](attachment-export/) | Exment Plugin Attachment Export（添付ファイルの一括ダウンロード） | 一覧に表示しているデータの添付ファイル（添付とファイル列・画像列）を、1 つの zip にまとめる（データごとに 1 つのフォルダ） | 開発中（0.1.0。まだリリースしていません） |
 | [`kintone/`](kintone/) | Exment Plugin kintone 連携 | kintone のアプリのレコードを Exment のテーブルに取り込む（Exment 7.3.0 のデータ同期のコネクタ）・アプリの定義からテーブルを作る | 開発中（0.1.0。まだリリースしていません） |
 | [`crm/`](crm/) | Exment Plugin CRM（営業） | Exment 7.3 の営業パック（顧客・案件・見積・契約・活動）の上の営業のアプリ：ホーム・パイプライン・案件の詳細・今日の訪問とフォロー・予実 | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
+| [`sales/`](sales/) | Exment Plugin Sales（販売管理） | Exment 7.3 の営業パックの上で、見積・注文請書・納品書・請求書・領収書を作るアプリ：左に入力・右に A4・税率ごとの消費税・一覧からまとめて PDF と送付・毎月の自動作成 | 開発中（0.1.0。まだリリースしていません。Exment 7.3.1 から） |
 | [`assets/`](assets/) | Exment Plugin Assets（資産の管理） | Exment 7.3 の資産パック（資産・申請・棚卸・貸出）の上の資産の管理のアプリ：ホーム・貸し出しと返却・棚卸し（QR）・保守の期限・資産のページ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
 | [`requests/`](requests/) | Exment Plugin Requests（申請・承認） | Exment 7.3 の申請パック（稟議・経費精算・出張・支払い・休暇）の上の申請と承認のアプリ：ホーム・承認の受け箱（Exment のワークフロー）・経費のまとめ | 開発中（0.1.0。まだリリースしていません。Exment 7.3.0 から） |
 | [`expense/`](expense/) | Exment Plugin Expense（経費精算） | Exment の申請パックの経費精算を 1 つの画面で：明細と領収書（AI-OCR・カメラ）・1 か月分をまとめて編集・申請と承認（Exment のワークフロー）・集計・Excel | 開発中（1.0.0・まだ公開していません。Exment 8.0.0 以上） |
@@ -313,6 +316,7 @@ Issue・プルリクエストを歓迎します。まず [CONTRIBUTING.ja.md](CO
 |---|---|---|---|---|
 | `project-management/ExmentPM/` | `ExmentPM` | `exment_pm` | Exment Plugin PM（プロジェクト管理） | 合っている（1.4.0 から） |
 | `crm/ExmentCRM/` | `ExmentCRM` | `exment_crm` | Exment Plugin CRM（営業） | 合っている |
+| `sales/ExmentSales/` | `ExmentSales` | `exment_sales` | Exment Plugin Sales（販売管理） | 合っている |
 | `assets/ExmentAssets/` | `ExmentAssets` | `exment_assets` | Exment Plugin Assets（資産の管理） | 合っている |
 | `requests/ExmentRequests/` | `ExmentRequests` | `exment_requests` | Exment Plugin Requests（申請・承認） | 合っている |
 | `expense/ExmentExpense/` | `ExmentExpense` | `exment_expense` | Exment Plugin Expense（経費精算） | 合っている |
