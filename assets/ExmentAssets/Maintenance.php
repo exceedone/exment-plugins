@@ -18,6 +18,7 @@ use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 class Maintenance
 {
     const COLUMN = 'maintenance_date';
+    const LOCALES = ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'];
 
     public static function columnThere(): bool
     {
@@ -45,15 +46,7 @@ class Maintenance
         try {
             (new TemplateImporter())->import(['custom_tables' => [[
                 'table_name' => Assets::T_ITEM,
-                'custom_columns' => [[
-                    'column_name' => static::COLUMN,
-                    'column_view_name' => Assets::trans('maintenance.column'),
-                    'column_type' => 'date',
-                    'description' => Assets::trans('maintenance.column_help'),
-                    'system_flg' => '0',
-                    'order' => '50',
-                    'options' => ['index_enabled' => '1'],
-                ]],
+                'custom_columns' => [static::definition(\Exceedone\Exment\Services\UserLocale::siteDefault())],
             ]]], false, true);
             System::clearCache();
             static::addToForm();
@@ -64,6 +57,32 @@ class Maintenance
         }
 
         return static::columnThere() ? ['ok' => true] : ['ok' => false, 'error' => 'setup'];
+    }
+
+    /**
+     * The column as a template: its name in the language of the site, which an administrator may change, and beside it the
+     * names in the other languages (never the one of the site), so each user reads it in their own.
+     *
+     * @param string $site the language of the site, not the one of the user who presses the button
+     * @return array<string, mixed>
+     */
+    public static function definition(string $site): array
+    {
+        $site = in_array($site, static::LOCALES, true) ? $site : 'en';
+        $options = ['index_enabled' => '1'];
+        foreach (array_diff(static::LOCALES, [$site]) as $locale) {
+            $options['name_locale_' . $locale] = Assets::trans('maintenance.column', [], $locale);
+        }
+
+        return [
+            'column_name' => static::COLUMN,
+            'column_view_name' => Assets::trans('maintenance.column', [], $site),
+            'column_type' => 'date',
+            'description' => Assets::trans('maintenance.column_help', [], $site),
+            'system_flg' => '0',
+            'order' => '50',
+            'options' => $options,
+        ];
     }
 
     /** The column at the end of the block of the table in its default form (or its first one). */
