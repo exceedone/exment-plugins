@@ -59,6 +59,7 @@ parameters:
             - ../../attendance/tools/test-calc.php
             - ../../attendance/tools/test-rows.php
             - ../../attendance/tools/test-feature.php
+            - ../../attendance/tools/test-names.php
             # ExmentSns's tests: a store in memory, a fake LINE and a stand-in of Features
             - ../../sns/tools
             # Sales' test of its row in Feature management (a stand-in of Features)

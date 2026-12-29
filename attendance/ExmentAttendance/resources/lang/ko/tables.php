@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => '근태(일)',
+        'description' => '한 사람의 하루가 한 줄입니다. 출근・퇴근・휴게・외출과 그것으로 계산한 실근무・시간 외・심야・휴일 시간(분)이 들어갑니다. 근태 앱에서 입력합니다.',
+        'columns' => [
+            'user' => '직원',
+            'work_date' => '날짜',
+            'kind' => '구분',
+            'start_time' => '출근',
+            'end_time' => '퇴근',
+            'end_next_day' => '퇴근은 다음 날',
+            'break_minutes' => '휴게(분)',
+            'break_auto' => '휴게 자동',
+            'away_minutes' => '외출(분)',
+            'night_break_minutes' => '휴게 중 심야(분)',
+            'night_away_minutes' => '외출 중 심야(분)',
+            'work_minutes' => '실근무(분)',
+            'overtime_minutes' => '시간 외(분)',
+            'night_minutes' => '심야(분)',
+            'holiday_minutes' => '휴일(분)',
+            'punch_in' => '출근 기록',
+            'punch_out' => '퇴근 기록',
+            'punch_ip' => '기록한 IP',
+            'punch_in_lat' => '출근 위치(위도)',
+            'punch_in_lng' => '출근 위치(경도)',
+            'punch_in_accuracy' => '출근 위치 오차(m)',
+            'punch_out_lat' => '퇴근 위치(위도)',
+            'punch_out_lng' => '퇴근 위치(경도)',
+            'punch_out_accuracy' => '퇴근 위치 오차(m)',
+            'punch_in_area' => '출근 기록 장소',
+            'punch_out_area' => '퇴근 기록 장소',
+            'punch_in_address' => '출근 기록 주소',
+            'punch_out_address' => '퇴근 기록 주소',
+            'note' => '비고',
+        ],
+    ],
+    'att_period' => [
+        'label' => '근태(마감)',
+        'description' => '한 사람의 마감 기간이 한 줄입니다. 기간과 상태(입력 중・신청 중・승인 완료・반려)가 들어갑니다. 신청 중이거나 승인된 기간은 고칠 수 없습니다. 상태는 근태 앱만 바꿉니다.',
+        'columns' => [
+            'user' => '직원',
+            'period_from' => '기간 시작',
+            'period_to' => '기간 끝',
+            'status' => '상태',
+            'applied_at' => '신청 일시',
+            'checked_by' => '승인・반려한 사람',
+            'checked_at' => '승인・반려 일시',
+            'return_reason' => '반려 이유',
+        ],
+    ],
+    'att_place' => [
+        'label' => '출퇴근 기록 장소',
+        'description' => '출퇴근을 기록해도 되는 장소(회사・현장)입니다. 중심의 위도・경도와 반경(m)을 넣습니다. 스마트폰으로 이 범위 밖에서 기록하면 근무표와 승인 화면에 범위 밖으로 표시되고, 위치를 얻지 못하면 위치 없음으로 표시됩니다.',
+        'columns' => [
+            'place_name' => '장소 이름',
+            'latitude' => '위도',
+            'longitude' => '경도',
+            'radius_m' => '반경(m)',
+            'note' => '메모',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => '회사 휴일',
+        'description' => '회사만의 휴일(연말연시・여름휴가・창립 기념일 등)입니다. 하루에 한 줄입니다. 부서를 넣으면 그 부서와 하위 부서만 쉽니다. 종류를 "출근일"로 하면 그 부서에서는 휴일이 출근일이 됩니다. 근무표에서는 처음부터 "휴무"가 됩니다. 근태 앱에서 입력합니다.',
+        'columns' => [
+            'off_date' => '날짜',
+            'off_name' => '휴일 이름',
+            'off_org' => '부서(비우면 전사)',
+            'off_kind' => '종류',
+        ],
+    ],
+    'att_setting' => [
+        'label' => '근태 설정',
+        'description' => '근태 앱의 설정입니다. 설정 하나에 한 줄입니다(매주 쉬는 요일, 마감 단위, 승인자 등). 근태 앱의 화면에서 바꿉니다.',
+        'columns' => [
+            'setting_key' => '설정',
+            'setting_value' => '값',
+        ],
+    ],
+];

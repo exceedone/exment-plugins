@@ -1,0 +1,83 @@
+<?php
+
+// The names of the tables of the app, given to them when they are made (Schema). The Japanese ones are in Schema.php.
+return [
+    'att_day' => [
+        'label' => '考勤（日）',
+        'description' => '每人每天一行：上班、下班、休息、外出，以及由此计算的工时、加班、深夜、休息日时间（分钟）。在考勤应用中填写。',
+        'columns' => [
+            'user' => '员工',
+            'work_date' => '日期',
+            'kind' => '类别',
+            'start_time' => '上班',
+            'end_time' => '下班',
+            'end_next_day' => '次日下班',
+            'break_minutes' => '休息（分钟）',
+            'break_auto' => '自动计算休息',
+            'away_minutes' => '外出（分钟）',
+            'night_break_minutes' => '深夜休息（分钟）',
+            'night_away_minutes' => '深夜外出（分钟）',
+            'work_minutes' => '工时（分钟）',
+            'overtime_minutes' => '加班（分钟）',
+            'night_minutes' => '深夜（分钟）',
+            'holiday_minutes' => '休息日（分钟）',
+            'punch_in' => '上班打卡',
+            'punch_out' => '下班打卡',
+            'punch_ip' => '打卡 IP',
+            'punch_in_lat' => '上班位置（纬度）',
+            'punch_in_lng' => '上班位置（经度）',
+            'punch_in_accuracy' => '上班位置误差（m）',
+            'punch_out_lat' => '下班位置（纬度）',
+            'punch_out_lng' => '下班位置（经度）',
+            'punch_out_accuracy' => '下班位置误差（m）',
+            'punch_in_area' => '上班打卡地点',
+            'punch_out_area' => '下班打卡地点',
+            'punch_in_address' => '上班打卡地址',
+            'punch_out_address' => '下班打卡地址',
+            'note' => '备注',
+        ],
+    ],
+    'att_period' => [
+        'label' => '考勤（结算期）',
+        'description' => '每人每个结算期一行：期间和状态（填写中、申请中、已审批、已退回）。申请中和已审批的期间不能修改。状态只由考勤应用更改。',
+        'columns' => [
+            'user' => '员工',
+            'period_from' => '开始日期',
+            'period_to' => '结束日期',
+            'status' => '状态',
+            'applied_at' => '申请时间',
+            'checked_by' => '审批或退回的人',
+            'checked_at' => '审批或退回时间',
+            'return_reason' => '退回理由',
+        ],
+    ],
+    'att_place' => [
+        'label' => '打卡地点',
+        'description' => '可以打卡的地点（公司、现场）：中心的纬度、经度和半径（m）。用手机在范围外打卡时，考勤表和审批页面会显示范围外；无法取得位置时，显示无位置。',
+        'columns' => [
+            'place_name' => '地点名称',
+            'latitude' => '纬度',
+            'longitude' => '经度',
+            'radius_m' => '半径（m）',
+            'note' => '备注',
+        ],
+    ],
+    'att_holiday' => [
+        'label' => '公司休息日',
+        'description' => '公司自己的休息日（年末年初、夏季休假、创立纪念日等），每天一行。填写部门后，只适用于该部门及其下级部门。类型选“工作日”时，休息日在该部门成为工作日。在考勤表中，这些日子默认为“休息”。在考勤应用中填写。',
+        'columns' => [
+            'off_date' => '日期',
+            'off_name' => '休息日名称',
+            'off_org' => '部门（留空：全公司）',
+            'off_kind' => '类型',
+        ],
+    ],
+    'att_setting' => [
+        'label' => '考勤设置',
+        'description' => '考勤应用的设置，每项一行（每周休息日、结算单位、审批人等）。在考勤应用的页面中更改。',
+        'columns' => [
+            'setting_key' => '设置',
+            'setting_value' => '值',
+        ],
+    ],
+];

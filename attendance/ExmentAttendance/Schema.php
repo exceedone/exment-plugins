@@ -11,9 +11,14 @@ use Illuminate\Support\Facades\Log;
  * the app. A table that is there is left as it is (the importer only adds the columns it lacks),
  * so install() can run any number of times. They are ordinary Exment custom tables: an
  * administrator can add views or columns to them.
+ *
+ * A new table gets its names in the language of the site, and beside them the names of the other
+ * languages, as the templates of Exment do. Nothing of a table that is there is renamed.
  */
 class Schema
 {
+    const LOCALES = ['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'];
+
     const KINDS = ['work' => '出勤', 'off' => '休み', 'paid' => '有給', 'absent' => '欠勤', 'holiday_work' => '休日出勤', 'transfer_off' => '振替休日', 'comp_off' => '代休'];
 
     const STATUSES = ['draft' => '入力中', 'applied' => '申請中', 'approved' => '承認ずみ', 'returned' => '差し戻し'];
@@ -112,19 +117,78 @@ class Schema
         ];
     }
 
+    /** The language the names themselves are stored in: the one of the site. */
+    public static function siteLocale(): string
+    {
+        $locale = \Exceedone\Exment\Services\UserLocale::siteDefault();
+
+        return in_array($locale, static::LOCALES, true) ? $locale : 'en';
+    }
+
+    /**
+     * tables() in a language. The words are read from the files of the plugin: Schema is also used
+     * outside of a page, where trans() may not know them.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function tablesIn(string $locale): array
+    {
+        $tables = static::tables();
+        if ($locale === 'ja') {
+            return $tables;
+        }
+        $names = require __DIR__ . '/resources/lang/' . $locale . '/tables.php';
+        $words = require __DIR__ . '/resources/lang/' . $locale . '/att.php';
+        $choices = [
+            Att::T_DAY => ['kind' => $words['kind']],
+            Att::T_PERIOD => ['status' => $words['status']],
+            Att::T_HOLIDAY => ['off_kind' => ['off' => $words['ho']['kind_off'], 'work' => $words['ho']['kind_work']]],
+        ];
+        foreach ($tables as $name => $table) {
+            $tables[$name]['label'] = $names[$name]['label'];
+            $tables[$name]['description'] = $names[$name]['description'];
+            foreach ($table['columns'] as $i => $column) {
+                $tables[$name]['columns'][$i][1] = $names[$name]['columns'][$column[0]];
+                foreach (array_keys($column[3]['valtext'] ?? []) as $key) {
+                    $tables[$name]['columns'][$i][3]['valtext'][$key] = $choices[$name][$column[0]][$key];
+                }
+            }
+        }
+
+        return $tables;
+    }
+
+    /** @param array<string, string> $choices */
+    protected static function valtext(array $choices): string
+    {
+        return implode("\n", array_map(function ($key, $label) {
+            return $key . ',' . $label;
+        }, array_keys($choices), $choices));
+    }
+
     /** @return array<string, mixed> */
     public static function template(): array
     {
+        $site = static::siteLocale();
+        // not the language of the site: its name is the name itself, which an administrator may change
+        $others = [];
+        foreach (array_diff(static::LOCALES, [$site]) as $locale) {
+            $others[$locale] = static::tablesIn($locale);
+        }
         $tables = [];
-        foreach (static::tables() as $name => $table) {
+        foreach (static::tablesIn($site) as $name => $table) {
             $columns = [];
             $order = 1;
-            foreach ($table['columns'] as [$column, $label, $type, $options]) {
+            foreach ($table['columns'] as $i => [$column, $label, $type, $options]) {
                 if (isset($options['valtext'])) {
-                    $options['select_item_valtext'] = implode("\n", array_map(function ($k, $v) {
-                        return $k . ',' . $v;
-                    }, array_keys($options['valtext']), $options['valtext']));
+                    $options['select_item_valtext'] = static::valtext($options['valtext']);
                     unset($options['valtext']);
+                }
+                foreach ($others as $locale => $other) {
+                    $options['name_locale_' . $locale] = $other[$name]['columns'][$i][1];
+                    if (isset($options['select_item_valtext'])) {
+                        $options['select_item_valtext_locale_' . $locale] = static::valtext($other[$name]['columns'][$i][3]['valtext']);
+                    }
                 }
                 $columns[] = [
                     'column_name' => $column,
@@ -136,6 +200,11 @@ class Schema
                     'options' => $options,
                 ];
             }
+            $names = [];
+            foreach ($others as $locale => $other) {
+                $names['name_locale_' . $locale] = $other[$name]['label'];
+                $names['description_locale_' . $locale] = $other[$name]['description'];
+            }
             $tables[] = [
                 'table_name' => $name,
                 'table_view_name' => $table['label'],
@@ -143,7 +212,7 @@ class Schema
                 'system_flg' => '0',
                 'showlist_flg' => '1',
                 'order' => '0',
-                'options' => ['icon' => $table['icon'], 'search_enabled' => '0', 'revision_flg' => '1'],
+                'options' => ['icon' => $table['icon'], 'search_enabled' => '0', 'revision_flg' => '1'] + $names,
                 'custom_columns' => $columns,
                 'custom_column_multisettings' => [],
             ];
@@ -172,32 +241,80 @@ class Schema
     }
 
     /**
-     * The select columns whose choices are older than tables() (a newer version added a choice,
-     * such as 振替休日 and 代休). The importer leaves a column that is there as it is, so the
-     * choices are written here.
+     * The select columns that lack a choice of tables() (a newer version added one, such as 振替休日
+     * and 代休), and what to write. The importer leaves a column that is there as it is. Only the
+     * lacking choices are added: the words a site gave the others stay.
      *
-     * @return array<int, array{0: \Exceedone\Exment\Model\CustomColumn, 1: string}>
+     * @return array<int, array{0: \Exceedone\Exment\Model\CustomColumn, 1: array<string, string>}>
      */
     protected static function staleOptions(): array
     {
         $stale = [];
-        foreach (static::template()['custom_tables'] as $table) {
-            $model = Att::table($table['table_name']);
+        foreach (static::tables() as $name => $table) {
+            $model = Att::table($name);
             if (!isset($model)) {
                 continue;
             }
-            foreach ($table['custom_columns'] as $column) {
-                if (!isset($column['options']['select_item_valtext'])) {
+            foreach ($table['columns'] as $i => $column) {
+                if (!isset($column[3]['valtext'])) {
                     continue;
                 }
-                $col = \Exceedone\Exment\Model\CustomColumn::query()->where('custom_table_id', $model->id)->where('column_name', $column['column_name'])->first();
-                if (isset($col) && strval($col->getOption('select_item_valtext')) !== $column['options']['select_item_valtext']) {
-                    $stale[] = [$col, $column['options']['select_item_valtext']];
+                $col = \Exceedone\Exment\Model\CustomColumn::query()->where('custom_table_id', $model->id)->where('column_name', $column[0])->first();
+                if (!isset($col)) {
+                    continue;
                 }
+                $stored = strval($col->getOption('select_item_valtext'));
+                if (static::withChoices($stored, $column[3]['valtext']) === null) {
+                    continue;
+                }
+                $new = static::withChoices($stored, static::tablesIn(static::choicesLocale($stored, $name, $i))[$name]['columns'][$i][3]['valtext']);
+                $options = ['select_item_valtext' => strval($new)];
+                foreach (static::LOCALES as $locale) {
+                    // a table made before the names of the languages has none, and gets none
+                    $text = strval($col->getOption('select_item_valtext_locale_' . $locale));
+                    $text = $text === '' ? null : static::withChoices($text, static::tablesIn($locale)[$name]['columns'][$i][3]['valtext']);
+                    if ($text !== null) {
+                        $options['select_item_valtext_locale_' . $locale] = $text;
+                    }
+                }
+                $stale[] = [$col, $options];
             }
         }
 
         return $stale;
+    }
+
+    /**
+     * The choices as stored with those they lack at the end; null when they lack none.
+     *
+     * @param array<string, string> $choices
+     */
+    public static function withChoices(string $stored, array $choices): ?string
+    {
+        $lines = array_filter(preg_split('/\r\n|\r|\n/', $stored) ?: [], function ($line) {
+            return trim($line) !== '';
+        });
+        foreach ($lines as $line) {
+            unset($choices[trim(explode(',', $line, 2)[0])]);
+        }
+
+        return $choices === [] ? null : implode("\n", array_merge($lines, [static::valtext($choices)]));
+    }
+
+    /** The language the stored choices are in (the one most of them are the words of), else that of the site. */
+    protected static function choicesLocale(string $stored, string $table, int $column): string
+    {
+        $lines = array_map('trim', preg_split('/\r\n|\r|\n/', $stored) ?: []);
+        $best = static::siteLocale();
+        $most = 0;
+        foreach (static::LOCALES as $locale) {
+            $same = count(array_intersect($lines, explode("\n", static::valtext(static::tablesIn($locale)[$table]['columns'][$column][3]['valtext']))));
+            if ($same > $most) {
+                [$best, $most] = [$locale, $same];
+            }
+        }
+
+        return $best;
     }
 
     /** @return array{ok: bool, message: string} */
@@ -205,8 +322,10 @@ class Schema
     {
         try {
             (new TemplateImporter())->import(static::template(), false, true);
-            foreach (static::staleOptions() as [$col, $valtext]) {
-                $col->setOption('select_item_valtext', $valtext);
+            foreach (static::staleOptions() as [$col, $options]) {
+                foreach ($options as $key => $value) {
+                    $col->setOption($key, $value);
+                }
                 $col->save();
             }
             System::clearCache();

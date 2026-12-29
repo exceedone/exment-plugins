@@ -108,6 +108,7 @@
 ```
 php attendance/tools/test-calc.php   # 時間の計算・期間・休みの日（Exment なし）
 php attendance/tools/test-rows.php   # 打刻・保存・申請・承認・だれが見られるか（メモリーの中のテーブルで。Exment なし）
+php attendance/tools/test-names.php  # テーブル・列・選択肢の名前（7 言語）と、更新で名前を変えないこと
 ```
 
 ---
@@ -133,4 +134,5 @@ Not yet: notifications of approval, settings of the working hours, leave, PDF, a
 ```
 php attendance/tools/test-calc.php
 php attendance/tools/test-rows.php
+php attendance/tools/test-names.php
 ```
