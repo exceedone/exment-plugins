@@ -164,6 +164,7 @@ return [
         'setting' => 'Change the settings of the attendance app on its pages "Settings" and "Days off".',
         'day' => ':date is applied for or approved. To change it, return the period on "Check and approve timesheets".',
         'period' => 'The state of a period is changed by applying, approving and returning in the timesheet app.',
+        'person' => 'Only a person who may edit all the data can change the days of somebody else.',
     ],
     'se' => [
         'saved' => 'Settings saved.',

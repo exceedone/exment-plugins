@@ -254,7 +254,7 @@ namespace {
         public function diffInMinutes($d, $abs) { return abs($this->getTimestamp() - $d->getTimestamp()) / 60; }
     }
     function now() { return new Now(T::$now); }
-    function trans($key, $replace = []) { return substr($key, strrpos($key, '::') + 2) . ($replace ? ' ' . json_encode($replace, JSON_UNESCAPED_UNICODE) : ''); }
+    function trans($key, $replace = []) { if (str_ends_with($key, '.md')) { return $replace['m'] . '/' . $replace['d']; } return substr($key, strrpos($key, '::') + 2) . ($replace ? ' ' . json_encode($replace, JSON_UNESCAPED_UNICODE) : ''); }
     function array_get($a, $k, $d = null) { return $a[$k] ?? $d; }
     function getDBTableName($n) { return $n; }
     function optional($x) { return $x; }
@@ -466,6 +466,16 @@ namespace App\Plugins\ExmentAttendance {
     $eq('into a locked period', $change($out, ['work_date' => '2026/12/11']), true);
     $eq('an open day', $change($out, ['note' => 'b']), false);
     $eq('the state of a period', $refused(function () use ($row) { $row(Att::T_PERIOD, 1)->setValue(['status' => 'draft'])->save(); }), true);
+    $add = function (string $user) use ($table, $refused) {
+        return $refused(function () use ($table, $user) { $table(Att::T_DAY)->getValueModel()->setValue(['user' => $user, 'work_date' => '2026-12-22'])->save(); });
+    };
+    $other = $table(Att::T_DAY)->add(['user' => '2', 'work_date' => '2026-12-20', 'note' => 'a']);
+    $eq('somebody else\'s day', [$add('2'), $change($other, ['note' => 'b']), $change($out, ['user' => '2']), $change($other, ['user' => '1']), $add('1')], [true, true, true, true, false]);
+    \T::$admin = true;
+    Att::forget();
+    $eq('an administrator', [$add('2'), $change($other, ['note' => 'b'])], [false, false]);
+    \T::$admin = false;
+    Att::forget();
     $eq('other tables', $refused(function () use ($row) { $row('user', 1)->save(); }), false);
 
     // the settings: the app alone writes them, and only an administrator allows approving one's own

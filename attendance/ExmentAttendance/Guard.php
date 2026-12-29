@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
  * - a day of a period applied for or approved is not changed, deleted or brought back, nor is a
  *   day moved into one; administrators included: the period is returned first, so it stays known
  *   who changed what
+ * - the day of somebody else is changed only by those who may edit every row
  * - the row of a period (its state) and the settings are written by the app alone: who may change
  *   which setting is decided there
  *
@@ -82,6 +83,16 @@ class Guard
                 $places[] = (array) $stored->value;
             }
         }
+        // somebody else's day: only for those who may edit every row. "Edit own rows" on the table
+        // is of who made the row, not of whose day it is
+        $me = Att::me();
+        if ($me > 0 && !Att::isApprover() && !static::editsAll($row)) {
+            foreach ($places as $v) {
+                if (Att::person($v['user'] ?? null) !== $me) {
+                    static::refuse('user', 'guard.person');
+                }
+            }
+        }
         // the state of now, not the one this request (an import of many rows) read before
         Timesheet::forget();
         foreach ($places as $v) {
@@ -91,6 +102,11 @@ class Guard
                 static::refuse('work_date', 'guard.day', ['date' => $date]);
             }
         }
+    }
+
+    protected static function editsAll(CustomValue $row): bool
+    {
+        return boolval($row->custom_table->hasPermission(\Exceedone\Exment\Enums\Permission::CUSTOM_VALUE_EDIT_ALL));
     }
 
     /**
