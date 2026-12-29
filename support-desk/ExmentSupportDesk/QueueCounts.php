@@ -8,14 +8,14 @@ use Illuminate\Support\Facades\DB;
 /**
  * How many tickets each list of the desk has. All of them come from one reading of the tickets, grouped by what the
  * lists ask for (Desk::queueQuery()), and it is kept until a ticket changes: every list counted by itself read the
- * whole table once more, 13 times for one page.
+ * whole table once more, 13 times for one page (MySQL does not: Desk::countsOf()).
  *
  * The counts are the same for every agent: the lists do not look at the rights on a row. Only "mine" asks who.
  */
 class QueueCounts
 {
     /** Another name when what is kept changes its form: just after an update, the numbers of the version before are still there. */
-    const KEY = 'sd_queue_counts';
+    const KEY = 'sd_queue_counts_138';
 
     /** A change that no event tells (a row written to the database directly) is counted after this many seconds. */
     const KEEP = 60;
@@ -68,19 +68,19 @@ class QueueCounts
         $boxes = Tickets::boxes();
         $inGroup = array_map('strval', array_keys(array_filter($boxes, fn ($box) => $box['group'] === $group)));
         $counts = array_fill_keys($queues, 0);
-        foreach (static::rows() as [$status, $assignee, $category, $sla, $channel, $noOne, $noBox, $replied, $n]) {
-            $in = $group === '' || in_array($category, $inGroup, true) || ($group === 'it' && $noBox);
+        foreach (static::rows() as [$status, $assignee, $category, $late, $monitor, $replied, $n]) {
+            $in = $group === '' || in_array($category, $inGroup, true) || ($group === 'it' && $category === '');
             $active = in_array($status, Its::ACTIVE_STATUSES, true);
             $waiting = in_array($status, ['new', 'open'], true);
             foreach ($queues as $queue) {
                 $yes = $in && match ($queue) {
                     'todo' => $waiting,
-                    'mine' => $active && $assignee === $me,
-                    'unassigned' => $active && $noOne,
+                    'mine' => $active && $me !== '' && $assignee === $me,
+                    'unassigned' => $active && $assignee === '',
                     'replied' => $waiting && $replied,
-                    'sla' => $active && in_array($sla, ['warning', 'breached'], true),
+                    'sla' => $late,
                     'pending', 'on_hold', 'resolved', 'closed' => $status === $queue,
-                    'alerts' => $active && $channel === 'monitor',
+                    'alerts' => $monitor,
                     default => true,
                 };
                 $counts[$queue] += $yes ? $n : 0;
@@ -90,7 +90,7 @@ class QueueCounts
         return $counts;
     }
 
-    /** @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: bool, 6: bool, 7: bool, 8: int}> */
+    /** @return array<int, array{0: string, 1: string, 2: string, 3: bool, 4: bool, 5: bool, 6: int}> */
     protected static function rows(): array
     {
         // rows brought in many at once tell no event: another number of tickets, or a newer one
@@ -119,7 +119,7 @@ class QueueCounts
         }
     }
 
-    /** @return array<int, array{0: string, 1: string, 2: string, 3: string, 4: string, 5: bool, 6: bool, 7: bool, 8: int}> */
+    /** @return array<int, array{0: string, 1: string, 2: string, 3: bool, 4: bool, 5: bool, 6: int}> */
     protected static function read(): array
     {
         $base = Tickets::query()->toBase();
@@ -140,9 +140,19 @@ class QueueCounts
 
         $none = fn ($value) => in_array(strval($value), ['', 'null'], true);
 
-        return $found->map(fn ($r) => [
-            strval($r->q_status), strval($r->q_assignee), strval($r->q_category), strval($r->q_sla_state), strval($r->q_channel),
-            $none($r->q_assignee), $none($r->q_category), boolval($r->q_replied), intval($r->q_n),
-        ])->all();
+        // only what the lists tell apart is kept: with many agents the rows would be thousands
+        $rows = [];
+        foreach ($found as $r) {
+            $active = in_array($r->q_status, Its::ACTIVE_STATUSES, true);
+            $row = [
+                strval($r->q_status), $active && !$none($r->q_assignee) ? strval($r->q_assignee) : '', $none($r->q_category) ? '' : strval($r->q_category),
+                $active && in_array($r->q_sla_state, ['warning', 'breached'], true), $active && $r->q_channel === 'monitor', $active && boolval($r->q_replied),
+            ];
+            $key = implode('|', array_map('strval', $row));
+            $rows[$key] ??= array_merge($row, [0]);
+            $rows[$key][count($row)] += intval($r->q_n);
+        }
+
+        return array_values($rows);
     }
 }

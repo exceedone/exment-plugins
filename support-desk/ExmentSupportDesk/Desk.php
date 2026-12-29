@@ -210,7 +210,7 @@ class Desk
         $this->applyFilters($query, $f);
         // the numbers beside the lists; "all", "closed" and "resolved" have none
         $shown = array_values(array_diff(array_keys(static::QUEUES), ['all', 'closed', 'resolved']));
-        $counts = QueueCounts::of(array_values(array_unique(array_merge($shown, [$queue]))), $this->group, strval(optional(\Exment::user())->getUserId()));
+        $counts = $this->countsOf(array_values(array_unique(array_merge($shown, [$queue]))));
         // a list as it is has been counted already
         $filtered = array_filter(array_diff_key($f, ['sort' => 0, 'tag_mode' => 0]), fn ($v) => $v !== '' && $v !== []) !== [];
         $total = $filtered ? (clone $query)->count() : $counts[$queue];
@@ -466,6 +466,21 @@ class Desk
             'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', strval($request->get('to'))) ? strval($request->get('to')) : '',
             'sort' => strval($request->get('sort', 'due')),
         ];
+    }
+
+    /**
+     * @param array<int, string> $queues
+     * @return array<string, int> queue => tickets
+     */
+    protected function countsOf(array $queues): array
+    {
+        $db = \Illuminate\Support\Facades\DB::connection();
+        if ($db instanceof \Illuminate\Database\MySqlConnection && !$db->isMaria()) {
+            // MySQL finds the index of a value in the JSON by itself: each list alone is quicker than one reading of all
+            return array_combine($queues, array_map(fn ($queue) => $this->queueQuery($queue)->count(), $queues));
+        }
+
+        return QueueCounts::of($queues, $this->group, strval(optional(\Exment::user())->getUserId()));
     }
 
     /** The group of boxes the list shows: '' for all. */

@@ -57,6 +57,15 @@ try {
         ])->save();
         $made[] = $ticket;
     }
+    // a null of JSON, as an import or another program may write it, and a text without letters
+    foreach ([null, ''] as $empty) {
+        $ticket = $T::create(['subject' => 'counts empty', 'requester_name' => 'A', 'channel' => 'mail']);
+        $row = DB::table($ticket->getTable())->where('id', $ticket->id);
+        $value = json_decode(strval($row->value('value')), true);
+        if (is_array($value) && isset($value['subject'])) {
+            $row->update(['value' => json_encode(array_merge($value, ['status' => 'open'], array_fill_keys(['assignee', 'category', 'merged_into', 'sla_state', 'last_customer_at', 'last_agent_at'], $empty)))]);
+        }
+    }
     // inside this transaction nothing is committed: asked for here
     $again = fn () => Illuminate\Support\Facades\Cache::forever($C::name() . ':v', bin2hex(random_bytes(6)));
     $again();
@@ -64,6 +73,7 @@ try {
         $group->setValue($desk, $name);
         $one = array_combine($queues, array_map(fn ($queue) => $desk->queueQuery($queue)->count(), $queues));
         $check("group '$name': the numbers of one reading are those of each list", $C::of($queues, $name, $me) === $one, [$C::of($queues, $name, $me), $one]);
+        $check("group '$name': and so are the numbers the desk asks for", (new ReflectionMethod($D, 'countsOf'))->invoke($desk, $queues) === $one);
     }
 
     // a site whose cache keeps nothing, and one whose cache does not work at all
