@@ -105,7 +105,6 @@ class SalesLink
             'quote_title' => mb_substr(strval(array_get(EncryptedText::of($ticket), 'subject')), 0, 250),
             'quote_date' => now()->format('Y-m-d'),
             'valid_until' => now()->addDays(30)->format('Y-m-d'),
-            'note' => 'サポートデスクのチケット ' . $no . '：' . Its::url('ticket', strval($ticket->id)),
         ];
         $customer = static::customerByEmail(strval(array_get($ticket->value, 'requester_email')));
         if ($customer !== null) {
@@ -114,6 +113,12 @@ class SalesLink
         $quote = $table->getValueModel();
         $quote->setValue($values);
         $quote->save();
+        // in a comment, not in the note: the note is printed on the quote the customer gets
+        try {
+            $quote->addComment('サポートデスクのチケット ' . $no . '：' . Its::url('ticket', strval($ticket->id)));
+        } catch (\Throwable $e) {
+            \Log::warning('ExmentSupportDesk: the comment of the quote was not written: ' . $e->getMessage());
+        }
 
         $ticket->setValue(['sales_quote' => strval($quote->id)]);
         $ticket->save();

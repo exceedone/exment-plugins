@@ -155,12 +155,12 @@ class Mailer
         if ($messageId === '') {
             return;
         }
-        DB::table('sd_mail_index')->insertOrIgnore([
+        Its::insertOnce('sd_mail_index', [
             'message_id' => $messageId,
             'ticket_id' => $ticketId,
             'direction' => $direction,
             'created_at' => now(),
-        ]);
+        ], 'message_id');
     }
 
     public static function ticketIdFor(array $messageIds): ?int
