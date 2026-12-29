@@ -59,7 +59,7 @@
 ### 打刻
 
 - 打刻した時刻と IP、スマホの位置（緯度・経度・誤差）を残します。その日の出勤・退勤が空なら、そこにも入れます。
-- 位置は国土地理院の逆ジオコーダーで住所に直し、登録した場所の範囲の中か外かを記録します。位置を取れないときは「位置なし」です（範囲外には数えません）。
+- 位置は住所に直し、登録した場所の範囲の中か外かを記録します。住所に直すために、**緯度と経度を国土地理院のサービス（逆ジオコーダー、`mreversegeocoder.gsi.go.jp`）へ送ります**。送るのは緯度と経度だけで、だれの打刻かは送りません。3 秒で返事がないときや、外へ出られないサーバーでは、住所が空のまま打刻します。位置を取れないときは「位置なし」です（範囲外には数えません）。
 - 0 時をすぎた退勤は、前の日の終わっていない勤務の退勤になります（「退勤は翌日」が付きます）。出勤から 16 時間（「設定」で変えられます）をこえたら、退勤の押し忘れと見て、今日の「出勤」を出し、前の日の退勤が空だと知らせます。
 - 退勤を押し直すと、退勤の時刻も新しい打刻になります。手で直した退勤の時刻は変わりません。
 
@@ -97,11 +97,19 @@
 3. 社員にプラグインのページを使う権限を付けます。
 4. 「設定」で、承認する人を部署ごとか「全社」に入れます。承認する人にも、プラグインのページを使う権限が要ります。
 
-前の試しの版から上げるとき：1 つの締めに行が 2 つある人は、「差し戻し」と出ても直せないことがあります。本人がもう一度申請し、承認する人が差し戻すと、直せるようになります。
+前の試しの版から上げるとき：
+
+- 更新すると「機能の管理」の「勤務表」はオフで始まるので、画面もメニューも消えます。データは残っています。「使う」にすると、前のデータの続きから使えます。
+- 1 つの締めに行が 2 つある人は、「差し戻し」と出ても直せないことがあります。本人がもう一度申請し、承認する人が差し戻すと、直せるようになります。
 
 ## まだないもの
 
 承認・差し戻しの通知、所定時間の設定、週 40 時間をこえた分、休暇申請の反映、PDF、ドイツ語・スペイン語・韓国語・ベトナム語・中国語の言葉を母語の人に見てもらうこと。
+
+## 確かめていない所
+
+- 本物のスマホから送った位置
+- 国土地理院のサービスの本物の返事と、外へ出られないサーバーでの打刻
 
 ## 試す
 
@@ -120,16 +128,18 @@ php attendance/tools/test-names.php  # テーブル・列・選択肢の名前�
 A timesheet app for staff, used with the HR pack: clocking in and out, a timesheet of a month, applying for and approving the closing periods, and the days off of the company. The data are ordinary Exment tables. Requires Exment 7.3.0 or later (PHP 8.2). Off at first: turn on "Timesheets" in **Feature management**, open "Timesheet" in the left menu and press the button that makes the tables.
 
 - **Timesheet**: kinds (work, off, paid leave, absence, holiday work, substitute holiday, compensatory day off), start, end, break, night break, time away, its night part and a note. A shift past midnight is marked "ends the next day" (up to 48 hours). Choosing a kind of day off clears the times of the row; times can still be entered for a little work that day. Hours worked, overtime (over 8 hours), night (22:00–5:00) and holiday hours are worked out on saving. A break left empty is worked out too (shown in grey, and again when the times change). Hours over 40 a week, lateness and leaving early are not worked out: do not use the hours for pay as they are.
-- **Clocking**: a page for phones with two buttons. The time, IP and position are kept; the position is turned into an address with the reverse geocoder of the Geospatial Information Authority of Japan and checked against the registered places; a punch without a position is "no location", not outside. Clocking out again moves the end, unless it was corrected by hand. Over 16 hours after its start (a setting) a shift without an end counts as forgotten, and the next day begins anew.
+- **Clocking**: a page for phones with two buttons. The time, IP and position are kept; the position is turned into an address and checked against the registered places. For the address, **the latitude and longitude are sent to a service of the Geospatial Information Authority of Japan** (its reverse geocoder, `mreversegeocoder.gsi.go.jp`), and nothing about the person. With no answer in 3 seconds, or on a server that cannot reach the internet, the punch is kept without an address; a punch without a position is "no location", not outside. Clocking out again moves the end, unless it was corrected by hand. Over 16 hours after its start (a setting) a shift without an end counts as forgotten, and the next day begins anew.
 - **Approval**: the closing unit is a half month or a month, one for the whole company; a change counts from the first month nobody has applied for. Up to the next month can be applied for. An approver approves the periods on a list (100 people a page, by department and state) and returns one with a reason. An approver of a department sees the people of it and of the departments below it; an approver of the whole company (a system administrator, one chosen in the settings, or one with "edit all" on the closing table) sees everyone. Nobody approves their own, unless a system administrator allows it in the settings. The timesheets of a person who changed departments are seen and approved by the approvers of the department of now, those of the months before too. The days of a period applied for can no longer be changed, on the data screens, by an import or by the API neither, administrators included: return the period first. From those screens, the day of somebody else is changed only by a person who may edit all the data. This holds while the app is off in Feature management too, but not while the plugin itself is disabled, nor for a query of your own on the database.
 - **Settings**: the approvers, the closing unit, and how the hours are counted: whether the statutory break is taken off when none is entered, which days off count as holiday hours, and whether a shift is split at 0:00. Which is right depends on your rules of employment. In a month not applied for yet, saving the timesheet works out the days entered before in the new way too.
 - **Days off**: the weekly days off of the company and of each department, the main department of a person in several, fixed days off for the company or a department (or work days for a department), and the national holidays of Japan.
 
 Each person sees only their own timesheet.
 
-Coming from an earlier trial version: when a period has two rows, it can say "returned" and still not be editable. Apply once more and have it returned; it can be edited then.
+Coming from an earlier trial version: after the update "Timesheets" is off in Feature management, so the pages and the menu entry are gone until you turn it on; the data are kept. When a period has two rows, it can say "returned" and still not be editable. Apply once more and have it returned; it can be edited then.
 
 Not yet: notifications of approval, settings of the working hours, leave, PDF, a check of the German, Spanish, Korean, Vietnamese and Chinese words by native speakers.
+
+Not tested: a position sent from a real phone, the answers of the real address service, and clocking on a server that cannot reach the internet.
 
 ```
 php attendance/tools/test-calc.php
