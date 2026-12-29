@@ -81,6 +81,8 @@ ITreview の「ヘルプデスクツール」カテゴリー（2026 年 11 月�
 
 **1.3.7 から / Since 1.3.7**: 暗号化して保存する列の値（Exment 7.3.0 以降）を、担当者の画面・知らせでも伏せ字で表示します。フォームでは空で開き、空のまま保存すれば前の値が残ります。お客様本人のページでは、その方の問い合わせの件名・内容・やりとりの本文・名前を、今までどおりそのまま表示します。Exment 本体もあわせて更新してください。The values of encrypted columns (Exment 7.3.0 or later) are shown masked on the agents' screens and in the notices too. In a form such a field opens empty: left empty, the value stays. On the customer's own pages, the subject and the text of their inquiry, the messages and the names are shown as they are, as before. Please update Exment too.
 
+**1.3.8 から / Since 1.3.8**: 前のチケットをまとめて取り込んだとき（CSV・Excel・API）に、満足度や催促のメールを送らないようにしました。取り込んだあとに返信したり、状態を変えたりしたチケットは、今までどおり送ります。Tickets that are brought in (CSV, Excel, API) no longer send the rating and reminder mails to the customers. Once you answer such a ticket or change its status, it mails as before.
+
 **1.3.6 から / Since 1.3.6**: 機能がオフのあいだはメニューに出さず、開いたら理由を出します（管理者には機能の管理へのリンク）。While the feature is off, the menu item is hidden, and opening the page shows why (with a link to the feature management for admins).
 
 **1.3.1 から / Since 1.3.1**: まだセットアップしていないサイトでも、左のメニューの「サポートデスク」をユーザーごとの言語で出します（1.3.0 ではセットアップのあとだけでした）。On a site not set up yet, the menu entry "サポートデスク" also follows each user's language (in 1.3.0 only after the setup).

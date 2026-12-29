@@ -175,7 +175,7 @@ class Tokens
      */
     public static function accessLog(int $ticketId, int $limit = 20): array
     {
-        return DB::table('sd_access_logs')->where('ticket_id', $ticketId)->orderByDesc('id')->limit($limit)->get()->all();
+        return DB::table('sd_access_logs')->where('ticket_id', $ticketId)->where('action', '<>', Import::LOG)->orderByDesc('id')->limit($limit)->get()->all();
     }
 
     // ---- one-time codes --------------------------------------------------

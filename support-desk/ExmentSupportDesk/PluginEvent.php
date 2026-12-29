@@ -96,8 +96,14 @@ class PluginEvent extends PluginEventBase
         if ($status === 'closed' || $before === 'closed') {
             Tokens::expireClosed(intval($model->id), $status === 'closed');
         }
-        if ($status === 'resolved' && $before !== 'resolved') {
+        if ($status === 'resolved' && !Import::running($chat['new'] ?? false)) {
             Automation::askForRating($model);
+        }
+        if ($status === 'pending' && Import::running($chat['new'] ?? false)) {
+            Import::mark($model);
+        } elseif ($before === 'pending') {
+            // moved on here: from now on as every other ticket
+            Import::forget($model);
         }
     }
 }
