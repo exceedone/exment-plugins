@@ -74,9 +74,20 @@ try {
         $one = array_combine($queues, array_map(fn ($queue) => $desk->queueQuery($queue)->count(), $queues));
         $check("group '$name': the numbers of one reading are those of each list", $C::of($queues, $name, $me) === $one, [$C::of($queues, $name, $me), $one]);
         $check("group '$name': and so are the numbers the desk asks for", (new ReflectionMethod($D, 'countsOf'))->invoke($desk, $queues) === $one);
+        $asked = 0;
+        $each = function () use ($C, $queues, $name, $me, $desk, &$asked) {
+            return $C::each($queues, $name, $me, function ($queue) use ($desk, &$asked) {
+                $asked++;
+
+                return $desk->queueQuery($queue)->count();
+            });
+        };
+        $again();
+        $check("group '$name': each by itself, and the second time from what is kept", $each() === $one && $each() === $one && $asked === count($queues), $asked);
     }
 
     // a site whose cache keeps nothing, and one whose cache does not work at all
+    $group->setValue($desk, '');
     $want = $C::of($queues, '', $me);
     $store = config('cache.default');
     config(['cache.stores.sd_none' => ['driver' => 'null'], 'cache.stores.sd_broken' => ['driver' => 'sd_broken']]);
@@ -86,6 +97,7 @@ try {
         try {
             $have = $C::of($queues, '', $me);
             $C::forget();
+            $have = $have === $C::each($queues, '', $me, fn ($queue) => $desk->queueQuery($queue)->count()) ? $have : 'each is different';
         } catch (Throwable $e) {
             $have = get_class($e) . ' ' . $e->getMessage();
         }
@@ -93,7 +105,6 @@ try {
         $check("a cache that $what: the same numbers", $have === $want, $have);
     }
 
-    $group->setValue($desk, '');
     $found = $list(['queue' => 'all', 'kw' => 'counts 1', 'sort' => 'new']);
     $check('a search: its number, and the numbers beside the lists too', $found['total'] >= 11 && count($found['items']) === min(50, $found['total']) && ($found['counts']['todo'] ?? 0) > 0, [$found['total'], $found['counts']]);
     $query = $desk->queueQuery('all');

@@ -475,12 +475,14 @@ class Desk
     protected function countsOf(array $queues): array
     {
         $db = \Illuminate\Support\Facades\DB::connection();
-        if ($db instanceof \Illuminate\Database\MySqlConnection && !$db->isMaria()) {
-            // MySQL finds the index of a value in the JSON by itself: each list alone is quicker than one reading of all
-            return array_combine($queues, array_map(fn ($queue) => $this->queueQuery($queue)->count(), $queues));
+        $me = strval(optional(\Exment::user())->getUserId());
+        if (!($db instanceof \Illuminate\Database\MySqlConnection && $db->isMaria())) {
+            // MySQL finds the index of a value in the JSON by itself, and SQL Server passes over what the state leaves out:
+            // there each list alone is quicker than one reading of all
+            return QueueCounts::each($queues, $this->group, $me, fn (string $queue) => $this->queueQuery($queue)->count());
         }
 
-        return QueueCounts::of($queues, $this->group, strval(optional(\Exment::user())->getUserId()));
+        return QueueCounts::of($queues, $this->group, $me);
     }
 
     /** The group of boxes the list shows: '' for all. */

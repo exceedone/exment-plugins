@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * How many tickets each list of the desk has. All of them come from one reading of the tickets, grouped by what the
  * lists ask for (Desk::queueQuery()), and it is kept until a ticket changes: every list counted by itself read the
- * whole table once more, 13 times for one page (MySQL does not: Desk::countsOf()).
+ * whole table once more, 13 times for one page (on MariaDB; for the others see Desk::countsOf()).
  *
  * The counts are the same for every agent: the lists do not look at the rights on a row. Only "mine" asks who.
  */
@@ -68,9 +68,10 @@ class QueueCounts
         $boxes = Tickets::boxes();
         $inGroup = array_map('strval', array_keys(array_filter($boxes, fn ($box) => $box['group'] === $group)));
         $counts = array_fill_keys($queues, 0);
+        $stamp = static::stamp();
         // most tickets are done, and most lists do not ask for them
         $done = array_intersect($queues, ['resolved', 'closed', 'all']) !== [];
-        foreach (array_merge(static::rows(true), $done ? static::rows(false) : []) as [$status, $assignee, $category, $late, $monitor, $replied, $n]) {
+        foreach (array_merge(static::rows(true, $stamp), $done ? static::rows(false, $stamp) : []) as [$status, $assignee, $category, $late, $monitor, $replied, $n]) {
             $in = $group === '' || in_array($category, $inGroup, true) || ($group === 'it' && $category === '');
             $active = in_array($status, Its::ACTIVE_STATUSES, true);
             $waiting = in_array($status, ['new', 'open'], true);
@@ -93,31 +94,67 @@ class QueueCounts
     }
 
     /** @return array<int, array{0: string, 1: string, 2: string, 3: bool, 4: bool, 5: bool, 6: int}> */
-    protected static function rows(bool $active): array
+    protected static function rows(bool $active, string $stamp): array
     {
-        // rows brought in many at once tell no event: another number of tickets, or a newer one
+        return static::kept($active ? 'active' : 'done', $stamp, fn () => static::read($active));
+    }
+
+    /**
+     * Each list counted by itself, by the query it is shown with, and the numbers kept.
+     *
+     * @param array<int, string> $queues
+     * @param callable(string): int $count
+     * @return array<string, int> queue => tickets
+     */
+    public static function each(array $queues, string $group, string $me, callable $count): array
+    {
+        $stamp = static::stamp();
+        // the boxes say which tickets a group has
+        $boxes = md5(strval(json_encode(Tickets::boxes())));
+        $counts = [];
+        foreach ($queues as $queue) {
+            $what = implode(':', [$queue, $group, $queue === 'mine' ? $me : '', $boxes]);
+            $counts[$queue] = intval(static::kept($what, $stamp, fn () => [$count($queue)])[0]);
+        }
+
+        return $counts;
+    }
+
+    /** Rows brought in many at once tell no event: another number of tickets, or a newer one. */
+    protected static function stamp(): string
+    {
         $now = Tickets::query()->toBase()->selectRaw('count(*) as n, max(id) as m')->first();
-        $rows = null;
+
+        return intval($now->n ?? 0) . ':' . intval($now->m ?? 0);
+    }
+
+    /**
+     * @param callable(): array<int, mixed> $read
+     * @return array<int, mixed>
+     */
+    protected static function kept(string $what, string $stamp, callable $read): array
+    {
+        $found = null;
         try {
-            $key = implode(':', [static::name(), $active ? 'active' : 'done', Cache::get(static::name() . ':v', '0'), intval($now->n ?? 0), intval($now->m ?? 0)]);
-            $rows = Cache::get($key);
-            if (is_array($rows)) {
-                return $rows;
+            $key = implode(':', [static::name(), $what, Cache::get(static::name() . ':v', '0'), $stamp]);
+            $found = Cache::get($key);
+            if (is_array($found)) {
+                return $found;
             }
 
             // several agents at the same moment: one reads, the others take what it found
-            return Cache::lock(static::name() . ($active ? ':lock' : ':lock-done'), 60)->block(15, function () use ($key, $active, &$rows) {
-                $rows = Cache::get($key);
-                if (!is_array($rows)) {
-                    $rows = static::read($active);
-                    Cache::put($key, $rows, static::KEEP);
+            return Cache::lock(static::name() . ':lock:' . $what, 60)->block(15, function () use ($key, $read, &$found) {
+                $found = Cache::get($key);
+                if (!is_array($found)) {
+                    $found = $read();
+                    Cache::put($key, $found, static::KEEP);
                 }
 
-                return $rows;
+                return $found;
             });
         } catch (\Throwable $e) {
             // the other one takes too long, or the cache does not work: counted for this request alone
-            return is_array($rows) ? $rows : static::read($active);
+            return is_array($found) ? $found : $read();
         }
     }
 
