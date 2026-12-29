@@ -84,11 +84,18 @@ class Automation
             if ($resolveDays > 0 && $days >= $resolveDays) {
                 Tickets::addMessage($ticket, ['kind' => 'system', 'body' => "お客様から {$resolveDays} 日返事がないので、解決にしました。", 'via' => 'staff']);
                 $ticket->setValue(['status' => 'resolved']);
-                $ticket->save();
+                // brought in while it waited: the customer was asked somewhere else, and is not written to from here
+                $quiet = static::$quiet;
+                static::$quiet = $quiet || Import::untouched($ticket);
+                try {
+                    $ticket->save();
+                } finally {
+                    static::$quiet = $quiet;
+                }
                 $resolved++;
                 continue;
             }
-            if ($remindDays > 0 && $days >= $remindDays && empty(array_get($ticket->value, 'reminded_at'))) {
+            if ($remindDays > 0 && $days >= $remindDays && empty(array_get($ticket->value, 'reminded_at')) && !Import::untouched($ticket)) {
                 $to = strval(array_get($ticket->value, 'requester_email'));
                 $id = null;
                 if (Its::isEmail($to)) {
@@ -172,7 +179,7 @@ class Automation
      * A solved ticket asks the customer for a rating, through a link. One
      * click is the rating; the comment is optional.
      */
-    /** @var bool set while tickets are resolved without telling the customer (Problems::resolveAll) */
+    /** @var bool set while tickets are resolved without telling the customer (Problems::resolveAll, chasePending) */
     public static $quiet = false;
 
     public static function askForRating(CustomValue $ticket): void
