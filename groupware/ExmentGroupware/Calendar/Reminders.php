@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Exceedone\Exment\Enums\MailBodyType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\NotifyNavbar;
@@ -81,10 +82,15 @@ class Reminders
         $maxBefore = max(array_map('max', $byEvent));
         $from = $now->modify('-' . static::LATE . ' minute')->format('Y-m-d H:i:s');
         $to = $now->modify('+' . ($maxBefore + 1) . ' minute')->format('Y-m-d H:i:s');
-        $events = DB::table(Events::EVENTS)->whereNull('deleted_at')->whereIn('id', array_keys($byEvent))->get();
+        $events = [];
         $overrides = [];
-        foreach (DB::table(Events::OVERRIDES)->whereIn('event_id', array_keys($byEvent))->get() as $o) {
-            $overrides[intval($o->event_id)][] = (array) $o;
+        foreach (GwDb::parts(array_keys($byEvent)) as $ids) {
+            foreach (DB::table(Events::EVENTS)->whereNull('deleted_at')->whereIn('id', $ids)->get() as $row) {
+                $events[] = $row;
+            }
+            foreach (DB::table(Events::OVERRIDES)->whereIn('event_id', $ids)->get() as $o) {
+                $overrides[intval($o->event_id)][] = (array) $o;
+            }
         }
         $due = [];
         foreach ($events as $row) {
@@ -100,7 +106,7 @@ class Reminders
             $eid = intval($d['event']['id']);
             $people = static::targets($eid, intval($d['event']['owner_user_id']));
             foreach ($people as $uid) {
-                $logged = DB::table(static::LOGS)->insertOrIgnore([
+                $logged = GwDb::insertIgnore(static::LOGS, [
                     'event_id' => $eid, 'occurrence' => $d['occ']['original'], 'user_id' => $uid, 'minutes_before' => $d['minutes'],
                     'created_at' => now(), 'updated_at' => now(),
                 ]);

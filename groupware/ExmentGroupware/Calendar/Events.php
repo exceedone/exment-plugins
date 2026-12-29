@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Calendar;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Exceedone\Exment\Enums\SystemTableName;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -62,13 +63,19 @@ class Events
         if (empty($people)) {
             return [];
         }
-        $attending = DB::table(static::ATTENDEES)->whereIn('user_id', $people)->pluck('event_id')->all();
-        $base = function () use ($to, $people, $attending) {
+        // SQL Server takes 2,100 values at most in a statement: there the database looks the events up by itself
+        $inside = GwDb::isSqlServer();
+        $attending = $inside ? [] : DB::table(static::ATTENDEES)->whereIn('user_id', $people)->pluck('event_id')->all();
+        $base = function () use ($to, $people, $attending, $inside) {
             return DB::table(static::EVENTS)->whereNull('deleted_at')
                 ->where('starts_at', '<', $to)
-                ->where(function ($q) use ($people, $attending) {
+                ->where(function ($q) use ($people, $attending, $inside) {
                     $q->whereIn('owner_user_id', $people);
-                    if (!empty($attending)) {
+                    if ($inside) {
+                        $q->orWhereIn('id', function ($s) use ($people) {
+                            $s->select('event_id')->from(static::ATTENDEES)->whereIn('user_id', $people);
+                        });
+                    } elseif (!empty($attending)) {
                         $q->orWhereIn('id', $attending);
                     }
                 });
@@ -92,18 +99,15 @@ class Events
             return $r->id;
         }, $rows);
         $attendees = [];
-        foreach (DB::table(static::ATTENDEES)->whereIn('event_id', $ids)->get() as $a) {
-            $attendees[intval($a->event_id)][intval($a->user_id)] = strval($a->response);
-        }
-        $overrides = [];
-        foreach (DB::table(static::OVERRIDES)->whereIn('event_id', $ids)->get() as $o) {
-            $overrides[intval($o->event_id)][] = (array) $o;
-        }
-        $rooms = [];
-        if (Resources::ready()) {
-            foreach (DB::table(Resources::LINKS)->whereIn('event_id', $ids)->get() as $l) {
-                $rooms[intval($l->event_id)][] = intval($l->resource_id);
+        foreach (static::ofEvents(static::ATTENDEES, $ids) as $eid => $list) {
+            foreach ($list as $a) {
+                $attendees[$eid][intval($a['user_id'])] = strval($a['response']);
             }
+        }
+        $overrides = static::ofEvents(static::OVERRIDES, $ids);
+        $rooms = [];
+        foreach (Resources::ready() ? static::ofEvents(Resources::LINKS, $ids) : [] as $eid => $list) {
+            $rooms[$eid] = array_map('intval', array_column($list, 'resource_id'));
         }
         $viewerOrgs = static::orgsOf($viewer);
         // the calendar's own events first, then each outside calendar (link) with an equal share
@@ -191,46 +195,64 @@ class Events
         if (!Resources::ready() || empty($rooms)) {
             return [];
         }
-        $links = [];
-        foreach (DB::table(Resources::LINKS)->whereIn('resource_id', $rooms)->get() as $l) {
-            $links[intval($l->event_id)][] = intval($l->resource_id);
-        }
-        if (empty($links)) {
+        $booked = Resources::booking($rooms, $from, $to);
+        if (empty($booked)) {
             return [];
         }
-        $owners = DB::table(static::EVENTS)->whereNull('deleted_at')->whereIn('id', array_keys($links))->pluck('owner_user_id')->all();
+        $ids = array_column($booked, 'id');
+        $links = [];
+        foreach (static::ofEvents(Resources::LINKS, $ids) as $eid => $list) {
+            foreach ($list as $l) {
+                if (in_array(intval($l['resource_id']), array_map('intval', $rooms), true)) {
+                    $links[$eid][] = intval($l['resource_id']);
+                }
+            }
+        }
+        $attendees = [];
+        foreach (static::ofEvents(static::ATTENDEES, $ids) as $eid => $list) {
+            foreach ($list as $a) {
+                $attendees[$eid][intval($a['user_id'])] = strval($a['response']);
+            }
+        }
+        $overrides = static::ofEvents(static::OVERRIDES, $ids);
+        $viewerOrgs = static::orgsOf($viewer);
+        // every booking of the rooms, whoever made it: not through window(), which takes MAX_PEOPLE
+        // people at most and left out the bookings of the others
         $out = [];
-        foreach (static::window($from, $to, array_map('intval', $owners), $viewer, $busyLabel) as $item) {
-            $eid = intval($item['id'] ?? 0);
-            if ($eid > 0 && isset($links[$eid])) {
+        foreach ($booked as $e) {
+            $eid = intval($e['id']);
+            if (!isset($links[$eid])) {
+                continue;
+            }
+            $items = [];
+            static::expand($items, $e, $from, $to, $viewer, $busyLabel, $attendees, $overrides, $links, $viewerOrgs, PHP_INT_MAX);
+            foreach ($items as $item) {
+                // (a busy one says the room too)
                 $item['resources'] = $links[$eid];
                 $out[] = $item;
             }
         }
-        // the busy ones (no id): matched by their time and owner among the events of the rooms
-        $busy = [];
-        foreach (DB::table(static::EVENTS)->whereNull('deleted_at')->whereIn('id', array_keys($links))->get() as $row) {
-            $e = (array) $row;
-            $att = DB::table(static::ATTENDEES)->where('event_id', $e['id'])->pluck('user_id')->map(function ($v) {
-                return intval($v);
-            })->all();
-            if (Visibility::of($e, $viewer, $att, static::orgsOf($viewer)) === Visibility::FULL) {
-                continue;
-            }
-            $ov = DB::table(static::OVERRIDES)->where('event_id', $e['id'])->get()->map(function ($o) {
-                return (array) $o;
-            })->all();
-            foreach (Occurrences::between($e, $from, $to, $ov) as $occ) {
-                $busy[] = Visibility::shown(['start' => $occ['start'], 'end' => $occ['end'], 'all_day' => boolval($e['all_day']), 'owner' => intval($e['owner_user_id'])], Visibility::BUSY, $busyLabel)
-                    + ['resources' => $links[intval($e['id'])]];
-            }
-        }
-        $out = array_merge(array_values(array_filter($out, function ($i) {
-            return empty($i['busy']);
-        })), $busy);
         usort($out, function ($a, $b) {
             return strcmp($a['start'], $b['start']);
         });
+        return $out;
+    }
+
+    /**
+     * The rows of a table of the events (attendees, overrides, rooms) of some events, by event: a
+     * query for each 1,000 events (SQL Server takes 2,100 values at most), not one for each event.
+     *
+     * @param array<int, mixed> $eventIds
+     * @return array<int, array<int, array<string, mixed>>> event id => its rows
+     */
+    public static function ofEvents(string $table, array $eventIds): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values($eventIds), 1000) as $chunk) {
+            foreach (DB::table($table)->whereIn('event_id', $chunk)->orderBy('id')->get() as $row) {
+                $out[intval($row->event_id)][] = (array) $row;
+            }
+        }
         return $out;
     }
 
@@ -453,7 +475,7 @@ class Events
             }
             DB::table(static::ATTENDEES)->where('event_id', $id)->whereNotIn('user_id', $users ?: [0])->delete();
             foreach ($users as $u) {
-                DB::table(static::ATTENDEES)->insertOrIgnore(['event_id' => $id, 'user_id' => $u, 'response' => $u === $viewer ? 'yes' : 'none', 'created_at' => now(), 'updated_at' => now()]);
+                GwDb::insertIgnore(static::ATTENDEES, ['event_id' => $id, 'user_id' => $u, 'response' => $u === $viewer ? 'yes' : 'none', 'created_at' => now(), 'updated_at' => now()]);
             }
             if ($reminders !== null && Reminders::ready()) {
                 DB::table(Reminders::TABLE)->where('event_id', $id)->delete();

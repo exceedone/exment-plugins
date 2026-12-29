@@ -2,6 +2,7 @@
 
 namespace App\Plugins\ExmentGroupware\Chat;
 
+use App\Plugins\ExmentGroupware\GwDb;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -65,27 +66,31 @@ class ChatRetention
                 continue;
             }
             $disk = \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'));
-            foreach (DB::table('gw_chat_messages')->whereIn('id', $ids)->get(['files']) as $m) {
-                foreach ((array) json_decode(strval($m->files ?? '[]'), true) as $f) {
-                    $path = strval($f['path'] ?? '');
-                    if (preg_match('#^gw_chat/\d+/[0-9a-f]{32}$#', $path)) {
-                        try {
-                            $disk->delete($path);
-                        } catch (\Throwable $e) {
-                            // the row goes; a file left is found by its folder
+            foreach (GwDb::parts($ids) as $part) {
+                foreach (DB::table('gw_chat_messages')->whereIn('id', $part)->get(['files']) as $m) {
+                    foreach ((array) json_decode(strval($m->files ?? '[]'), true) as $f) {
+                        $path = strval($f['path'] ?? '');
+                        if (preg_match('#^gw_chat/\d+/[0-9a-f]{32}$#', $path)) {
+                            try {
+                                $disk->delete($path);
+                            } catch (\Throwable $e) {
+                                // the row goes; a file left is found by its folder
+                            }
                         }
                     }
                 }
             }
             DB::transaction(function () use ($ids) {
-                DB::table('gw_chat_revisions')->whereIn('message_id', $ids)->delete();
-                if (\Illuminate\Support\Facades\Schema::hasTable('gw_chat_reactions')) {
-                    DB::table('gw_chat_reactions')->whereIn('message_id', $ids)->delete();
+                foreach (GwDb::parts($ids) as $part) {
+                    DB::table('gw_chat_revisions')->whereIn('message_id', $part)->delete();
+                    if (\Illuminate\Support\Facades\Schema::hasTable('gw_chat_reactions')) {
+                        DB::table('gw_chat_reactions')->whereIn('message_id', $part)->delete();
+                    }
+                    if (\Illuminate\Support\Facades\Schema::hasTable('gw_chat_tasks')) {
+                        DB::table('gw_chat_tasks')->whereIn('message_id', $part)->whereNull('pm_issue')->delete();
+                    }
+                    DB::table('gw_chat_messages')->whereIn('id', $part)->delete();
                 }
-                if (\Illuminate\Support\Facades\Schema::hasTable('gw_chat_tasks')) {
-                    DB::table('gw_chat_tasks')->whereIn('message_id', $ids)->whereNull('pm_issue')->delete();
-                }
-                DB::table('gw_chat_messages')->whereIn('id', $ids)->delete();
             });
             static::log('plugins/exment_groupware/chat/retention', ['room' => intval($room->id), 'days' => intval($room->retention_days), 'removed' => count($ids)]);
             $total += count($ids);

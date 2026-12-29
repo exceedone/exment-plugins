@@ -3,6 +3,7 @@
 namespace App\Plugins\ExmentGroupware\Chat;
 
 use App\Plugins\ExmentGroupware\EncryptedText;
+use App\Plugins\ExmentGroupware\GwDb;
 use App\Plugins\ExmentGroupware\GwText;
 use App\Plugins\ExmentGroupware\ValueKeys;
 use Exceedone\Exment\Enums\Permission;
@@ -94,7 +95,7 @@ class ChatTasks
             ->where(function ($q) use ($uid) {
                 $q->where('assignee', $uid)->orWhere('created_by', $uid);
             })
-            ->orderByRaw('done_at is not null')->orderByRaw('due is null')->orderBy('due')->orderByDesc('id')->limit(200)->get();
+            ->orderByRaw(GwDb::withValueLast('done_at'))->orderByRaw(GwDb::withoutValueLast('due'))->orderBy('due')->orderByDesc('id')->limit(200)->get();
 
         return ['tasks' => $rows->map(function ($t) use ($users) {
             return [

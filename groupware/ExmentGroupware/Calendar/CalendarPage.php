@@ -337,8 +337,11 @@ class CalendarPage
         $model = getModelName(SystemTableName::USER);
         try {
             $query = $model::query();
+            $limit = 30;
             if (!empty($ids)) {
-                $query->whereIn('id', array_slice($ids, 0, Events::MAX_PEOPLE));
+                // the names of the people of an event: its owner and all its attendees
+                $limit = Events::MAX_ATTENDEES + 1;
+                $query->whereIn('id', array_slice($ids, 0, $limit));
             } elseif ($q !== '') {
                 $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $q) . '%';
                 $query->where(function ($w) use ($like) {
@@ -348,7 +351,7 @@ class CalendarPage
                 });
             }
             $out = [];
-            foreach ($query->orderBy('id')->limit(30)->get() as $u) {
+            foreach ($query->orderBy('id')->limit($limit)->get() as $u) {
                 $out[] = ['id' => intval($u->id), 'name' => strval($u->getLabel())];
             }
             return $this->ok(['people' => $out]);

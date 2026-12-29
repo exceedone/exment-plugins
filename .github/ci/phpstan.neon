@@ -32,6 +32,10 @@ parameters:
             - ../../groupware/tools/test-gw-office-lease.php
             # and its test of the Office attachment content (stand-ins of Exment's File and CustomTable)
             - ../../groupware/tools/test-gw-office-file.php
+            # and its tests of the reads, the indexes of the chat and SQL Server (stand-ins of DB, Schema and QueryException)
+            - ../../groupware/tools/test-gw-reads.php
+            - ../../groupware/tools/test-gw-chat-indexes.php
+            - ../../groupware/tools/test-gw-sqlserver.php
             # Groupware's test of the calendar's ICS declares stand-ins of Laravel's facades (DB, Crypt...)
             - ../../groupware/tools/test-gw-calendar-ics.php
             # and its test of the Google and Microsoft calendars (part 6)

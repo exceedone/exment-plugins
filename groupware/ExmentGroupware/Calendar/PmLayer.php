@@ -581,6 +581,13 @@ class PmLayer
             $issues = static::table('issue_table');
             $assignees = strval(array_get(static::def(), 'issue.assignees', ''));
             $days = Holidays::between(static::next(max($from, $today), -static::MOVE_DAYS - 10), static::next($to, static::MOVE_DAYS + 10));
+            // read once for all the schedules (500 at most), not for each
+            $ids = $rows->pluck('id')->all();
+            $moved = DB::table(static::EXCEPTIONS)->whereIn('schedule_id', $ids)->get()->groupBy('schedule_id');
+            $items = DB::table(static::ITEMS)->whereIn('schedule_id', $ids)->get(['schedule_id', 'original_date'])->groupBy('schedule_id');
+            $templates = $mineOnly && isset($issues)
+                ? $issues->getValueModel()->query()->withoutGlobalScopes()->whereIn('id', $rows->pluck('template_issue_id')->filter()->unique()->values()->all())->get()->keyBy('id')
+                : collect();
             foreach ($rows as $s) {
                 $p = $projects[intval($s->project_id)] ?? null;
                 if ($p === null) {
@@ -588,18 +595,18 @@ class PmLayer
                 }
                 if ($mineOnly) {
                     // the schedule's template issue: is the person assigned it (read, not shown)
-                    $tpl = isset($issues) ? $issues->getValueModel()->query()->withoutGlobalScopes()->find(intval($s->template_issue_id)) : null;
+                    $tpl = $templates->get(intval($s->template_issue_id));
                     if (!isset($tpl) || !static::names(array_get((array) $tpl->value, $assignees), $me)) {
                         continue;
                     }
                 }
                 $sid = intval($s->id);
                 $exceptions = [];
-                foreach (DB::table(static::EXCEPTIONS)->where('schedule_id', $sid)->get() as $e) {
+                foreach ($moved->get($sid, []) as $e) {
                     $exceptions[substr(strval($e->original_date), 0, 10)] = $e->new_date === null ? null : substr(strval($e->new_date), 0, 10);
                 }
-                $made = DB::table(static::ITEMS)->where('schedule_id', $sid)->pluck('original_date')->map(function ($d) {
-                    return substr(strval($d), 0, 10);
+                $made = collect($items->get($sid, []))->map(function ($i) {
+                    return substr(strval($i->original_date), 0, 10);
                 })->all();
                 $row = (array) $s;
                 foreach (['start_date', 'end_date'] as $k) {
