@@ -187,6 +187,12 @@ jobs:
         working-directory: .github/ci
         run: php ../../kintone/tools/test-kintone-export.php
 
+      # What the Misoca connector really sends (Laravel's HTTP client, faked: nothing leaves the machine):
+      # the method, the address and the body of each call, and an error answer (ExmentMisoca)
+      - name: Misoca calls as sent (with Exment)
+        working-directory: .github/ci
+        run: php ../../misoca/tools/test-misoca-send.php
+
       # ExmentColumnColor (the plugin type "column" of Exment 8.0): config.json needs 8.0; on 8.0 the
       # class, its type, the value shown and the rule (on 7.3 only config.json)
       - name: Column color check (with Exment)

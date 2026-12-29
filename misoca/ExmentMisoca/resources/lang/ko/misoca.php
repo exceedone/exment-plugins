@@ -22,6 +22,8 @@ return [
     'export_lines' => '명세 행',
     'export_states' => '상태',
     'export_states_only' => 'Misoca에서는 내용을 수정할 수 없으므로 청구 완료와 입금 완료 상태만 맞춥니다.',
+    'export_state_failed' => '청구서는 Misoca에 만들었지만(ID :id) 청구 완료·입금 완료 상태를 보내지 못했습니다: :message. 이 청구서와 이미 연결되어 있으므로 다시 보내면 상태만 보냅니다(청구서는 늘어나지 않습니다).',
+    'export_no_answer' => 'Misoca에서 응답이 없었습니다. Misoca에 이미 만들어졌을 수 있습니다. 확인한 뒤 다시 보내 주세요.',
     'export_state_paid_on' => '입금 완료로 설정',
     'export_state_paid_off' => '미입금으로 되돌리기',
     'export_state_submitted_on' => '청구 완료로 설정',
