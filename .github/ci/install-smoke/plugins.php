@@ -23,6 +23,7 @@ return [
             'setup' => [['setup', ['prefix' => '']]],
             'expect' => [
                 'issues/export' => [422, 'no issue to export yet: the message "export_empty"'],
+                'strengths/queue' => [403, 'no project yet, so none the administrator manages'],
             ],
         ],
         'ExmentCRM' => [

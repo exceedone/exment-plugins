@@ -663,6 +663,8 @@ class PortalDefinition
         'digest.feature_help',
         'quick.feature',
         'quick.feature_help',
+        'strengths.feature',
+        'strengths.feature_help',
     ];
 
     /** @var array<string, mixed>|null the words of the features, read in this request */

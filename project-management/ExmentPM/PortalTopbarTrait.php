@@ -158,6 +158,8 @@ trait PortalTopbarTrait
             'ranking_url' => PortalDefinition::url('ranking'),
             // the open issues by assignee across the projects
             'assignees_url' => isset($this->issue_table) ? PortalDefinition::url('issues', 'assignees') : '',
+            // strengths and assignment proposals: a feature, off at first
+            'strengths_url' => PortalWorkDone::enabled() ? PortalDefinition::url('strengths') : '',
             'project_table' => isset($this->project_table) ? $this->project_table->table_name : '',
             // Backlog offers プロジェクトの追加 only to who may actually add;
             // the entry links to the dashboard, whose modal does the work.

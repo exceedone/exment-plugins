@@ -71,6 +71,8 @@ class PluginPage extends PluginPageBase
         PortalDealProject::registerHooks();
         // the morning digest of each person: a feature of Feature management, off at first
         PortalDigest::registerFeature();
+        // who finished what, by work type, and one person proposed for an issue (yes / no): a feature, off at first
+        PortalWorkDone::registerFeature();
         // quick add in plain words, Today / Upcoming and the inbox: a feature, off at first
         PortalQuickAdd::registerFeature($plugin);
         // Exment's "?" of the header opens the manual of the plugin
@@ -302,6 +304,37 @@ class PluginPage extends PluginPageBase
     public function assigneeIssuesExport()
     {
         return $this->portal()->assigneeIssuesExport(request());
+    }
+
+    // strengths and assignment proposals (a feature, off at first)
+    public function strengths()
+    {
+        return $this->respond($this->portal()->strengths(request(), new Content()));
+    }
+
+    public function strengthsData()
+    {
+        return $this->portal()->strengthsData(request());
+    }
+
+    public function strengthsIssues()
+    {
+        return $this->portal()->strengthsIssues(request());
+    }
+
+    public function strengthsQueue()
+    {
+        return $this->portal()->strengthsQueue(request());
+    }
+
+    public function issueProposal($id, $issue_id)
+    {
+        return $this->portal()->issueProposal(request(), $id, $issue_id);
+    }
+
+    public function postIssueProposal($id, $issue_id)
+    {
+        return $this->portal()->postIssueProposal(request(), $id, $issue_id);
     }
 
     // the issue list across the projects

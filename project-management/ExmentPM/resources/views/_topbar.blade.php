@@ -99,7 +99,7 @@
     <button type="button" class="pp-top-burger" aria-expanded="false" title="{{ PortalDefinition::trans('top_menu') }}" aria-label="{{ PortalDefinition::trans('top_menu') }}">
         <i class="fa fa-bars"></i>
     </button>
-    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox', 'assignees'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
+    <a class="pp-top-home {{ $topbar['current'] === null && !in_array(($topbar['page'] ?? ''), ['ranking', 'today', 'upcoming', 'inbox', 'assignees', 'strengths'], true) ? 'on' : '' }}" href="{{ $topbar['dashboard_url'] }}">
         <i class="fa fa-home"></i><span>{{ $tt('dashboard') }}</span>
     </a>
 
@@ -122,7 +122,10 @@
                      link puts the cursor in it rather than opening a screen
                      that would only ask the same question again. --}}
                 <span class="rt">{{ $tt('pj_cross') }}
-                    <a href="javascript:void(0);" id="pp-pjm-find">{{ $tt('pj_find') }}</a></span>
+                    <a href="javascript:void(0);" id="pp-pjm-find">{{ $tt('pj_find') }}</a>
+                    {{-- strengths and assignment proposals (a feature, off at first): here and beside the title of
+                         the issues by assignee, not an entry of the bar, which has no room for one more --}}
+                    @if(!empty($topbar['strengths_url'])) / <a href="{{ $topbar['strengths_url'] }}">{{ PortalDefinition::trans('strengths.link') }}</a>@endif</span>
             </div>
             <div class="pp-pjm-sbox">
                 <i class="fa fa-search"></i>
