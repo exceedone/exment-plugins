@@ -430,6 +430,11 @@ jobs:
       - name: Calendar repeats regression (Groupware)
         run: php groupware/tools/test-gw-calendar-rrule.php
 
+      # The chat's rooms, the calendar of the rooms and the double bookings: the same answers as
+      # counted one by one, with a few queries whatever the number of rooms and past bookings.
+      - name: Rooms and bookings read check (Groupware)
+        run: php groupware/tools/test-gw-reads.php
+
       # Times in the time zone of the user: ExmentPM's clock, Groupware's mail dates.
       - name: User time zone check (scripts)
         run: node project-management/tools/test-user-timezone.js

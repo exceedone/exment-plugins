@@ -85,15 +85,15 @@ class ChatService
         }
         $rooms = DB::table('gw_chat_rooms')->whereIn('id', $mine->keys()->all())->whereNull('archived_at')
             ->orderByDesc('last_message_id')->orderByDesc('id')->get();
+        $unreads = static::unreadCounts($uid, $rooms->map(function ($r) use ($mine) {
+            return $mine[$r->id];
+        })->all());
+        $lasts = static::messagesById($rooms->pluck('last_message_id')->filter()->all());
         $out = [];
         foreach ($rooms as $r) {
             $m = $mine[$r->id];
-            $unread = DB::table('gw_chat_messages')->where('room_id', $r->id)->where('id', '>', intval($m->last_read_id))
-                ->where('created_at', '>=', $m->joined_at)->whereNull('deleted_at')
-                ->where(function ($q) use ($uid) {
-                    $q->whereNull('user_id')->orWhere('user_id', '<>', $uid);
-                })->count();
-            $last = $r->last_message_id ? DB::table('gw_chat_messages')->where('id', $r->last_message_id)->first() : null;
+            $unread = $unreads[intval($r->id)] ?? 0;
+            $last = $r->last_message_id ? ($lasts[intval($r->last_message_id)] ?? null) : null;
             $name = strval($r->name ?? '');
             if ($r->kind === 'direct') {
                 [$a, $b] = array_map('intval', explode(':', strval($r->direct_key)));
@@ -109,6 +109,54 @@ class ChatService
                 'last' => isset($last) && $last->deleted_at === null ? mb_substr(preg_replace('/\s+/u', ' ', strval($last->body)) ?? '', 0, 60) : '',
                 'last_at' => isset($last) ? strval($last->created_at) : null,
             ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The messages of others a person has not read, by room: one query for up to 200 rooms. Each
+     * room has its own condition (after the last one read, from the day the person joined), so only
+     * the new messages of a room are read, as when the rooms were counted one by one.
+     *
+     * @param array<int, object> $members the person's rows of gw_chat_members
+     * @return array<int, int> room id => count (a room with none is not in it)
+     */
+    protected static function unreadCounts(int $uid, array $members): array
+    {
+        $out = [];
+        foreach (array_chunk($members, 200) as $chunk) {
+            $rows = DB::table('gw_chat_messages')->whereNull('deleted_at')
+                ->where(function ($q) use ($uid) {
+                    $q->whereNull('user_id')->orWhere('user_id', '<>', $uid);
+                })
+                ->where(function ($q) use ($chunk) {
+                    foreach ($chunk as $m) {
+                        $q->orWhere(function ($one) use ($m) {
+                            $one->where('room_id', $m->room_id)->where('id', '>', intval($m->last_read_id))->where('created_at', '>=', $m->joined_at);
+                        });
+                    }
+                })
+                ->selectRaw('room_id, count(*) as cnt')->groupBy('room_id')->get();
+            foreach ($rows as $row) {
+                $out[intval($row->room_id)] = intval($row->cnt);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param array<int, mixed> $ids
+     * @return array<int, object> message id => its row
+     */
+    protected static function messagesById(array $ids): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values($ids), 1000) as $chunk) {
+            foreach (DB::table('gw_chat_messages')->whereIn('id', $chunk)->get(['id', 'body', 'created_at', 'deleted_at']) as $row) {
+                $out[intval($row->id)] = $row;
+            }
         }
 
         return $out;

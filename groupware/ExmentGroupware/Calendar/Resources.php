@@ -190,16 +190,14 @@ class Resources
         }
         $out = [];
         foreach ($rooms as $room) {
-            $others = DB::table(static::LINKS)->where('resource_id', $room)->when($eventId !== null, function ($q) use ($eventId) {
-                $q->where('event_id', '<>', $eventId);
-            })->pluck('event_id')->all();
+            $others = static::booking([$room], $from, $to, $eventId);
             if (empty($others)) {
                 continue;
             }
+            $overrides = Events::ofEvents(Events::OVERRIDES, array_column($others, 'id'));
             $theirs = [];
-            foreach (DB::table(Events::EVENTS)->whereNull('deleted_at')->whereIn('id', $others)->get() as $row) {
-                $e = (array) $row;
-                foreach (Occurrences::between($e, $from, $to, static::overridesOf(intval($e['id']))) as $occ) {
+            foreach ($others as $e) {
+                foreach (Occurrences::between($e, $from, $to, $overrides[intval($e['id'])] ?? []) as $occ) {
                     $theirs[] = $occ;
                 }
             }
@@ -209,6 +207,34 @@ class Resources
             }
         }
         return $out;
+    }
+
+    /**
+     * The events that book some rooms and may be on between two times: the ones that repeat (their
+     * dates are counted after, with the ones moved), and the ones held once in that time. The past
+     * bookings of a room are left out here, so a room used for years is read as fast as a new one.
+     *
+     * @param array<int, int> $rooms
+     * @return array<int, array<string, mixed>> rows of gw_cal_events
+     */
+    public static function booking(array $rooms, string $from, string $to, ?int $exceptId = null): array
+    {
+        return DB::table(Events::EVENTS)->whereNull('deleted_at')
+            ->whereIn('id', function ($q) use ($rooms) {
+                $q->select('event_id')->from(static::LINKS)->whereIn('resource_id', $rooms);
+            })
+            ->when($exceptId !== null, function ($q) use ($exceptId) {
+                $q->where('id', '<>', $exceptId);
+            })
+            ->where(function ($q) use ($from, $to) {
+                $q->whereNotNull('rrule')->orWhereNotNull('rdates')->orWhere(function ($once) use ($from, $to) {
+                    // (an event of no length is on at its start: ends_at the same as $from counts)
+                    $once->where('starts_at', '<', $to)->where('ends_at', '>=', $from);
+                });
+            })
+            ->orderBy('id')->get()->map(function ($row) {
+                return (array) $row;
+            })->all();
     }
 
     /** @return array<int, array<string, mixed>> */
