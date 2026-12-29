@@ -83,6 +83,11 @@ class Menu
             // deleted by an administrator: not made again
             return true;
         }
+        if (isset($menu) && strval($menu->menu_target ?? $plugin->id) !== strval($plugin->id)) {
+            // the plugin was deleted and installed again: it has another id, and the entry leads nowhere
+            \DB::table('admin_menu')->where('id', $menu->id)->update(['menu_target' => strval($plugin->id), 'updated_at' => now()]);
+            System::clearCache();
+        }
         if (isset($menu)) {
             // a menu made before this was fixed has the key of the word as its title
             $title = Sales::trans('menu_title');
